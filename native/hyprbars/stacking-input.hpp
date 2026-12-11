@@ -27,7 +27,7 @@ class CStackingInput {
             if (window && Fullscreen::controller()->getFullscreenModes(window).internal == Fullscreen::FSMODE_FULLSCREEN) CTaskAnimation::clear(window);
         });
         m_workspaceMove = Event::bus()->m_events.window.moveToWorkspace.listen([this](PHLWINDOW window, PHLWORKSPACE destination) {
-            if (enabled() || !validMapped(window) || hics::window::floating(window) || hics::window::pinned(window) || !destination || destination->m_isSpecialWorkspace) return;
+            if (enabled() || !validMapped(window) || hics::window::floating(window) || hics::window::pinned(window) || !destination || hics::window::specialWorkspace(destination)) return;
             const auto target = window->layoutTarget();
             // window.layout reads the destination workspace here, but the
             // native target still belongs to its original scrolling space.
@@ -43,7 +43,7 @@ class CStackingInput {
             m_transferTimer = makeShared<CEventLoopTimer>(std::chrono::milliseconds(1), [this](SP<CEventLoopTimer>, void*) {
                 for (const auto& entry : m_transfers) {
                     const auto window = entry.window.lock();
-                    if (enabled() || !validMapped(window) || hics::window::floating(window) || !window->m_workspace || window->m_workspace->m_isSpecialWorkspace) continue;
+                    if (enabled() || !validMapped(window) || hics::window::floating(window) || !window->m_workspace || hics::window::specialWorkspace(window->m_workspace)) continue;
                     const auto target = window->layoutTarget();
                     const auto space = target ? target->space() : nullptr;
                     const auto algorithm = space ? space->algorithm() : nullptr;

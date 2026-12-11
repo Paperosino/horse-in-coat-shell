@@ -85,15 +85,15 @@ namespace SpatialOverview::Navigator {
         PHLWINDOW overviewWindow(const PHLWINDOW& window) {
             if (!window)
                 return nullptr;
-            if (window->m_group)
-                return window->m_group->current();
+            if (hics::window::group(window))
+                return hics::window::group(window)->current();
             return window;
         }
 
         bool isCandidate(const PHLWINDOW& window) {
             if (!Desktop::View::validMapped(window))
                 return false;
-            if (window->m_workspace && window->m_workspace->m_isSpecialWorkspace)
+            if (window->m_workspace && hics::window::specialWorkspace(window->m_workspace))
                 return false;
             if (hics::window::pinned(window))
                 return false;

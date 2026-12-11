@@ -469,8 +469,8 @@ static PHLWINDOW getOverviewWindowToShow(const PHLWINDOW& window) {
     if (!window)
         return nullptr;
 
-    if (window->m_group)
-        return window->m_group->current();
+    if (hics::window::group(window))
+        return hics::window::group(window)->current();
 
     return window;
 }
@@ -481,7 +481,7 @@ static bool shouldShowOverviewWindow(const PHLWINDOW& window) {
     if (!validMapped(WINDOW))
         return false;
 
-    if (WINDOW->m_workspace && WINDOW->m_workspace->m_isSpecialWorkspace)
+    if (WINDOW->m_workspace && hics::window::specialWorkspace(WINDOW->m_workspace))
         return false;
 
     if (hics::window::pinned(WINDOW) && hics::window::floating(WINDOW))
@@ -508,7 +508,7 @@ static bool canvasScreenFixedWindow(const PHLWINDOW& window) {
         return false;
     if (hics::window::x11(window) && window->isX11OverrideRedirect())
         return true;
-    return hics::window::pinned(window) && hics::window::floating(window) && !(window->m_workspace && window->m_workspace->m_isSpecialWorkspace);
+    return hics::window::pinned(window) && hics::window::floating(window) && !(window->m_workspace && hics::window::specialWorkspace(window->m_workspace));
 }
 
 static bool shouldShowPinnedFloatingOverviewWindow(const PHLWINDOW& window) {
@@ -640,7 +640,7 @@ static CBox getOverviewDragWindowBox(const PHLWINDOW& window, PHLMONITOR monitor
         return {};
 
     const auto TARGET = window->layoutTarget();
-    if (window->m_group && TARGET)
+    if (hics::window::group(window) && TARGET)
         return getOverviewGlobalBox(TARGET->position(), monitor, scale, viewOffset, offset, layout, round);
 
     return getOverviewWindowBox(window, monitor, scale, viewOffset, offset, layout, round);
@@ -652,7 +652,7 @@ static CBox getOverviewDragWindowBox(const PHLWINDOW& window, PHLMONITOR monitor
         return {};
 
     const auto TARGET = window->layoutTarget();
-    if (window->m_group && TARGET)
+    if (hics::window::group(window) && TARGET)
         return getOverviewGlobalBox(TARGET->position(), monitor, scale, viewOffset, offset, layout, round);
 
     return getOverviewWindowBox(window, monitor, scale, viewOffset, offset, layout, round);
@@ -2929,7 +2929,7 @@ void CScrollOverview::rebuildWorkspaceImages() {
 
     for (const auto& w : State::workspaceState()->workspaces()) {
         const auto WORKSPACE = w.lock();
-        if (!valid(WORKSPACE) || (!isCanvasDesktop() && WORKSPACE->m_monitor != pMonitor) || WORKSPACE->m_isSpecialWorkspace)
+        if (!valid(WORKSPACE) || (!isCanvasDesktop() && WORKSPACE->m_monitor != pMonitor) || hics::window::specialWorkspace(WORKSPACE))
             continue;
 
         if (WORKSPACE == REMOVEDWORKSPACE)
@@ -4331,7 +4331,7 @@ bool canvasTogglePin(PHLWINDOW window) {
 
     window            = getOverviewWindowToShow(window);
     const auto TARGET = validMapped(window) ? window->layoutTarget() : nullptr;
-    if (!TARGET || !hics::window::floating(window) || Fullscreen::controller()->isFullscreen(window) || (window->m_workspace && window->m_workspace->m_isSpecialWorkspace))
+    if (!TARGET || !hics::window::floating(window) || Fullscreen::controller()->isFullscreen(window) || (window->m_workspace && hics::window::specialWorkspace(window->m_workspace)))
         return true;
 
     if (hics::window::pinned(window)) {
@@ -4666,7 +4666,7 @@ bool CScrollOverview::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
     if (!shouldShowOverviewWindow(window) || !TARGET || hics::window::pinned(window) || isScreensaverWindow(window))
         return false;
 
-    if (window->m_workspace && window->m_workspace->m_isSpecialWorkspace) return false;
+    if (window->m_workspace && hics::window::specialWorkspace(window->m_workspace)) return false;
     // Transient/modal requests belong to the visible screen, not the camera's
     // world coordinates. Save their original state for leaving canvas mode.
     if (window->isModal() || window->parent()) {
@@ -5807,7 +5807,7 @@ void CScrollOverview::beginWindowDrag(PHLWINDOW window) {
     dragOriginalTapeTranslation  = Vector2D{};
     dragOriginalWorkspace         = WINDOW->m_workspace;
     dragOriginalBox               = TARGET->position();
-    dragOriginalVisualBox         = WINDOW->m_group ? TARGET->position() : WINDOW->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+    dragOriginalVisualBox         = hics::window::group(WINDOW) ? TARGET->position() : WINDOW->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
     dragOriginalOverviewBox       = CBox{};
     dragOriginalOverviewHitbox    = CBox{};
     dragActiveWindow              = WINDOW;
@@ -7239,9 +7239,9 @@ void CScrollOverview::restoreForcedWindowVisibility() {
         WINDOW->updateFullscreenInputState();
         *WINDOW->alpha(FULLSCREENALPHA) = WINDOW->isBlockedByFullscreen() ? 0.F : 1.F;
 
-        if (WINDOW->m_group) {
-            if (std::ranges::find(groupsToRefresh, WINDOW->m_group) == groupsToRefresh.end())
-                groupsToRefresh.emplace_back(WINDOW->m_group);
+        if (hics::window::group(WINDOW)) {
+            if (std::ranges::find(groupsToRefresh, hics::window::group(WINDOW)) == groupsToRefresh.end())
+                groupsToRefresh.emplace_back(hics::window::group(WINDOW));
             continue;
         }
 
@@ -9210,7 +9210,7 @@ void CScrollOverview::followLinkedCamera() {
 void CScrollOverview::syncCanvasWindowScreens() {
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || !isCanvasDesktop() || closing || canvasNavigationActive || !canvasAtRestZoom() || viewOffset->isBeingAnimated() || scale->isBeingAnimated() ||
-        dragActiveWindow || g_pointerGrabOverview || !MONITOR->m_activeWorkspace || MONITOR->m_activeWorkspace->m_isSpecialWorkspace)
+        dragActiveWindow || g_pointerGrabOverview || !MONITOR->m_activeWorkspace || hics::window::specialWorkspace(MONITOR->m_activeWorkspace))
         return;
     const auto SCREEN = MONITOR->logicalBox();
     for (const auto& windowRef : Desktop::windowState()->windows()) {
@@ -9297,7 +9297,7 @@ void CScrollOverview::onWorkspaceChange() {
     const bool INSERTEDWORKSPACE = std::find(previousWorkspaceIDs.begin(), previousWorkspaceIDs.end(), NEWWORKSPACE->m_id) == previousWorkspaceIDs.end();
     const auto REQUESTEDREMOVEDWORKSPACE = pendingRemovedWorkspace.lock();
     const bool SHOULDREMOVEPREVIOUSWORKSPACE =
-        previousStartedOn && previousStartedOn != NEWWORKSPACE && !previousStartedOn->m_isSpecialWorkspace && !previousStartedOn->isPersistent() && previousStartedOn->getWindowCount() == 0;
+        previousStartedOn && previousStartedOn != NEWWORKSPACE && !hics::window::specialWorkspace(previousStartedOn) && !previousStartedOn->isPersistent() && previousStartedOn->getWindowCount() == 0;
     const auto REMOVEDWORKSPACE = REQUESTEDREMOVEDWORKSPACE ? REQUESTEDREMOVEDWORKSPACE : SHOULDREMOVEPREVIOUSWORKSPACE ? previousStartedOn : PHLWORKSPACE{};
 
     pendingRemovedWorkspace = REMOVEDWORKSPACE;
@@ -11282,7 +11282,7 @@ bool CScrollOverview::flightDeckAction(const std::string& action) {
     if (action.starts_with("area ")) {
         int id=0; try { id=std::stoi(action.substr(5)); } catch (...) { return false; }
         const auto ws = State::workspaceState()->query().id(id).run();
-        if (!ws || ws->m_isSpecialWorkspace) return false;
+        if (!ws || hics::window::specialWorkspace(ws)) return false;
         for (const auto& w : Desktop::windowState()->windows())
             if (shouldShowOverviewWindow(w) && w->m_workspace==ws) return followCanvasWindow(w,true,true);
         return false;

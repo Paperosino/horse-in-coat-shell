@@ -55,7 +55,7 @@ class Cameras {
   public:
     Cameras() {
         m_active = Event::bus()->m_events.workspace.active.listen([this](PHLWORKSPACE workspace) {
-            if (!m_enabled || !workspace || workspace->m_isSpecialWorkspace || workspace->m_id <= 0) return;
+            if (!m_enabled || !workspace || hics::window::specialWorkspace(workspace) || workspace->m_id <= 0) return;
             const auto monitor = workspace->m_monitor.lock();
             if (!monitor) return;
             auto& output = forOutput(monitor);
@@ -131,7 +131,7 @@ class Cameras {
             if (monitor->m_activeWorkspace) output.from = output.to = monitor->m_activeWorkspace->m_id;
             for (const auto& weak : State::workspaceState()->workspaces()) {
                 const auto workspace = weak.lock();
-                if (!workspace || workspace->m_monitor != monitor || workspace->m_isSpecialWorkspace) continue;
+                if (!workspace || workspace->m_monitor != monitor || hics::window::specialWorkspace(workspace)) continue;
                 workspace->m_forceRendering = false;
                 workspace->m_renderOffset->setValueAndWarp({});
                 workspace->m_alpha->setValueAndWarp(workspace == monitor->m_activeWorkspace ? 1.F : 0.F);
@@ -150,7 +150,7 @@ class Cameras {
         for (const auto& output : m_outputs) if (const auto monitor = output.monitor.lock()) {
             Json entry = {{"monitor", monitor->m_name}, {"row", output.row()}, {"goal", output.to},
                 {"stride", monitor->m_size.y}, {"workspaces", Json::array()}};
-            for (const auto& weak : State::workspaceState()->workspaces()) if (const auto ws = weak.lock(); ws && ws->m_monitor == monitor && !ws->m_isSpecialWorkspace)
+            for (const auto& weak : State::workspaceState()->workspaces()) if (const auto ws = weak.lock(); ws && ws->m_monitor == monitor && !hics::window::specialWorkspace(ws))
                 entry["workspaces"].push_back({{"id", ws->m_id}, {"y", ws->m_renderOffset->value().y},
                     {"alpha", ws->m_alpha->value()}, {"rendered", ws->m_forceRendering}});
             result["outputs"].push_back(entry);
@@ -208,7 +208,7 @@ class Cameras {
         const bool moving = swiping || std::abs(row-output.to) > .00001;
         for (const auto& weak : State::workspaceState()->workspaces()) {
             const auto workspace = weak.lock();
-            if (!workspace || workspace->m_monitor != monitor || workspace->m_isSpecialWorkspace || workspace->m_id <= 0) continue;
+            if (!workspace || workspace->m_monitor != monitor || hics::window::specialWorkspace(workspace) || workspace->m_id <= 0) continue;
             const double y = (workspace->m_id-row)*stride;
             const bool intersects = moving && std::abs(y) < stride;
             const Vector2D offset{0.0, moving ? y : 0.0};

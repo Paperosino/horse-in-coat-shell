@@ -4,12 +4,29 @@
 #if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowMetadata.hpp>
+#include <hyprland/src/desktop/view/window/WindowGroupMembership.hpp>
+#include <hyprland/src/workspace/HLWorkspace.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
+#include <hyprland/src/desktop/Workspace.hpp>
 #endif
 
 // Stable compositor identity, not an address that can be reused after close.
 namespace hics::window {
+template <typename Window> decltype(auto) group(const Window& window) {
+#if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
+    return window->grouping().group();
+#else
+    return (window->m_group);
+#endif
+}
+template <typename Workspace> bool specialWorkspace(const Workspace& workspace) {
+#if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
+    return workspace->type() == ::Workspace::eWorkspaceType::SPECIAL;
+#else
+    return workspace->m_isSpecialWorkspace;
+#endif
+}
 template <typename Window> const std::string& appID(const Window& window) {
 #if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
     return window->metadata().appID();

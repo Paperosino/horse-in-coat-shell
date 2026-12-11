@@ -43,7 +43,7 @@ static PHLWINDOW telegramWebviewParent(PHLWINDOW window) {
     PHLWINDOW parent;
     for (const auto& candidate : Desktop::windowState()->windows()) {
         if (candidate == window || !Desktop::View::validMapped(candidate) || candidate->isHidden() ||
-            candidate->getPID() != parentPID || !candidate->m_workspace || candidate->m_workspace->m_isSpecialWorkspace)
+            candidate->getPID() != parentPID || !candidate->m_workspace || hics::window::specialWorkspace(candidate->m_workspace))
             continue;
         if (!parent || (hics::window::floating(parent) && !hics::window::floating(candidate))) parent = candidate;
     }
@@ -63,7 +63,7 @@ static bool centerFloatingWindow(PHLWINDOW window, bool inferParent) {
         for (const auto& candidate : Desktop::windowState()->windows()) {
             if (candidate == window || !Desktop::View::validMapped(candidate) || candidate->isHidden() ||
                 candidate->getPID() != window->getPID() || hics::window::appID(candidate) != hics::window::appID(window) ||
-                !candidate->m_workspace || candidate->m_workspace->m_isSpecialWorkspace)
+                !candidate->m_workspace || hics::window::specialWorkspace(candidate->m_workspace))
                 continue;
             if (!parent || (hics::window::floating(parent) && !hics::window::floating(candidate))) parent = candidate;
         }

@@ -30,7 +30,7 @@ static void drawBorder(void* renderer, WP<CBorderPassElement> element, const CRe
     const auto window = element ? element->m_data.window.lock() : nullptr;
     const auto monitor = g_pHyprRenderer->m_renderData.pMonitor.lock();
     if (!window || !monitor || !Desktop::View::validMapped(window) || hics::window::floating(window) || hics::window::pinned(window) ||
-        !window->m_workspace || !window->m_workspace->m_space || window->m_workspace->m_isSpecialWorkspace ||
+        !window->m_workspace || !window->m_workspace->m_space || hics::window::specialWorkspace(window->m_workspace) ||
         !radii.contains(monitor->m_name) || radii.at(monitor->m_name) <= 0 || hyprstackOverviewRendering() ||
         Fullscreen::controller()->getFullscreenModes(window).internal != Fullscreen::FSMODE_NONE) {
         original(renderer, element, damage); return;

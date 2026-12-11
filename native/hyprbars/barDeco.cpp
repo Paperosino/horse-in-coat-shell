@@ -826,7 +826,7 @@ void CHyprBar::updateWindow(PHLWINDOW pWindow) {
 void CHyprBar::fitAfterResize(const CBox& previous, const CBox& oldViewport) {
     const auto pWindow=m_pWindow.lock();
     if (!pWindow || !g_pGlobalState->config.enabled->value() || !Desktop::View::validMapped(pWindow) || !hics::window::floating(pWindow)
-        || hics::window::pinned(pWindow) || pWindow->isHidden() || !pWindow->m_workspace || pWindow->m_workspace->m_isSpecialWorkspace
+        || hics::window::pinned(pWindow) || pWindow->isHidden() || !pWindow->m_workspace || hics::window::specialWorkspace(pWindow->m_workspace)
         || Fullscreen::controller()->getFullscreenModes(pWindow).internal != Fullscreen::FSMODE_NONE
         || g_layoutManager->dragController()->target() || g_pInputManager->isConstrained()
         || g_pSessionLockManager->isSessionLocked()) return;

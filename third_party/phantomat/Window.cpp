@@ -93,8 +93,8 @@ static PHLWINDOW getOverviewWindowToShow(const PHLWINDOW& window) {
     if (!window)
         return nullptr;
 
-    if (window->m_group)
-        return window->m_group->current();
+    if (hics::window::group(window))
+        return hics::window::group(window)->current();
 
     return window;
 }
@@ -163,9 +163,9 @@ struct SOverviewPseudoFocusState {
             HicsPinned::field(focusState, HicsPinned::FocusSurface{}) = pseudoFocusWindow->wlSurface()->resource();
 
         const bool ISACTIVE    = window == pseudoFocusWindow;
-        const bool GROUPLOCKED = window->m_group ? window->m_group->locked() || g_pKeybindManager->m_groupsLocked : g_pKeybindManager->m_groupsLocked;
+        const bool GROUPLOCKED = hics::window::group(window) ? hics::window::group(window)->locked() || g_pKeybindManager->m_groupsLocked : g_pKeybindManager->m_groupsLocked;
         const bool NOGROUP     = window->m_groupRules & Desktop::View::GROUP_DENY;
-        const auto BORDERKEY   = window->m_group ?
+        const auto BORDERKEY   = hics::window::group(window) ?
             (ISACTIVE ? (GROUPLOCKED ? "group:col.border_locked_active" : "group:col.border_active") :
                         (GROUPLOCKED ? "group:col.border_locked_inactive" : "group:col.border_inactive")) :
             (ISACTIVE ? (NOGROUP ? "general:col.nogroup_border_active" : "general:col.active_border") :
@@ -678,7 +678,7 @@ static void renderOverviewWindowBorder(PHLMONITOR monitor, const PHLWINDOW& wind
 }
 
 static void renderOverviewGroupTabIndicators(PHLMONITOR monitor, const PHLWINDOW& window, const CBox& windowBox, const SOverviewWindowMetrics& metrics, float alpha) {
-    if (!monitor || !window || !window->m_group || window->m_group->size() < 1)
+    if (!monitor || !window || !hics::window::group(window) || hics::window::group(window)->size() < 1)
         return;
 
     const auto PINDICATORHEIGHT = ScrollOverview::Config::getValue<int>("group:groupbar:indicator_height");
@@ -695,8 +695,8 @@ static void renderOverviewGroupTabIndicators(PHLMONITOR monitor, const PHLWINDOW
     if (PINDICATORHEIGHT <= 0)
         return;
 
-    const bool  groupLocked  = window->m_group->locked() || g_pKeybindManager->m_groupsLocked;
-    const auto  groupWindows = window->m_group->windows();
+    const bool  groupLocked  = hics::window::group(window)->locked() || g_pKeybindManager->m_groupsLocked;
+    const auto  groupWindows = hics::window::group(window)->windows();
     const auto  focusedWindow = Desktop::focusState()->window();
     const float indicatorH   = sc<float>(PINDICATORHEIGHT) * metrics.pxScale;
     const float outerGap     = sc<float>(POUTERGAP) * metrics.pxScale;
@@ -751,7 +751,7 @@ static void renderOverviewGroupTabIndicators(PHLMONITOR monitor, const PHLWINDOW
 }
 
 static void renderOverviewGroupTabTitles(PHLMONITOR monitor, const PHLWINDOW& window, const CBox& windowBox, const SOverviewWindowMetrics& metrics, float alpha) {
-    if (!monitor || !window || !window->m_group || window->m_group->size() < 1 || alpha <= 0.F)
+    if (!monitor || !window || !hics::window::group(window) || hics::window::group(window)->size() < 1 || alpha <= 0.F)
         return;
 
     const auto PRENDERTITLES            = ScrollOverview::Config::getValue<bool>("group:groupbar:render_titles");
@@ -772,8 +772,8 @@ static void renderOverviewGroupTabTitles(PHLMONITOR monitor, const PHLWINDOW& wi
     if (!PRENDERTITLES || PHEIGHT <= 0)
         return;
 
-    const bool  groupLocked  = window->m_group->locked() || g_pKeybindManager->m_groupsLocked;
-    const auto  groupWindows = window->m_group->windows();
+    const bool  groupLocked  = hics::window::group(window)->locked() || g_pKeybindManager->m_groupsLocked;
+    const auto  groupWindows = hics::window::group(window)->windows();
     const auto  focusedWindow = Desktop::focusState()->window();
     const float outerGap     = sc<float>(POUTERGAP) * metrics.pxScale;
     const float innerGap     = sc<float>(PINNERGAP) * metrics.pxScale;
@@ -855,7 +855,7 @@ static void renderOverviewGroupTabTitles(PHLMONITOR monitor, const PHLWINDOW& wi
 
 static void renderOverviewGroupTabs(PHLMONITOR monitor, const PHLWINDOW& window, const CBox& windowBox, const CBox& workspaceBox,
                                     const SOverviewWindowMetrics& metrics) {
-    if (!monitor || !window || !window->m_group || window->m_group->size() < 1)
+    if (!monitor || !window || !hics::window::group(window) || hics::window::group(window)->size() < 1)
         return;
 
     auto* const GROUPBAR = dc<CHyprGroupBarDecoration*>(window->getDecorationByType(DECORATION_GROUPBAR));
@@ -872,7 +872,7 @@ static void renderOverviewGroupTabs(PHLMONITOR monitor, const PHLWINDOW& window,
     const auto  PKEEPUPPERGAP    = ScrollOverview::Config::getValue<int>("group:groupbar:keep_upper_gap");
 
     const auto  ONEBARHEIGHT     = POUTERGAP + PINDICATORHEIGHT + PINDICATORGAP + (PGRADIENTS || PRENDERTITLES ? PHEIGHT : 0);
-    const auto  DESIREDHEIGHT    = PSTACKED ? (ONEBARHEIGHT * window->m_group->size()) + POUTERGAP * PKEEPUPPERGAP : POUTERGAP * (1 + PKEEPUPPERGAP) + ONEBARHEIGHT;
+    const auto  DESIREDHEIGHT    = PSTACKED ? (ONEBARHEIGHT * hics::window::group(window)->size()) + POUTERGAP * PKEEPUPPERGAP : POUTERGAP * (1 + PKEEPUPPERGAP) + ONEBARHEIGHT;
     const auto  EDGEPOINT        = g_pDecorationPositioner->getEdgeDefinedPoint(DECORATION_EDGE_TOP, window);
     CBox        assignedBox      = {window->positionAnimation()->value() - Vector2D{0.0, sc<double>(DESIREDHEIGHT) + metrics.hyprbarTopOffsetLogical},
                                     Vector2D{window->sizeAnimation()->value().x, sc<double>(DESIREDHEIGHT)}};
