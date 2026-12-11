@@ -24,7 +24,8 @@ with tempfile.TemporaryDirectory(prefix='hics-pacman-replace-') as name:
     sandbox = ['bwrap', '--ro-bind', '/', '/', '--dev-bind', '/dev', '/dev', '--proc', '/proc',
                '--bind', str(root), str(root), '--unshare-user', '--uid', '0', '--gid', '0', '--']
     def run(*args, answers=''):
-        return subprocess.run([*sandbox, *pacman, *args], input=answers, capture_output=True, text=True, check=True, timeout=30)
+        # Force the C locale so the assertions do not depend on the host language.
+        return subprocess.run([*sandbox, 'env', 'LC_ALL=C', 'LANG=C', *pacman, *args], input=answers, capture_output=True, text=True, check=True, timeout=30)
     # The disposable root has no system dependency database. Conflict handling
     # remains enabled; scriptlets and dependency checks deliberately do not run.
     run('--noscriptlet', '-U', '-dd', str(official), answers='y\n')
