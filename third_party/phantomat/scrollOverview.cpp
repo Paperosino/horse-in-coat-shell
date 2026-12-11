@@ -1,3 +1,4 @@
+#include "../../native/window-compat.hpp"
 #include "PinnedAccess.hpp"
 #include "scrollOverview.hpp"
 #include <algorithm>
@@ -32,7 +33,7 @@
 #include <hyprland/src/pointer/PointerController.hpp>
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/animation/AnimationManager.hpp>
-#include <hyprland/src/managers/EventManager.hpp>
+#include "../../native/ipc-event.hpp"
 #include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/managers/KeybindManager.hpp>
 #include <hyprland/src/managers/SeatManager.hpp>
@@ -46,7 +47,11 @@
 #include <hyprland/src/pointer/cursor/CursorShapeOverrideController.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/view/Group.hpp>
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 #include <hyprland/src/desktop/view/WLSurface.hpp>
 #include <hyprland/src/desktop/view/LayerSurface.hpp>
 #include <hyprland/src/desktop/view/Popup.hpp>
@@ -174,7 +179,7 @@ extern void requestFlightDeckNative(PHLWINDOW window, Fullscreen::eFullscreenMod
 void        canvasReleaseX11Windows();
 
 static SCanvasSavedWindow saveCanvasWindow(PHLWINDOW w) {
-    return {w, w->m_workspace, w->layoutTarget()->position(), w->layoutTarget()->floating(), Fullscreen::controller()->getFullscreenModes(w), w->m_pinned};
+    return {w, w->m_workspace, w->layoutTarget()->position(), w->layoutTarget()->floating(), Fullscreen::controller()->getFullscreenModes(w), hics::window::pinned(w)};
 }
 
 // A window and its layout target can disagree about where they live: the
@@ -219,7 +224,7 @@ static void restoreCanvasNativeLayout() {
     for (auto& [id, saved] : g_canvasNativeLayout) {
         const auto w = saved.window.lock();
         if (!validMapped(w) || !w->layoutTarget()) continue;
-        if (w->m_pinned != saved.pinned)
+        if (hics::window::pinned(w) != saved.pinned)
             (void)Config::Actions::pinWindow(saved.pinned ? Config::Actions::TOGGLE_ACTION_ENABLE : Config::Actions::TOGGLE_ACTION_DISABLE, w);
         g_canvasSpatialLayout[id] = w->layoutTarget()->position();
         Fullscreen::controller()->setFullscreenMode(w, Fullscreen::FSMODE_NONE, Fullscreen::FSMODE_NONE);
@@ -479,11 +484,11 @@ static bool shouldShowOverviewWindow(const PHLWINDOW& window) {
     if (WINDOW->m_workspace && WINDOW->m_workspace->m_isSpecialWorkspace)
         return false;
 
-    if (WINDOW->m_pinned && WINDOW->m_isFloating)
+    if (hics::window::pinned(WINDOW) && hics::window::floating(WINDOW))
         return false;
 
     // X11 menus and tooltips belong to the screen, not the canvas.
-    if (WINDOW->m_isX11 && WINDOW->isX11OverrideRedirect())
+    if (hics::window::x11(WINDOW) && WINDOW->isX11OverrideRedirect())
         return false;
 
     // Fullscreen on a screen of its own: Hyprland shows it there, natively.
@@ -501,9 +506,9 @@ static bool shouldShowOverviewWindow(const PHLWINDOW& window) {
 static bool canvasScreenFixedWindow(const PHLWINDOW& window) {
     if (!validMapped(window) || window->isHidden())
         return false;
-    if (window->m_isX11 && window->isX11OverrideRedirect())
+    if (hics::window::x11(window) && window->isX11OverrideRedirect())
         return true;
-    return window->m_pinned && window->m_isFloating && !(window->m_workspace && window->m_workspace->m_isSpecialWorkspace);
+    return hics::window::pinned(window) && hics::window::floating(window) && !(window->m_workspace && window->m_workspace->m_isSpecialWorkspace);
 }
 
 static bool shouldShowPinnedFloatingOverviewWindow(const PHLWINDOW& window) {
@@ -512,7 +517,7 @@ static bool shouldShowPinnedFloatingOverviewWindow(const PHLWINDOW& window) {
     if (!validMapped(WINDOW))
         return false;
 
-    if (!WINDOW->m_pinned || !WINDOW->m_isFloating)
+    if (!hics::window::pinned(WINDOW) || !hics::window::floating(WINDOW))
         return false;
 
     return true;
@@ -553,7 +558,7 @@ static void surfaceTreePresent(SP<CWLSurfaceResource> surface, PHLMONITOR monito
 // animate menus on frame callbacks (Chromium fades them in step by step), so
 // a popup that never gets frames stays stuck at its first, faint step.
 static void popupTreePresent(const PHLWINDOW& window, PHLMONITOR monitor, const Time::steady_tp& now) {
-    if (!window || window->m_isX11 || !window->m_popupHead)
+    if (!window || hics::window::x11(window) || !window->m_popupHead)
         return;
     window->m_popupHead->breadthfirst(
         [&monitor, &now](WP<Desktop::View::CPopup> popup, void*) {
@@ -2232,9 +2237,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
             return;
 
         if (window) {
-            pruneCanvasViewMemory(window->m_stableID);
-            g_canvasNativeLayout.erase(window->m_stableID);
-            g_canvasSpatialLayout.erase(window->m_stableID);
+            pruneCanvasViewMemory(hics::window::stableID(window));
+            g_canvasNativeLayout.erase(hics::window::stableID(window));
+            g_canvasSpatialLayout.erase(hics::window::stableID(window));
             if (window->layoutTarget()) g_canvasManagedTargets.erase(window->layoutTarget().get());
             if (navigatorHoverWindow.lock() == window)
                 navigatorHoverWindow.reset();
@@ -2266,7 +2271,7 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
         const auto overviewWindow = getOverviewWindowToShow(window);
         const auto fullscreenWindow = overviewWindow && overviewWindow->m_workspace ? getOverviewWindowToShow(Fullscreen::controller()->getFullscreenWindow(overviewWindow->m_workspace)) : PHLWINDOW{};
 
-        if (shouldShowOverviewWindow(fullscreenWindow) && fullscreenWindow->m_workspace == overviewWindow->m_workspace && overviewWindow->m_isFloating)
+        if (shouldShowOverviewWindow(fullscreenWindow) && fullscreenWindow->m_workspace == overviewWindow->m_workspace && hics::window::floating(overviewWindow))
             emitFullscreenVisibilityState(fullscreenWindow, true);
         else
             emitFullscreenVisibilityState(overviewWindow, true);
@@ -3037,7 +3042,7 @@ void CScrollOverview::updateWorkspaceOverflow() {
 
         for (const auto& windowRef : img->windows) {
             const auto window = getOverviewWindowToShow(windowRef.lock());
-            if (!shouldShowOverviewWindow(window) || (window->m_isFloating && !ScrollOverview::Config::getCanvasAllowWindowOverflow()))
+            if (!shouldShowOverviewWindow(window) || (hics::window::floating(window) && !ScrollOverview::Config::getCanvasAllowWindowOverflow()))
                 continue;
 
             const auto POS  = window->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) - MONITOR->m_position;
@@ -3109,7 +3114,7 @@ PHLWINDOW CScrollOverview::windowAtOverviewPoint(const Vector2D& point, size_t* 
         if (!isWorkspaceScrolling(wimg->pWorkspace) && shouldShowOverviewWindow(fullscreenWindow)) {
             for (auto it = wimg->windows.rbegin(); it != wimg->windows.rend(); ++it) {
                 const auto window = getOverviewWindowToShow(it->lock());
-                if (!shouldShowOverviewWindow(window) || !window->m_isFloating)
+                if (!shouldShowOverviewWindow(window) || !hics::window::floating(window))
                     continue;
 
                 const auto texbox = getOverviewWindowBox(window, MONITOR, scale->value(), viewOffset->value(), offset, layout);
@@ -3129,7 +3134,7 @@ PHLWINDOW CScrollOverview::windowAtOverviewPoint(const Vector2D& point, size_t* 
         for (const bool floating : {true, false}) {
             for (auto it = wimg->windows.rbegin(); it != wimg->windows.rend(); ++it) {
                 const auto window = getOverviewWindowToShow(it->lock());
-                if (!shouldShowOverviewWindow(window) || window->m_isFloating != floating)
+                if (!shouldShowOverviewWindow(window) || hics::window::floating(window) != floating)
                     continue;
 
                 const auto texbox = getOverviewWindowBox(window, MONITOR, scale->value(), viewOffset->value(), offset, layout);
@@ -3168,7 +3173,7 @@ PHLWINDOW CScrollOverview::windowClosestToWorkspaceCenter(size_t workspaceIdx) c
         const auto WINDOW = getOverviewWindowToShow(windowRef.lock());
         if (!shouldShowOverviewWindow(WINDOW))
             continue;
-        if (HASFULLSCREENPATH && WINDOW != FULLSCREENWINDOW && !WINDOW->m_isFloating)
+        if (HASFULLSCREENPATH && WINDOW != FULLSCREENWINDOW && !hics::window::floating(WINDOW))
             continue;
 
         const auto WINDOWBOX = getOverviewWindowBox(WINDOW, MONITOR, SCALE, viewOffset->value(), WORKSPACEOFFSET, layout);
@@ -3198,7 +3203,7 @@ PHLWINDOW CScrollOverview::windowAtOverviewCursorOnWorkspace(size_t workspaceIdx
     for (const bool floating : {true, false}) {
         for (auto it = images[workspaceIdx]->windows.rbegin(); it != images[workspaceIdx]->windows.rend(); ++it) {
             const auto WINDOW = getOverviewWindowToShow(it->lock());
-            if (!shouldShowOverviewWindow(WINDOW) || WINDOW == ignoredWindow || WINDOW->m_isFloating != floating)
+            if (!shouldShowOverviewWindow(WINDOW) || WINDOW == ignoredWindow || hics::window::floating(WINDOW) != floating)
                 continue;
 
             const auto box    = getOverviewWindowBox(WINDOW, MONITOR, scale->value(), viewOffset->value(), WORKSPACE_OFFSET, layout);
@@ -3353,7 +3358,7 @@ CDropIndicator::SDropAnchor CScrollOverview::dropAnchorAtOverviewCursorOnWorkspa
     float bestDistanceSq = std::numeric_limits<float>::max();
     for (auto it = IMAGE->windows.rbegin(); it != IMAGE->windows.rend(); ++it) {
         const auto WINDOW = getOverviewWindowToShow(it->lock());
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW == ignoredWindow || WINDOW->m_isFloating)
+        if (!shouldShowOverviewWindow(WINDOW) || WINDOW == ignoredWindow || hics::window::floating(WINDOW))
             continue;
 
         const auto [BOX, LOGICALBOX] = boxesForWindow(WINDOW);
@@ -3384,7 +3389,7 @@ CDropIndicator::SDropAnchor CScrollOverview::dropAnchorAtOverviewCursorOnWorkspa
 
     for (const auto& windowRef : IMAGE->windows) {
         const auto WINDOW = getOverviewWindowToShow(windowRef.lock());
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW == ignoredWindow || WINDOW->m_isFloating)
+        if (!shouldShowOverviewWindow(WINDOW) || WINDOW == ignoredWindow || hics::window::floating(WINDOW))
             continue;
 
         const auto [BOX, LOGICALBOX] = boxesForWindow(WINDOW);
@@ -3404,7 +3409,7 @@ CDropIndicator::SDropAnchor CScrollOverview::dropAnchorAtOverviewCursorOnWorkspa
 
     for (const auto& windowRef : IMAGE->windows) {
         const auto WINDOW = getOverviewWindowToShow(windowRef.lock());
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW == ignoredWindow || WINDOW->m_isFloating)
+        if (!shouldShowOverviewWindow(WINDOW) || WINDOW == ignoredWindow || hics::window::floating(WINDOW))
             continue;
 
         const auto [BOX, LOGICALBOX] = boxesForWindow(WINDOW);
@@ -3468,7 +3473,7 @@ PHLWORKSPACE CScrollOverview::workspaceAtOverviewDropPoint(const Vector2D& point
         for (const bool floating : {true, false}) {
             for (auto it = wimg->windows.rbegin(); it != wimg->windows.rend(); ++it) {
                 const auto WINDOW = getOverviewWindowToShow(it->lock());
-                if (!shouldShowOverviewWindow(WINDOW) || WINDOW == draggedWindow || WINDOW->m_isFloating != floating)
+                if (!shouldShowOverviewWindow(WINDOW) || WINDOW == draggedWindow || hics::window::floating(WINDOW) != floating)
                     continue;
 
                 const auto WINDOWBOX = getOverviewDragWindowBox(WINDOW, MONITOR, scale->value(), viewOffset->value(), WORKSPACEOFFSET, layout);
@@ -3664,7 +3669,7 @@ struct SX11Sync {
 static std::unordered_map<const Desktop::View::CWindow*, SX11Sync> g_x11Sync;
 
 static bool canvasManagesX11(const PHLWINDOW& window) {
-    return window && window->m_isX11 && !window->isX11OverrideRedirect() && window->m_xwaylandSurface && shouldShowOverviewWindow(window) && !window->m_pinned;
+    return window && hics::window::x11(window) && !window->isX11OverrideRedirect() && window->m_xwaylandSurface && shouldShowOverviewWindow(window) && !hics::window::pinned(window);
 }
 
 static SX11Sync* x11Sync(const PHLWINDOW& window, bool create) {
@@ -3762,7 +3767,7 @@ void CScrollOverview::canvasClaimX11Window(const PHLWINDOW& window) {
 CBox canvasX11Configure(void* surface, const CBox& box) {
     PHLWINDOW window;
     for (const auto& w : Desktop::windowState()->windows()) {
-        if (w && w->m_isX11 && w->m_xwaylandSurface.get() == surface) {
+        if (w && hics::window::x11(w) && w->m_xwaylandSurface.get() == surface) {
             window = w;
             break;
         }
@@ -3899,7 +3904,7 @@ static PHLMONITOR monitorAt(const Vector2D& point) {
 // cover, else the one it was told it is on; otherwise the canvas under the pointer if it shows the
 // window, else the one showing most of it.
 static PHLMONITOR canvasScreenOf(const PHLWINDOW& window) {
-    if (window->m_isX11) {
+    if (hics::window::x11(window)) {
         if (const auto* SYNC = x11Sync(window, false); SYNC && SYNC->valid) {
             if (const auto COVERS = SYNC->covers.lock(); COVERS && canvasOf(scrollOverviewForMonitor(COVERS)))
                 return COVERS;
@@ -4326,10 +4331,10 @@ bool canvasTogglePin(PHLWINDOW window) {
 
     window            = getOverviewWindowToShow(window);
     const auto TARGET = validMapped(window) ? window->layoutTarget() : nullptr;
-    if (!TARGET || !window->m_isFloating || Fullscreen::controller()->isFullscreen(window) || (window->m_workspace && window->m_workspace->m_isSpecialWorkspace))
+    if (!TARGET || !hics::window::floating(window) || Fullscreen::controller()->isFullscreen(window) || (window->m_workspace && window->m_workspace->m_isSpecialWorkspace))
         return true;
 
-    if (window->m_pinned) {
+    if (hics::window::pinned(window)) {
         const auto BOX     = CBox{window->positionAnimation()->goal(), window->sizeAnimation()->goal()};
         auto*      canvas  = canvasOf(scrollOverviewForMonitor(monitorAt(BOX.middle())));
         (void)Config::Actions::pinWindow(Config::Actions::TOGGLE_ACTION_DISABLE, window);
@@ -4387,7 +4392,7 @@ bool canvasToggleFill(PHLWINDOW window) {
 
     window            = getOverviewWindowToShow(window);
     const auto TARGET = window ? window->layoutTarget() : nullptr;
-    if (!shouldShowOverviewWindow(window) || !TARGET || !TARGET->floating() || window->m_pinned || Fullscreen::controller()->isFullscreen(window))
+    if (!shouldShowOverviewWindow(window) || !TARGET || !TARGET->floating() || hics::window::pinned(window) || Fullscreen::controller()->isFullscreen(window))
         return true;
 
     const auto MONITOR = canvasScreenOf(window);
@@ -4524,7 +4529,7 @@ PHLWINDOW CScrollOverview::canvasDesktopWindowAtPoint(const Vector2D& point, CBo
     // the popup surface from the window-relative point.
     for (auto it = WINDOWS.rbegin(); it != WINDOWS.rend(); ++it) {
         const auto WINDOW = getOverviewWindowToShow(*it);
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || WINDOW->m_isX11 || !WINDOW->m_popupHead)
+        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || hics::window::x11(WINDOW) || !WINDOW->m_popupHead)
             continue;
         const auto BOX = canvasDesktopWindowBox(WINDOW);
         if (BOX.empty())
@@ -4542,7 +4547,7 @@ PHLWINDOW CScrollOverview::canvasDesktopWindowAtPoint(const Vector2D& point, CBo
     std::unordered_set<const void*> visited;
     for (auto it = WINDOWS.rbegin(); it != WINDOWS.rend(); ++it) {
         const auto WINDOW = getOverviewWindowToShow(*it);
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || !visited.emplace(WINDOW.get()).second)
+        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || !visited.emplace(WINDOW.get()).second)
             continue;
 
         const auto BOX = canvasDesktopWindowBox(WINDOW);
@@ -4658,15 +4663,15 @@ bool CScrollOverview::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
 
     window = getOverviewWindowToShow(window);
     auto TARGET = window ? window->layoutTarget() : nullptr;
-    if (!shouldShowOverviewWindow(window) || !TARGET || window->m_pinned || isScreensaverWindow(window))
+    if (!shouldShowOverviewWindow(window) || !TARGET || hics::window::pinned(window) || isScreensaverWindow(window))
         return false;
 
     if (window->m_workspace && window->m_workspace->m_isSpecialWorkspace) return false;
     // Transient/modal requests belong to the visible screen, not the camera's
     // world coordinates. Save their original state for leaving canvas mode.
     if (window->isModal() || window->parent()) {
-        if (!g_canvasNativeLayout.contains(window->m_stableID))
-            g_canvasNativeLayout.emplace(window->m_stableID, saveCanvasWindow(window));
+        if (!g_canvasNativeLayout.contains(hics::window::stableID(window)))
+            g_canvasNativeLayout.emplace(hics::window::stableID(window), saveCanvasWindow(window));
         const auto monitor = Desktop::focusState()->monitor() ? Desktop::focusState()->monitor() : pMonitor.lock();
         if (monitor && setCanvasFloating(window, true)) {
             moveCanvasWindowToWorkspace(window, monitor->m_activeWorkspace);
@@ -4682,8 +4687,8 @@ bool CScrollOverview::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
             return true;
         }
     }
-    if (!g_canvasNativeLayout.contains(window->m_stableID))
-        g_canvasNativeLayout.emplace(window->m_stableID, saveCanvasWindow(window));
+    if (!g_canvasNativeLayout.contains(hics::window::stableID(window)))
+        g_canvasNativeLayout.emplace(hics::window::stableID(window), saveCanvasWindow(window));
 
     if (ScrollOverview::Config::getCanvasAutoFloat() && !SpatialOverview::Experiments::on(ECanvasExperiment::Areas) && !TARGET->floating()) {
         const auto RESULT = setCanvasFloating(window, true);
@@ -4697,7 +4702,7 @@ bool CScrollOverview::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
     if (!g_canvasManagedTargets.emplace(TARGET.get()).second)
         return true;
 
-    if (const auto saved = g_canvasSpatialLayout.find(window->m_stableID); saved != g_canvasSpatialLayout.end()) {
+    if (const auto saved = g_canvasSpatialLayout.find(hics::window::stableID(window)); saved != g_canvasSpatialLayout.end()) {
         TARGET->rememberFloatingSize(saved->second.size());
         TARGET->setPositionGlobal(saved->second);
         TARGET->warpPositionSize();
@@ -4794,7 +4799,7 @@ bool CScrollOverview::arrangeCanvasWindows() {
 
     for (const auto& windowRef : windows) {
         auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || isScreensaverWindow(WINDOW) || !visited.emplace(WINDOW.get()).second)
+        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || isScreensaverWindow(WINDOW) || !visited.emplace(WINDOW.get()).second)
             continue;
 
         manageCanvasWindow(WINDOW, false);
@@ -5044,7 +5049,7 @@ std::optional<Vector2D> CScrollOverview::canvasDndPosition(SP<CWLSurfaceResource
     const auto window = canvasDesktopWindowAtPoint(getOverviewMousePosLocal(monitor), &box, &local);
     if (!window) return std::nullopt;
     const auto world = window->position(Desktop::View::IGeometric::GEOMETRIC_GOAL) + local;
-    if (window->m_isX11) return local * window->m_X11SurfaceScaledBy;
+    if (hics::window::x11(window)) return local * window->m_X11SurfaceScaledBy;
     return Desktop::viewState()->hitTest().surfaceLocalAt(world, window, surface);
 }
 
@@ -5101,7 +5106,7 @@ void CScrollOverview::forwardCanvasPointerMotion(uint32_t timeMs) {
 
     // The X server has to agree about where this window is on the monitor
     // the pointer is using it on.
-    if (WINDOW && WINDOW->m_isX11)
+    if (WINDOW && hics::window::x11(WINDOW))
         canvasClaimX11Window(WINDOW);
 
     if (WINDOW && WINDOW->wlSurface() && WINDOW->wlSurface()->resource()) {
@@ -5111,7 +5116,7 @@ void CScrollOverview::forwardCanvasPointerMotion(uint32_t timeMs) {
         // windowSurfaceAt is Wayland-only and aborts for XWayland windows.
         // X11 clients expose one surface; convert the canvas-local position to
         // its native coordinates, including Hyprland's force-zero scaling.
-        if (WINDOW->m_isX11) {
+        if (hics::window::x11(WINDOW)) {
             SURFACE      = WINDOW->wlSurface()->resource();
             SURFACELOCAL = WINDOWLOCAL * WINDOW->m_X11SurfaceScaledBy;
         } else if (!implicitGrab) {
@@ -5606,7 +5611,7 @@ void CScrollOverview::refreshDragOriginalOverviewBoxes() {
 CBox CScrollOverview::resizedWindowBox() const {
     const auto WINDOW  = getOverviewWindowToShow(resizeActiveWindow.lock());
     const auto MONITOR = pMonitor.lock();
-    if (!WINDOW || !MONITOR || resizeWorkspaceIdx >= images.size() || !WINDOW->m_isFloating)
+    if (!WINDOW || !MONITOR || resizeWorkspaceIdx >= images.size() || !hics::window::floating(WINDOW))
         return {};
 
     const float SCALEFACTOR = std::max(scale->value(), 0.01F) * std::max(MONITOR->m_scale, 0.01F);
@@ -5876,7 +5881,7 @@ void CScrollOverview::updateWindowResize() {
 
     TARGET->damageEntire();
 
-    if (WINDOW->m_isFloating) {
+    if (hics::window::floating(WINDOW)) {
         const auto RESIZEDBOX  = resizedWindowBox();
         const auto SCALEFACTOR = std::max(scale->value(), 0.01F) * std::max(MONITOR->m_scale, 0.01F);
         const auto GLOBALBOX   = CBox{overviewPointToGlobal(resizeWorkspaceIdx, RESIZEDBOX.pos()), RESIZEDBOX.size() * (1.F / SCALEFACTOR)};
@@ -6063,7 +6068,7 @@ bool CScrollOverview::commitCanvasViewport(size_t workspaceIdx) {
     std::unordered_set<const void*> movedTargets;
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = windowRef;
-        if (!WINDOW || WINDOW->m_workspace != WORKSPACE || !WINDOW->m_isFloating || WINDOW->m_pinned)
+        if (!WINDOW || WINDOW->m_workspace != WORKSPACE || !hics::window::floating(WINDOW) || hics::window::pinned(WINDOW))
             continue;
 
         const auto TARGET = WINDOW->layoutTarget();
@@ -6103,7 +6108,7 @@ void CScrollOverview::focusMostVisibleScrollingWindow(const PHLWORKSPACE& worksp
         WORKSPACEBOX.translate(MONITOR->m_position);
 
     const auto preferredWindow = getOverviewWindowToShow(scrollingPanInitialWindow.lock());
-    if (shouldShowOverviewWindow(preferredWindow) && preferredWindow->m_workspace == workspace && !preferredWindow->m_isFloating && preferredWindow->layoutTarget()) {
+    if (shouldShowOverviewWindow(preferredWindow) && preferredWindow->m_workspace == workspace && !hics::window::floating(preferredWindow) && preferredWindow->layoutTarget()) {
         const auto WINDOWBOX   = preferredWindow->layoutTarget()->position();
         const auto AREA        = overviewBoxArea(WINDOWBOX);
         const auto VISIBLEAREA = overviewBoxIntersectionArea(WINDOWBOX, WORKSPACEBOX);
@@ -6117,7 +6122,7 @@ void CScrollOverview::focusMostVisibleScrollingWindow(const PHLWORKSPACE& worksp
 
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_workspace != workspace || WINDOW->m_isFloating || !WINDOW->layoutTarget())
+        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_workspace != workspace || hics::window::floating(WINDOW) || !WINDOW->layoutTarget())
             continue;
 
         const auto WINDOWBOX = WINDOW->layoutTarget()->position();
@@ -6166,7 +6171,7 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
     if (!ALGO || !HicsPinned::field(ALGO, HicsPinned::ScrollingData{}) || HicsPinned::field(ALGO, HicsPinned::ScrollingData{})->columns.empty())
         return false;
 
-    if (!closeOnWindow || closeOnWindow->m_workspace != WORKSPACEIMAGE->pWorkspace || !shouldShowOverviewWindow(closeOnWindow.lock()) || closeOnWindow->m_isFloating)
+    if (!closeOnWindow || closeOnWindow->m_workspace != WORKSPACEIMAGE->pWorkspace || !shouldShowOverviewWindow(closeOnWindow.lock()) || hics::window::floating(closeOnWindow))
         syncSelectionToViewport();
 
     const auto CURRENT = getOverviewWindowToShow(closeOnWindow.lock());
@@ -6185,7 +6190,7 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
 
             for (const auto& windowRef : WORKSPACEIMAGE->windows) {
                 const auto WINDOW = getOverviewWindowToShow(windowRef.lock());
-                if (shouldShowOverviewWindow(WINDOW) && !WINDOW->m_isFloating && WINDOW->layoutTarget() == targetData->target && WINDOW->m_workspace == WORKSPACEIMAGE->pWorkspace)
+                if (shouldShowOverviewWindow(WINDOW) && !hics::window::floating(WINDOW) && WINDOW->layoutTarget() == targetData->target && WINDOW->m_workspace == WORKSPACEIMAGE->pWorkspace)
                     return WINDOW;
             }
         }
@@ -6248,7 +6253,7 @@ bool CScrollOverview::moveScrollingStackSelection(bool next) {
     if (!ALGO || !HicsPinned::field(ALGO, HicsPinned::ScrollingData{}) || HicsPinned::field(ALGO, HicsPinned::ScrollingData{})->columns.empty())
         return false;
 
-    if (!closeOnWindow || closeOnWindow->m_workspace != WORKSPACEIMAGE->pWorkspace || !shouldShowOverviewWindow(closeOnWindow.lock()) || closeOnWindow->m_isFloating)
+    if (!closeOnWindow || closeOnWindow->m_workspace != WORKSPACEIMAGE->pWorkspace || !shouldShowOverviewWindow(closeOnWindow.lock()) || hics::window::floating(closeOnWindow))
         syncSelectionToViewport();
 
     const auto CURRENT = getOverviewWindowToShow(closeOnWindow.lock());
@@ -6271,7 +6276,7 @@ bool CScrollOverview::moveScrollingStackSelection(bool next) {
 
     for (const auto& windowRef : WORKSPACEIMAGE->windows) {
         const auto WINDOW = getOverviewWindowToShow(windowRef.lock());
-        if (shouldShowOverviewWindow(WINDOW) && !WINDOW->m_isFloating && WINDOW->layoutTarget() == TARGETDATA->target && WINDOW->m_workspace == WORKSPACEIMAGE->pWorkspace) {
+        if (shouldShowOverviewWindow(WINDOW) && !hics::window::floating(WINDOW) && WINDOW->layoutTarget() == TARGETDATA->target && WINDOW->m_workspace == WORKSPACEIMAGE->pWorkspace) {
             closeOnWindow = WINDOW;
             rememberSelection(WINDOW);
             syncFocusedSelection();
@@ -6330,7 +6335,7 @@ void CScrollOverview::endWindowDrag() {
     }
 
     const auto SOURCEFULLSCREENWINDOW = ORIGINALWORKSPACE ? getOverviewWindowToShow(Fullscreen::controller()->getFullscreenWindow(ORIGINALWORKSPACE)) : PHLWINDOW{};
-    const bool RESTORESOURCEFULLSCREENFOCUS = WINDOW && WINDOW->m_isFloating && MOVEWORKSPACE && shouldShowOverviewWindow(SOURCEFULLSCREENWINDOW) &&
+    const bool RESTORESOURCEFULLSCREENFOCUS = WINDOW && hics::window::floating(WINDOW) && MOVEWORKSPACE && shouldShowOverviewWindow(SOURCEFULLSCREENWINDOW) &&
         SOURCEFULLSCREENWINDOW != WINDOW && SOURCEFULLSCREENWINDOW->m_workspace == ORIGINALWORKSPACE && Fullscreen::controller()->isFullscreen(SOURCEFULLSCREENWINDOW);
 
     const bool DROPSIDEHORIZONTAL = dropOverview->layout != ScrollOverview::Config::ELayout::HORIZONTAL || DROPSCROLLINGPRIMARYHORIZONTAL;
@@ -6508,7 +6513,7 @@ void CScrollOverview::endWindowResize() {
     const auto TARGET  = WINDOW ? WINDOW->layoutTarget() : nullptr;
     const auto MONITOR = pMonitor.lock();
 
-    if (WINDOW && TARGET && WINDOW->m_isFloating && resizeWorkspaceIdx < images.size()) {
+    if (WINDOW && TARGET && hics::window::floating(WINDOW) && resizeWorkspaceIdx < images.size()) {
         const auto RESIZEDBOX  = resizedWindowBox();
         const auto SCALEFACTOR = std::max(scale->value(), 0.01F) * std::max(MONITOR ? MONITOR->m_scale : 1.F, 0.01F);
         auto       GLOBALBOX   = CBox{overviewPointToGlobal(resizeWorkspaceIdx, RESIZEDBOX.pos()), RESIZEDBOX.size() * (1.F / SCALEFACTOR)};
@@ -6899,7 +6904,7 @@ bool CScrollOverview::moveSelection(const std::string& direction) {
             // A window's Hyprland monitor is only its surface owner in desktop
             // canvas mode. It must not partition the shared spatial world or
             // an adjacent window can become unreachable from this camera.
-            if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || WINDOW == CURRENT || !visited.emplace(WINDOW.get()).second)
+            if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || WINDOW == CURRENT || !visited.emplace(WINDOW.get()).second)
                 continue;
             // While searching, arrows move between the windows that match.
             if (canvasNavigationActive && !SpatialOverview::Navigator::isMatch(WINDOW))
@@ -6972,9 +6977,9 @@ bool CScrollOverview::moveSelection(const std::string& direction) {
     if (!WORKSPACEIMAGE || !WORKSPACEIMAGE->pWorkspace)
         shouldMoveWorkspace = true;
 
-    if (!shouldMoveWorkspace && (!closeOnWindow || closeOnWindow->m_workspace != WORKSPACEIMAGE->pWorkspace || !shouldShowOverviewWindow(closeOnWindow.lock()) || closeOnWindow->m_isFloating)) {
+    if (!shouldMoveWorkspace && (!closeOnWindow || closeOnWindow->m_workspace != WORKSPACEIMAGE->pWorkspace || !shouldShowOverviewWindow(closeOnWindow.lock()) || hics::window::floating(closeOnWindow))) {
         syncSelectionToViewport();
-        if (!closeOnWindow || closeOnWindow->m_workspace != WORKSPACEIMAGE->pWorkspace || !shouldShowOverviewWindow(closeOnWindow.lock()) || closeOnWindow->m_isFloating)
+        if (!closeOnWindow || closeOnWindow->m_workspace != WORKSPACEIMAGE->pWorkspace || !shouldShowOverviewWindow(closeOnWindow.lock()) || hics::window::floating(closeOnWindow))
             shouldMoveWorkspace = true;
     }
 
@@ -7012,7 +7017,7 @@ bool CScrollOverview::moveSelection(const std::string& direction) {
 
     for (const auto& windowRef : shouldMoveWorkspace ? std::vector<PHLWINDOWREF>{} : WORKSPACEIMAGE->windows) {
         const auto WINDOW = getOverviewWindowToShow(windowRef.lock());
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW == CURRENT || WINDOW->m_isFloating)
+        if (!shouldShowOverviewWindow(WINDOW) || WINDOW == CURRENT || hics::window::floating(WINDOW))
             continue;
 
         if (WINDOW->m_workspace != WORKSPACEIMAGE->pWorkspace || WINDOW->m_monitor != pMonitor)
@@ -7143,7 +7148,7 @@ void CScrollOverview::forceWindowSurfaceVisibility(PHLWINDOW window) {
 
     window->wlSurface()->resource()->breadthfirst([this](SP<CWLSurfaceResource> surface, const Vector2D&, void*) { forceSurfaceVisibility(surface); }, nullptr);
 
-    if (window->m_isX11 || !window->m_popupHead)
+    if (hics::window::x11(window) || !window->m_popupHead)
         return;
 
     window->m_popupHead->breadthfirst([this](WP<Desktop::View::CPopup> popup, void*) {
@@ -7436,16 +7441,14 @@ void CScrollOverview::emitFullscreenVisibilityState(PHLWINDOW window, bool hideF
     window = getOverviewWindowToShow(window);
 
     if (!validMapped(window) || !window->m_workspace || window->m_monitor != pMonitor) {
-        if (g_pEventManager)
-            g_pEventManager->postEvent(SHyprIPCEvent{.event = "fullscreen", .data = "0"});
+        hics::ipc::post("fullscreen", "0");
         return;
     }
 
     if (!hideFullscreen || !Fullscreen::controller()->isFullscreen(window)) {
         Event::bus()->m_events.window.fullscreen.emit(window);
 
-        if (g_pEventManager)
-            g_pEventManager->postEvent(SHyprIPCEvent{.event = "fullscreen", .data = Fullscreen::controller()->isFullscreen(window) ? "1" : "0"});
+        hics::ipc::post("fullscreen", Fullscreen::controller()->isFullscreen(window) ? "1" : "0");
 
         return;
     }
@@ -7456,8 +7459,7 @@ void CScrollOverview::emitFullscreenVisibilityState(PHLWINDOW window, bool hideF
 
     Event::bus()->m_events.window.fullscreen.emit(window);
 
-    if (g_pEventManager)
-        g_pEventManager->postEvent(SHyprIPCEvent{.event = "fullscreen", .data = "0"});
+    hics::ipc::post("fullscreen", "0");
 
     Fullscreen::controller()->setFullscreenMode(window, SAVEDMODES.internal, SAVEDMODES.client);
 }
@@ -7573,7 +7575,7 @@ void CScrollOverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceId
             .anchor                = ANCHOR,
             .renderScale           = renderScale,
             .workspaceFullyVisible = overviewBoxFullyVisibleOnMonitor(WORKSPACEBOX, monitor),
-            .floating              = DRAGGED->m_isFloating,
+            .floating              = hics::window::floating(DRAGGED),
             .layout                = layout,
         });
     };
@@ -7583,7 +7585,7 @@ void CScrollOverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceId
         OverviewRender::flushPass(monitor);
         for (const auto& windowRef : workspaceImage->windows) {
             const auto window = getOverviewWindowToShow(windowRef.lock());
-            if (!shouldShowOverviewWindow(window) || !window->m_isFloating || window == fullscreenWindow)
+            if (!shouldShowOverviewWindow(window) || !hics::window::floating(window) || window == fullscreenWindow)
                 continue;
 
             renderOverviewWindow(window);
@@ -7595,7 +7597,7 @@ void CScrollOverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceId
     const auto renderWindowsByState = [&](bool floating) {
         for (const auto& windowRef : workspaceImage->windows) {
             const auto window = getOverviewWindowToShow(windowRef.lock());
-            if (!window || window->m_isFloating != floating)
+            if (!window || hics::window::floating(window) != floating)
                 continue;
 
             renderOverviewWindow(window);
@@ -7809,7 +7811,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
     std::unordered_set<const void*> visited;
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || !visited.emplace(WINDOW.get()).second)
+        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || !visited.emplace(WINDOW.get()).second)
             continue;
         includeWorldBox(WINDOW->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT));
     }
@@ -7877,7 +7879,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
     visited.clear();
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || !visited.emplace(WINDOW.get()).second)
+        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || !visited.emplace(WINDOW.get()).second)
             continue;
 
         if (WINDOW == FOCUSED)
@@ -7902,7 +7904,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
     visited.clear();
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || !visited.emplace(WINDOW.get()).second)
+        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || !visited.emplace(WINDOW.get()).second)
             continue;
 
         auto color = WINDOW == FOCUSED ? activeColor : inactiveColor;
@@ -8044,7 +8046,7 @@ void CScrollOverview::renderCanvasDesktopScene(PHLMONITOR monitor, float renderS
     const auto renderPass = [&](bool floating) {
         for (const auto& windowRef : Desktop::windowState()->windows()) {
             const auto WINDOW = getOverviewWindowToShow(windowRef);
-            if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || WINDOW->m_isFloating != floating || !rendered.emplace(WINDOW.get()).second)
+            if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || hics::window::floating(WINDOW) != floating || !rendered.emplace(WINDOW.get()).second)
                 continue;
             if (dragActiveWindow && WINDOW == getOverviewWindowToShow(dragActiveWindow.lock()))
                 continue;
@@ -8534,7 +8536,7 @@ bool CScrollOverview::shouldSuppressRenderDamage() const {
 
                 for (const auto& windowRef : workspaceImage->windows) {
                     const auto window = getOverviewWindowToShow(windowRef.lock());
-                    if (window && window->m_isFloating && isVisibleAnimatedWindow(window, WORKSPACEOFFSET))
+                    if (window && hics::window::floating(window) && isVisibleAnimatedWindow(window, WORKSPACEOFFSET))
                         return false;
                 }
 
@@ -8619,7 +8621,7 @@ void CScrollOverview::sendOverviewFrameCallbacks(const Time::steady_tp& now) {
     if (isCanvasDesktop()) {
         for (const auto& windowRef : Desktop::windowState()->windows()) {
             const auto window = getOverviewWindowToShow(windowRef);
-            if (!shouldShowOverviewWindow(window) || window->m_pinned)
+            if (!shouldShowOverviewWindow(window) || hics::window::pinned(window))
                 continue;
             const auto* OWNER = canvasFrameOwner(window);
             if (OWNER != this && window != DRAGGED) {
@@ -8654,7 +8656,7 @@ void CScrollOverview::sendOverviewFrameCallbacks(const Time::steady_tp& now) {
                     frameWindow(fullscreenWindow, WORKSPACEOFFSET, REALTIME);
                     for (const auto& windowRef : workspaceImage->windows) {
                         const auto window = getOverviewWindowToShow(windowRef.lock());
-                        if (window && window->m_isFloating)
+                        if (window && hics::window::floating(window))
                             frameWindow(window, WORKSPACEOFFSET, REALTIME);
                     }
                     continue;
@@ -8758,7 +8760,7 @@ bool CScrollOverview::shouldAllowSurfaceFrame(SP<CWLSurfaceResource> surface, co
 
         if (!isWorkspaceScrolling(workspaceImage->pWorkspace)) {
             const auto fullscreenWindow = getOverviewWindowToShow(Fullscreen::controller()->getFullscreenWindow(workspaceImage->pWorkspace));
-            if (shouldShowOverviewWindow(fullscreenWindow) && fullscreenWindow->m_workspace == workspaceImage->pWorkspace && fullscreenWindow != window && !window->m_isFloating)
+            if (shouldShowOverviewWindow(fullscreenWindow) && fullscreenWindow->m_workspace == workspaceImage->pWorkspace && fullscreenWindow != window && !hics::window::floating(window))
                 return false;
         }
 
@@ -8842,7 +8844,7 @@ bool CScrollOverview::shouldHandleSurfaceDamage(SP<CWLSurfaceResource> surface) 
     // asked for again at the flip, which the frame pending flag lets
     // through). This runs for the first canvas asked (the caller stops at the
     // first false), so it does the work for all of them.
-    if (isCanvasDesktop() && shouldShowOverviewWindow(window) && !window->m_pinned && canvasFrameOwner(window)) {
+    if (isCanvasDesktop() && shouldShowOverviewWindow(window) && !hics::window::pinned(window) && canvasFrameOwner(window)) {
         for (const auto& overview : scrollOverviews()) {
             if (auto* canvas = canvasOf(overview); canvas && canvas->canvasDrawsWindow(window)) {
                 canvas->selectedWorkspaceFramePending = true;
@@ -8880,7 +8882,7 @@ bool CScrollOverview::shouldHandleSurfaceDamage(SP<CWLSurfaceResource> surface) 
 
         if (!isWorkspaceScrolling(workspaceImage->pWorkspace)) {
             const auto fullscreenWindow = getOverviewWindowToShow(Fullscreen::controller()->getFullscreenWindow(workspaceImage->pWorkspace));
-            if (shouldShowOverviewWindow(fullscreenWindow) && fullscreenWindow->m_workspace == workspaceImage->pWorkspace && fullscreenWindow != window && !window->m_isFloating)
+            if (shouldShowOverviewWindow(fullscreenWindow) && fullscreenWindow->m_workspace == workspaceImage->pWorkspace && fullscreenWindow != window && !hics::window::floating(window))
                 return false;
         }
 
@@ -9213,7 +9215,7 @@ void CScrollOverview::syncCanvasWindowScreens() {
     const auto SCREEN = MONITOR->logicalBox();
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || WINDOW->m_workspace == MONITOR->m_activeWorkspace || Fullscreen::controller()->isFullscreen(WINDOW) ||
+        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || WINDOW->m_workspace == MONITOR->m_activeWorkspace || Fullscreen::controller()->isFullscreen(WINDOW) ||
             !WINDOW->layoutTarget() || WINDOW->positionAnimation()->isBeingAnimated())
             continue;
         const auto BOX  = canvasDrawnGlobalBox(WINDOW);
@@ -9685,7 +9687,7 @@ void CScrollOverview::saveSharedCanvasLayout() {
     std::unordered_set<const void*> visited;
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || !WINDOW->layoutTarget() || !visited.emplace(WINDOW.get()).second)
+        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || !WINDOW->layoutTarget() || !visited.emplace(WINDOW.get()).second)
             continue;
         const auto BOX = WINDOW->layoutTarget()->position();
         std::string klass = WINDOW->m_class;
@@ -9802,7 +9804,7 @@ static int saveCanvasMemory(void*) {
     std::unordered_set<const void*>                        visited;
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || !WINDOW->layoutTarget() || !WINDOW->layoutTarget()->floating() ||
+        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || !WINDOW->layoutTarget() || !WINDOW->layoutTarget()->floating() ||
             !visited.emplace(WINDOW.get()).second)
             continue;
         placements.push_back({.window = WINDOW, .box = WINDOW->layoutTarget()->position()});
@@ -9923,13 +9925,13 @@ void CScrollOverview::pruneCanvasViewMemory(uint64_t closedId) {
         auto& members = it->second.members;
         std::erase_if(members, [closedId](const auto& member) {
             const auto window = member.window.lock();
-            return !shouldShowOverviewWindow(window) || window->m_stableID == closedId;
+            return !shouldShowOverviewWindow(window) || hics::window::stableID(window) == closedId;
         });
         bool valid = !members.empty();
         bool owns = false;
         for (const auto& member : members) {
             const auto window = member.window.lock();
-            owns |= window->m_stableID == it->first;
+            owns |= hics::window::stableID(window) == it->first;
             const auto box = window->geometricBox(Desktop::View::IGeometric::GEOMETRIC_GOAL);
             if ((box.pos() - member.box.pos()).size() > 2.0 || (box.size() - member.box.size()).size() > 2.0)
                 valid = false;
@@ -9950,7 +9952,7 @@ void CScrollOverview::rememberCanvasView(bool force) {
     SRememberedView view{.offset = viewOffset->goal(), .screenSize = monitor->m_size, .members = {}};
     const auto screen = monitor->logicalBox();
     for (const auto& window : Desktop::windowState()->windows()) {
-        if (!shouldShowOverviewWindow(window) || window->m_pinned || canvasScreenFixedWindow(window) ||
+        if (!shouldShowOverviewWindow(window) || hics::window::pinned(window) || canvasScreenFixedWindow(window) ||
             Fullscreen::controller()->isFullscreen(window) || window->positionAnimation()->isBeingAnimated() || window->sizeAnimation()->isBeingAnimated()) continue;
         const auto box = canvasDrawnGlobalBox(window);
         const auto visible = box.intersection(screen);
@@ -9970,13 +9972,13 @@ void CScrollOverview::rememberCanvasView(bool force) {
         return false;
     });
     for (const auto& member : view.members)
-        if (const auto window = member.window.lock()) canvasViewMemory[window->m_stableID] = view;
+        if (const auto window = member.window.lock()) canvasViewMemory[hics::window::stableID(window)] = view;
 }
 
 std::optional<Vector2D> CScrollOverview::rememberedCanvasOffset(const PHLWINDOW& window) const {
     const auto monitor = pMonitor.lock();
     if (!window || !monitor) return std::nullopt;
-    const auto it = canvasViewMemory.find(window->m_stableID);
+    const auto it = canvasViewMemory.find(hics::window::stableID(window));
     if (it == canvasViewMemory.end() || (it->second.screenSize - monitor->m_size).size() > 1.0) return std::nullopt;
     bool owns = false;
     for (const auto& member : it->second.members) {
@@ -10128,7 +10130,7 @@ void CScrollOverview::landOnWindow(PHLWINDOW window) {
     if (!isCanvasDesktop() || !MONITOR || closing)
         return;
 
-    if (!shouldShowOverviewWindow(window) || window->m_pinned) {
+    if (!shouldShowOverviewWindow(window) || hics::window::pinned(window)) {
         if (canvasNavigationActive)
             toggleCanvasNavigation();
         return;
@@ -10162,7 +10164,7 @@ void CScrollOverview::landOnWindow(PHLWINDOW window) {
 void CScrollOverview::summonWindow(PHLWINDOW window) {
     const auto MONITOR = pMonitor.lock();
     window             = getOverviewWindowToShow(window);
-    if (!isCanvasDesktop() || !MONITOR || closing || !shouldShowOverviewWindow(window) || window->m_pinned || !window->layoutTarget())
+    if (!isCanvasDesktop() || !MONITOR || closing || !shouldShowOverviewWindow(window) || hics::window::pinned(window) || !window->layoutTarget())
         return;
 
     checkpointCanvas();
@@ -10246,7 +10248,7 @@ void CScrollOverview::fitAllWindows() {
     std::unordered_set<const void*> visited;
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || !visited.emplace(WINDOW.get()).second || !SpatialOverview::Navigator::isMatch(WINDOW))
+        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || !visited.emplace(WINDOW.get()).second || !SpatialOverview::Navigator::isMatch(WINDOW))
             continue;
         const auto BOX = WINDOW->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
         if (!bounds)
@@ -10676,7 +10678,7 @@ bool CScrollOverview::cycleAltTab(int direction) {
     std::unordered_set<const void*> visited;
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || !visited.emplace(WINDOW.get()).second)
+        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || !visited.emplace(WINDOW.get()).second)
             continue;
         windows.push_back(WINDOW);
     }
@@ -10725,7 +10727,7 @@ bool CScrollOverview::jumpCanvasMinimap(const Vector2D& rawLocal) {
     std::unordered_set<const void*> visited;
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
-        if (!shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || !visited.emplace(WINDOW.get()).second)
+        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || !visited.emplace(WINDOW.get()).second)
             continue;
         includeWorldBox(WINDOW->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT));
     }
@@ -11080,7 +11082,7 @@ void CScrollOverview::renderNavigatorReticle(PHLMONITOR monitor, const Time::ste
 
     const float FADE   = overviewProgress();
     const auto  WINDOW = getOverviewWindowToShow(Desktop::focusState()->window());
-    if (FADE <= 0.01F || !shouldShowOverviewWindow(WINDOW) || WINDOW->m_pinned || !SpatialOverview::Navigator::isMatch(WINDOW))
+    if (FADE <= 0.01F || !shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || !SpatialOverview::Navigator::isMatch(WINDOW))
         return;
 
     const auto BOX = canvasDesktopWindowBox(WINDOW);
@@ -11178,7 +11180,7 @@ static void applyCanvasSnapshot(const std::vector<SCanvasSavedWindow>& snapshot)
         if (!validMapped(w) || !w->layoutTarget()) continue;
         if (const auto ws = saved.workspace.lock(); ws) {
             moveCanvasWindowToWorkspace(w, ws);
-            if (g_canvasNativeLayout.contains(w->m_stableID)) g_canvasNativeLayout.at(w->m_stableID).workspace = ws;
+            if (g_canvasNativeLayout.contains(hics::window::stableID(w))) g_canvasNativeLayout.at(hics::window::stableID(w)).workspace = ws;
         }
         const auto TARGET = w->layoutTarget(); // moving workspaces can replace it
         if (!TARGET) continue;
@@ -11393,7 +11395,7 @@ bool CScrollOverview::canvasPlaceAction(const std::string& action) {
     try { place = std::stoi(action.substr(5)); } catch (...) { return false; }
     const bool STAY   = action.ends_with(" stay");
     const auto WINDOW = getOverviewWindowToShow(Desktop::focusState()->window());
-    const auto TARGET = shouldShowOverviewWindow(WINDOW) && !WINDOW->m_pinned ? WINDOW->layoutTarget() : nullptr;
+    const auto TARGET = shouldShowOverviewWindow(WINDOW) && !hics::window::pinned(WINDOW) ? WINDOW->layoutTarget() : nullptr;
     if (place < 1 || place > 10 || !TARGET || place == g_place)
         return place >= 1 && place <= 10;
     checkpointCanvas();

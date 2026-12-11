@@ -2,7 +2,11 @@
 #pragma once
 
 #include <hyprland/src/desktop/state/FocusState.hpp>
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/layout/LayoutManager.hpp>
 #include <hyprland/src/managers/SeatManager.hpp>
@@ -129,7 +133,7 @@ class Controller {
     }
     bool valid() const {
         const auto window = m_window.lock();
-        return (m_active || m_pending) && window && window->m_isMapped && !window->isHidden() && !m_surface.expired() &&
+        return (m_active || m_pending) && window && Desktop::View::validMapped(window) && !window->isHidden() && !m_surface.expired() &&
             !g_pSessionLockManager->isSessionLocked() && !g_pInputManager->isConstrained() &&
             g_pSeatManager->m_state.pointerFocus == m_surface && Desktop::focusState()->window() == window;
     }
@@ -142,7 +146,7 @@ class Controller {
         const auto owner = surface ? Desktop::View::CWLSurface::fromResource(surface) : nullptr;
         const auto window = owner ? dynamicPointerCast<Desktop::View::CWindow>(owner->view()) : nullptr;
         // Menus, panel widgets, the desktop and lock surfaces keep their input.
-        if (!window || !window->m_isMapped || window->isHidden()) return false;
+        if (!window || !Desktop::View::validMapped(window) || window->isHidden()) return false;
         const auto point = g_pInputManager->getMouseCoordsInternal();
         if (!CBox{window->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT),
             window->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT)}.containsPoint(point)) return false;

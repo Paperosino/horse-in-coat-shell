@@ -1,8 +1,13 @@
 // One camera per output/workspace. Retargeting cannot give neighbouring windows
 // different animation clocks or slide multiple workspaces into the same row.
 #pragma once
+#include "../window-compat.hpp"
 #include <hyprland/src/event/EventBus.hpp>
+#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#include <hyprland/src/workspace/HLWorkspace.hpp>
+#else
 #include <hyprland/src/desktop/Workspace.hpp>
+#endif
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/state/WorkspaceState.hpp>
@@ -135,7 +140,7 @@ class Cameras {
         }
         for (auto& column : m_columns) {
             if (column.from.size() > .001) for (const auto& member : column.members)
-                if (const auto window = member.window.lock(); window && window->m_isMapped) window->positionAnimation()->warp();
+                if (const auto window = member.window.lock(); window && Desktop::View::validMapped(window)) window->positionAnimation()->warp();
             column.from = {};
         }
         if (m_timer) m_timer->updateTimeout(std::nullopt);
@@ -154,7 +159,7 @@ class Cameras {
             const auto offset = column.offset();
             Json entry = {{"workspace", workspace->m_id}, {"offset", std::abs(offset.x) >= std::abs(offset.y) ? offset.x : offset.y},
                 {"offsetX", offset.x}, {"offsetY", offset.y}, {"windows", Json::array()}};
-            for (const auto& member : column.members) if (const auto w = member.window.lock(); w && w->m_isMapped) {
+            for (const auto& member : column.members) if (const auto w = member.window.lock(); w && Desktop::View::validMapped(w)) {
                 const auto position = w->positionAnimation()->value(), goal = w->positionAnimation()->goal();
                 entry["windows"].push_back({{"address", std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get()))},
                     {"x", position.x}, {"y", position.y}, {"goalX", goal.x}, {"goalY", goal.y}});
@@ -241,7 +246,7 @@ class Cameras {
         bool rigid = true;
         size_t matched = 0;
         for (const auto& window : Desktop::windowState()->windows()) {
-            if (!window->m_isMapped || window->m_isFloating || window->m_pinned || window->m_workspace != workspace) continue;
+            if (!Desktop::View::validMapped(window) || hics::window::floating(window) || hics::window::pinned(window) || window->m_workspace != workspace) continue;
             Member member{window, window->positionAnimation()->goal(), window->sizeAnimation()->goal()};
             const auto old = std::ranges::find_if(column.members, [&](const auto& old) { return old.window == window; });
             if (old != column.members.end()) {

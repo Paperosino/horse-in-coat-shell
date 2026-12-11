@@ -10,7 +10,7 @@ class CStackFocusAnimation final : public Render::IWindowTransformer {
         m_damage = window->getFullWindowBoundingBox().expand(160);
         m_timer = makeShared<CEventLoopTimer>(std::chrono::milliseconds(1), [this](SP<CEventLoopTimer> timer, void*) {
             auto window = m_window.lock();
-            if (!window || !window->m_isMapped) return;
+            if (!Desktop::View::validMapped(window)) return;
             damage(window);
             if (elapsed() >= 0.8) {
                 // Never destroy a transformer on its own timer callback stack.

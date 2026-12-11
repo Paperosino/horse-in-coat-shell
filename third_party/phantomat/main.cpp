@@ -1,13 +1,22 @@
 #include "../../native/render-dispatch/dispatch.hpp"
 #define WLR_USE_UNSTABLE
+#include "../../native/window-compat.hpp"
 
 #include <unistd.h>
 #include <sstream>
 
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
+#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#include <hyprland/src/workspace/HLWorkspace.hpp>
+#else
 #include <hyprland/src/desktop/Workspace.hpp>
+#endif
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 #include <hyprland/src/xwayland/XSurface.hpp>
 #include <hyprland/src/xwayland/XWayland.hpp>
 #include <hyprland/src/config/ConfigManager.hpp>
@@ -376,7 +385,7 @@ static void hkX11ClientMessage(void* thisptr, xcb_client_message_event_t* e) {
 
     SP<CXWaylandSurface> surface;
     for (const auto& window : Desktop::windowState()->windows()) {
-        if (window && window->m_isX11 && window->m_xwaylandSurface && window->m_xwaylandSurface->m_xID == e->window) {
+        if (window && hics::window::x11(window) && window->m_xwaylandSurface && window->m_xwaylandSurface->m_xID == e->window) {
             surface = window->m_xwaylandSurface.lock();
             break;
         }

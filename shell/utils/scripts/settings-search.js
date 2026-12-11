@@ -4108,16 +4108,140 @@ catalogue.push({page:20,subpages:[],path:["Notifications"],label:"Open applicati
 catalogue.push({page:29,subpages:[],path:["Clipboard history"],label:"Privacy and exclusions",context:"",target:"",match:"Clipboard history",keywords:"clipboard history pin unpin expiry retention password privacy буфер обмена история закрепить очистка секрет срок хранения исключения"});
 catalogue.push({page:13,subpages:[],path:["Keyboard shortcuts"],label:"Record combination",context:"",target:"",match:"Keyboard shortcuts",keywords:"keybind shortcut keyboard record conflict reset export клавиши сочетания запись конфликт сброс"});
 catalogue.push({page:30,subpages:[],path:["Session recovery"],label:"Session recovery",context:"",target:"",match:"Session recovery",keywords:"session recovery restore autosave checkpoint GNOME KDE XDG восстановление сессии снимок автосохранение приложения рабочие столы"});
+catalogue.push({page:1,subpages:[],path:["Display"],label:"Display",context:"",target:"",match:"",keywords:"monitor screen resolution refresh rate rotation scale arrangement display разрешение частота экран монитор"});
+catalogue.push({page:39,subpages:[],path:["Passwords & keys"],label:"Passwords & keys",context:"",target:"",match:"",keywords:"password secret key vault keyring пароль ключ хранилище"});
+catalogue.push({page:40,subpages:[],path:["Background operations"],label:"Background operations",context:"",target:"",match:"",keywords:"background operations progress cancel задачи прогресс отмена"});
+catalogue.push({page:41,subpages:[],path:["Backup & restore"],label:"Backup & restore",context:"",target:"",match:"",keywords:"backup restore snapshot files резервная копия восстановление снимок"});
+catalogue.push({page:42,subpages:[],path:["File search"],label:"File search",context:"",target:"",match:"",keywords:"file search folder directory documents поиск файлов папки документы"});
+catalogue.push({page:43,subpages:[],path:["Presentation mode"],label:"Presentation mode",context:"",target:"",match:"",keywords:"presentation screen privacy режим презентации экран"});
+catalogue.push({page:44,subpages:[],path:["Performance & games"],label:"Performance & games",context:"",target:"",match:"",keywords:"performance games gaming game mode производительность игры игровой режим"});
+catalogue.push({page:45,subpages:[],path:["Focus & breaks"],label:"Focus & breaks",context:"",target:"",match:"",keywords:"focus breaks timer awake концентрация перерыв таймер не спать"});
+catalogue.push({page:46,subpages:[],path:["File manager integration"],label:"File manager integration",context:"",target:"",match:"",keywords:"file manager folder directory archives nautilus dolphin файловый менеджер папки архивы"});
+catalogue.push({page:47,subpages:[],path:["Users & sign-in"],label:"Users & sign-in",context:"",target:"",match:"",keywords:"users account sign in login password fingerprint пользователь учетная запись вход пароль отпечаток"});
+catalogue.push({page:48,subpages:[],path:["Device firmware"],label:"Device firmware",context:"",target:"",match:"",keywords:"firmware update devices прошивка обновление устройства"});
+catalogue.push({page:49,subpages:[],path:["Graphics tablets & pens"],label:"Graphics tablets & pens",context:"",target:"",match:"",keywords:"graphics tablet stylus pen планшет перо стилус"});
+catalogue.push({page:50,subpages:[],path:["Display colour profiles"],label:"Display colour profiles",context:"",target:"",match:"",keywords:"display colour color profile icc colord цвет профиль монитора"});
 
 // End catalogue
 
 var aliases = [
+    // Common names, abbreviations and inflected Russian stems. Each expansion
+    // searches the existing catalogue; it does not create a separate route.
+    ["скриншот", "screenshot"], ["снимокэкрана", "screenshot"], ["скрин", "screenshot"],
+    ["записьэкрана", "recorder"], ["видеозапис", "recorder"], ["захват", "capture"],
+    ["скринкаст", "record"], ["стрим", "capture"],
+    ["диспле", "display"], ["дисплей", "display"], ["подсветк", "brightness"],
+    ["разрешен", "resolution"], ["развертк", "refresh"], ["гц", "refresh"],
+    ["частотакадров", "refresh"], ["герцовк", "refresh"], ["ориентац", "rotation"],
+    ["поворот", "rotation"], ["отражен", "mirror"], ["дублирован", "mirror"],
+    ["мультимонитор", "monitor"], ["мониторы", "monitor"], ["шкал", "scale"],
+    ["увеличен", "scale"], ["дпи", "scale"], ["dpi", "scale"],
+    ["ярлы", "shortcut"], ["горяч", "shortcut"], ["бинд", "shortcut"], ["кейбинд", "shortcut"],
+    ["кнопк", "button"], ["клавиш", "keyboard"], ["расклад", "layout"],
+    ["раскладклавиатур", "layout"], ["переключенииязыка", "language"],
+    ["повторклавиш", "repeat"], ["кейборд", "keyboard"], ["keybind", "shortcut"],
+    ["hotkey", "shortcut"], ["keybinding", "shortcut"],
+    ["курсор", "cursor"], ["указател", "cursor"], ["поискуказателя", "pointer"],
+    ["тачскрин", "touchscreen"], ["сенсорныйэкран", "touchscreen"], ["трекпад", "touchpad"],
+    ["touchpad", "touchpad"], ["trackpad", "touchpad"], ["устройствоввода", "input"],
+    ["чувствительност", "sensitivity"], ["ускорени", "acceleration"],
+    ["естественн", "natural"], ["тап", "tap"], ["жест", "gesture"],
+    ["свайп", "gesture"], ["перетаскиван", "drag"], ["прокрутк", "scroll"],
+    ["тач", "touch"], ["скролл", "scroll"], ["колесик", "scroll"],
+    ["оформлен", "appearance"], ["внешнийвид", "appearance"], ["дизайн", "appearance"],
+    ["персонализац", "customisation"], ["кастомизац", "customisation"],
+    ["customization", "customisation"], ["appearance", "customisation"],
+    ["тема", "theme"], ["светл", "light"], ["темн", "dark"], ["ночн", "night"],
+    ["акцентн", "accent"], ["палитр", "palette"], ["цветов", "colour"],
+    ["color", "colour"], ["цвет", "colour"], ["обои", "wallpaper"],
+    ["фон", "background"], ["картинка", "wallpaper"], ["изображен", "image"],
+    ["живыеобои", "wallpaper"], ["скруглен", "rounding"], ["закруглен", "rounding"],
+    ["прозрачн", "opacity"], ["непрозрачн", "opacity"], ["альфаканал", "opacity"],
+    ["transparency", "opacity"], ["нечетк", "blur"], ["размыти", "blur"],
+    ["анимац", "animation"], ["движени", "motion"], ["эффект", "effect"],
+    ["шрифт", "font"], ["гарнитурашрифта", "font"], ["типограф", "font"],
+    ["иконк", "icon"], ["пиктограмм", "icon"], ["значок", "icon"],
+    ["логотип", "logo"], ["плашк", "panel"], ["таскбар", "taskbar"],
+    ["задач", "taskbar"], ["статусбар", "bar"], ["статуспанел", "bar"],
+    ["системныйлоток", "tray"], ["лоток", "tray"], ["док", "dock"],
+    ["виджет", "widget"], ["лаунчер", "launcher"], ["лончер", "launcher"],
+    ["пуск", "launcher"], ["боковаяпанель", "sidebar"], ["сайдбар", "sidebar"],
+    ["меню", "menu"], ["всплывающ", "popup"], ["попап", "popup"],
+    ["подсказк", "tooltip"], ["оповещен", "notification"], ["уведомлен", "notification"],
+    ["нотификац", "notification"], ["донеспокоить", "disturb"], ["беззвучн", "mute"],
+    ["тихийрежим", "disturb"], ["dnd", "disturb"],
+    ["громкост", "volume"], ["динамик", "audio"], ["колонк", "audio"],
+    ["наушник", "audio"], ["гарнитур", "audio"], ["гарнитура", "audio"],
+    ["аудио", "audio"], ["звук", "audio"], ["микрофон", "microphone"],
+    ["микроф", "microphone"], ["микшер", "volume"], ["мьют", "mute"],
+    ["приглуш", "mute"], ["эквалайзер", "equalizer"], ["equaliser", "equalizer"],
+    ["плеер", "player"], ["проигрывател", "player"], ["музык", "media"],
+    ["медиа", "media"], ["трек", "track"], ["песн", "lyrics"], ["текстпесни", "lyrics"],
+    ["сеть", "network"], ["сетев", "network"], ["интернет", "network"],
+    ["соединен", "connection"], ["подключен", "connection"], ["проводн", "ethernet"],
+    ["эзернет", "ethernet"], ["ethernet", "ethernet"], ["беспроводн", "wifi"],
+    ["вайфай", "wifi"], ["вифи", "wifi"], ["роутер", "network"], ["маршрутизатор", "network"],
+    ["впн", "vpn"], ["прокс", "proxy"], ["блютуз", "bluetooth"],
+    ["блутуз", "bluetooth"], ["сопряжен", "pair"], ["спариван", "pair"],
+    ["батаре", "battery"], ["аккумулятор", "battery"], ["заряд", "battery"],
+    ["энерги", "power"], ["электропитан", "power"], ["питан", "power"],
+    ["потреблен", "power"], ["электричеств", "power"], ["спящ", "suspend"],
+    ["засыпан", "suspend"], ["сон", "suspend"], ["гибернац", "hibernate"],
+    ["бодрствован", "awake"], ["несыпать", "awake"], ["блокиров", "lock"],
+    ["локскрин", "power lock"], ["лок", "lock"], ["скринсейвер", "power lock"],
+    ["screensaver", "power lock"], ["lockscreen", "power lock"], ["заставк", "power lock"],
+    ["парол", "password"], ["секрет", "secret"], ["безопасност", "security"],
+    ["приватност", "privacy"], ["конфиденциальност", "privacy"],
+    ["отпечат", "fingerprint"], ["биометр", "fingerprint"],
+    ["автозапуск", "autostart"], ["автозагруз", "autostart"], ["startup", "autostart"],
+    ["сесси", "session"], ["сеанс", "session"], ["выключен", "shutdown"],
+    ["завершениработы", "shutdown"], ["перезагруз", "restart"],
+    ["аккаунт", "account"], ["учетн", "account"], ["пользовател", "user"],
+    ["локал", "locale"], ["регион", "region"], ["язык", "language"],
+    ["перевод", "language"], ["часовойпояс", "timezone"], ["таймзон", "timezone"],
+    ["календар", "calendar"], ["дат", "date"], ["час", "clock"],
+    ["файл", "file"], ["папк", "folder"], ["каталог", "directory"],
+    ["хранилищ", "storage"], ["накопител", "storage"], ["диск", "disk"],
+    ["разделдиска", "partition"], ["разделыдиска", "partition"], ["флешк", "usb"],
+    ["монтирован", "mount"], ["шифрован", "encrypted"], ["шифр", "encrypted"],
+    ["корзин", "trash"], ["поискфайлов", "file search"],
+    ["буферобмена", "clipboard"], ["буфер", "clipboard"], ["копирован", "clipboard"],
+    ["вставк", "paste"], ["истори", "history"], ["снимоксистемы", "checkpoint"],
+    ["резервн", "backup"], ["восстановлен", "restore"], ["откат", "rollback"],
+    ["диагностик", "diagnostics"], ["журнал", "logs"], ["лог", "logs"],
+    ["служб", "service"], ["сервис", "service"], ["демон", "service"],
+    ["процессор", "cpu"], ["цп", "cpu"], ["видеокарт", "gpu"], ["гпу", "gpu"],
+    ["оператив", "memory"], ["памят", "memory"], ["озу", "memory"], ["ram", "memory"],
+    ["производительност", "performance"], ["быстродейств", "performance"],
+    ["приложен", "app"], ["программ", "app"], ["приложуха", "app"],
+    ["расширен", "plugin"], ["плагин", "plugin"], ["дополнени", "plugin"],
+    ["расширение", "plugin"], ["extension", "plugin"], ["аддон", "plugin"],
+    ["правил", "rules"], ["окон", "window"], ["окн", "window"],
+    ["тайлинг", "tiling"], ["плиточн", "tiling"], ["стекинг", "stacking"],
+    ["плавающ", "floating"], ["фуллскрин", "fullscreen"], ["полноэкран", "fullscreen"],
+    ["рабочийстол", "workspace"], ["воркспейс", "workspace"],
+    ["виртуальныйстол", "workspace"], ["workspace", "workspace"],
+    ["обновлен", "update"], ["прошивк", "firmware"], ["драйвер", "driver"],
+    ["принтер", "printer"], ["печать", "printer"], ["сканер", "scanner"],
+    ["доступност", "accessibility"], ["спецвозможност", "accessibility"],
+    ["увеличительноестекло", "magnifier"], ["лупа", "magnifier"],
+    ["контраст", "contrast"], ["озвучиван", "screen reader"],
+    ["геолокац", "location"], ["локац", "location"], ["погода", "weather"],
+    ["температур", "temperature"], ["градус", "temperature"],
+    ["скринсейвер", "lock"], ["заставк", "lock"], ["блокиров", "lock"],
+    ["автозапуск", "autostart"], ["автозагруз", "autostart"],
+    ["прозрач", "opacity"], ["непрозрач", "opacity"],
+    ["тачпад", "touchpad"], ["сенсорн", "touchpad"], ["мыш", "mouse"],
+    ["энергосбереж", "power"], ["питан", "power"], ["батаре", "battery"],
+    ["наушник", "audio"], ["динамик", "audio"], ["гарнитур", "audio"],
+    ["вайфай", "wifi"],
+    ["разрешени", "resolution"], ["герц", "refresh"], ["частота", "refresh"],
     ["тен", "shadow"], ["отступ", "gap"], ["гэп", "gap"], ["геп", "gap"],
     ["рамк", "border"], ["скругл", "rounding"], ["радиус", "radius"], ["угл", "corner"],
     ["масш", "scale"], ["монитор", "screen"], ["экран", "screen"],
     ["ворксп", "workspace"], ["рабоч", "workspace"], ["стол", "workspace"],
     ["секунд", "seconds"], ["дат", "date"], ["час", "clock"], ["врем", "clock"],
-    ["тем", "theme"], ["обо", "wallpaper"], ["прозрач", "transparency"], ["размыт", "blur"],
+    ["тем", "theme"], ["обо", "wallpaper"], ["размыт", "blur"],
     ["прокрут", "scroll"], ["автоскрол", "autoscroll"], ["колес", "middle"],
     ["окн", "window"], ["окон", "window"], ["неактив", "border"],
     ["панел", "panel"], ["трей", "tray"], ["знач", "icon"], ["икон", "icon"],
@@ -4132,6 +4256,7 @@ var aliases = [
 
 function normalise(value) {
     return String(value ?? "").normalize("NFKC").toLowerCase().replace(/ё/g, "е")
+        .replace(/wi[\s-]*fi/g, "wifi").replace(/вай[\s-]*фай/g, "вайфай")
         .replace(/[\s.,;:/_&()\[\]{}+-]+/g, " ").trim();
 }
 
@@ -4139,19 +4264,30 @@ function find(query, translate) {
     var raw = normalise(query);
     if (!raw) return [];
     var tokens = raw.split(/\s+/).map(token => {
-        var alias = aliases.find(a => token.startsWith(a[0]));
+        // A more specific stem wins: "скринсейвер" must not match "скрин".
+        var alias = aliases.reduce((best, candidate) => token.startsWith(candidate[0]) && (!best || candidate[0].length > best[0].length) ? candidate : best, null);
         return alias ? [token, alias[1]] : [token];
     });
     var result = [];
+    function matches(text, alternatives) {
+        // Literal queries retain substring search. Expanded terms must start a
+        // word, so the synonym "lock" does not also match "clock".
+        return alternatives.some((term, index) => {
+            if (index === 0) return text.includes(term);
+            var position = text.indexOf(term);
+            while (position > 0 && text[position - 1] !== " ") position = text.indexOf(term, position + 1);
+            return position >= 0;
+        });
+    }
     for (var entry of catalogue) {
         var label = translate(entry.label, entry.context);
         var path = entry.path.map(p => translate(p, "")).join(" › ");
         var heading = normalise(entry.label + " " + label);
         var haystack = normalise(heading + " " + path + " " + entry.path.join(" ") + " "
             + entry.keywords + " " + translate(entry.keywords, ""));
-        if (!tokens.every(alternatives => alternatives.some(t => haystack.includes(t)))) continue;
+        if (!tokens.every(alternatives => matches(haystack, alternatives))) continue;
         var score = heading === raw ? 0 : heading.startsWith(raw) ? 1
-            : tokens.every(a => a.some(t => heading.includes(t))) ? 2 : 3;
+            : tokens.every(a => matches(heading, a)) ? 2 : 3;
         result.push(Object.assign({}, entry, {label:label, description:path, score:score}));
     }
     result.sort((a, b) => a.score - b.score || a.page - b.page);

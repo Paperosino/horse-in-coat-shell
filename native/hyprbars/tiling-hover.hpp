@@ -1,11 +1,12 @@
 // Native target selection and click handling; the shell draws the hint as
 // part of its shared frame, with the same shape and animation as its drawers.
 #pragma once
+#include "../window-compat.hpp"
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/state/ViewState.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/layout/algorithm/tiled/scrolling/ScrollingAlgorithm.hpp>
-#include <hyprland/src/managers/EventManager.hpp>
+#include "../ipc-event.hpp"
 #include <hyprland/src/managers/SeatManager.hpp>
 #include <hyprland/src/managers/SessionLockManager.hpp>
 #include <array>
@@ -89,7 +90,7 @@ class Controller {
     }
 
   private:
-    void publish() const { if (g_pEventManager) g_pEventManager->postEvent({"hyprstack_tiling_hover",status().dump()}); }
+    void publish() const { hics::ipc::post("hyprstack_tiling_hover",status().dump()); }
     bool available(PHLMONITOR monitor) const {
         if (m_focusOnHover || !monitor || !m_shells.contains(monitor->m_name) ||
             g_pSessionLockManager->isSessionLocked() || g_pInputManager->isConstrained() ||
@@ -100,7 +101,7 @@ class Controller {
         return monitor->m_activeWorkspace && !Fullscreen::controller()->hasFullscreen(monitor->m_activeWorkspace);
     }
     static SP<Layout::Tiled::SScrollingTargetData> dataFor(PHLWINDOW window) {
-        if (!window || !window->m_isMapped || window->isHidden() || window->m_isFloating || !window->m_workspace ||
+        if (!window || !Desktop::View::validMapped(window) || window->isHidden() || hics::window::floating(window) || !window->m_workspace ||
             !window->m_workspace->m_space || !window->layoutTarget()) return nullptr;
         const auto algorithm = window->m_workspace->m_space->algorithm();
         const auto scrolling = algorithm ? dynamic_cast<Layout::Tiled::CScrollingAlgorithm*>(algorithm->tiledAlgo().get()) : nullptr;
@@ -176,7 +177,7 @@ class Controller {
         }
         const auto hit = Desktop::viewState()->hitTest().windowAt(point,
             Desktop::View::ALLOW_FLOATING | Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS);
-        if (hit && (hit->m_isFloating || hit->hasPopupAt(point))) { clear(); return; }
+        if (hit && (hics::window::floating(hit) || hit->hasPopupAt(point))) { clear(); return; }
         PHLWINDOW target = valid(hit,monitor) ? hit : nullptr;
         if (!target) {
             const auto area = monitor->logicalBox();

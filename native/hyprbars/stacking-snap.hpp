@@ -1,5 +1,6 @@
 // Compositor-native drag targets: full, halves and quarters of the work area.
 #pragma once
+#include "../window-compat.hpp"
 #include "globals.hpp"
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
@@ -105,7 +106,7 @@ class Preview {
         const auto window=m_window.lock();
         if (!monitor || !window) return;
         const auto drag=g_layoutManager->dragController().get();
-        if (!g_pGlobalState->config.enabled->value() || !window->m_isMapped || window->isHidden() ||
+        if (!g_pGlobalState->config.enabled->value() || !Desktop::View::validMapped(window) || window->isHidden() ||
             !drag->target() || drag->target()->window()!=window || drag->mode()!=MBIND_MOVE) { clear(); return; }
         if (g_pHyprRenderer->m_renderData.pMonitor!=monitor) return;
         if (!m_selected.empty()) {
@@ -136,9 +137,9 @@ static void update(PHLWINDOW window,Vector2D pointer) { if (preview) preview->up
 static Drop drop() { return preview ? preview->drop() : Drop{}; }
 static bool apply(PHLWINDOW window,const Drop& target) {
     const auto manager=dynamic_cast<Config::Lua::CConfigManager*>(Config::mgr().get());
-    if (!manager || !window || !window->m_isMapped || target.zone.empty()) return false;
+    if (!manager || !window || !Desktop::View::validMapped(window) || target.zone.empty()) return false;
     const auto result=manager->eval(std::format("if not hyprstack_layouts then return false end; return hyprstack_layouts.snap('{}','{:x}',{},{})",
-        std::format("0x{:x}",reinterpret_cast<uintptr_t>(window.get())),window->m_stableID,
+        std::format("0x{:x}",reinterpret_cast<uintptr_t>(window.get())),hics::window::stableID(window),
         Json(target.zone).dump(),Json(target.monitor).dump()),true);
     return result && *result=="true";
 }

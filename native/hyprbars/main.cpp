@@ -1,11 +1,16 @@
 #define WLR_USE_UNSTABLE
+#include "../window-compat.hpp"
 
 #include <unistd.h>
 #include <fstream>
 
 #include <any>
 #include <hyprland/src/Compositor.hpp>
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/config/ConfigManager.hpp>
 #include <hyprland/src/config/shared/parserUtils/ParserUtils.hpp>
@@ -29,7 +34,14 @@
 #include "client-surface.hpp" // HYPRSTACK_CLIENT_SURFACE
 #include <set>
 #include <nlohmann/json.hpp>
+#if __has_include(<hyprland/src/keybinds/Manager.hpp>)
+#include <hyprland/src/keybinds/Manager.hpp>
+#else
 #include <hyprland/src/managers/KeybindManager.hpp>
+#endif
+#if __has_include(<hyprland/src/config/shared/actions/ConfigActions.hpp>)
+#include <hyprland/src/config/shared/actions/ConfigActions.hpp>
+#endif
 #include <hyprland/src/devices/IKeyboard.hpp>
 #include <hyprland/src/layout/target/WindowTarget.hpp>
 #include "floating-dialogs.hpp"
@@ -147,9 +159,9 @@ Hyprlang::CParseResult onNewButton(const char* K, const char* V) {
 static int unresponsiveLua(lua_State* L) {
     nlohmann::json rows = nlohmann::json::array();
     for (const auto& window : Desktop::windowState()->windows()) {
-        if (!window || !window->m_isMapped || !window->isNotResponding()) continue;
+        if (!window || !Desktop::View::validMapped(window) || !window->isNotResponding()) continue;
         rows.push_back({{"address",std::format("0x{:x}",reinterpret_cast<uintptr_t>(window.get()))},
-            {"stableId",std::format("{:x}",window->m_stableID)}, {"application",window->m_class.substr(0,256)}, {"title",window->m_title.substr(0,512)}});
+            {"stableId",std::format("{:x}",hics::window::stableID(window))}, {"application",window->m_class.substr(0,256)}, {"title",window->m_title.substr(0,512)}});
         if(rows.size()>=64)break;
     }
     const auto json=rows.dump(-1,' ',false,nlohmann::json::error_handler_t::replace);
@@ -172,8 +184,8 @@ int animateLuaWindow(lua_State* L) {
     const std::string address = luaL_checkstring(L, 1), id = luaL_checkstring(L, 2), operation = luaL_checkstring(L, 3);
     PHLWINDOW window;
     for (const auto& w : Desktop::windowState()->windows()) {
-        if (w->m_isMapped && std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get())) == address &&
-            std::format("{:x}", w->m_stableID) == id) { window = w; break; }
+        if (Desktop::View::validMapped(w) && std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get())) == address &&
+            std::format("{:x}", hics::window::stableID(w)) == id) { window = w; break; }
     }
     if (!window) { lua_pushboolean(L, false); return 1; }
     if (operation == "keep-above") {
@@ -184,9 +196,13 @@ int animateLuaWindow(lua_State* L) {
         // Resolve both compositor identities in this event-loop turn. Never
         // accept a PID from QML or target the newly focused application.
         if (protectedShellWindow(window) || !window->isNotResponding()) {lua_pushboolean(L,false);return 1;}
+#if __has_include(<hyprland/src/config/shared/actions/ConfigActions.hpp>)
+        lua_pushboolean(L, Config::Actions::signalWindow(9, window).has_value());return 1;
+#else
         const auto dispatcher=g_pKeybindManager->m_dispatchers.find("signalwindow");
         if(dispatcher==g_pKeybindManager->m_dispatchers.end()){lua_pushboolean(L,false);return 1;}
         dispatcher->second("address:"+address+",9");lua_pushboolean(L,true);return 1;
+#endif
     }
     if (operation == "telegram-webview-parent") {
         const auto parent = telegramWebviewParent(window);
@@ -488,7 +504,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     // add deco to existing windows
     for (auto& w : Desktop::windowState()->windows()) {
-        if (w->isHidden() || !w->m_isMapped)
+        if (w->isHidden() || !Desktop::View::validMapped(w))
             continue;
 
         onNewWindow(w);

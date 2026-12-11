@@ -1,4 +1,5 @@
 #pragma once
+#include "../window-compat.hpp"
 #include "globals.hpp"
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/event/EventBus.hpp>
@@ -19,20 +20,20 @@ inline void raised(Desktop::CWindowState* state, PHLWINDOW window) {
     const auto original = reinterpret_cast<Raise>(hook->m_original);
     original(state, window);
     if (!window || windows.empty() || !g_pGlobalState || !g_pGlobalState->config.enabled->value()
-        || windows.contains(window->m_stableID)
+        || windows.contains(hics::window::stableID(window))
         || Fullscreen::controller()->getFullscreenModes(window).internal == Fullscreen::FSMODE_FULLSCREEN) return;
     for (auto it = windows.begin(); it != windows.end();) {
         const auto above = it->second.lock();
-        if (!above || above->m_stableID != it->first) { it = windows.erase(it); continue; }
+        if (!above || hics::window::stableID(above) != it->first) { it = windows.erase(it); continue; }
         ++it;
-        if (above->m_isMapped && !above->isHidden() && above->m_workspace == window->m_workspace)
+        if (Desktop::View::validMapped(above) && !above->isHidden() && above->m_workspace == window->m_workspace)
             original(state, above);
     }
 }
 inline bool set(PHLWINDOW window, bool enabled) {
-    if (!window || !window->m_isMapped || !hook) return false;
-    if (enabled) windows[window->m_stableID] = window;
-    else windows.erase(window->m_stableID);
+    if (!window || !Desktop::View::validMapped(window) || !hook) return false;
+    if (enabled) windows[hics::window::stableID(window)] = window;
+    else windows.erase(hics::window::stableID(window));
     Desktop::windowState()->raise(window);
     return true;
 }
@@ -50,6 +51,6 @@ inline void install(HANDLE handle) {
     if (!address) throw std::runtime_error("hics: missing pinned window raise symbol");
     hook=HyprlandAPI::createFunctionHook(handle,address,reinterpret_cast<void*>(raised));
     if (!hook || !hook->hook()) { remove(handle); throw std::runtime_error("hics: cannot install window stacking order"); }
-    closed=Event::bus()->m_events.window.close.listen([](PHLWINDOW window){if(window)windows.erase(window->m_stableID);});
+    closed=Event::bus()->m_events.window.close.listen([](PHLWINDOW window){if(window)windows.erase(hics::window::stableID(window));});
 }
 }

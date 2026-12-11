@@ -133,6 +133,11 @@ Item {
         enabled: root.visible
         onActivated: { root.navigationExpanded = true; Qt.callLater(navPane.focusSearch); }
     }
+    Shortcut {
+        sequence: "Alt+Left"
+        enabled: root.visible && nState.canGoBack
+        onActivated: nState.goBack()
+    }
 
     Pages {
         anchors.left: navPane.right

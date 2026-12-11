@@ -64,7 +64,7 @@ tagged_rule(opaque_tag, {
     "foot",                          -- Terminal
     "equibop",                       -- Discord client
     "org.quickshell",                -- Quickshell
-    "feh|imv|swappy",                -- Image viewers
+    "feh|imv|swappy|pig-stump",                -- Image viewers
     "krita|gimp|inkscape|darktable", -- Image editors
     "resolve|kdenlive|shotcut",      -- Video editors
     "blender|godot",                 -- 3D editors
@@ -79,7 +79,7 @@ tagged_rule(float_tag, {
     "org.gnome.FileRoller|file-roller",   -- Archive manager
     "blueman-manager",                    -- Bluetooth GUI
     "com.github.GradienceTeam.Gradience", -- GTK themer (deprecated)
-    "feh|imv|swappy",                     -- Image viewers
+    "feh|imv|swappy|pig-stump",                     -- Image viewers
     "org.quickshell",                     -- Quickshell
 }, "class")
 tagged_rule(float_tag, {

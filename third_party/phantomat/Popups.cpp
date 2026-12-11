@@ -1,5 +1,6 @@
 #include "PinnedAccess.hpp"
 #define WLR_USE_UNSTABLE
+#include "../../native/window-compat.hpp"
 
 // Popup placement for canvas windows. Hyprland keeps a popup inside the
 // monitor that holds its window's real position; on the canvas the window is
@@ -28,7 +29,11 @@
 #include <hyprland/src/helpers/math/Math.hpp>
 
 #include <hyprland/src/desktop/view/Popup.hpp>
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 #include <hyprland/src/protocols/XDGShell.hpp>
 
 std::optional<CBox> canvasPopupConstraint(const PHLWINDOW& window);
@@ -45,7 +50,7 @@ bool canvasRepositionPopup(Desktop::View::CPopup* popup) {
 
 // Whether any popup of the window is fading in or out.
 bool popupTreeFading(const PHLWINDOW& window) {
-    if (!window || window->m_isX11 || !window->m_popupHead)
+    if (!window || hics::window::x11(window) || !window->m_popupHead)
         return false;
     bool fading = false;
     window->m_popupHead->breadthfirst(

@@ -2,6 +2,7 @@
 // Hyprstack's overview is a compositor scene, not a layer-shell application.
 // Pinned to the same Hyprland 0.56 renderer ABI as the titlebar adaptation.
 #pragma once
+#include "../window-compat.hpp"
 #include "tile-frame.hpp"
 
 #include <hyprland/src/render/Renderer.hpp>
@@ -13,15 +14,30 @@
 #include <hyprland/src/render/pass/RendererHintsPassElement.hpp>
 #include <hyprland/src/render/pass/SurfacePassElement.hpp>
 #include <hyprland/protocols/wlr-layer-shell-unstable-v1.hpp>
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 #include <hyprland/src/desktop/view/LayerSurface.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
+#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#include <hyprland/src/workspace/HLWorkspace.hpp>
+#else
 #include <hyprland/src/desktop/Workspace.hpp>
+#endif
 #include <hyprland/src/state/MonitorState.hpp>
 #include <hyprland/src/state/WorkspaceState.hpp>
 #include <hyprland/src/managers/SessionLockManager.hpp>
 #include <hyprland/src/managers/SeatManager.hpp>
+#if __has_include(<hyprland/src/keybinds/Manager.hpp>)
+#include <hyprland/src/keybinds/Manager.hpp>
+#else
 #include <hyprland/src/managers/KeybindManager.hpp>
+#endif
+#if __has_include(<hyprland/src/config/shared/actions/ConfigActions.hpp>)
+#include <hyprland/src/config/shared/actions/ConfigActions.hpp>
+#endif
 #include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/pointer/cursor/CursorShapeOverrideController.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
@@ -361,7 +377,7 @@ class Scene {
     static Json geometry() {
         Json result = Json::object();
         for (const auto& w : Desktop::windowState()->windows()) {
-            if (!w->m_isMapped) continue;
+            if (!Desktop::View::validMapped(w)) continue;
             const auto pos = w->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + w->m_floatingOffset;
             const auto size = w->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
             auto rect = encode({pos, size});
@@ -412,7 +428,7 @@ class Scene {
             PHLWINDOW window;
             const auto address = entry.at("address").get<std::string>(), identity = entry.at("identity").get<std::string>();
             for (const auto& w : Desktop::windowState()->windows())
-                if (w->m_isMapped && std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get())) == address && std::format("{:x}", w->m_stableID) == identity) { window = w; break; }
+                if (Desktop::View::validMapped(w) && std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get())) == address && std::format("{:x}", hics::window::stableID(w)) == identity) { window = w; break; }
             if (!window) continue;
             auto previous = std::ranges::find_if(m_windows, [&](const auto& w) { return w.address == address && w.identity == identity; });
             const CBox destination = box(entry.at("frame"));
@@ -578,7 +594,7 @@ class Scene {
             auto destination = frame(*state, &renderCamera), source = nativeBox(real, false);
             if (destination.x+destination.w < 0 || destination.y+destination.h < 0 || destination.x > monitor->m_size.x || destination.y > monitor->m_size.y) continue;
             const double scale = destination.w / std::max(1.0, source.w);
-            const auto wsOffset = real->m_workspace && !real->m_pinned ? real->m_workspace->m_renderOffset->value() : Vector2D{};
+            const auto wsOffset = real->m_workspace && !hics::window::pinned(real) ? real->m_workspace->m_renderOffset->value() : Vector2D{};
             hints(renderer, scale, destination.pos() - (source.pos()+wsOffset)*scale, monitor);
             const float opacity = m_closing && !state->original ? 1-phase() : m_stacking && !state->original ? phase() : 1;
             windowPass(renderer, real, monitor, now, opacity);
@@ -596,7 +612,7 @@ class Scene {
                 destination.x += (m_dragDrawn.x - m_dragStart.x);
                 destination.y += (m_dragDrawn.y - m_dragStart.y);
                 const double scale = destination.w / std::max(1.0, source.w);
-                const auto wsOffset = real->m_workspace && !real->m_pinned ? real->m_workspace->m_renderOffset->value() : Vector2D{};
+                const auto wsOffset = real->m_workspace && !hics::window::pinned(real) ? real->m_workspace->m_renderOffset->value() : Vector2D{};
                 hints(renderer, scale, destination.pos() - (source.pos()+wsOffset)*scale, monitor);
                 windowPass(renderer, real, monitor, now, 0.95f);
                 hints(renderer, 1, {}, monitor);
@@ -607,11 +623,17 @@ class Scene {
     }
 
   private:
-    static bool valid(const Window& state) { return state.window && state.window->m_isMapped && std::format("{:x}", state.window->m_stableID) == state.identity; }
+    static bool valid(const Window& state) { return state.window && Desktop::View::validMapped(state.window) && std::format("{:x}", hics::window::stableID(state.window)) == state.identity; }
     static bool sameBox(CBox a, CBox b) { return std::abs(a.x-b.x)<.5 && std::abs(a.y-b.y)<.5 && std::abs(a.w-b.w)<.5 && std::abs(a.h-b.h)<.5; }
     bool acceptsInput() const { return m_running && !m_closing && !g_pSessionLockManager->isSessionLocked(); }
     bool contains(Vector2D point) const { const auto m=m_monitor.lock(); return m && CBox{m->m_position, m->m_size}.containsPoint(point); }
-    static void dispatch(const std::string& action) { g_pKeybindManager->m_dispatchers["global"]("hyprstack:"+action); }
+    static void dispatch(const std::string& action) {
+#if __has_include(<hyprland/src/config/shared/actions/ConfigActions.hpp>)
+        Config::Actions::global("hyprstack:"+action);
+#else
+        g_pKeybindManager->m_dispatchers["global"]("hyprstack:"+action);
+#endif
+    }
     double phase() const { return ease(std::chrono::duration<double>(Clock::now()-m_started).count()/m_duration); }
     static double ease(double t) { t=std::clamp(t,0.0,1.0); return 1-std::pow(1-t,3); }
     Camera currentCamera() const { return mix(m_cameraFrom,m_cameraTo,ease(std::chrono::duration<double>(Clock::now()-m_cameraStarted).count()/m_duration)); }
@@ -658,7 +680,7 @@ class Scene {
         r->m_bRenderingSnapshot = true;
         r->draw(CClearPassElement::SClearData{CHyprColor(0,0,0,0)});
         r->startRenderPass();
-        const auto wsOffset = window->m_workspace && !window->m_pinned ? window->m_workspace->m_renderOffset->value() : Vector2D{};
+        const auto wsOffset = window->m_workspace && !hics::window::pinned(window) ? window->m_workspace->m_renderOffset->value() : Vector2D{};
         const double scale = destination.w / std::max(1.0,source.w);
         hints(r,scale,destination.pos()-(source.pos()+wsOffset)*scale,monitor);
         windowPass(r,window,monitor,Time::steadyNow(),1);
@@ -773,7 +795,7 @@ class Scene {
     }
     static void windowPass(Render::IHyprRenderer* r, PHLWINDOW window, PHLMONITOR monitor, const Time::steady_tp& now, float opacity) {
         const auto surface=window->wlSurface(); if (!surface || !surface->resource()) return;
-        const auto offset=window->m_workspace && !window->m_pinned ? window->m_workspace->m_renderOffset->value() : Vector2D{};
+        const auto offset=window->m_workspace && !hics::window::pinned(window) ? window->m_workspace->m_renderOffset->value() : Vector2D{};
         CSurfacePassElement::SRenderData data{monitor,now};
         data.pos=window->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT)+window->m_floatingOffset+offset;
         const auto size=window->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);

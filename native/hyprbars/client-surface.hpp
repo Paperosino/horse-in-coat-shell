@@ -1,13 +1,18 @@
 // Hyprland 0.56 leaves xdg window-geometry cropping disabled. Respect a
 // client's shadow margins and scale the complete image during geometry tweens.
 #pragma once
+#include "../window-compat.hpp"
 
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/plugins/HookSystem.hpp>
 #include <hyprland/src/render/ElementRenderer.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/pass/SurfacePassElement.hpp>
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 #include <hyprland/src/desktop/view/WLSurface.hpp>
 #include <hyprland/src/desktop/view/Popup.hpp>
 #include <hyprland/src/desktop/state/ViewHitTester.hpp>
@@ -65,10 +70,10 @@ static void clientX11Message(CXWM* wm, xcb_client_message_event_t* event) {
     // and attempts to move another window or override an existing grab.
     if (direction > 8 || drag->target() || !g_pInputManager->hasHeldButtons()) return;
     const auto window = Desktop::focusState()->window();
-    if (!window || !window->m_isMapped || window->isHidden() || !window->m_isX11 ||
+    if (!window || !Desktop::View::validMapped(window) || window->isHidden() || !hics::window::x11(window) ||
         !window->m_xwaylandSurface || window->m_xwaylandSurface->m_overrideRedirect ||
         window->m_xwaylandSurface->m_xID != event->window ||
-        (!window->m_isFloating && !g_pGlobalState->config.enabled->value()) ||
+        (!hics::window::floating(window) && !g_pGlobalState->config.enabled->value()) ||
         Fullscreen::controller()->getFullscreenModes(window).internal == Fullscreen::FSMODE_FULLSCREEN) return;
     const auto underPointer = Desktop::viewState()->hitTest().windowAt(g_pInputManager->getMouseCoordsInternal(),
         Desktop::View::ALLOW_FLOATING | Desktop::View::INPUT_EXTENTS | Desktop::View::RESERVED_EXTENTS);
@@ -110,12 +115,12 @@ static void clientPointerMotion(CSeatManager* seat, uint32_t time, const Vector2
     const auto surface = seat->m_state.pointerFocus.lock();
     const auto wlSurface = Desktop::View::CWLSurface::fromResource(surface);
     const auto window = wlSurface ? Desktop::View::CWindow::fromView(wlSurface->view()) : nullptr;
-    if (!window || !window->m_isMapped || window->m_isX11 || !window->m_xdgSurface ||
+    if (!window || !Desktop::View::validMapped(window) || hics::window::x11(window) || !window->m_xdgSurface ||
         surface != window->resource() || !g_pGlobalState || g_pInputManager->isConstrained())
         return original(seat, time, local);
     const auto geometry = clientGeometry(window, surface);
     const auto target = window->size(Desktop::View::IGeometric::GEOMETRIC_GOAL);
-    const bool fitted = !window->m_isFloating && !g_pGlobalState->config.enabled->value() &&
+    const bool fitted = !hics::window::floating(window) && !g_pGlobalState->config.enabled->value() &&
         target.x > 0 && target.y > 0 && geometry.size() != target;
     if (geometry.w <= 0 || geometry.h <= 0 || geometry.x < 0 || geometry.y < 0 ||
         (geometry.pos() == Vector2D{} && !fitted))
@@ -133,8 +138,8 @@ static CBox clientTextureBox(CSurfacePassElement* element) {
     const auto original = reinterpret_cast<TextureBoxFunction>(clientTextureBoxHook->m_original)(element);
     const auto& data = element->m_data;
     const auto window = data.pWindow;
-    if (!data.mainSurface || !window || window->m_isX11 || !window->m_xdgSurface ||
-        window->m_isFloating || g_pGlobalState->config.enabled->value() || data.w <= 0 || data.h <= 0)
+    if (!data.mainSurface || !window || hics::window::x11(window) || !window->m_xdgSurface ||
+        hics::window::floating(window) || g_pGlobalState->config.enabled->value() || data.w <= 0 || data.h <= 0)
         return original;
     // A client may still display its smaller stacking buffer after the final
     // tile configure. Hyprland otherwise shrinks its texture box independently
@@ -145,9 +150,10 @@ static CBox clientTextureBox(CSurfacePassElement* element) {
 using ClientStateFunction = void (*)(Desktop::View::CWindow*);
 static void tiledClientState(Desktop::View::CWindow* window) {
     bool rejected = false;
+    const PHLWINDOWREF weak = window ? window->m_self : PHLWINDOWREF{};
     // Route both xdg-shell and EWMH requests through the same stacking
     // controller, including clients whose shell decoration is hidden.
-    if (window && g_pGlobalState && g_pGlobalState->config.enabled->value() && window->m_isMapped) {
+    if (window && g_pGlobalState && g_pGlobalState->config.enabled->value() && Desktop::View::validMapped(weak)) {
         const auto consume = [&](auto& state) {
             if (state.requestsMaximize.has_value() && runDecorationAction(window->m_self.lock(),
                     *state.requestsMaximize ? "maximize-set" : "maximize-unset"))
@@ -159,7 +165,7 @@ static void tiledClientState(Desktop::View::CWindow* window) {
             consume(window->m_xdgSurface->m_toplevel->m_state);
         else if (window->m_xwaylandSurface) consume(window->m_xwaylandSurface->m_state);
     }
-    if (window && !window->m_isFloating && !g_pGlobalState->config.enabled->value()) {
+    if (window && !hics::window::floating(window) && !g_pGlobalState->config.enabled->value()) {
         // CSD requests belong to stacking. This applies to undecorated clients
         // too: they never get a Hyprbar that could suppress native maximize.
         const auto reject = [&](auto& state) {
@@ -174,7 +180,7 @@ static void tiledClientState(Desktop::View::CWindow* window) {
     reinterpret_cast<ClientStateFunction>(clientStateHook->m_original)(window);
     // Acknowledge the existing tile instead of leaving a client waiting for a
     // geometry change. Video fullscreen and the close protocol are untouched.
-    if (rejected && window->m_isMapped) window->sendWindowSize(true);
+    if (auto mapped = weak.lock(); rejected && Desktop::View::validMapped(mapped)) mapped->sendWindowSize(true);
 }
 
 using SurfaceInputFunction = SP<CWLSurfaceResource> (*)(const Desktop::CViewHitTester*,
@@ -182,14 +188,14 @@ using SurfaceInputFunction = SP<CWLSurfaceResource> (*)(const Desktop::CViewHitT
 static SP<CWLSurfaceResource> clientSurfaceInput(const Desktop::CViewHitTester* tester,
     const Vector2D& point, PHLWINDOW window, Vector2D& local) {
     const auto original = reinterpret_cast<SurfaceInputFunction>(clientSurfaceInputHook->m_original);
-    if (!window || !window->m_isMapped || window->m_isX11 || !window->m_xdgSurface ||
+    if (!window || !Desktop::View::validMapped(window) || hics::window::x11(window) || !window->m_xdgSurface ||
         (window->m_popupHead && window->m_popupHead->at(point)))
         return original(tester, point, window, local);
     const auto surface = window->wlSurface()->resource();
     if (!surface) return original(tester, point, window, local);
     const auto geometry = clientGeometry(window, surface);
     const auto target = window->size(Desktop::View::IGeometric::GEOMETRIC_GOAL);
-    const bool fitted = !window->m_isFloating && !g_pGlobalState->config.enabled->value() &&
+    const bool fitted = !hics::window::floating(window) && !g_pGlobalState->config.enabled->value() &&
         target.x > 0 && target.y > 0 && geometry.size() != target;
     if (geometry.w <= 0 || geometry.h <= 0 || geometry.x < 0 || geometry.y < 0 ||
         (geometry.pos() == Vector2D{} && !fitted))
@@ -207,7 +213,7 @@ using SurfacePassFunction = void (*)(CSurfacePassElement*, const CSurfacePassEle
 static void clientSurfacePass(CSurfacePassElement* element, const CSurfacePassElement::SRenderData& original) {
     auto data = original;
     const auto window = data.pWindow;
-    if (window && !window->m_isX11 && window->m_xdgSurface &&
+    if (window && !hics::window::x11(window) && window->m_xdgSurface &&
         !data.mainSurface && !data.popup && data.squishOversized) {
         // Subsurface positions include the parent's CSD shadow margins.
         // The main image's UVs already remove those margins; make the entire
@@ -232,7 +238,7 @@ static void clientSurfaceUV(Render::IElementRenderer* renderer, PHLWINDOW window
     const Vector2D& projected, const Vector2D& logical, bool misaligned) {
     reinterpret_cast<SurfaceUVFunction>(clientSurfaceUVHook->m_original)(
         renderer, window, surface, monitor, main, projected, logical, misaligned);
-    if (!main || !window || window->m_isX11 || !window->m_xdgSurface ||
+    if (!main || !window || hics::window::x11(window) || !window->m_xdgSurface ||
         !surface || surface != window->wlSurface()->resource()) return;
 
     const auto size = surface->m_current.size;
@@ -241,7 +247,7 @@ static void clientSurfaceUV(Render::IElementRenderer* renderer, PHLWINDOW window
     if (size.x <= 0 || size.y <= 0 || buffer.x <= 0 || buffer.y <= 0 ||
         geometry.w <= 0 || geometry.h <= 0 || geometry.x < 0 || geometry.y < 0) return;
     const bool margins = geometry.pos() != Vector2D{} || geometry.size() != size;
-    const bool fitted = !window->m_isFloating && !g_pGlobalState->config.enabled->value() && geometry.size() != logical;
+    const bool fitted = !hics::window::floating(window) && !g_pGlobalState->config.enabled->value() && geometry.size() != logical;
     if (!margins && !fitted && !window->sizeAnimation()->isBeingAnimated()) return;
 
     // Geometry is in logical surface coordinates, after any viewporter crop

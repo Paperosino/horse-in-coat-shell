@@ -13173,3 +13173,6 @@ msgstr "Свернуть"
 
 msgid "The desktop portal cannot check applications preventing sign out. Cancel and sign in to the hics session again."
 msgstr "Портал рабочего стола не может проверить приложения, препятствующие выходу. Отмените выход и войдите в сеанс hics заново."
+
+msgid "Unable to open the screenshot editor. Install pig-stump and try again."
+msgstr "Не удалось открыть редактор снимков. Установите pig-stump и попробуйте снова."

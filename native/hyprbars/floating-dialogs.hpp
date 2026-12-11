@@ -1,9 +1,18 @@
 // Initial placement of managed floating windows, including XWayland dialogs.
 #pragma once
+#include "../window-compat.hpp"
 
 #include <hyprland/src/desktop/state/WindowState.hpp>
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
+#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#include <hyprland/src/workspace/HLWorkspace.hpp>
+#else
 #include <hyprland/src/desktop/Workspace.hpp>
+#endif
 #include <hyprland/src/layout/space/Space.hpp>
 #include <hyprland/src/layout/target/WindowTarget.hpp>
 #include <algorithm>
@@ -33,17 +42,17 @@ static PHLWINDOW telegramWebviewParent(PHLWINDOW window) {
     if (parentPID <= 1) return nullptr;
     PHLWINDOW parent;
     for (const auto& candidate : Desktop::windowState()->windows()) {
-        if (candidate == window || !candidate->m_isMapped || candidate->isHidden() ||
+        if (candidate == window || !Desktop::View::validMapped(candidate) || candidate->isHidden() ||
             candidate->getPID() != parentPID || !candidate->m_workspace || candidate->m_workspace->m_isSpecialWorkspace)
             continue;
-        if (!parent || (parent->m_isFloating && !candidate->m_isFloating)) parent = candidate;
+        if (!parent || (hics::window::floating(parent) && !hics::window::floating(candidate))) parent = candidate;
     }
     return parent;
 }
 
 static bool centerFloatingWindow(PHLWINDOW window, bool inferParent) {
-    if (!window->m_isMapped || !window->m_isFloating || window->isX11OverrideRedirect() ||
-        window->m_pinned || Fullscreen::controller()->isFullscreen(window) || !window->layoutTarget())
+    if (!Desktop::View::validMapped(window) || !hics::window::floating(window) || window->isX11OverrideRedirect() ||
+        hics::window::pinned(window) || Fullscreen::controller()->isFullscreen(window) || !window->layoutTarget())
         return false;
 
     auto parent = window->parent();
@@ -52,11 +61,11 @@ static bool centerFloatingWindow(PHLWINDOW window, bool inferParent) {
     // Use the originating process, rather than another account on a different output.
     if (!parent && inferParent) {
         for (const auto& candidate : Desktop::windowState()->windows()) {
-            if (candidate == window || !candidate->m_isMapped || candidate->isHidden() ||
+            if (candidate == window || !Desktop::View::validMapped(candidate) || candidate->isHidden() ||
                 candidate->getPID() != window->getPID() || candidate->m_class != window->m_class ||
                 !candidate->m_workspace || candidate->m_workspace->m_isSpecialWorkspace)
                 continue;
-            if (!parent || (parent->m_isFloating && !candidate->m_isFloating)) parent = candidate;
+            if (!parent || (hics::window::floating(parent) && !hics::window::floating(candidate))) parent = candidate;
         }
     }
     if (parent && parent->layoutTarget() && parent->m_workspace && parent->m_workspace != window->m_workspace)

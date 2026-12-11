@@ -1,10 +1,15 @@
 // Square shared tile edges, concentric accent arcs at the desktop frame.
 #pragma once
+#include "../window-compat.hpp"
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/plugins/HookSystem.hpp>
 #include <hyprland/src/render/ElementRenderer.hpp>
 #include <hyprland/src/render/Renderer.hpp>
+#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#include <hyprland/src/workspace/HLWorkspace.hpp>
+#else
 #include <hyprland/src/desktop/Workspace.hpp>
+#endif
 #include <hyprland/src/layout/space/Space.hpp>
 #include <hyprland/src/layout/LayoutManager.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
@@ -24,7 +29,7 @@ static void drawBorder(void* renderer, WP<CBorderPassElement> element, const CRe
     const auto original = reinterpret_cast<BorderDraw>(borderHook->m_original);
     const auto window = element ? element->m_data.window.lock() : nullptr;
     const auto monitor = g_pHyprRenderer->m_renderData.pMonitor.lock();
-    if (!window || !monitor || !window->m_isMapped || window->m_isFloating || window->m_pinned ||
+    if (!window || !monitor || !Desktop::View::validMapped(window) || hics::window::floating(window) || hics::window::pinned(window) ||
         !window->m_workspace || !window->m_workspace->m_space || window->m_workspace->m_isSpecialWorkspace ||
         !radii.contains(monitor->m_name) || radii.at(monitor->m_name) <= 0 || hyprstackOverviewRendering() ||
         Fullscreen::controller()->getFullscreenModes(window).internal != Fullscreen::FSMODE_NONE) {
@@ -81,7 +86,7 @@ static int luaFrame(lua_State* L) {
         for (const auto& output : State::monitorState()->monitors())
             g_layoutManager->recalculateMonitor(output);
         for (const auto& window : Desktop::windowState()->windows()) {
-            if (!window->m_isMapped || window->m_isFloating || window->isHidden()) continue;
+            if (!Desktop::View::validMapped(window) || hics::window::floating(window) || window->isHidden()) continue;
             window->positionAnimation()->warp();
             window->sizeAnimation()->warp();
             window->sendWindowSize(true);

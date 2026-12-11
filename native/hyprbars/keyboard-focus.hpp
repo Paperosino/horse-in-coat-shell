@@ -1,5 +1,6 @@
 // Keep the Wayland seat, desktop focus and XWM activation in agreement.
 #pragma once
+#include "../window-compat.hpp"
 #include <hyprland/src/managers/SeatManager.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
@@ -8,7 +9,11 @@
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/view/WLSurface.hpp>
 #include <hyprland/src/desktop/view/LayerSurface.hpp>
+#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#include <hyprland/src/workspace/HLWorkspace.hpp>
+#else
 #include <hyprland/src/desktop/Workspace.hpp>
+#endif
 #include <hyprland/src/protocols/core/Compositor.hpp>
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/xwayland/XWayland.hpp>
@@ -32,7 +37,7 @@ inline void syncXwm() {
         // cached X11 target when the seat leaves for a shell popup, and can
         // suppress WM_TAKE_FOCUS when returning to that same application.
         activate(g_pXWayland->m_wm.get(), nullptr, false);
-    } else if (window && window->m_isMapped && window->m_isX11 && !window->isX11OverrideRedirect() &&
+    } else if (window && Desktop::View::validMapped(window) && hics::window::x11(window) && !window->isX11OverrideRedirect() &&
         window == Desktop::focusState()->window())
         activate(g_pXWayland->m_wm.get(), window->m_xwaylandSurface.lock(), true);
     reconciling = false;
@@ -49,7 +54,7 @@ inline void repairFocus() {
     if (!g_pSeatManager ||
         g_pSessionLockManager->isSessionLocked() || !g_pInputManager->m_exclusiveLSes.empty() || g_pSeatManager->m_seatGrab) return;
     const auto window = Desktop::focusState()->window();
-    if (!window || !window->m_isX11 || !window->m_isMapped || window->isHidden() || !window->m_workspace || !window->m_workspace->isVisible()) return;
+    if (!window || !hics::window::x11(window) || !Desktop::View::validMapped(window) || window->isHidden() || !window->m_workspace || !window->m_workspace->isVisible()) return;
     const auto target = window->resource();
     if (!target) return;
     const auto current = g_pSeatManager->m_state.keyboardFocus.lock();

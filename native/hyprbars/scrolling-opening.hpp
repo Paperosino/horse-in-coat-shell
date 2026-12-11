@@ -1,16 +1,21 @@
 // Keep full-width scrolling columns independent of exclusive maximize state.
 #pragma once
+#include "../window-compat.hpp"
 
 #include "barDeco.hpp"
 #include "globals.hpp"
+#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#include <hyprland/src/workspace/HLWorkspace.hpp>
+#else
 #include <hyprland/src/desktop/Workspace.hpp>
+#endif
 #include <hyprland/src/layout/algorithm/Algorithm.hpp>
 #include <hyprland/src/layout/algorithm/tiled/scrolling/ScrollingAlgorithm.hpp>
 #include <hyprland/src/layout/space/Space.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 
 static bool normalizeTiledMaximize(PHLWINDOW window) {
-    if (!window || !window->m_isMapped || window->m_isFloating || window->m_pinned ||
+    if (!window || !Desktop::View::validMapped(window) || hics::window::floating(window) || hics::window::pinned(window) ||
         g_pGlobalState->config.enabled->value() || !window->m_workspace || !window->m_workspace->m_space ||
         Fullscreen::controller()->getFullscreenModes(window).internal != Fullscreen::FSMODE_MAXIMIZED)
         return false;

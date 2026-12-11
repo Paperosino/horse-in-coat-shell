@@ -13,14 +13,23 @@
 // unload when a target cannot be repaired without risk.
 
 #define WLR_USE_UNSTABLE
+#include "../../../native/window-compat.hpp"
 
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/plugins/PluginSystem.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
+#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#include <hyprland/src/workspace/HLWorkspace.hpp>
+#else
 #include <hyprland/src/desktop/Workspace.hpp>
+#endif
 #include <hyprland/src/layout/LayoutManager.hpp>
 #include <hyprland/src/layout/space/Space.hpp>
 #include <hyprland/src/layout/target/Target.hpp>
@@ -52,7 +61,7 @@ namespace {
     SPass repair() {
         SPass pass;
         for (const auto& w : Desktop::windowState()->windows()) {
-            if (!w || !w->m_isMapped)
+            if (!w || !Desktop::View::validMapped(w))
                 continue;
             const auto TARGET = w->layoutTarget();
             const auto FROM   = TARGET ? TARGET->space() : nullptr;
@@ -63,7 +72,7 @@ namespace {
             if (valid(WS) && FROM == WS->m_space && FROM->workspace() == WS)
                 continue;
             // Pinned windows follow the monitor on their own; leave them unless stranded.
-            if (w->m_pinned && FROM->workspace())
+            if (hics::window::pinned(w) && FROM->workspace())
                 continue;
             const bool PLACEABLE = valid(WS) && WS->m_space && (TARGET->floating() || (WS->m_monitor && Desktop::focusState()->monitor()));
             if (!PLACEABLE || !safeToDetach(TARGET, FROM)) {

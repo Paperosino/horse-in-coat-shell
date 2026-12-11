@@ -57,6 +57,17 @@ sudo pacman -Syu --needed base-devel git cmake ninja pkgconf gettext \
 
 #### Option A: package (recommended)
 
+Screenshot annotation uses the separate [pig-stump](https://github.com/Paperosino/pig-stump)
+application. When it is absent, hics still copies the screenshot and reports
+that the editor is unavailable. To install it for the current user:
+
+```bash
+git clone https://github.com/Paperosino/pig-stump.git
+cmake -S pig-stump -B pig-stump/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build pig-stump/build
+cmake --install pig-stump/build --prefix "$HOME/.local"
+```
+
 Run without `sudo`:
 
 ```bash

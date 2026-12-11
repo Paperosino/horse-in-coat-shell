@@ -14,7 +14,11 @@
 #include <vector>
 
 #include <hyprgraphics/image/Image.hpp>
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 
 namespace SpatialOverview::Icons {
     namespace {

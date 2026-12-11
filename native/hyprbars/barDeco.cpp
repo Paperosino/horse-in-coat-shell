@@ -1,5 +1,6 @@
+#include "../window-compat.hpp"
 #include "barDeco.hpp"
-#include <hyprland/src/managers/EventManager.hpp>
+#include "../ipc-event.hpp"
 #include <nlohmann/json.hpp>
 #include "decoration-policy.hpp"
 #include <hyprland/src/desktop/state/ViewState.hpp>
@@ -10,7 +11,11 @@
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/state/LayerState.hpp>
 #include <hyprland/src/desktop/state/ViewHitTester.hpp>
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 #include <hyprland/src/desktop/view/LayerSurface.hpp>
 #include <hyprland/src/helpers/MiscFunctions.hpp>
 #include <hyprland/src/managers/SeatManager.hpp>
@@ -258,10 +263,10 @@ void CHyprBar::onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent 
         if (!m_pWindow->m_monitor) return;
         const auto request = nlohmann::json{
                 {"address", std::format("0x{:x}", reinterpret_cast<uintptr_t>(m_pWindow.get()))},
-                {"stableId", std::format("{:x}", m_pWindow->m_stableID)},
+                {"stableId", std::format("{:x}", hics::window::stableID(m_pWindow))},
                 {"monitor", m_pWindow->m_monitor->m_name}, {"x", point.x}, {"y", point.y}}.dump();
         handleDownEvent(info, std::nullopt, false);
-        if (g_pEventManager && info.cancelled) g_pEventManager->postEvent({"hics_titlebar_menu", request});
+        if (info.cancelled) hics::ipc::post("hics_titlebar_menu", request);
         return;
     }
 
@@ -364,7 +369,7 @@ void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch:
     if (Desktop::focusState()->window() != PWINDOW)
         Desktop::focusState()->fullWindowFocus(PWINDOW, Desktop::FOCUS_REASON_CLICK);
 
-    if (PWINDOW->m_isFloating)
+    if (hics::window::floating(PWINDOW))
         Desktop::windowState()->raise(PWINDOW);
 
     info.cancelled   = true;
@@ -377,7 +382,7 @@ void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch:
     if (!ON_DOUBLE_CLICK.empty() &&
         std::chrono::duration_cast<std::chrono::milliseconds>(Time::steadyNow() - m_lastMouseDown).count() < 400 /* Arbitrary delay I found suitable */) {
         if (!runDecorationAction(m_pWindow.lock(), "maximize"))
-            Config::Supplementary::executor()->spawn("env HYPRSTACK_WINDOW_ADDRESS=" + std::format("0x{:x}", reinterpret_cast<uintptr_t>(m_pWindow.lock().get())) + " HYPRSTACK_WINDOW_ID=" + std::format("{:x}", m_pWindow->m_stableID) + " " + ON_DOUBLE_CLICK);
+            Config::Supplementary::executor()->spawn("env HYPRSTACK_WINDOW_ADDRESS=" + std::format("0x{:x}", reinterpret_cast<uintptr_t>(m_pWindow.lock().get())) + " HYPRSTACK_WINDOW_ID=" + std::format("{:x}", hics::window::stableID(m_pWindow)) + " " + ON_DOUBLE_CLICK);
         m_bDragPending = false;
     } else {
         m_lastMouseDown = Time::steadyNow();
@@ -414,7 +419,7 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
         if (button.icon != pending->icon || button.cmd != pending->command) return;
         const auto window = m_pWindow.lock();
         if (!pending->icon.starts_with("hyprstack:") || !runDecorationAction(window, pending->icon.substr(10)))
-            Config::Supplementary::executor()->spawn("env HYPRSTACK_WINDOW_ADDRESS=" + std::format("0x{:x}", reinterpret_cast<uintptr_t>(window.get())) + " HYPRSTACK_WINDOW_ID=" + std::format("{:x}", window->m_stableID) + " " + pending->command);
+            Config::Supplementary::executor()->spawn("env HYPRSTACK_WINDOW_ADDRESS=" + std::format("0x{:x}", reinterpret_cast<uintptr_t>(window.get())) + " HYPRSTACK_WINDOW_ID=" + std::format("{:x}", hics::window::stableID(window)) + " " + pending->command);
     }
 }
 
@@ -672,7 +677,7 @@ void CHyprBar::renderPass(PHLMONITOR pMonitor, const float& a) {
     }
 
     const auto PWORKSPACE      = PWINDOW->m_workspace;
-    const auto WORKSPACEOFFSET = PWORKSPACE && !PWINDOW->m_pinned ? PWORKSPACE->m_renderOffset->value() : Vector2D();
+    const auto WORKSPACEOFFSET = PWORKSPACE && !hics::window::pinned(PWINDOW) ? PWORKSPACE->m_renderOffset->value() : Vector2D();
 
     const auto ROUNDING = PWINDOW->rounding() + (PRECEDENCE ? 0 : PWINDOW->getRealBorderSize());
 
@@ -820,8 +825,8 @@ void CHyprBar::updateWindow(PHLWINDOW pWindow) {
 
 void CHyprBar::fitAfterResize(const CBox& previous, const CBox& oldViewport) {
     const auto pWindow=m_pWindow.lock();
-    if (!pWindow || !g_pGlobalState->config.enabled->value() || !pWindow->m_isMapped || !pWindow->m_isFloating
-        || pWindow->m_pinned || pWindow->isHidden() || !pWindow->m_workspace || pWindow->m_workspace->m_isSpecialWorkspace
+    if (!pWindow || !g_pGlobalState->config.enabled->value() || !Desktop::View::validMapped(pWindow) || !hics::window::floating(pWindow)
+        || hics::window::pinned(pWindow) || pWindow->isHidden() || !pWindow->m_workspace || pWindow->m_workspace->m_isSpecialWorkspace
         || Fullscreen::controller()->getFullscreenModes(pWindow).internal != Fullscreen::FSMODE_NONE
         || g_layoutManager->dragController()->target() || g_pInputManager->isConstrained()
         || g_pSessionLockManager->isSessionLocked()) return;
@@ -886,7 +891,7 @@ void CHyprBar::syncNativePolicy() {
     // HYPRSTACK_SCROLLING_MAXIMIZE_POLICY: clients such as Kitty remember
     // the synthetic tiled maximize flag and request it on their next map.
     // Column width owns maximize in tiling; native requests belong to floats.
-    if (stacking || !window->m_isFloating) {
+    if (stacking || !hics::window::floating(window)) {
         if (!(window->m_suppressedEvents & Desktop::View::SUPPRESS_MAXIMIZE)) m_ownsMaximizePolicy = true;
         window->m_suppressedEvents |= Desktop::View::SUPPRESS_MAXIMIZE;
     } else if (m_ownsMaximizePolicy) {
@@ -944,7 +949,7 @@ CBox CHyprBar::assignedBoxGlobal() {
     box.translate(g_pDecorationPositioner->getEdgeDefinedPoint(DECORATION_EDGE_TOP, m_pWindow.lock()));
 
     const auto PWORKSPACE      = m_pWindow->m_workspace;
-    const auto WORKSPACEOFFSET = PWORKSPACE && !m_pWindow->m_pinned ? PWORKSPACE->m_renderOffset->value() : Vector2D();
+    const auto WORKSPACEOFFSET = PWORKSPACE && !hics::window::pinned(m_pWindow) ? PWORKSPACE->m_renderOffset->value() : Vector2D();
 
     return box.translate(WORKSPACEOFFSET);
 }

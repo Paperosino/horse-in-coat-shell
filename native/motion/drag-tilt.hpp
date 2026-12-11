@@ -15,7 +15,7 @@ class CStackDragTilt final : public Render::IWindowTransformer {
         m_physics.reset(position.x, position.y, seconds(m_last));
         m_timer = makeShared<CEventLoopTimer>(std::chrono::milliseconds(1), [this](SP<CEventLoopTimer> timer, void*) {
             const auto window = m_window.lock();
-            if (!window || !window->m_isMapped) return;
+            if (!Desktop::View::validMapped(window)) return;
             const auto now = Time::steadyNow();
             if (std::chrono::duration<double>(now-m_lastPolicy).count() >= .1) {
                 m_lastPolicy = now;

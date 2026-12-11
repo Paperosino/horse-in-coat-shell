@@ -1,4 +1,5 @@
 #define WLR_USE_UNSTABLE
+#include "../../native/window-compat.hpp"
 
 #include "Memory.hpp"
 
@@ -12,7 +13,11 @@
 #include <sstream>
 
 #include <hyprland/src/desktop/state/WindowState.hpp>
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 
 #include "Navigator.hpp"
 
@@ -118,13 +123,13 @@ namespace SpatialOverview::Memory {
                 return std::nullopt;
             const auto& WINDOWS = Desktop::windowState()->windows();
             const bool  SIBLING = std::ranges::any_of(WINDOWS, [&](const PHLWINDOW& other) {
-                return other && other != window && other->m_isMapped && clean(other->m_class) == KLASS;
+                return other && other != window && Desktop::View::validMapped(other) && clean(other->m_class) == KLASS;
             });
             if (SIBLING)
                 return std::nullopt;
         }
 
-        best->window = window->m_stableID;
+        best->window = hics::window::stableID(window);
         return best->box;
     }
 
@@ -148,14 +153,14 @@ namespace SpatialOverview::Memory {
             if (KLASS.empty())
                 continue;
             next.push_back({.klass = KLASS, .title = clean(Navigator::displayTitle(placement.window)), .box = placement.box, .seen = NOW,
-                            .window = placement.window->m_stableID});
+                            .window = hics::window::stableID(placement.window)});
         }
 
         // Entries describing a window that is still open are superseded by
         // the lines above; a window that has closed keeps its last home.
         for (auto entry : g_entries) {
             if (entry.window && std::ranges::any_of(windows, [&entry](const SWindowPlacement& placement) {
-                    return placement.window && placement.window->m_stableID == entry.window;
+                    return placement.window && hics::window::stableID(placement.window) == entry.window;
                 }))
                 continue;
             entry.window = 0;

@@ -1,5 +1,6 @@
 // Click transactions and native drag gestures for the pinned Hyprland 0.56 API.
 #pragma once
+#include "../window-compat.hpp"
 
 #include "titlebar-actions.hpp"
 #include <utility>
@@ -16,7 +17,7 @@
 #include <hyprland/src/layout/supplementary/DragController.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
-#include <hyprland/src/managers/EventManager.hpp>
+#include "../ipc-event.hpp"
 #include <hyprland/src/render/decorations/DecorationPositioner.hpp>
 
 class CStackingInput {
@@ -26,7 +27,7 @@ class CStackingInput {
             if (window && Fullscreen::controller()->getFullscreenModes(window).internal == Fullscreen::FSMODE_FULLSCREEN) CTaskAnimation::clear(window);
         });
         m_workspaceMove = Event::bus()->m_events.window.moveToWorkspace.listen([this](PHLWINDOW window, PHLWORKSPACE destination) {
-            if (enabled() || !validMapped(window) || window->m_isFloating || window->m_pinned || !destination || destination->m_isSpecialWorkspace) return;
+            if (enabled() || !validMapped(window) || hics::window::floating(window) || hics::window::pinned(window) || !destination || destination->m_isSpecialWorkspace) return;
             const auto target = window->layoutTarget();
             // window.layout reads the destination workspace here, but the
             // native target still belongs to its original scrolling space.
@@ -42,7 +43,7 @@ class CStackingInput {
             m_transferTimer = makeShared<CEventLoopTimer>(std::chrono::milliseconds(1), [this](SP<CEventLoopTimer>, void*) {
                 for (const auto& entry : m_transfers) {
                     const auto window = entry.window.lock();
-                    if (enabled() || !validMapped(window) || window->m_isFloating || !window->m_workspace || window->m_workspace->m_isSpecialWorkspace) continue;
+                    if (enabled() || !validMapped(window) || hics::window::floating(window) || !window->m_workspace || window->m_workspace->m_isSpecialWorkspace) continue;
                     const auto target = window->layoutTarget();
                     const auto space = target ? target->space() : nullptr;
                     const auto algorithm = space ? space->algorithm() : nullptr;
@@ -62,15 +63,15 @@ class CStackingInput {
         m_openEarly = Event::bus()->m_events.window.openEarly.listen([this](PHLWINDOW incoming) {
             m_openingWindow.reset();
             m_openingAnchor.reset();
-            if (enabled() || !incoming || incoming->m_isFloating || !incoming->m_workspace) return;
+            if (enabled() || !incoming || hics::window::floating(incoming) || !incoming->m_workspace) return;
             m_openingWindow = incoming;
             const auto focused = Desktop::focusState()->window();
-            if (focused && focused != incoming && validMapped(focused) && !focused->m_isFloating &&
+            if (focused && focused != incoming && validMapped(focused) && !hics::window::floating(focused) &&
                 focused->m_workspace == incoming->m_workspace)
                 m_openingAnchor = focused;
             for (const auto& window : Desktop::windowState()->windows())
                 if (window != incoming && window->m_workspace == incoming->m_workspace) {
-                    if (!m_openingAnchor && validMapped(window) && !window->m_isFloating &&
+                    if (!m_openingAnchor && validMapped(window) && !hics::window::floating(window) &&
                         window->visibleOnMonitor(incoming->m_monitor.lock()))
                         m_openingAnchor = window;
                     normalizeTiledMaximize(window);
@@ -81,7 +82,7 @@ class CStackingInput {
             const bool ours = m_openingWindow.lock() == incoming;
             m_openingWindow.reset();
             m_openingAnchor.reset();
-            if (!ours || enabled() || !incoming || !validMapped(incoming) || incoming->m_isFloating ||
+            if (!ours || enabled() || !incoming || !validMapped(incoming) || hics::window::floating(incoming) ||
                 !anchor || !validMapped(anchor) || anchor->m_workspace != incoming->m_workspace ||
                 Fullscreen::controller()->getFullscreenModes(incoming).internal == Fullscreen::FSMODE_FULLSCREEN)
                 return;
@@ -159,7 +160,7 @@ class CStackingInput {
         const auto window = recent ? m_pressedFocus.lock() : Desktop::focusState()->window();
         m_pressValid = false;
         return window && std::format("0x{:x}", reinterpret_cast<uintptr_t>(window.get())) == address &&
-            std::format("{:x}", window->m_stableID) == id;
+            std::format("{:x}", hics::window::stableID(window)) == id;
     }
 
   private:
@@ -190,7 +191,7 @@ class CStackingInput {
                 // QScreen does not expose layer-shell exclusive zones, and
                 // Hyprland's standard monitor events do not cover their commits.
                 // Publish once per changed snapshot so clients can refresh IPC.
-                if (g_pEventManager) g_pEventManager->postEvent({"hics_workarea", ""});
+                hics::ipc::post("hics_workarea", "");
                 if (!enabled()) return;
                 const auto manager = dynamic_cast<Config::Lua::CConfigManager*>(Config::mgr().get());
                 if (manager) manager->eval("if hyprstack_layouts and hyprstack_layouts.refresh_maximized_windows then hyprstack_layouts.refresh_maximized_windows() end", true);
@@ -208,7 +209,7 @@ class CStackingInput {
         const auto drag = g_layoutManager->dragController().get();
         const auto target = drag->target();
         const auto window = target ? target->window() : nullptr;
-        if (!window || !window->m_isMapped) { HyprstackSnap::clear(); return; }
+        if (!window || !Desktop::View::validMapped(window)) { HyprstackSnap::clear(); return; }
         const auto mode = drag->mode();
         if (m_dragWindow.lock() != window || m_dragMode != mode) {
             m_dragWindow = window;
@@ -256,7 +257,7 @@ class CStackingInput {
         const auto drag = g_layoutManager->dragController().get();
         const auto target = drag->target();
         const auto window = target ? target->window() : m_dragWindow.lock();
-        if (!window || !window->m_isMapped) { m_dragWindow.reset(); m_dragMode = MBIND_INVALID; HyprstackSnap::clear(); return; }
+        if (!window || !Desktop::View::validMapped(window)) { m_dragWindow.reset(); m_dragMode = MBIND_INVALID; HyprstackSnap::clear(); return; }
         const bool moved = target ? drag->dragThresholdReached() : m_dragMoved;
         const auto mode = target ? drag->mode() : m_dragMode;
         const auto pos = g_pInputManager->getMouseCoordsInternal();
@@ -270,7 +271,7 @@ class CStackingInput {
         m_releaseTimer = makeShared<CEventLoopTimer>(std::chrono::milliseconds(1),
             [this, weak = PHLWINDOWREF(window), pos, mode, snap](SP<CEventLoopTimer>, void*) {
                 const auto window = weak.lock();
-                if (!enabled() || !window || !window->m_isMapped || g_layoutManager->dragController()->target()) return;
+                if (!enabled() || !window || !Desktop::View::validMapped(window) || g_layoutManager->dragController()->target()) return;
                 const auto monitor = window->m_monitor.lock();
                 if (mode == MBIND_MOVE && HyprstackSnap::apply(window,snap)) return;
                 // Snap only after an actual move ends at this output's top edge.

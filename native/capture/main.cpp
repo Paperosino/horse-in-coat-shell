@@ -1,4 +1,4 @@
-// Hyprland 0.56.2: complete requested window exports outside native output
+// Complete requested window exports outside native output
 // coordinates. Canvas windows remain mapped there while the camera shows them.
 #include <algorithm>
 #include <any>
@@ -17,16 +17,29 @@
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include "private-access.hpp"
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#define HICS_CAPTURE_RENDER_CONTEXT_API 1
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 #include <hyprland/src/state/MonitorState.hpp>
 
 namespace {
 using namespace hics::capture;
 HANDLE handle = nullptr;
 CFunctionHook* commitHook = nullptr;
+#if HICS_CAPTURE_RENDER_CONTEXT_API
+using Commit = void (*)(Screenshare::CScreenshareManager*, PHLMONITOR, bool);
+void onCommit(Screenshare::CScreenshareManager* manager, PHLMONITOR monitor, bool copyFBPrepared) {
+    reinterpret_cast<Commit>(commitHook->m_original)(manager, monitor, copyFBPrepared);
+    // Upstream skips window capture until the output copy framebuffer exists.
+    if (!copyFBPrepared) return;
+#else
 using Commit = void (*)(Screenshare::CScreenshareManager*, PHLMONITOR);
 void onCommit(Screenshare::CScreenshareManager* manager, PHLMONITOR monitor) {
     reinterpret_cast<Commit>(commitHook->m_original)(manager, monitor);
+#endif
     if (!monitor) return;
     // Native onOutputCommit already handled output/region exports and windows
     // intersecting the output. Only finish window frames its position guard

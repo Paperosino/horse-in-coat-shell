@@ -19,11 +19,31 @@ void selectClient() {
             selectedCallback = client.callback; selectedPriority = client.priority;
         }
 }
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+// Hyprland 0.57 passes a render context to drawTex. Keep the participants'
+// existing synchronous callback contract while forwarding that same context
+// to the original function. Save it across nested draws on the render thread.
+thread_local Render::CRenderContext* currentContext = nullptr;
+using DrawWithContext = void (*)(void*, Render::CRenderContext&, WP<CTexPassElement>, const CRegion&);
+void originalWithContext(void* renderer, WP<CTexPassElement> element, const CRegion& damage) {
+    reinterpret_cast<DrawWithContext>(hook->m_original)(renderer, *currentContext, element, damage);
+}
+void dispatch(void* renderer, Render::CRenderContext& context, WP<CTexPassElement> element, const CRegion& damage) {
+    struct ContextGuard {
+        Render::CRenderContext* previous;
+        ~ContextGuard() { currentContext = previous; }
+    } guard{currentContext};
+    currentContext = &context;
+    if (selectedCallback) selectedCallback(renderer, element, damage, originalWithContext);
+    else originalWithContext(renderer, element, damage);
+}
+#else
 void dispatch(void* renderer, WP<CTexPassElement> element, const CRegion& damage) {
     const auto original = reinterpret_cast<Draw>(hook->m_original);
     if (selectedCallback) selectedCallback(renderer, element, damage, original);
     else original(renderer, element, damage);
 }
+#endif
 bool install(HANDLE owner) {
     for (const auto& symbol : HyprlandAPI::findFunctionsByName(owner, "drawTex")) {
         if (!symbol.demangled.starts_with("Render::IElementRenderer::drawTex(")) continue;

@@ -32,6 +32,11 @@
 !/packaging/arch/PKGBUILD
 !/packaging/arch/build-package.sh
 !/packaging/arch/README.md
+!/packaging/arch/hics-hyprland/
+/packaging/arch/hics-hyprland/*
+!/packaging/arch/hics-hyprland/PKGBUILD
+!/packaging/arch/hics-hyprland/.SRCINFO
+!/packaging/arch/hics-hyprland/README.md
 
 !/distribution/
 /distribution/*
@@ -56,6 +61,8 @@
 
 !/native/
 /native/*
+!/native/ipc-event.hpp
+!/native/window-compat.hpp
 !/native/app-launch/
 !/native/app-launch/*.cpp
 !/native/app-launch/CMakeLists.txt
@@ -225,3 +232,5 @@
 !/distribution/portal/
 !/distribution/xwayland/
 !/distribution/appearance/
+
+!/packaging/arch/hics-hyprland/.SRCINFO

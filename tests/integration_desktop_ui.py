@@ -33,6 +33,7 @@ import qs.modules.background
 import qs.modules.bar.components
 import qs.components
 import qs.modules.bar as Bar
+import qs.modules.areapicker as AreaPickerModule
 import qs.modules.drawers as Drawers
 import "utils/scripts/settings-search.js" as Search
 import "services/NotificationActivation.js" as ActivationMatch
@@ -50,6 +51,7 @@ ShellRoot {
  property int phase: 0
  property var current: null
  property NexusState state: NexusState {}
+ Component { id: areaPickerProbe; AreaPickerModule.AreaPicker {} }
  FloatingWindow { visible: true; implicitWidth: 1000; implicitHeight: 900;color:Colours.palette.m3surface; Item { id: host; anchors.fill: parent } }
  Bar.ExtraPanel {id:extraTop;screen:Quickshell.screens[0];spec:({id:"11111111-1111-1111-1111-111111111111",edge:"top",thickness:48,hideDelay:500,autoHide:false});edgeOffset:0}
  Bar.ExtraPanel {id:extraBottom;screen:Quickshell.screens[0];spec:({id:"22222222-2222-2222-2222-222222222222",edge:"bottom",thickness:52,hideDelay:500,autoHide:true});edgeOffset:0}
@@ -338,6 +340,9 @@ ShellRoot {
  function check(condition, message): bool { if (condition) return true; console.error("NOTIFICATION_TEST_FAILED", message); Qt.quit(); return false; }
  property var sources: Quickshell.env("HICS_TEST_NOTIFICATION_LAYOUT_ONLY") ? [] : PageRegistry.navigationPages.map(p => p.pageIndex).concat(["DockPage.qml", "AudioPage.qml", "NetworkPage.qml", "StoragePage.qml", "AccessibilityPage.qml", "SharingPage.qml", "services/NotificationsPage.qml", "network/AddNetworkPage.qml", "MediaPage.qml", "network/VpnProfilesPage.qml", "network/VpnEditorPage.qml", "network/VpnPluginsPage.qml", "ClipboardPage.qml", "ShortcutEditorPage.qml", "WorkspaceSessionPage.qml"]).concat(__DESIGN_PAGES__).concat(["wireguard","openvpn","pptp","l2tp","openconnect","vpnc","strongswan","libreswan","sstp","fortisslvpn","ssh"].map(p=>"vpn-test:"+p))
  Component.onCompleted: {
+  const picker = areaPickerProbe.createObject(root);
+  if (!check(picker !== null, "screenshot picker loads")) return;
+  picker.destroy();
   const oldVideos=LiveWallpapers.videoStates, oldEngines=LiveWallpapers.engineRunning;
   LiveWallpapers.reportEngine("fixture",false);const engineState=LiveWallpapers.engineRunning;
   LiveWallpapers.reportEngine("fixture",false);
@@ -358,6 +363,15 @@ ShellRoot {
    const result = Search.find(test[0], text => text).find(r => r.label === test[0]);
    if (!check(result && result.page === test[1], "search destination " + test[0])) return;
   }
+  for (const test of [["скринсейвер", "lock"], ["прозрачность", "opacity"], ["автозагрузка", "autostart"], ["тачпад", "touchpad"], ["питание", "power"]]) {
+   const expected = Search.find(test[1], text => text);
+   const actual = Search.find(test[0], text => text);
+   if (!check(expected.length && actual.some(a => expected.some(e => e.page === a.page && e.target === a.target && e.label === a.label)), "search synonym " + test[0])) return;
+  }
+  for (const test of [["разрешение",1], ["скринсейвер",11], ["горячие клавиши",13], ["трекпад",22], ["вай-фай",3], ["принтер",23], ["буфер",29], ["папка",46], ["прошивка",48], ["резервная копия",41], ["цветовой профиль",50]]) {
+   if (!check(Search.find(test[0], text => text).some(result => result.page === test[1]), "search synonym destination " + test[0])) return;
+  }
+  if (!check(!Search.find("скринсейвер", text => text).some(result => result.label === "Clock"), "lock synonym does not match clock")) return;
   for (const entry of Search.catalogue) {
    if (!check(entry.page >= 0 && entry.page < PageRegistry.pages.length, "search page index")) return;
   }

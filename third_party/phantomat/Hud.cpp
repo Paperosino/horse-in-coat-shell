@@ -1,4 +1,5 @@
 #define WLR_USE_UNSTABLE
+#include "../../native/window-compat.hpp"
 
 #include "Hud.hpp"
 
@@ -13,7 +14,11 @@
 #include <unordered_map>
 
 #include <hyprland/src/config/shared/complex/ComplexDataTypes.hpp>
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/Texture.hpp>
 
@@ -461,7 +466,7 @@ namespace SpatialOverview::Hud {
                     const auto WINDOW = state.results[i].window.lock();
                     if (!WINDOW)
                         continue;
-                    key += std::format("|{}:{}:{}", WINDOW->m_stableID, Navigator::displayTitle(WINDOW), directionHint(WINDOW, view));
+                    key += std::format("|{}:{}:{}", hics::window::stableID(WINDOW), Navigator::displayTitle(WINDOW), directionHint(WINDOW, view));
                 }
                 key += std::format("|n{}", state.results.size());
             }

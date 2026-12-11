@@ -111,3 +111,37 @@ detach(a);dispatch(nullptr,{},{});assert(selected==2);assert(diagnostics().activ
 detach(b);assert(diagnostics().participants==0);
 }'''
    self.compile_run(source,[],[],[base,ROOT/'native/render-dispatch'])
+
+ def test_dispatch_forwards_and_restores_nested_render_context(self):
+  with tempfile.TemporaryDirectory(prefix='hics-dispatch-context-') as directory:
+   base=Path(directory);api=base/'hyprland/src/plugins/PluginAPI.hpp';api.parent.mkdir(parents=True)
+   api.write_text('''#pragma once
+#include <string>
+#include <vector>
+#include <memory>
+using HANDLE=void*;template<class T>using WP=std::weak_ptr<T>;
+struct CRegion{};struct CTexPassElement{};namespace Render { struct CRenderContext { int id; }; }
+extern void original(void*,Render::CRenderContext&,WP<CTexPassElement>,const CRegion&);
+struct CFunctionHook{void* m_original;bool hook(){return true;}};
+namespace HyprlandAPI {struct Symbol{std::string demangled;void* address;};
+inline std::vector<Symbol> findFunctionsByName(HANDLE,const char*){return {{"Render::IElementRenderer::drawTex(test)",nullptr}};}
+inline CFunctionHook* createFunctionHook(HANDLE,void*,void*){return new CFunctionHook{reinterpret_cast<void*>(original)};}
+inline void removeFunctionHook(HANDLE,CFunctionHook*h){delete h;}}
+''')
+   tex=base/'hyprland/src/render/pass/TexPassElement.hpp';tex.parent.mkdir(parents=True);tex.write_text('#pragma once\n#include <hyprland/src/plugins/PluginAPI.hpp>\n')
+   marker=base/'hyprland/src/desktop/view/window/Window.hpp';marker.parent.mkdir(parents=True);marker.write_text('#pragma once\n')
+   source='''#include "dispatch.cpp"
+#include <cassert>
+#include <vector>
+std::vector<int> seen;
+void original(void*,Render::CRenderContext& c,WP<CTexPassElement>,const CRegion&){seen.push_back(c.id);}
+void callback(void* renderer,WP<CTexPassElement> element,const CRegion& damage,hics::render::Draw draw){
+ static bool nested=false;
+ if(!nested){nested=true;Render::CRenderContext inner{2};hics::render::dispatch(renderer,inner,element,damage);nested=false;}
+ draw(renderer,element,damage);
+}
+int main(){using namespace hics::render;auto owner=reinterpret_cast<void*>(1);assert(attach(owner,callback,1,true));
+ Render::CRenderContext outer{1};dispatch(nullptr,outer,{},{});assert((seen==std::vector<int>{2,1}));
+ enable(callback,false);dispatch(nullptr,outer,{},{});assert(seen.back()==1);detach(owner);}
+'''
+   self.compile_run(source,[],[],[base,ROOT/'native/render-dispatch'])

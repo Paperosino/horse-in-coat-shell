@@ -1,3 +1,4 @@
+#include "../window-compat.hpp"
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/config/ConfigManager.hpp>
@@ -10,7 +11,11 @@
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
+#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#include <hyprland/src/workspace/HLWorkspace.hpp>
+#else
 #include <hyprland/src/desktop/Workspace.hpp>
+#endif
 #include <hyprland/src/desktop/view/WLSurface.hpp>
 #include <hyprland/src/render/pass/RendererHintsPassElement.hpp>
 #include <hyprland/src/render/pass/SurfacePassElement.hpp>
@@ -40,7 +45,7 @@ void dragMotion(Vector2D position) {
     const auto drag=g_layoutManager->dragController().get();
     const auto target=drag->target();
     const auto window=target ? target->window() : nullptr;
-    if (!window || !window->m_isMapped || drag->mode()!=MBIND_MOVE || !drag->dragThresholdReached()) return;
+    if (!Desktop::View::validMapped(window) || drag->mode()!=MBIND_MOVE || !drag->dragThresholdReached()) return;
     auto animation=CStackDragTilt::find(window);
     if (!animation) {
         if (!dragMotionEnabled() || CExpressiveTaskAnimation::find(window)) return;
@@ -57,7 +62,7 @@ void clearHandoff() { handoffFrom.reset(); handoffTo.reset(); }
 void renderHandoff(eRenderStage stage) {
     if (stage != RENDER_POST_WINDOWS) return;
     const auto from = handoffFrom.lock(), to = handoffTo.lock();
-    if (!from || !to || !from->m_isMapped || !to->m_isMapped || from->isHidden() || to->isHidden() ||
+    if (!Desktop::View::validMapped(from) || !Desktop::View::validMapped(to) || from->isHidden() || to->isHidden() ||
         from->m_workspace != to->m_workspace || Desktop::focusState()->window() != to) { clearHandoff(); return; }
     const auto animation = CStackFocusAnimation::find(to);
     if (!animation || animation->progress() >= animation->peakTime()) { clearHandoff(); return; }
@@ -70,7 +75,7 @@ void renderHandoff(eRenderStage stage) {
     const auto surface = from->wlSurface();
     if (!surface || !surface->resource()) return;
     const auto now = Time::steadyNow();
-    const auto offset = from->m_workspace && !from->m_pinned ? from->m_workspace->m_renderOffset->value() : Vector2D{};
+    const auto offset = from->m_workspace && !hics::window::pinned(from) ? from->m_workspace->m_renderOffset->value() : Vector2D{};
     const auto position = from->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + from->m_floatingOffset + offset;
     const auto size = from->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
     const auto outgoing = CStackFocusAnimation::find(from);
@@ -113,7 +118,7 @@ int animate(lua_State* L) {
     const std::string address = luaL_checkstring(L, 1), id = luaL_checkstring(L, 2), operation = luaL_checkstring(L, 3);
     PHLWINDOW window;
     for (const auto& w : Desktop::windowState()->windows()) {
-        if (w->m_isMapped && std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get())) == address && std::format("{:x}", w->m_stableID) == id) { window = w; break; }
+        if (Desktop::View::validMapped(w) && std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get())) == address && std::format("{:x}", hics::window::stableID(w)) == id) { window = w; break; }
     }
     if (!window) { lua_pushboolean(L, false); return 1; }
     const auto previous = CExpressiveTaskAnimation::find(window);
@@ -147,7 +152,7 @@ int focusAnimation(lua_State* L) {
     const std::string address = luaL_checkstring(L, 1), id = luaL_checkstring(L, 2), profile = luaL_checkstring(L, 3);
     PHLWINDOW window;
     for (const auto& w : Desktop::windowState()->windows())
-        if (w->m_isMapped && std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get())) == address && std::format("{:x}", w->m_stableID) == id) { window = w; break; }
+        if (Desktop::View::validMapped(w) && std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get())) == address && std::format("{:x}", hics::window::stableID(w)) == id) { window = w; break; }
     if (!window) { lua_pushboolean(L, false); return 1; }
     if (profile == "drag-state") {
         const auto tilt = CStackDragTilt::find(window);
@@ -184,9 +189,9 @@ int focusAnimation(lua_State* L) {
     // Its visible portions recede at the same time as the new window lifts.
     const std::string outgoingAddress = luaL_optstring(L, 4, ""), outgoingId = luaL_optstring(L, 5, "");
     for (const auto& other : Desktop::windowState()->windows()) {
-        if (other != window && other->m_isMapped && !CExpressiveTaskAnimation::find(other) &&
+        if (other != window && Desktop::View::validMapped(other) && !CExpressiveTaskAnimation::find(other) &&
             std::format("0x{:x}", reinterpret_cast<uintptr_t>(other.get())) == outgoingAddress &&
-            std::format("{:x}", other->m_stableID) == outgoingId) {
+            std::format("{:x}", hics::window::stableID(other)) == outgoingId) {
             handoffFrom = other;
             handoffTo = window;
             other->m_transformers.emplace_back(makeUnique<CStackFocusAnimation>(other, stiffness, damping, -amplitude * 0.65));

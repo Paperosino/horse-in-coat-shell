@@ -76,6 +76,18 @@ Hyprland неактивные службы запускаются сразу. Р
 остаются на выбор пользователя: устанавливать одновременно все альтернативные
 и потенциально конфликтующие программы не требуется.
 
+Для редактирования снимков установите отдельный проект
+[pig-stump](https://github.com/Paperosino/pig-stump). При его отсутствии снимок
+всё равно копируется в буфер, а оболочка сообщает об отсутствующем редакторе.
+Например, для установки только текущему пользователю:
+
+```bash
+git clone https://github.com/Paperosino/pig-stump.git
+cmake -S pig-stump -B pig-stump/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build pig-stump/build
+cmake --install pig-stump/build --prefix "$HOME/.local"
+```
+
 Только сборка пакета: `packaging/arch/build-package.sh`.
 Сборка и установка: `packaging/arch/build-package.sh --install` (эквивалент
 `./install.sh`). Личная конфигурация не перезаписывается; первичная настройка

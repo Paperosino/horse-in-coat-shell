@@ -2,7 +2,11 @@
 // The client's layout and configured size stay intact throughout the animation.
 #pragma once
 
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/render/Renderer.hpp>
@@ -23,7 +27,7 @@ class CTaskAnimation final : public Render::IWindowTransformer {
             std::max(from.y + from.h, to.y + to.h) - top}.expand(2);
         m_timer = makeShared<CEventLoopTimer>(std::chrono::milliseconds(1), [this](SP<CEventLoopTimer> timer, void*) {
             const auto window = m_window.lock();
-            if (!window || !window->m_isMapped) return;
+            if (!window || !Desktop::View::validMapped(window)) return;
             if (const auto monitor = window->m_monitor.lock())
                 monitor->addDamage(m_damage.copy().translate(-monitor->m_position).scale(monitor->m_scale).round());
             // Match the output's frame interval, including high-refresh displays.

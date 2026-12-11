@@ -8,6 +8,7 @@ import Hyprstack.I18n
 import qs.components.containers
 import qs.components.misc
 import qs.services
+import qs.utils
 
 Scope {
     id: pickerScope
@@ -38,8 +39,9 @@ Scope {
                 }
                 return;
             }
-            if (!clipboardOnly)
-                CUtils.execDetached(["env", "GDK_BACKEND=wayland", `GTK_THEME=${Colours.currentLight ? "Adwaita" : "Adwaita:dark"}`, "swappy", "-f", imagePath]);
+            if (!clipboardOnly && !CUtils.execDetached(["pig-stump", "-f", imagePath])
+                    && !CUtils.execDetached([`${Paths.home}/.local/bin/pig-stump`, "-f", imagePath]))
+                Notifs.lastError = Tr.tr("Unable to open the screenshot editor. Install pig-stump and try again.");
             CUtils.execDetached(["notify-send", "-a", "hyprstack", "-i", "image-x-generic-symbolic",
                 "-h", "string:image-path:" + imagePath, "-h", "boolean:x-hyprstack-screenshot:true",
                 Tr.tr("Screenshot taken"), Tr.tr("Screenshot copied to clipboard")]);

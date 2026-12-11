@@ -86,7 +86,8 @@ ShellRoot {
         wait_for(lambda s:s.get('sourceA') and s.get('sourceB'))
         time.sleep(.7)
         assert not state()['a'] and not state()['b'],('Offscreen guard was not reproduced',state())
-        plugin=base/'hics-capture.so';shutil.copy2(ROOT/'build/hics-capture.so',plugin)
+        plugin=base/'hics-capture.so'
+        shutil.copy2(Path(os.environ.get('HICS_TEST_CAPTURE_PLUGIN',ROOT/'build/hics-capture.so')),plugin)
         assert ctl('plugin','load',str(plugin)) == 'ok'
         assert any(p['name']=='hics-capture' for p in json.loads(ctl('-j','plugin','list')))
         result=wait_for(lambda s:s.get('a') and s.get('b'))

@@ -1,9 +1,14 @@
+#include "../window-compat.hpp"
 #include "decoration-policy.hpp"
 #include "barDeco.hpp"
 #include "globals.hpp"
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
+#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#else
 #include <hyprland/src/desktop/view/Window.hpp>
+#endif
 #include <hyprland/src/desktop/view/WLSurface.hpp>
 #include <hyprland/src/desktop/rule/windowRule/WindowRuleApplicator.hpp>
 #include <hyprland/src/protocols/XDGDecoration.hpp>
@@ -90,7 +95,7 @@ std::unique_ptr<ResourceLifetime> watchResource(wl_resource* resource, void* key
 CHyprSignalListener closed;
 
 void refresh(PHLWINDOW window) {
-    if (!window || !window->m_isMapped || !g_pGlobalState) return;
+    if (!window || !Desktop::View::validMapped(window) || !g_pGlobalState) return;
     for (const auto& bar : g_pGlobalState->bars)
         if (bar && bar->getOwner() == window) bar->updateRules();
     window->updateWindowDecos();
@@ -326,7 +331,7 @@ Decision evaluate(PHLWINDOW window) {
             const bool hidden = value == "true" || value == "1" || value == "yes" || value == "on";
             result = {hidden ? Mode::None : Mode::Server, hidden ? "user-hide" : "user-show"};
             result.titlebar = !hidden;
-        } else if (window->m_isX11) {
+        } else if (hics::window::x11(window)) {
 #ifndef NO_XWAYLAND
             const auto it = motif.find(window->m_xwaylandSurface.get());
             const bool title = it == motif.end() || it->second->title.value_or(true);
@@ -353,7 +358,7 @@ Decision evaluate(PHLWINDOW window) {
 }
 void observe(PHLWINDOW window) {
 #ifndef NO_XWAYLAND
-    const auto surface = window && window->m_isX11 ? window->m_xwaylandSurface.lock() : nullptr;
+    const auto surface = window && hics::window::x11(window) ? window->m_xwaylandSurface.lock() : nullptr;
     if (!surface || window->isX11OverrideRedirect()) return;
     if (const auto it = motif.find(surface.get()); it != motif.end()) {
         if (it->second->surface.lock() == surface) return;
