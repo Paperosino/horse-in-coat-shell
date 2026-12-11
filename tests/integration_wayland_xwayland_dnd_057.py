@@ -3,6 +3,7 @@
 
 Run with Hyprland 0.57.2 and matching libraries on PATH/LD_LIBRARY_PATH. When
 HICS_TEST_NATIVE_DIR is set, also load hics-bars and Phantomat from that tree.
+HICS_DND_SOURCE_TOOLKIT and HICS_DND_TARGET_TOOLKIT select gtk or qt.
 Input is delivered only to the nested compositor.
 """
 import json
@@ -56,9 +57,13 @@ with tempfile.TemporaryDirectory(prefix='hics-xwayland-dnd-') as name:
         assert display.startswith(':'), display
         apps = []
         for role, backend in [('source', 'wayland'), ('target', 'x11')]:
+            toolkit = os.environ.get('HICS_DND_' + role.upper() + '_TOOLKIT', 'gtk')
+            assert toolkit in ('gtk', 'qt'), toolkit
+            fixture = 'wayland-x11-file-dnd.py' if toolkit == 'gtk' else 'qt-file-dnd.py'
+            platform = 'wayland' if backend == 'wayland' else 'xcb'
             with (root / (role + '.log')).open('w') as log:
-                app = subprocess.Popen(['python3', str(fixtures / 'wayland-x11-file-dnd.py'), role],
-                                       env=dict(env, GDK_BACKEND=backend, DISPLAY=display), stdout=log, stderr=subprocess.STDOUT)
+                app = subprocess.Popen(['python3', str(fixtures / fixture), role],
+                                       env=dict(env, GDK_BACKEND=backend, QT_QPA_PLATFORM=platform, DISPLAY=display), stdout=log, stderr=subprocess.STDOUT)
             apps.append(app)
             processes.append(app)
         for _ in range(100):
