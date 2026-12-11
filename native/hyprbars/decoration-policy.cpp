@@ -64,16 +64,19 @@ std::unordered_map<CZxdgToplevelDecorationV1*, XdgBinding> xdgBindings;
 using KdeHandler = std::function<void(COrgKdeKwinServerDecoration*, uint32_t)>;
 struct KdeBinding { WP<COrgKdeKwinServerDecoration> resource; CServerDecorationKDE* owner = nullptr; KdeHandler original; std::unique_ptr<ResourceLifetime> lifetime; };
 std::unordered_map<COrgKdeKwinServerDecoration*, KdeBinding> kdeBindings;
+void refresh(PHLWINDOW window);
+PHLWINDOW windowFor(SP<CWLSurfaceResource> surface);
 void resourceDestroyed(wl_listener* listener, void*) {
     auto* lifetime = reinterpret_cast<ResourceLifetime*>(listener);
-    // Only compare owner identities: its C++ destructor may already be in
-    // progress. The pending change applies to the next surface commit.
+    // The protocol object is gone, so its negotiated mode no longer applies.
+    // Compare owner identities only: its destructor may already be in progress.
     if (lifetime->legacy) {
         auto* key = static_cast<COrgKdeKwinServerDecoration*>(lifetime->key);
         const auto it = kdeBindings.find(key);
         if (it == kdeBindings.end()) return;
         for (const auto& [surface, state] : kde) if (state->owner == it->second.owner) {
-            state->owner = nullptr; state->pending = Mode::Unknown; state->dirty = true;
+            state->owner = nullptr; state->mode = state->pending = Mode::Unknown; state->dirty = false;
+            refresh(windowFor(state->surface.lock()));
         }
         kdeBindings.erase(it);
     } else {
@@ -81,8 +84,9 @@ void resourceDestroyed(wl_listener* listener, void*) {
         const auto it = xdgBindings.find(key);
         if (it == xdgBindings.end()) return;
         for (const auto& [surface, state] : xdg) if (state->owner == it->second.owner) {
-            state->owner = nullptr; state->pending = Mode::Unknown;
-            state->acknowledged = true; state->dirty = true;
+            state->owner = nullptr; state->applied = state->pending = Mode::Unknown;
+            state->acknowledged = false; state->dirty = false;
+            if (const auto top = state->surface.lock()) refresh(windowFor(top->m_surface.lock()));
         }
         xdgBindings.erase(it);
     }

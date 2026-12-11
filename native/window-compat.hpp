@@ -20,6 +20,7 @@
 #include <string>
 #ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/desktop/view/window/WindowFullscreenPolicy.hpp>
 #include <hyprland/src/desktop/view/window/WindowMetadata.hpp>
 #include <hyprland/src/desktop/view/window/WindowGroupMembership.hpp>
 #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
@@ -390,13 +391,13 @@ template <typename Window> float x11SurfaceScale(const Window& window) {
     return window->m_X11SurfaceScaledBy;
 #endif
 }
-// 0.57 has no such gesture echo: a maximize request is a backend state request.
+// Fullscreen exit can leave a synthetic maximize echo in either version.
 template <typename Window> void setSuppressMaximizeEcho(const Window& window, bool value) {
 #ifndef HICS_HYPRLAND_057
     window->m_suppressNextMaximize = value;
 #else
-    (void)window;
-    (void)value;
+    if (value) window->fullscreenPolicy().expectMaximizeEcho();
+    else window->fullscreenPolicy().clearExpectedMaximizeEcho();
 #endif
 }
 template <typename Window> bool hasModalChild(const Window& window) {

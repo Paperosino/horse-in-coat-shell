@@ -38,7 +38,9 @@
 #include "titlebar-actions.hpp"
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <stdexcept>
+#include <unordered_map>
 
 static CFunctionHook* clientSurfaceUVHook = nullptr;
 static CFunctionHook* clientSurfacePassHook = nullptr;
@@ -172,26 +174,56 @@ static CBox clientTextureBox(CSurfacePassElement* element) {
 }
 
 #ifdef HICS_HYPRLAND_057
-using ClientStateFunction = void (*)(Desktop::View::CWindow*, const Desktop::View::SBackendStateRequest&);
-static void tiledClientState(Desktop::View::CWindow* window, const Desktop::View::SBackendStateRequest& incoming) {
-    const PHLWINDOWREF weak = window ? window->m_self : PHLWINDOWREF{};
-    const auto held = weak.lock();
-    auto request = incoming;
-    bool rejected = false;
-    if (window && g_pGlobalState && Desktop::View::validMapped(held)) {
-        if (g_pGlobalState->config.enabled->value()) {
-            if (request.maximized.has_value() && runDecorationAction(held, *request.maximized ? "maximize-set" : "maximize-unset"))
-                request.maximized.reset();
-            if (request.minimized.value_or(false) && runDecorationAction(held, "minimize"))
-                request.minimized.reset();
-        } else if (!hics::window::floating(held)) {
-            rejected = request.maximized.has_value() || request.minimized.has_value();
-            request.maximized.reset();
-            request.minimized.reset();
-        }
+// In optimized 0.57 builds onUpdateState is inlined into the backend signal
+// listener. Subscribe to that public signal rather than hooking a function
+// which client requests can bypass.
+struct ClientStateSubscription {
+    PHLWINDOWREF window;
+    CHyprSignalListener state;
+    bool processing = false;
+};
+static std::unordered_map<Desktop::View::CWindow*, std::shared_ptr<ClientStateSubscription>> clientStateSubscriptions;
+static CHyprSignalListener clientStateOpen, clientStateClose;
+static void observeClientState(PHLWINDOW window) {
+    if (!window) return;
+    auto* key = window.get();
+    if (const auto it = clientStateSubscriptions.find(key); it != clientStateSubscriptions.end()) {
+        if (it->second->window.lock() == window) return;
+        clientStateSubscriptions.erase(it);
     }
-    reinterpret_cast<ClientStateFunction>(clientStateHook->m_original)(window, request);
-    if (auto mapped = weak.lock(); rejected && Desktop::View::validMapped(mapped)) mapped->sendWindowSize(true);
+    auto entry = std::make_shared<ClientStateSubscription>();
+    entry->window = window;
+    const std::weak_ptr<ClientStateSubscription> weak = entry;
+    entry->state = window->backend().m_events.stateRequest.listen([weak](const Desktop::View::SBackendStateRequest& request) {
+        const auto subscription = weak.lock();
+        if (!subscription) return;
+        const auto window = subscription->window.lock();
+        if (subscription->processing || !window || !Desktop::View::validMapped(window) || !g_pGlobalState ||
+            !g_pGlobalState->config.enabled->value()) return;
+        subscription->processing = true;
+        auto guard = Hyprutils::Utils::CScopeGuard([subscription] { subscription->processing = false; });
+        if (request.maximized.has_value()) {
+            auto maximized = request.maximized;
+            if (!hics::window::x11(window)) {
+                if (const auto surface = window->resource()) {
+                    struct Request { PHLWINDOW window; std::optional<bool> value; } raw{window, std::nullopt};
+                    wl_client_for_each_resource(surface->client(), [](wl_resource* resource, void* data) {
+                        auto* raw = static_cast<Request*>(data);
+                        if (std::string_view(wl_resource_get_class(resource)) != "xdg_toplevel") return WL_ITERATOR_CONTINUE;
+                        const auto top = CXDGToplevelResource::fromResource(resource);
+                        if (!top || top->m_window.lock() != raw->window) return WL_ITERATOR_CONTINUE;
+                        raw->value = top->m_state.requestsMaximize;
+                        return WL_ITERATOR_STOP;
+                    }, &raw);
+                    if (raw.value.has_value()) maximized = raw.value;
+                }
+            }
+            runDecorationAction(window, *maximized ? "maximize-set" : "maximize-unset");
+        }
+        if (request.minimized.value_or(false) && Desktop::View::validMapped(window))
+            runDecorationAction(window, "minimize");
+    });
+    clientStateSubscriptions.emplace(key, std::move(entry));
 }
 #else
 using ClientStateFunction = void (*)(Desktop::View::CWindow*);
@@ -356,6 +388,11 @@ static void clientSurfaceUV(Render::IElementRenderer* renderer, PHLWINDOW window
 }
 
 static void removeClientSurfacePolicy(HANDLE handle) {
+#ifdef HICS_HYPRLAND_057
+    clientStateOpen.reset();
+    clientStateClose.reset();
+    clientStateSubscriptions.clear();
+#endif
 #ifndef NO_XWAYLAND
     clientX11Drag.reset();
     if (clientX11MoveHook) HyprlandAPI::removeFunctionHook(handle, clientX11MoveHook);
@@ -400,7 +437,13 @@ static void installClientSurfacePolicy(HANDLE handle) {
         clientMinSizeHook = install("layoutMinSize", "CXDGToplevelResource::layoutMinSize(", reinterpret_cast<void*>(&clientMinSize));
         clientMaxSizeHook = install("layoutMaxSize", "CXDGToplevelResource::layoutMaxSize(", reinterpret_cast<void*>(&clientMaxSize));
         clientTextureBoxHook = install("getTexBox", "CSurfacePassElement::getTexBox(", reinterpret_cast<void*>(&clientTextureBox));
+#ifdef HICS_HYPRLAND_057
+        clientStateOpen = Event::bus()->m_events.window.open.listen([](PHLWINDOW window) { observeClientState(window); });
+        clientStateClose = Event::bus()->m_events.window.close.listen([](PHLWINDOW window) { if (window) clientStateSubscriptions.erase(window.get()); });
+        for (const auto& window : Desktop::windowState()->windows()) observeClientState(window);
+#else
         clientStateHook = install("onUpdateState", "Desktop::View::CWindow::onUpdateState(", reinterpret_cast<void*>(&tiledClientState));
+#endif
         clientSurfaceUVHook = install("calculateUVForSurface", "Render::IElementRenderer::calculateUVForSurface(",
             reinterpret_cast<void*>(&clientSurfaceUV));
         clientSurfacePassHook = install("CSurfacePassElement", "CSurfacePassElement::CSurfacePassElement(CSurfacePassElement::SRenderData const&)",
