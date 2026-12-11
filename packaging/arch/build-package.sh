@@ -75,6 +75,8 @@ stage=$(cd -- "$stage" && pwd -P)
 case "$stage/" in "$root/"*) printf 'TMPDIR must be outside the source repository.\n' >&2; exit 1 ;; esac
 mkdir -p "$stage/src/hics"
 rsync -a --exclude='/.git' --exclude='/build' --exclude='/pkg' --exclude='/src' --exclude='/*.pkg.tar.*' \
+    --exclude='/packaging/arch/hics-hyprland/src' --exclude='/packaging/arch/hics-hyprland/pkg' \
+    --exclude='/packaging/arch/hics-hyprland/*.pkg.tar.*' \
     "$root/" "$stage/src/hics/"
 cp "$here/PKGBUILD" "$stage/PKGBUILD"
 cp "$here/hic-shell.install" "$stage/hic-shell.install"

@@ -151,10 +151,18 @@ inline std::vector<BindView> binds(std::string_view submap) {
     return result;
 }
 inline std::string currentKeybindHandler() {
-    return invoking ? invoking->handler : std::string{};
+    if (invoking)
+        return invoking->handler;
+    // Native 0.57 Lua callbacks are run inside the action invocation scope.
+    return Config::Actions::state()->m_bindInvocationDepth > 0 ? "__lua" : std::string{};
 }
 inline std::string currentKeybindKey() {
-    return invoking ? invoking->key : std::string{};
+    if (invoking)
+        return invoking->key;
+    const auto& state = *Config::Actions::state();
+    if (state.m_bindInvocationDepth > 0 && state.m_lastMouseCode != 0)
+        return "mouse:" + std::to_string(state.m_lastMouseCode);
+    return {};
 }
 #ifndef HICS_PINNED_SCROLL_TIMER
 inline uint64_t scrollAgeMillis() {

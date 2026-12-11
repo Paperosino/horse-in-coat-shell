@@ -9683,6 +9683,37 @@ bool CScrollOverview::dispatchSubmapMouseClick(uint32_t button) {
 
     const auto KEYNAME = "mouse:" + std::to_string(button);
     const auto MODS    = g_pInputManager->getModsFromAllKBs();
+#ifdef HICS_HYPRLAND_057
+    // Lua keybinds in 0.57 hold a callback rather than a dispatcher name.
+    // Invoke the registered action itself, preserving Hyprland's release
+    // state while the overview consumes the original pointer event.
+    for (const auto& bind : hics::keybinds::manager()->registry().binds()) {
+        if (!bind || !bind->enabled() || bind->metadata().submap != OVERVIEW_SUBMAP ||
+            bind->keyNames().size() != 1 || bind->keyNames().front() != KEYNAME ||
+            (!bind->hasFlag(Keybinds::BIND_FLAG_IGNORE_MODS) && static_cast<uint32_t>(bind->modifierMask()) != static_cast<uint32_t>(MODS)))
+            continue;
+        auto& state = *Config::Actions::state();
+        const int previousPressed = state.m_passPressed;
+        const bool outermost = state.m_bindInvocationDepth++ == 0;
+        if (outermost)
+            state.m_requestBindRelease = false;
+        state.m_passPressed = 0;
+        auto previousInvocation = hics::keybinds::invoking;
+        hics::keybinds::invoking = hics::keybinds::BindView{KEYNAME, "__lua", bind->metadata().argument,
+            bind->metadata().submap, static_cast<uint32_t>(bind->modifierMask()), bind->hasFlag(Keybinds::BIND_FLAG_IGNORE_MODS),
+            bind->hasFlag(Keybinds::BIND_FLAG_MOUSE), true};
+        auto restore = Hyprutils::Utils::CScopeGuard([&state, previousPressed, outermost, previousInvocation] {
+            state.m_passPressed = previousPressed;
+            --state.m_bindInvocationDepth;
+            if (outermost)
+                state.m_requestBindRelease = false;
+            hics::keybinds::invoking = previousInvocation;
+        });
+        const auto result = bind->invoke();
+        return result.success;
+    }
+    return false;
+#else
     const auto KEYBIND = hics::keybinds::findMouseBind(KEYNAME, static_cast<uint32_t>(MODS), OVERVIEW_SUBMAP);
     if (!KEYBIND)
         return false;
@@ -9696,6 +9727,7 @@ bool CScrollOverview::dispatchSubmapMouseClick(uint32_t button) {
     auto restorePassPressed = Hyprutils::Utils::CScopeGuard([PREVIOUSPASSPRESSED] { Config::Actions::state()->m_passPressed = PREVIOUSPASSPRESSED; });
 
     return hics::keybinds::invokeDispatcher(DISPATCHERNAME, KEYBIND->mouse ? "0" + KEYBIND->argument : KEYBIND->argument);
+#endif
 }
 
 void CScrollOverview::resetSwipe() {
