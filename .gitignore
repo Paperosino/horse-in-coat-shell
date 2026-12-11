@@ -31,6 +31,7 @@
 /packaging/arch/*
 !/packaging/arch/PKGBUILD
 !/packaging/arch/build-package.sh
+!/packaging/arch/upgrade-hyprland.sh
 !/packaging/arch/README.md
 !/packaging/arch/hics-hyprland/
 /packaging/arch/hics-hyprland/*

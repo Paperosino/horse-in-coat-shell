@@ -33,18 +33,23 @@ fi
 if ! pacman -Q 'hics-hyprland' >/dev/null 2>&1 || ! pacman -T 'hics-hyprland=0.57.2' >/dev/null 2>&1; then
     [[ -f $hyprland_dir/PKGBUILD ]] || { printf 'Missing hics-hyprland PKGBUILD.\n' >&2; exit 1; }
     printf 'Building the pinned hics-hyprland compositor.\n'
-    (cd -- "$hyprland_dir" && makepkg -s --needed -f)
+    # Never `makepkg -s` here: the new libraries change sonames, so installing
+    # only the missing ones is refused while hyprland/hyprlock/hyprtoolkit still
+    # link the old versions. upgrade-hyprland.sh moves the whole set at once.
+    (cd -- "$hyprland_dir" && makepkg -f --nocheck --nodeps)
     mapfile -t compositor_pkgs < <(cd -- "$hyprland_dir" && makepkg --packagelist)
     ((${#compositor_pkgs[@]})) || { printf 'No compositor package was built.\n' >&2; exit 1; }
     for pkg in "${compositor_pkgs[@]}"; do
         [[ -f $pkg && $pkg != *.sig ]] || { printf 'Missing compositor package: %s\n' "$pkg" >&2; exit 1; }
     done
     if ((!install_requested)); then
-        printf 'Built %s; install it and rerun to build the shell against its headers.\n' "${compositor_pkgs[*]}" >&2
+        printf 'Built %s.\nSwitch the compositor with:\n  %s/upgrade-hyprland.sh\n' "${compositor_pkgs[*]}" "$here" >&2
         exit 1
     fi
-    # Pacman handles the declared conflict/replacement with official hyprland.
-    sudo -- pacman -U -- "${compositor_pkgs[@]}"
+    "$here/upgrade-hyprland.sh" || {
+        printf 'The compositor switch did not complete; see the output above.\n' >&2
+        exit 1
+    }
 fi
 mapfile -t dependencies < <(bash -c 'source "$1"; printf "%s\n" "${depends[@]}" "${makedepends[@]}"' _ "$here/PKGBUILD")
 missing=()

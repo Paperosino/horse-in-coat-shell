@@ -13,15 +13,21 @@ name=Path(sys.argv[0]).name;args=sys.argv[1:];base=Path(os.environ['HICS_INSTALL
 with open(os.environ['HICS_INSTALL_TEST_LOG'],'a') as log:log.write(json.dumps([name,*args])+'\\n')
 if name=='pacman':
  if args[0]=='-Q':
+  if args[1:]==['hic-shell']:
+   if (base/'shell-removed').exists():sys.exit(1)
+   print('hic-shell 1.1.1-67');raise SystemExit(0)
   if os.environ.get('HICS_TEST_NO_COMPOSITOR') and not (base/'compositor-installed').exists():sys.exit(1)
  elif args[0]=='-T':
   if args[1:]==['hics-hyprland=0.57.2']:
    if os.environ.get('HICS_TEST_NO_COMPOSITOR') and not (base/'compositor-installed').exists():print(args[1]);sys.exit(127)
   elif not (base/'dependencies-installed').exists():print('rsync\\nlibsecret');sys.exit(127)
  elif args[0]=='-S':(base/'dependencies-installed').touch()
+ elif args[0]=='-R':(base/'shell-removed').touch()
+ elif args[0] in ('-Q','-Qi','-Qu'):pass
  elif args[0]=='-Qqp':print('hic-shell')
  elif args[0]=='-U':
   assert all(Path(arg).exists() for arg in args[2:]),args
+  if any('hics-hyprland-' in arg for arg in args):(base/'compositor-installed').touch()
   if any('hics-hyprland-' in arg for arg in args):(base/'compositor-installed').touch()
 elif name=='sudo':
  if os.environ.get('HICS_INSTALL_DENY_SUDO'):sys.exit(1)
@@ -50,7 +56,7 @@ elif name=='makepkg':
   # Run a source copy of scripts in a path with spaces. Only installer artifacts
   # may be written to this private repository, never to the real checkout.
   self.repo=self.base/'repo with spaces';(self.repo/'packaging/arch').mkdir(parents=True);(self.repo/'distribution').mkdir();(self.repo/'packaging/arch/hics-hyprland').mkdir(parents=True)
-  for relative in ('packaging/arch/build-package.sh','packaging/arch/PKGBUILD','packaging/arch/hic-shell.install','packaging/arch/hics-hyprland/PKGBUILD','install.sh'):
+  for relative in ('packaging/arch/build-package.sh','packaging/arch/upgrade-hyprland.sh','packaging/arch/PKGBUILD','packaging/arch/hic-shell.install','packaging/arch/hics-hyprland/PKGBUILD','install.sh'):
    target=self.repo/relative;target.write_bytes((ROOT/relative).read_bytes());target.chmod(0o755)
  def run_script(self,*args,entry='packaging/arch/build-package.sh'):
   result=subprocess.run(['bash',str(self.repo/entry),*args],env=self.env,capture_output=True,text=True,timeout=10)
@@ -82,6 +88,14 @@ elif name=='makepkg':
   self.assertIn('hic-shell-',upgrades[1][-1])
   install=next(c for c in commands if c[:2]==['pacman','-S'])
   self.assertNotIn('hyprland=0.57.2',install)
+  # The shell that pins the old compositor is removed before the coordinated
+  # library move, and the compositor package goes in after it.
+  remove=next(i for i,c in enumerate(commands) if c[0]=='pacman' and '-R' in c)
+  libraryMove=next(i for i,c in enumerate(commands) if c[:2]==['pacman','-S'])
+  self.assertLess(remove,libraryMove)
+  self.assertEqual(commands[remove][-1],'hic-shell')
+  for package in ('aquamarine','hyprgraphics','hyprlock','hyprland-guiutils'):
+   self.assertIn(package,commands[libraryMove])
  @unittest.skipUnless(shutil.which('makepkg') and shutil.which('rsync'), 'Arch makepkg and rsync required')
  def test_real_makepkg_preserves_staged_sources(self):
   # The mocks above check command ordering; this exercises makepkg's actual

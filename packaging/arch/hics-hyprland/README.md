@@ -30,16 +30,36 @@
 
 ## Установка
 
+`makepkg -si` здесь **не сработает**: он ставит только недостающие библиотеки, а
+их новые версии меняют soname, и pacman отказывает, потому что установленные
+`hyprland`, `hyprlock` и `hyprland-guiutils` собраны под старые soname. Весь
+набор нужно перевести одной транзакцией — для этого есть скрипт:
+
 ```sh
-(cd packaging/arch/hics-hyprland && makepkg -si)   # заменяет пакет hyprland
-# выйти из сеанса и войти снова
-./install.sh                                        # собирает и ставит hic-shell
+# 1. собрать пакет и перевести зависимые пакеты на новые библиотеки
+(cd packaging/arch/hics-hyprland && makepkg -f)
+packaging/arch/upgrade-hyprland.sh --dry-run     # показать список, ничего не меняя
+packaging/arch/upgrade-hyprland.sh               # один запрос пароля sudo
+
+# 2. выйти из сеанса и войти снова
+./install.sh                                     # собирает и ставит hic-shell
 ```
 
-Пакет устанавливается поверх официального `hyprland`: pacman видит
-`conflicts`/`replaces` и спрашивает подтверждение замены. Зависимые пакеты
-(Hyprland-плагины сообщества, например `hyprland-plugins`) собраны под
-официальную сборку и могут потребовать пересборки.
+Что делает скрипт и почему в таком порядке:
+
+| Шаг | Действие | Зачем |
+|---|---|---|
+| 1 | `pacman -R hic-shell` | установленный `hic-shell` требует `hyprland=0.56.2` и блокирует обновление; его всё равно заменит `./install.sh` |
+| 2 | `pacman -S hyprland hyprland-guiutils hyprlock hyprtoolkit hyprutils hyprgraphics hyprcursor aquamarine gimp` | все зависящие от старых soname обновляются вместе; `gimp` подтягивается из-за `libjxl`, который тянет `aquamarine` |
+| 3 | `pacman -U hics-hyprland-*.pkg.tar.zst` | заменяет официальный `hyprland` на закреплённый; `conflicts`/`replaces` разрешают замену |
+
+Без шага 2 pacman печатает `установка aquamarine нарушает зависимость
+'libaquamarine.so=14-64' требуемую hyprland` и отказывает в транзакции.
+
+Пакет hics-hyprland собран под официальную библиотеку `hyprland` из
+репозитория, поэтому зависимости берутся из репозитория, а не из самого пакета.
+Hyprland-плагины сообщества (`hyprland-plugins` и подобные) собраны под `hyprpm`
+и могут потребовать пересборки.
 
 ## Проверка
 
