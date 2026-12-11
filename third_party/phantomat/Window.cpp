@@ -127,7 +127,7 @@ static float getOverviewWindowTargetOpacity(const PHLWINDOW& window) {
     return std::clamp(targetOpacity, 0.F, 1.F);
 }
 
-#ifdef HICS_HYPRLAND_057 && __has_include(<hyprland/src/render/decorations/CHyprBorderDecoration.hpp>)
+#if defined(HICS_HYPRLAND_057) && __has_include(<hyprland/src/render/decorations/CHyprBorderDecoration.hpp>)
 #define HICS_DECORATION_COLOURS 1
 using hics::window::eColourTarget;
 static void applyColour(eColourTarget target, const PHLWINDOW& window, const Config::CGradientValueData& colour) {
