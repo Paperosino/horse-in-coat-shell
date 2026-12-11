@@ -1,6 +1,7 @@
 """Resolve real transitive ELF dependencies and converge on repeated assembly."""
 import hashlib
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -35,6 +36,18 @@ class RuntimeDependenciesTests(unittest.TestCase):
         return subprocess.run(['bash', '-c', 'set -euo pipefail; source "$1"; fixpoint',
                                'fixture', str(ROOT / 'distribution/runtime-dependencies.sh')],
                               env=env, capture_output=True, text=True, timeout=10)
+
+    @unittest.skipUnless(shutil.which('bwrap') and Path('/usr/lib/libz.so.1').exists(), 'requires bwrap and system zlib')
+    def test_copy_from_unmapped_owner_in_user_namespace(self):
+        # System libraries can appear owned by an unmapped uid in user
+        # namespaces. Preserving that ownership makes cp fail with EINVAL.
+        command = ['bwrap', '--ro-bind', '/', '/', '--dev-bind', '/dev', '/dev', '--proc', '/proc',
+                   '--bind', str(self.root), str(self.root), '--unshare-user', '--uid', '0', '--gid', '0', '--',
+                   'bash', '-c', 'set -euo pipefail; lib_dir="$1"; source "$2"; copy_lib libz.so.1 /usr/lib/libz.so.1',
+                   'test', str(self.output), str(ROOT / 'distribution/runtime-dependencies.sh')]
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((self.output / 'libz.so.1').is_file())
 
     def test_transitive_closure_is_complete_and_idempotent(self):
         first = self.assemble()

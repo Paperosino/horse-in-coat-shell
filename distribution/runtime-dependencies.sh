@@ -15,7 +15,7 @@ copy_lib() {
     real=$(readlink -f "$resolved")
     base=$(basename "$real")
     if [[ ! -e $lib_dir/$base ]]; then
-        cp -a "$real" "$lib_dir/$base" || return 2
+        cp -a --no-preserve=ownership "$real" "$lib_dir/$base" || return 2
         printf 'bundled lib: %s\n' "$base"
     fi
     if [[ $needed != "$base" && ! -e $lib_dir/$needed ]]; then

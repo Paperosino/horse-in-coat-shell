@@ -47,7 +47,7 @@ qml_dest=$lib_dir/qt6/qml
 mkdir -p "$qml_dest"
 for dir in Qt QtQml QtQuick QtMultimedia; do
     if [[ -d $qt_qml/$dir ]]; then
-        cp -a "$qt_qml/$dir" "$qml_dest/"
+        cp -a --no-preserve=ownership "$qt_qml/$dir" "$qml_dest/"
     else
         printf 'warn: Qt QML directory missing: %s\n' "$qt_qml/$dir" >&2
     fi
@@ -64,7 +64,7 @@ for dir in platforms wayland-shell-integration wayland-decoration-client \
     fi
     mkdir -p "$plugins_dest/$dir"
     find "$src" -maxdepth 1 \( -type f -o -type l \) \( -name '*.so' -o -name '*.so.*' \) \
-        -exec cp -a -t "$plugins_dest/$dir" {} +
+        -exec cp -a --no-preserve=ownership -t "$plugins_dest/$dir" {} +
 done
 
 # Apply source-built Qt fixes before the final dependency closure. Keep QML,
@@ -92,7 +92,7 @@ mkdir -p "$qt_licenses"
 for pkg in qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-shadertools qt6-wayland qt6-multimedia ffmpeg; do
     src=/usr/share/licenses/$pkg
     if [[ -d $src ]]; then
-        cp -a "$src"/. "$qt_licenses/"
+        cp -a --no-preserve=ownership "$src"/. "$qt_licenses/"
     else
         printf 'warn: Qt license directory missing: %s\n' "$src" >&2
     fi
@@ -119,7 +119,7 @@ for pkg in libfbclient postgresql-libs; do
         exit 1
     fi
     mkdir -p "$root/licenses/$pkg"
-    cp -a "$src"/. "$root/licenses/$pkg/"
+    cp -a --no-preserve=ownership "$src"/. "$root/licenses/$pkg/"
 done
 
 # 6. Use the HICS runtime binary name (qt.conf lookup is app-dir based).
