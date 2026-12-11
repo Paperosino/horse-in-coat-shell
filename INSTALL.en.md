@@ -4,7 +4,7 @@
 
 [Arch Linux and derivatives](#arch) · [NixOS](#nixos)
 
-Requires **Hyprland 0.56.2**; headers must match the installed compositor's
+Requires **Hyprland 0.57.2**; headers must match the installed compositor's
 ABI. Build requirements: C++23, CMake ≥ 3.27, Python ≥ 3.11.
 
 **Option A (package, recommended)** does not depend on the system Quickshell
@@ -17,7 +17,7 @@ Hyprland, PAM and Polkit modules, and **Qt ≥ 6.9**.
 ## One-command Arch installation
 
 Run as a regular user: `./install.sh`. It installs missing runtime and build
-dependencies from `packaging/arch/PKGBUILD`, validates Hyprland 0.56.2 and its
+dependencies from `packaging/arch/PKGBUILD`, validates Hyprland 0.57.2 and its
 headers, builds a package, and installs it through pacman. Sudo prompts normally.
 `./install.sh --package /path/to/hic-shell.pkg.tar.zst` installs a prebuilt package
 and its runtime dependencies without build tools. Add `--dry-run` to inspect the plan.
@@ -36,7 +36,7 @@ compositor session; user applications are preserved during shell restarts.
 ### 1. Dependencies
 
 Check the Hyprland version in the repositories. Continue only if Hyprland
-**0.56.2** is available:
+**0.57.2** is available:
 
 ```bash
 pacman -Si hyprland

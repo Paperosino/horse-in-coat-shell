@@ -1,3 +1,4 @@
+#include "../../native/render-state.hpp"
 #include "../../native/window-compat.hpp"
 #include "PinnedAccess.hpp"
 #include "DropIndicator.hpp"
@@ -6,7 +7,7 @@
 #include <cmath>
 #include <sstream>
 
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
@@ -38,10 +39,10 @@ static bool isVerticalSide(const std::string& side) {
 }
 
 static Layout::Tiled::CScrollingAlgorithm* scrollingAlgorithmForWorkspace(const PHLWORKSPACE& workspace) {
-    if (!workspace || !workspace->m_space || !workspace->m_space->algorithm())
+    if (!workspace || !hics::window::space(workspace) || !hics::window::space(workspace)->algorithm())
         return nullptr;
 
-    return dc<Layout::Tiled::CScrollingAlgorithm*>(workspace->m_space->algorithm()->tiledAlgo().get());
+    return dc<Layout::Tiled::CScrollingAlgorithm*>(hics::window::space(workspace)->algorithm()->tiledAlgo().get());
 }
 
 static bool scrollingPrimaryHorizontal(const PHLWORKSPACE& workspace) {
@@ -142,5 +143,5 @@ void CDropIndicator::renderDropIndicator(const SRenderParams& params) {
     data.round         = indicatorRounding(params);
     data.roundingPower = indicatorRoundingPower(params);
 
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(data));
+    hics::render::passes().add(makeUnique<CRectPassElement>(data));
 }

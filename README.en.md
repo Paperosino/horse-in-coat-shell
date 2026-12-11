@@ -95,7 +95,7 @@ or the application launcher) — no configuration files to hand-edit:
   updates of `quickshell` and `qt6-*` never affect the shell.
 - [NixOS](INSTALL.en.md#nixos) — package with NixOS/Home Manager modules.
 
-Requires **Hyprland 0.56.2**. After a Hyprland ABI change the native modules
+Requires **Hyprland 0.57.2**. After a Hyprland ABI change the native modules
 must be rebuilt.
 
 [Updates and recovery](MAINTENANCE.md#обновление).

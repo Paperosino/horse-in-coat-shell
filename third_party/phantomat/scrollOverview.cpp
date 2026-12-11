@@ -1,3 +1,4 @@
+#include "../../native/render-state.hpp"
 #include "../../native/window-compat.hpp"
 #include "PinnedAccess.hpp"
 #include "scrollOverview.hpp"
@@ -35,7 +36,7 @@
 #include <hyprland/src/animation/AnimationManager.hpp>
 #include "../../native/ipc-event.hpp"
 #include <hyprland/src/managers/input/InputManager.hpp>
-#include <hyprland/src/managers/KeybindManager.hpp>
+#include "../../native/keybind-compat.hpp"
 #include <hyprland/src/managers/SeatManager.hpp>
 #include <hyprland/src/managers/SessionLockManager.hpp>
 #include <hyprland/src/layout/LayoutManager.hpp>
@@ -47,7 +48,7 @@
 #include <hyprland/src/pointer/cursor/CursorShapeOverrideController.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/view/Group.hpp>
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
@@ -190,14 +191,14 @@ static SCanvasSavedWindow saveCanvasWindow(PHLWINDOW w) {
 static bool attachCanvasLayoutTarget(const PHLWINDOW& w) {
     const auto TARGET    = w ? w->layoutTarget() : nullptr;
     const auto WORKSPACE = w ? w->m_workspace : nullptr;
-    if (!TARGET || !valid(WORKSPACE) || !WORKSPACE->m_space)
+    if (!TARGET || !valid(WORKSPACE) || !hics::window::space(WORKSPACE))
         return false;
-    if (TARGET->space() != WORKSPACE->m_space || !TARGET->space()->workspace()) {
-        Log::logger->log(Log::WARN, "[spatialoverview] re-attaching window {:x} to the layout of workspace {}", rc<uintptr_t>(w.get()), WORKSPACE->m_id);
-        g_layoutManager->newTarget(TARGET, WORKSPACE->m_space);
+    if (TARGET->space() != hics::window::space(WORKSPACE) || !TARGET->space()->workspace()) {
+        Log::logger->log(Log::WARN, std::format("[spatialoverview] re-attaching window {:x} to the layout of workspace", rc<uintptr_t>(w.get())));
+        g_layoutManager->newTarget(TARGET, hics::window::space(WORKSPACE));
     }
     const auto SPACE = TARGET->space();
-    return SPACE == WORKSPACE->m_space && SPACE->workspace() == WORKSPACE;
+    return SPACE == hics::window::space(WORKSPACE) && SPACE->workspace() == WORKSPACE;
 }
 
 // Every floating/tiling change the canvas makes goes through here. Tiling
@@ -252,7 +253,7 @@ static void restoreCanvasNativeLayout() {
 
 // Hyprland still owns the actual workspaces, but Canvas mode owns their sparse
 // 2D placement. Empty cells have no workspace and therefore cost nothing.
-static std::unordered_map<WORKSPACEID, Vector2D> g_canvasWorkspaceCells;
+static std::unordered_map<HICS_WORKSPACEID, Vector2D> g_canvasWorkspaceCells;
 
 static std::string canvasLowercase(std::string value) {
     std::ranges::transform(value, value.begin(), [](unsigned char c) { return sc<char>(std::tolower(c)); });
@@ -318,7 +319,7 @@ static void restoreActiveWorkspaceVisibility() {
             if (!workspace)
                 continue;
 
-            workspace->m_visible = true;
+            hics::window::setWorkspaceVisible(workspace, true);
             workspace->m_alpha->setValueAndWarp(1.F);
             workspace->m_renderOffset->setValueAndWarp(Vector2D{});
         }
@@ -365,15 +366,15 @@ static xkb_keysym_t getOverviewKeysym(const IKeyboard::SKeyEvent& event) {
 }
 
 static bool hasOverviewSubmap() {
-    return g_pKeybindManager && std::ranges::any_of(g_pKeybindManager->m_keybinds, [](const auto& keybind) { return keybind && keybind->submap.name == OVERVIEW_SUBMAP; });
+    return hics::keybinds::hasSubmap(OVERVIEW_SUBMAP);
 }
 
 static bool isOverviewSubmapActive() {
-    return g_pKeybindManager && g_pKeybindManager->getCurrentSubmap().name == OVERVIEW_SUBMAP;
+    return hics::keybinds::currentSubmap() == OVERVIEW_SUBMAP;
 }
 
 static bool hasApplicableScrollKeybind(const IPointer::SAxisEvent& event) {
-    if (!g_pKeybindManager || !g_pInputManager || event.source != WL_POINTER_AXIS_SOURCE_WHEEL || event.delta == 0.0)
+    if (!hics::keybinds::manager() || !g_pInputManager || event.source != WL_POINTER_AXIS_SOURCE_WHEEL || event.delta == 0.0)
         return false;
 
     std::string key;
@@ -385,25 +386,23 @@ static bool hasApplicableScrollKeybind(const IPointer::SAxisEvent& event) {
         return false;
 
     const auto MODS   = g_pInputManager->getModsFromAllKBs();
-    const auto SUBMAP = g_pKeybindManager->getCurrentSubmap();
-    return std::ranges::any_of(g_pKeybindManager->m_keybinds, [&](const auto& keybind) {
-        return keybind && keybind->enabled && !keybind->shadowed && keybind->key == key && (keybind->modmask == MODS || keybind->ignoreMods) &&
-            (keybind->submap.name == SUBMAP.name || keybind->submapUniversal);
-    });
+    const auto SUBMAP = hics::keybinds::currentSubmap();
+    for (const auto& bind : hics::keybinds::binds(OVERVIEW_SUBMAP)) {
+        if (bind.usable && bind.key == key && (bind.modmask == static_cast<uint32_t>(MODS) || bind.ignoreMods))
+            return true;
+    }
+    return false;
 }
 
 static bool scrollKeybindIsThrottled() {
-    if (!g_pKeybindManager)
-        return false;
-
-    return HicsPinned::field(g_pKeybindManager, HicsPinned::ScrollTimer{}).getMillis() < ScrollOverview::Config::getValue<int>("binds:scroll_event_delay");
+    return hics::keybinds::scrollAgeMillis() < ScrollOverview::Config::getValue<int>("binds:scroll_event_delay");
 }
 
 // Optional desktop files are screen-fixed background surfaces, not canvas windows.
 static bool interactiveDesktopSurface(const SP<CWLSurfaceResource>& surface) {
     const auto wl = Desktop::View::CWLSurface::fromResource(surface);
     const auto layer = wl ? Desktop::View::CLayerSurface::fromView(wl->view()) : nullptr;
-    return layer && Desktop::View::validMapped(layer) && (layer->m_namespace == "hics-desktop" || layer->m_namespace == "hyprstack-background") && layer->m_interactivity != ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE;
+    return layer && Desktop::View::validMapped(layer) && (layer->m_namespace == "hics-desktop" || layer->m_namespace == "hyprstack-background") && hics::window::layerKeyboardInteractivity(layer) != ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE;
 }
 
 static bool isTopLayerFocused(PHLMONITOR monitor) {
@@ -488,7 +487,7 @@ static bool shouldShowOverviewWindow(const PHLWINDOW& window) {
         return false;
 
     // X11 menus and tooltips belong to the screen, not the canvas.
-    if (hics::window::x11(WINDOW) && WINDOW->isX11OverrideRedirect())
+    if (hics::window::x11(WINDOW) && hics::window::overrideRedirect(WINDOW))
         return false;
 
     // Fullscreen on a screen of its own: Hyprland shows it there, natively.
@@ -506,7 +505,7 @@ static bool shouldShowOverviewWindow(const PHLWINDOW& window) {
 static bool canvasScreenFixedWindow(const PHLWINDOW& window) {
     if (!validMapped(window) || window->isHidden())
         return false;
-    if (hics::window::x11(window) && window->isX11OverrideRedirect())
+    if (hics::window::x11(window) && hics::window::overrideRedirect(window))
         return true;
     return hics::window::pinned(window) && hics::window::floating(window) && !(window->m_workspace && hics::window::specialWorkspace(window->m_workspace));
 }
@@ -558,11 +557,11 @@ static void surfaceTreePresent(SP<CWLSurfaceResource> surface, PHLMONITOR monito
 // animate menus on frame callbacks (Chromium fades them in step by step), so
 // a popup that never gets frames stays stuck at its first, faint step.
 static void popupTreePresent(const PHLWINDOW& window, PHLMONITOR monitor, const Time::steady_tp& now) {
-    if (!window || hics::window::x11(window) || !window->m_popupHead)
+    if (!window || hics::window::x11(window) || !hics::window::popupHead(window))
         return;
-    window->m_popupHead->breadthfirst(
+    hics::window::popupHead(window)->breadthfirst(
         [&monitor, &now](WP<Desktop::View::CPopup> popup, void*) {
-            if (popup && popup->aliveAndVisible() && popup->wlSurface() && popup->wlSurface()->resource())
+            if (popup && hics::window::popupVisible(popup) && popup->wlSurface() && popup->wlSurface()->resource())
                 surfaceTreePresent(popup->wlSurface()->resource(), monitor, now);
         },
         nullptr);
@@ -573,8 +572,7 @@ static bool windowHasOverviewAnimation(const PHLWINDOW& window) {
         return false;
 
     return window->positionAnimation()->isBeingAnimated() || window->sizeAnimation()->isBeingAnimated() || window->alpha().isBeingAnimated() ||
-        window->m_borderFadeAnimationProgress->isBeingAnimated() || window->m_borderAngleAnimationProgress->isBeingAnimated() || window->m_dimPercent->isBeingAnimated() ||
-        window->m_shadowFadeAnimationProgress->isBeingAnimated();
+        hics::window::decorationAnimating(window) || hics::window::dimAnimating(window);
 }
 
 static bool layerHasOverviewAnimation(const PHLLS& layer) {
@@ -713,7 +711,7 @@ static void markCanvasCameraActive(PHLMONITOR monitor) {
 }
 
 SP<IOverview> canvasNavigationOverview() {
-    const bool METAHELD = g_pInputManager && (g_pInputManager->getModsFromAllKBs() & HL_MODIFIER_META);
+    const bool METAHELD = g_pInputManager && (static_cast<uint32_t>(g_pInputManager->getModsFromAllKBs()) & static_cast<uint32_t>(Input::HL_MODIFIER_META));
     if (!METAHELD)
         g_canvasKeyboardNavigationMonitor.reset();
 
@@ -778,7 +776,7 @@ static constexpr int SWITCHER_REVEAL_MS = 170;
 static wl_event_source* g_switcherTimer = nullptr;
 
 static bool altHeld() {
-    return g_pInputManager && (g_pInputManager->getModsFromAllKBs() & HL_MODIFIER_ALT);
+    return g_pInputManager && (g_pInputManager->getModsFromAllKBs() & Input::HL_MODIFIER_ALT);
 }
 
 static int switcherTimerCallback(void*) {
@@ -821,9 +819,9 @@ static bool navigatorPassesThrough(uint32_t keysym, uint32_t mods) {
         return true;
     if (keysym == XKB_KEY_Print || keysym == XKB_KEY_Sys_Req || (keysym >= XKB_KEY_F2 && keysym <= XKB_KEY_F35))
         return true;
-    if ((mods & HL_MODIFIER_ALT) && (keysym == XKB_KEY_Tab || keysym == XKB_KEY_ISO_Left_Tab))
+    if ((mods & static_cast<uint32_t>(Input::HL_MODIFIER_ALT)) && (keysym == XKB_KEY_Tab || keysym == XKB_KEY_ISO_Left_Tab))
         return true;
-    return (mods & HL_MODIFIER_CTRL) && (mods & HL_MODIFIER_ALT);
+    return (mods & static_cast<uint32_t>(Input::HL_MODIFIER_CTRL)) && (mods & static_cast<uint32_t>(Input::HL_MODIFIER_ALT));
 }
 
 static bool isModifierKeysym(uint32_t keysym) {
@@ -1165,7 +1163,7 @@ static void renderOverviewWorkspaceShadow(PHLMONITOR monitor, const CBox& worksp
     if (baseBox.width < 1 || baseBox.height < 1)
         return;
 
-    g_pHyprRenderer->m_renderPass.add(makeUnique<COverviewShadowPassElement>(COverviewShadowPassElement::SData{
+    hics::render::passes().add(makeUnique<COverviewShadowPassElement>(COverviewShadowPassElement::SData{
         .monitor       = monitor,
         .fullBox       = baseBox.copy().expand(RANGE).round(),
         .cutoutBox     = baseBox,
@@ -1251,10 +1249,10 @@ static Layout::Tiled::CScrollingAlgorithm* overviewScrollingAlgorithmForTarget(c
 }
 
 static Layout::Tiled::CScrollingAlgorithm* overviewScrollingAlgorithmForWorkspace(const PHLWORKSPACE& workspace) {
-    if (!workspace || !workspace->m_space || !workspace->m_space->algorithm())
+    if (!workspace || !hics::window::space(workspace) || !hics::window::space(workspace)->algorithm())
         return nullptr;
 
-    return dc<Layout::Tiled::CScrollingAlgorithm*>(workspace->m_space->algorithm()->tiledAlgo().get());
+    return dc<Layout::Tiled::CScrollingAlgorithm*>(hics::window::space(workspace)->algorithm()->tiledAlgo().get());
 }
 
 static bool isWorkspaceScrolling(const PHLWORKSPACE& workspace) {
@@ -1282,10 +1280,10 @@ static CBox getOverviewWorkspaceUsableBox(const PHLWORKSPACE& workspace, PHLMONI
         return getOverviewBox(USABLE, monitor, scale, viewOffset, offset, layout);
     }
 
-    if (!workspace->m_space)
+    if (!hics::window::space(workspace))
         return getOverviewWorkspaceBox(monitor, scale, viewOffset, offset, layout);
 
-    auto USABLE = workspace->m_space->workArea();
+    auto USABLE = hics::window::space(workspace)->workArea();
     USABLE.translate(-monitor->m_position);
     USABLE.w = std::max(USABLE.w, 1.0);
     USABLE.h = std::max(USABLE.h, 1.0);
@@ -1784,7 +1782,7 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
             const uint32_t MAIN       = LEFT_HANDED ? BTN_RIGHT : BTN_LEFT;
             const uint32_t SECONDARY  = BTN_MIDDLE;
             const auto MODS           = g_pInputManager->getModsFromAllKBs();
-            const bool WINDOWGESTURE  = MODS & (HL_MODIFIER_META | HL_MODIFIER_ALT);
+            const bool WINDOWGESTURE  = static_cast<uint32_t>(MODS) & (static_cast<uint32_t>(Input::HL_MODIFIER_META) | static_cast<uint32_t>(Input::HL_MODIFIER_ALT));
 
             const auto MONITOR = pMonitor.lock();
             const auto RAWLOCAL = MONITOR ? (g_pInputManager->getMouseCoordsInternal() - MONITOR->m_position) * MONITOR->m_scale : lastMousePosLocal;
@@ -2141,7 +2139,7 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
         if (isPointerOnTopLayer(pMonitor.lock()))
             return;
         markCanvasCameraActive(pMonitor.lock());
-        if(isCanvasDesktop() && !(g_pInputManager->getModsFromAllKBs() & (HL_MODIFIER_CTRL|HL_MODIFIER_META|HL_MODIFIER_ALT)) && interactiveDesktopSurface(g_pSeatManager->m_state.pointerFocus.lock())) {
+        if(isCanvasDesktop() && !(g_pInputManager->getModsFromAllKBs() & (Input::HL_MODIFIER_CTRL|Input::HL_MODIFIER_META|Input::HL_MODIFIER_ALT)) && interactiveDesktopSurface(g_pSeatManager->m_state.pointerFocus.lock())) {
             info.cancelled=forwardCanvasPointerAxis(e);
             return;
         }
@@ -2151,7 +2149,7 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
             const auto MODS      = g_pInputManager->getModsFromAllKBs();
             const bool NAVIGATOR = navigatorOwnsPointer();
             const bool WHEEL     = e.source == WL_POINTER_AXIS_SOURCE_WHEEL || e.source == WL_POINTER_AXIS_SOURCE_WHEEL_TILT;
-            const bool ZOOM      = (MODS & HL_MODIFIER_CTRL) || (NAVIGATOR && WHEEL);
+            const bool ZOOM      = (MODS & Input::HL_MODIFIER_CTRL) || (NAVIGATOR && WHEEL);
             if (ZOOM && e.axis == WL_POINTER_AXIS_VERTICAL_SCROLL && e.delta != 0.0) {
                 const float BEFORE = scale->value();
                 if (isPersistentCanvas() && !canvasNavigationActive)
@@ -2372,7 +2370,7 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
         if (isCanvasDesktop())
             ensureCanvasKeyboardFocus();
 
-        const auto MODS   = g_pInputManager->getModsFromAllKBs() & ~(HL_MODIFIER_CAPS | HL_MODIFIER_MOD2);
+        const uint32_t MODS = static_cast<uint32_t>(g_pInputManager->getModsFromAllKBs()) & ~static_cast<uint32_t>(Input::HL_MODIFIER_CAPS | Input::HL_MODIFIER_MOD2);
 
         if (isCanvasDesktop() && handleNavigatorKey(event, KEYSYM, MODS)) {
             info.cancelled = true;
@@ -2471,7 +2469,11 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
     windowMoveHook      = Event::bus()->m_events.window.moveToWorkspace.listen(onWindowMove);
     windowActiveHook    = Event::bus()->m_events.window.active.listen(onWindowActive);
     windowFullscreenHook = Event::bus()->m_events.window.fullscreen.listen(onWindowFullscreen);
+    #ifdef HICS_HYPRLAND_057
+    workspaceCreatedHook = Event::bus()->m_events.workspace.createdLate.listen(onWorkspaceLifecycle);
+#else
     workspaceCreatedHook = Event::bus()->m_events.workspace.created.listen(onWorkspaceLifecycle);
+#endif
     workspaceRemovedHook = Event::bus()->m_events.workspace.removed.listen(onWorkspaceLifecycle);
     activateSubmapIfConfigured();
     if (isCanvasDesktop() || !usesSubmapKeybinds)
@@ -2515,7 +2517,7 @@ static void renderOverviewLayerLevel(PHLMONITOR monitor, uint32_t layer, const C
             modif.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_SCALE, renderScale);
             modif.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_TRANSLATE, workspaceBox.pos());
 
-            g_pHyprRenderer->m_renderPass.add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = modif}));
+            hics::render::passes().add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = modif}));
             pushedRenderHints = true;
         }
 
@@ -2526,14 +2528,18 @@ static void renderOverviewLayerLevel(PHLMONITOR monitor, uint32_t layer, const C
 			lsAlpha->setValueAndWarp(previousAlpha * std::clamp(alpha, 0.F, 1.F));
 		}
 
+#ifdef HICS_HYPRLAND_057
+        HicsPinned::call(g_pHyprRenderer, HicsPinned::RenderLayerWithContext{}, hics::render::frame(), LAYER, monitor, now, false, false, false);
+#else
         HicsPinned::call(g_pHyprRenderer, HicsPinned::RenderLayer{}, LAYER, monitor, now, false, false);
+#endif
 
         if (MODULATEALPHA && lsAlpha->value())
 			lsAlpha->setValueAndWarp(previousAlpha);
     }
 
     if (pushedRenderHints)
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = Render::SRenderModifData{}}));
+        hics::render::passes().add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = Render::SRenderModifData{}}));
 }
 
 void CScrollOverview::renderWallpaperLayers(PHLMONITOR monitor, const CBox& workspaceBox, float renderScale, const Time::steady_tp& now, float alpha) {
@@ -2547,13 +2553,21 @@ void CScrollOverview::renderGlobalWallpaper(PHLMONITOR monitor, const Time::stea
     if (!monitor)
         return;
 
+#ifdef HICS_HYPRLAND_057
+    HicsPinned::call(g_pHyprRenderer, HicsPinned::RenderBackgroundWithContext{}, hics::render::frame(), monitor);
+#else
     HicsPinned::call(g_pHyprRenderer, HicsPinned::RenderBackground{}, monitor);
+#endif
 
     for (auto const& ls : monitor->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND]) {
         if (!Desktop::View::validMapped(ls.lock()))
             continue;
 
+#ifdef HICS_HYPRLAND_057
+        HicsPinned::call(g_pHyprRenderer, HicsPinned::RenderLayerWithContext{}, hics::render::frame(), ls.lock(), monitor, now, false, false, false);
+#else
         HicsPinned::call(g_pHyprRenderer, HicsPinned::RenderLayer{}, ls.lock(), monitor, now, false, false);
+#endif
     }
 }
 
@@ -2578,7 +2592,7 @@ void CScrollOverview::updateBackdropBlurCache(PHLMONITOR monitor, int wallpaperM
 
     const auto FBSIZE     = monitor->m_pixelSize;
     const auto RENDERSIZE = monitor->m_transformedSize;
-    const auto FBFORMAT   = g_pHyprRenderer->m_renderData.currentFB->m_drmFormat;
+    const auto FBFORMAT   = hics::render::data().currentFB->m_drmFormat;
     if (!backdropBlurFB)
         backdropBlurFB = g_pHyprRenderer->createFB("spatialoverview_backdrop_blur");
 
@@ -2593,14 +2607,19 @@ void CScrollOverview::updateBackdropBlurCache(PHLMONITOR monitor, int wallpaperM
     if (!backdropBlurDirty)
         return;
 
-    if (g_pHyprRenderer->m_renderData.currentFB)
-        backdropBlurFB->setImageDescription(g_pHyprRenderer->m_renderData.currentFB->imageDescription());
+    if (hics::render::data().currentFB)
+        backdropBlurFB->setImageDescription(hics::render::data().currentFB->imageDescription());
 
     const CRegion fullDamage{CBox{0, 0, RENDERSIZE.x, RENDERSIZE.y}};
 
     {
+#ifdef HICS_RENDER_CONTEXT
+        auto bindBackdrop = g_pHyprRenderer->bindTempFB(hics::render::frame(), backdropBlurFB);
+        g_pHyprRenderer->draw(hics::render::frame(), CClearPassElement::SClearData{CHyprColor{0.F, 0.F, 0.F, 1.F}}, fullDamage);
+#else
         auto bindBackdrop = g_pHyprRenderer->bindTempFB(backdropBlurFB);
         g_pHyprRenderer->draw(CClearPassElement::SClearData{CHyprColor{0.F, 0.F, 0.F, 1.F}}, fullDamage);
+#endif
         renderGlobalWallpaper(monitor, now);
         OverviewRender::flushPass(monitor);
     }
@@ -2611,17 +2630,44 @@ void CScrollOverview::updateBackdropBlurCache(PHLMONITOR monitor, int wallpaperM
     const int ITERATIONS = 1 + sc<int>(std::round(BLURSTRENGTH * 3.F));
     for (int iteration = 0; iteration < ITERATIONS; ++iteration) {
         auto blurDamage = fullDamage;
+#ifdef HICS_RENDER_CONTEXT
+        const auto BLURREDTEX = g_pHyprRenderer->blurFramebuffer(hics::render::frame(), backdropBlurFB, 1.F, blurDamage);
+#else
         const auto BLURREDTEX = g_pHyprRenderer->blurFramebuffer(backdropBlurFB, 1.F, &blurDamage);
+#endif
         if (!BLURREDTEX || !BLURREDTEX->m_size.x || !BLURREDTEX->m_size.y)
             return;
 
+#ifdef HICS_RENDER_CONTEXT
+        auto bindBackdrop = g_pHyprRenderer->bindTempFB(hics::render::frame(), backdropBlurFB);
+        g_pHyprRenderer->draw(hics::render::frame(), CClearPassElement::SClearData{CHyprColor{0.F, 0.F, 0.F, 0.F}}, fullDamage);
+#else
         auto bindBackdrop = g_pHyprRenderer->bindTempFB(backdropBlurFB);
         g_pHyprRenderer->draw(CClearPassElement::SClearData{CHyprColor{0.F, 0.F, 0.F, 0.F}}, fullDamage);
+#endif
 
+#ifdef HICS_RENDER_CONTEXT
+        // The framebuffer no longer carries an orientation; the render pass
+        // already receives the monitor transform, so nothing is swapped here.
+        auto restoreTransform = Hyprutils::Utils::CScopeGuard([] {});
+#else
         const auto SAVEDTRANSFORM = BLURREDTEX->m_transform;
         BLURREDTEX->m_transform   = Math::wlTransformToHyprutils(Math::invertTransform(monitor->m_transform));
         auto restoreTransform     = Hyprutils::Utils::CScopeGuard([BLURREDTEX, SAVEDTRANSFORM] { BLURREDTEX->m_transform = SAVEDTRANSFORM; });
+#endif
 
+#ifdef HICS_RENDER_CONTEXT
+        // 0.57 carries the monitor transform inside the render pass, so the
+        // explicit push/pop pair and the framebuffer orientation are gone.
+        g_pHyprRenderer->draw(
+            hics::render::frame(),
+            CTexPassElement::SRenderData{
+                .tex    = BLURREDTEX->getTexture(),
+                .box    = CBox{0, 0, RENDERSIZE.x, RENDERSIZE.y},
+                .damage = fullDamage,
+            },
+            fullDamage);
+#else
         g_pHyprRenderer->pushMonitorTransformEnabled(true);
         auto restoreMonitorTransform = Hyprutils::Utils::CScopeGuard([] { g_pHyprRenderer->popMonitorTransformEnabled(); });
 
@@ -2632,6 +2678,7 @@ void CScrollOverview::updateBackdropBlurCache(PHLMONITOR monitor, int wallpaperM
                 .damage = fullDamage,
             },
             fullDamage);
+#endif
     }
 
     backdropBlurDirty = false;
@@ -2659,12 +2706,12 @@ CScrollOverview::SBackdropTransform CScrollOverview::canvasBackdropTransform(PHL
 }
 
 bool CScrollOverview::updateBackdropSharpCache(PHLMONITOR monitor, const Time::steady_tp& now) {
-    if (!monitor || !g_pHyprRenderer->m_renderData.currentFB)
+    if (!monitor || !hics::render::data().currentFB)
         return false;
 
     const auto FBSIZE     = monitor->m_pixelSize;
     const auto RENDERSIZE = monitor->m_transformedSize;
-    const auto FBFORMAT   = g_pHyprRenderer->m_renderData.currentFB->m_drmFormat;
+    const auto FBFORMAT   = hics::render::data().currentFB->m_drmFormat;
     if (!backdropSharpFB)
         backdropSharpFB = g_pHyprRenderer->createFB("spatialoverview_backdrop_sharp");
     if (!backdropSharpFB)
@@ -2677,10 +2724,15 @@ bool CScrollOverview::updateBackdropSharpCache(PHLMONITOR monitor, const Time::s
     }
 
     if (backdropSharpDirty) {
-        backdropSharpFB->setImageDescription(g_pHyprRenderer->m_renderData.currentFB->imageDescription());
+        backdropSharpFB->setImageDescription(hics::render::data().currentFB->imageDescription());
         const CRegion fullDamage{CBox{0, 0, RENDERSIZE.x, RENDERSIZE.y}};
+#ifdef HICS_RENDER_CONTEXT
+        auto          bindBackdrop = g_pHyprRenderer->bindTempFB(hics::render::frame(), backdropSharpFB);
+        g_pHyprRenderer->draw(hics::render::frame(), CClearPassElement::SClearData{CHyprColor{0.F, 0.F, 0.F, 1.F}}, fullDamage);
+#else
         auto          bindBackdrop = g_pHyprRenderer->bindTempFB(backdropSharpFB);
         g_pHyprRenderer->draw(CClearPassElement::SClearData{CHyprColor{0.F, 0.F, 0.F, 1.F}}, fullDamage);
+#endif
         renderGlobalWallpaper(monitor, now);
         OverviewRender::flushPass(monitor);
         backdropSharpDirty = false;
@@ -2702,7 +2754,7 @@ void CScrollOverview::renderBackdropTiled(PHLMONITOR monitor, const SP<Render::I
     const int I0 = sc<int>(std::floor(-ORIGIN.x / TILE.x)), I1 = sc<int>(std::ceil((FULL.x - ORIGIN.x) / TILE.x)) - 1;
     const int J0 = sc<int>(std::floor(-ORIGIN.y / TILE.y)), J1 = sc<int>(std::ceil((FULL.y - ORIGIN.y) / TILE.y)) - 1;
 
-    auto&      RENDERDATA = g_pHyprRenderer->m_renderData;
+    auto&      RENDERDATA = hics::render::data();
     const auto PREVIOUSTL = RENDERDATA.primarySurfaceUVTopLeft;
     const auto PREVIOUSBR = RENDERDATA.primarySurfaceUVBottomRight;
     auto       restoreUV  = Hyprutils::Utils::CScopeGuard([&RENDERDATA, PREVIOUSTL, PREVIOUSBR] {
@@ -2719,16 +2771,18 @@ void CScrollOverview::renderBackdropTiled(PHLMONITOR monitor, const SP<Render::I
             const bool   FLIPX = (i % 2 + 2) % 2 == 1, FLIPY = (j % 2 + 2) % 2 == 1;
             RENDERDATA.primarySurfaceUVTopLeft     = Vector2D{FLIPX ? 1.0 : 0.0, FLIPY ? 1.0 : 0.0};
             RENDERDATA.primarySurfaceUVBottomRight = Vector2D{FLIPX ? 0.0 : 1.0, FLIPY ? 0.0 : 1.0};
-            g_pHyprRenderer->draw(
-                CTexPassElement::SRenderData{
-                    .tex           = texture,
-                    .box           = CBox{X0, Y0, X1 - X0, Y1 - Y0},
-                    .a             = std::clamp(alpha, 0.F, 1.F),
-                    .damage        = DAMAGE,
-                    .flipEndFrame  = true,
-                    .allowCustomUV = true,
-                },
-                DAMAGE);
+            CTexPassElement::SRenderData passData;
+            passData.tex          = texture;
+            passData.box          = CBox{X0, Y0, X1 - X0, Y1 - Y0};
+            passData.a            = std::clamp(alpha, 0.F, 1.F);
+            passData.damage       = DAMAGE;
+            passData.allowCustomUV = true;
+#ifdef HICS_RENDER_CONTEXT
+            g_pHyprRenderer->draw(hics::render::frame(), passData, DAMAGE);
+#else
+            passData.flipEndFrame = true;
+            g_pHyprRenderer->draw(passData, DAMAGE);
+#endif
         }
     }
 }
@@ -2744,15 +2798,17 @@ void CScrollOverview::renderBackdropBlurCache(PHLMONITOR monitor, float alpha, c
     }
     const CRegion fullDamage{CBox{0, 0, monitor->m_transformedSize.x, monitor->m_transformedSize.y}};
 
-    g_pHyprRenderer->draw(
-        CTexPassElement::SRenderData{
-            .tex      = TEX,
-            .box      = CBox{0, 0, monitor->m_transformedSize.x, monitor->m_transformedSize.y},
-            .a        = std::clamp(alpha, 0.F, 1.F),
-            .damage   = fullDamage,
-            .flipEndFrame = true,
-        },
-        fullDamage);
+    CTexPassElement::SRenderData passData;
+    passData.tex    = TEX;
+    passData.box    = CBox{0, 0, monitor->m_transformedSize.x, monitor->m_transformedSize.y};
+    passData.a      = std::clamp(alpha, 0.F, 1.F);
+    passData.damage = fullDamage;
+#ifdef HICS_RENDER_CONTEXT
+    g_pHyprRenderer->draw(hics::render::frame(), passData, fullDamage);
+#else
+    passData.flipEndFrame = true;
+    g_pHyprRenderer->draw(passData, fullDamage);
+#endif
 }
 
 static void focusOverviewFullscreenWindowIfActiveWorkspace(const PHLWINDOW& fullscreenWindow_, const PHLWORKSPACE& workspace, PHLMONITOR monitor) {
@@ -2795,15 +2851,15 @@ float CScrollOverview::workspaceOverviewAxisOffset(size_t workspaceIdx, size_t a
     if (!workspaceInsertTransition.active || workspaceIdx >= images.size() || !images[workspaceIdx] || !images[workspaceIdx]->pWorkspace)
         return DEFAULTOFFSET;
 
-    const auto WORKSPACEID = images[workspaceIdx]->pWorkspace->m_id;
-    const auto NEWIT       = workspaceInsertTransition.newRelativeOffsets.find(WORKSPACEID);
+    const auto WORKSPACEKEY = hics::window::workspaceKey(images[workspaceIdx] ? images[workspaceIdx]->pWorkspace : PHLWORKSPACE{});
+    const auto NEWIT       = workspaceInsertTransition.newRelativeOffsets.find(WORKSPACEKEY);
     if (NEWIT == workspaceInsertTransition.newRelativeOffsets.end())
         return DEFAULTOFFSET;
 
     const float T         = std::clamp(workspaceInsertProgress->value(), 0.F, 1.F);
     const float NEWOFFSET = NEWIT->second * RENDEREDLOGICALUNIT;
 
-    if (const auto OLDIT = workspaceInsertTransition.oldRelativeOffsets.find(WORKSPACEID); OLDIT != workspaceInsertTransition.oldRelativeOffsets.end()) {
+    if (const auto OLDIT = workspaceInsertTransition.oldRelativeOffsets.find(WORKSPACEKEY); OLDIT != workspaceInsertTransition.oldRelativeOffsets.end()) {
         const float OLDOFFSET = OLDIT->second * RENDEREDLOGICALUNIT;
         return OLDOFFSET + (NEWOFFSET - OLDOFFSET) * T;
     }
@@ -2907,7 +2963,7 @@ float CScrollOverview::workspaceOverviewAlpha(size_t workspaceIdx) const {
     if (!workspaceInsertTransition.active || workspaceIdx >= images.size() || !images[workspaceIdx] || !images[workspaceIdx]->pWorkspace)
         return 1.F;
 
-    if (images[workspaceIdx]->pWorkspace->m_id != workspaceInsertTransition.transitionWorkspaceID)
+    if (hics::window::workspaceKey(images[workspaceIdx]->pWorkspace) != workspaceInsertTransition.transitionWorkspaceID)
         return 1.F;
 
     if (!workspaceInsertTransition.transitionFadeIn)
@@ -2938,13 +2994,13 @@ void CScrollOverview::rebuildWorkspaceImages() {
         images.emplace_back(makeShared<SWorkspaceImage>(WORKSPACE));
     }
 
-    std::sort(images.begin(), images.end(), [](const auto& a, const auto& b) { return a->pWorkspace->m_id < b->pWorkspace->m_id; });
+    std::sort(images.begin(), images.end(), [](const auto& a, const auto& b) { return a && b && hics::window::workspaceKey(a->pWorkspace) < hics::window::workspaceKey(b->pWorkspace); });
 
     if (ScrollOverview::Config::getCanvasEnabled()) {
         const int COLUMNS = std::max(1, ScrollOverview::Config::getGridColumns());
         size_t    nextSlot = 0;
         for (const auto& image : images) {
-            if (!image || !image->pWorkspace || g_canvasWorkspaceCells.contains(image->pWorkspace->m_id))
+            if (!image || !image->pWorkspace || g_canvasWorkspaceCells.contains(hics::window::workspaceKey(image->pWorkspace)))
                 continue;
 
             Vector2D candidate;
@@ -2955,14 +3011,14 @@ void CScrollOverview::rebuildWorkspaceImages() {
                 const bool OCCUPIED = std::ranges::any_of(images, [&](const auto& existing) {
                     if (!existing || !existing->pWorkspace)
                         return false;
-                    const auto IT = g_canvasWorkspaceCells.find(existing->pWorkspace->m_id);
+                    const auto IT = g_canvasWorkspaceCells.find(hics::window::workspaceKey(existing->pWorkspace));
                     return IT != g_canvasWorkspaceCells.end() && sameCanvasCell(IT->second, candidate);
                 });
                 if (!OCCUPIED)
                     break;
             }
 
-            g_canvasWorkspaceCells[image->pWorkspace->m_id] = candidate;
+            g_canvasWorkspaceCells[hics::window::workspaceKey(image->pWorkspace)] = candidate;
         }
     }
 
@@ -2996,9 +3052,9 @@ void CScrollOverview::seedRememberedSelections() {
         if (!img->pWorkspace)
             continue;
 
-        const auto WORKSPACEID = img->pWorkspace->m_id;
+        const auto WORKSPACEKEY = hics::window::workspaceKey(img->pWorkspace);
 
-        if (const auto it = rememberedSelection.find(WORKSPACEID); it != rememberedSelection.end()) {
+        if (const auto it = rememberedSelection.find(WORKSPACEKEY); it != rememberedSelection.end()) {
             const auto rememberedWindow = getOverviewWindowToShow(it->second.lock());
             if (rememberedWindow && rememberedWindow->m_workspace == img->pWorkspace && shouldShowOverviewWindow(rememberedWindow))
                 continue;
@@ -3008,7 +3064,7 @@ void CScrollOverview::seedRememberedSelections() {
         if (!lastFocusedWindow || lastFocusedWindow->m_workspace != img->pWorkspace || !shouldShowOverviewWindow(lastFocusedWindow))
             continue;
 
-        rememberedSelection[WORKSPACEID] = lastFocusedWindow;
+        rememberedSelection[WORKSPACEKEY] = lastFocusedWindow;
     }
 }
 
@@ -3018,7 +3074,7 @@ void CScrollOverview::rememberSelection(PHLWINDOW window) {
     if (!window || !window->m_workspace)
         return;
 
-    rememberedSelection[window->m_workspace->m_id] = window;
+    rememberedSelection[hics::window::workspaceKey(window->m_workspace)] = window;
 }
 
 void CScrollOverview::updateWorkspaceOverflow() {
@@ -3669,7 +3725,8 @@ struct SX11Sync {
 static std::unordered_map<const Desktop::View::CWindow*, SX11Sync> g_x11Sync;
 
 static bool canvasManagesX11(const PHLWINDOW& window) {
-    return window && hics::window::x11(window) && !window->isX11OverrideRedirect() && window->m_xwaylandSurface && shouldShowOverviewWindow(window) && !hics::window::pinned(window);
+    return window && hics::window::x11(window) && !hics::window::overrideRedirect(window) && hics::window::xwaylandSurface(window) && shouldShowOverviewWindow(window) &&
+        !hics::window::pinned(window);
 }
 
 static SX11Sync* x11Sync(const PHLWINDOW& window, bool create) {
@@ -3767,7 +3824,7 @@ void CScrollOverview::canvasClaimX11Window(const PHLWINDOW& window) {
 CBox canvasX11Configure(void* surface, const CBox& box) {
     PHLWINDOW window;
     for (const auto& w : Desktop::windowState()->windows()) {
-        if (w && hics::window::x11(w) && w->m_xwaylandSurface.get() == surface) {
+        if (w && hics::window::x11(w) && hics::window::xwaylandSurface(w).get() == surface) {
             window = w;
             break;
         }
@@ -3811,7 +3868,11 @@ CBox canvasX11Request(void* windowPtr, CBox box) {
     // A game going borderless fullscreen first asks to cover its monitor
     // exactly: that is the screen it means (see canvasScreenOf).
     const auto SYNCED = IT->second.window.lock();
+    #ifdef HICS_HYPRLAND_057
+    const CBox SCREEN{hics::window::xwaylandPositionToReal(SYNCED, box.pos()), hics::window::xwaylandSizeToReal(SYNCED, box.size())};
+#else
     const CBox SCREEN{SYNCED->xwaylandPositionToReal(box.pos()), SYNCED->xwaylandSizeToReal(box.size())};
+#endif
     IT->second.covers.reset();
     for (const auto& monitor : State::monitorState()->monitors()) {
         const auto MONITORBOX = monitor ? monitor->logicalBox() : CBox{};
@@ -4041,7 +4102,11 @@ static void canvasPlaceAfterFullscreen(const SCanvasFullscreen& entry, CScrollOv
     // Back from fullscreen: an X11 app gets what it asked for meanwhile, on
     // the screen as the canvas shows it.
     if (entry.request) {
+#ifdef HICS_HYPRLAND_057
+        const CBox SCREEN{hics::window::xwaylandPositionToReal(WINDOW, entry.request->pos()), hics::window::xwaylandSizeToReal(WINDOW, entry.request->size())};
+#else
         const CBox SCREEN{WINDOW->xwaylandPositionToReal(entry.request->pos()), WINDOW->xwaylandSizeToReal(entry.request->size())};
+#endif
         if (const auto WORLD = canvas->canvasScreenToWorld(SCREEN)) {
             TARGET->rememberFloatingSize(SCREEN.size());
             TARGET->setPositionGlobal(CBox{WORLD->pos(), SCREEN.size()});
@@ -4529,13 +4594,13 @@ PHLWINDOW CScrollOverview::canvasDesktopWindowAtPoint(const Vector2D& point, CBo
     // the popup surface from the window-relative point.
     for (auto it = WINDOWS.rbegin(); it != WINDOWS.rend(); ++it) {
         const auto WINDOW = getOverviewWindowToShow(*it);
-        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || hics::window::x11(WINDOW) || !WINDOW->m_popupHead)
+        if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || hics::window::x11(WINDOW) || !hics::window::popupHead(WINDOW))
             continue;
         const auto BOX = canvasDesktopWindowBox(WINDOW);
         if (BOX.empty())
             continue;
         const Vector2D LOCAL = (point - BOX.pos()) * (1.F / FACTOR);
-        if (!WINDOW->m_popupHead->at(WINDOW->position(Desktop::View::IGeometric::GEOMETRIC_GOAL) + LOCAL))
+        if (!hics::window::popupHead(WINDOW)->at(WINDOW->position(Desktop::View::IGeometric::GEOMETRIC_GOAL) + LOCAL))
             continue;
         if (renderedBox)
             *renderedBox = BOX;
@@ -4669,7 +4734,7 @@ bool CScrollOverview::manageCanvasWindow(PHLWINDOW window, bool placeNew) {
     if (window->m_workspace && hics::window::specialWorkspace(window->m_workspace)) return false;
     // Transient/modal requests belong to the visible screen, not the camera's
     // world coordinates. Save their original state for leaving canvas mode.
-    if (window->isModal() || window->parent()) {
+    if (hics::window::modal(window) || hics::window::parent(window)) {
         if (!g_canvasNativeLayout.contains(hics::window::stableID(window)))
             g_canvasNativeLayout.emplace(hics::window::stableID(window), saveCanvasWindow(window));
         const auto monitor = Desktop::focusState()->monitor() ? Desktop::focusState()->monitor() : pMonitor.lock();
@@ -5049,7 +5114,7 @@ std::optional<Vector2D> CScrollOverview::canvasDndPosition(SP<CWLSurfaceResource
     const auto window = canvasDesktopWindowAtPoint(getOverviewMousePosLocal(monitor), &box, &local);
     if (!window) return std::nullopt;
     const auto world = window->position(Desktop::View::IGeometric::GEOMETRIC_GOAL) + local;
-    if (hics::window::x11(window)) return local * window->m_X11SurfaceScaledBy;
+    if (hics::window::x11(window)) return local * hics::window::x11SurfaceScale(window);
     return Desktop::viewState()->hitTest().surfaceLocalAt(world, window, surface);
 }
 
@@ -5060,7 +5125,7 @@ bool CScrollOverview::forwardDesktopPointerMotion(uint32_t timeMs) {
     for(const auto level:{ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM,ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND})
         for(const auto &weak:monitor->m_layerSurfaceLayers[level]) {
             const auto layer=weak.lock();
-            if(!Desktop::View::validMapped(layer) || (layer->m_namespace!="hics-desktop" && layer->m_namespace!="hyprstack-background") || layer->m_interactivity==ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE || !layer->wlSurface())continue;
+            if(!Desktop::View::validMapped(layer) || (layer->m_namespace!="hics-desktop" && layer->m_namespace!="hyprstack-background") || hics::window::layerKeyboardInteractivity(layer)==ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE || !layer->wlSurface())continue;
             const auto resource=layer->wlSurface()->resource();if(!resource)continue;
             const auto [surface,local]=resource->at(point-layer->m_geometry.pos(),true);
             if(!surface)continue;
@@ -5118,18 +5183,18 @@ void CScrollOverview::forwardCanvasPointerMotion(uint32_t timeMs) {
         // its native coordinates, including Hyprland's force-zero scaling.
         if (hics::window::x11(WINDOW)) {
             SURFACE      = WINDOW->wlSurface()->resource();
-            SURFACELOCAL = WINDOWLOCAL * WINDOW->m_X11SurfaceScaledBy;
+            SURFACELOCAL = WINDOWLOCAL * hics::window::x11SurfaceScale(WINDOW);
         } else if (!implicitGrab) {
             // Own the window-to-surface conversion. A CSD client places its
             // content inside a larger shadow surface via set_window_geometry;
             // the canvas box represents that content, not the surface origin.
             // This must also work without hyprbars' global hit-test hook.
-            const auto POPUP = WINDOW->m_popupHead ? WINDOW->m_popupHead->at(WORLDPOINT) : nullptr;
+            const auto POPUP = hics::window::popupHead(WINDOW) ? hics::window::popupHead(WINDOW)->at(WORLDPOINT) : nullptr;
             if (POPUP) {
                 SURFACE = POPUP->wlSurface()->resource();
                 SURFACELOCAL = WORLDPOINT - POPUP->coordsGlobal();
             } else {
-                const auto GEOMETRY = WINDOW->m_xdgSurface ? WINDOW->m_xdgSurface->m_current.geometry : CBox{};
+                const auto GEOMETRY = hics::window::clientGeometry(WINDOW);
                 const auto [recipient, local] = WINDOW->wlSurface()->resource()->at(WINDOWLOCAL + GEOMETRY.pos(), true);
                 SURFACE = recipient;
                 SURFACELOCAL = local;
@@ -5296,7 +5361,7 @@ Vector2D CScrollOverview::canvasCellForWorkspaceIndex(size_t workspaceIdx) const
     if (workspaceIdx >= images.size() || !images[workspaceIdx] || !images[workspaceIdx]->pWorkspace)
         return {};
 
-    if (const auto IT = g_canvasWorkspaceCells.find(images[workspaceIdx]->pWorkspace->m_id); IT != g_canvasWorkspaceCells.end())
+    if (const auto IT = g_canvasWorkspaceCells.find(hics::window::workspaceKey(images[workspaceIdx]->pWorkspace)); IT != g_canvasWorkspaceCells.end())
         return IT->second;
 
     const int COLUMNS = std::max(1, ScrollOverview::Config::getGridColumns());
@@ -5406,10 +5471,10 @@ const std::string& CScrollOverview::canvasPlacementError() const {
 }
 
 static void syncWorkspaceGeometry(const PHLWORKSPACE& workspace) {
-    if (!workspace || !workspace->m_space)
+    if (!workspace || !hics::window::space(workspace))
         return;
 
-    for (const auto& targetRef : workspace->m_space->targets()) {
+    for (const auto& targetRef : hics::window::space(workspace)->targets()) {
         const auto TARGET = targetRef.lock();
         if (TARGET)
             TARGET->warpPositionSize();
@@ -5453,8 +5518,8 @@ void CScrollOverview::selectHoveredWorkspace() {
     viewportCurrentWorkspace = workspaceIdx;
 
     if (pMonitor && pMonitor->m_activeWorkspace != WORKSPACE) {
-        if (focusSyncedFromWorkspaceID == WORKSPACE_INVALID)
-            focusSyncedFromWorkspaceID = pMonitor->m_activeWorkspace ? pMonitor->m_activeWorkspace->m_id : WORKSPACE_INVALID;
+        if (focusSyncedFromWorkspaceID == HICS_WORKSPACE_NONE)
+            focusSyncedFromWorkspaceID = pMonitor->m_activeWorkspace ? hics::window::workspaceKey(pMonitor->m_activeWorkspace) : HICS_WORKSPACE_NONE;
         pMonitor->changeWorkspace(WORKSPACE, false, true, true);
     }
 
@@ -6040,7 +6105,7 @@ void CScrollOverview::updateViewportWorkspaceFromCanvasCenter() {
 
     const auto WORKSPACE = images[targetIdx]->pWorkspace;
     if (WORKSPACE) {
-        if (const auto IT = rememberedSelection.find(WORKSPACE->m_id); IT != rememberedSelection.end()) {
+        if (const auto IT = rememberedSelection.find(hics::window::workspaceKey(WORKSPACE)); IT != rememberedSelection.end()) {
             const auto WINDOW = getOverviewWindowToShow(IT->second.lock());
             if (shouldShowOverviewWindow(WINDOW) && WINDOW->m_workspace == WORKSPACE)
                 closeOnWindow = WINDOW;
@@ -6471,7 +6536,7 @@ void CScrollOverview::endWindowDrag() {
         TARGET->setPositionGlobal(GLOBALBOX);
         TARGET->warpPositionSize();
         if (WINDOW)
-            WINDOW->m_floatingOffset = Vector2D{};
+            hics::window::setFloatingOffset(WINDOW, Vector2D{});
         TARGET->damageEntire();
     }
 
@@ -6523,7 +6588,7 @@ void CScrollOverview::endWindowResize() {
         TARGET->setPositionGlobal(GLOBALBOX);
         TARGET->warpPositionSize();
         if (WINDOW)
-            WINDOW->m_floatingOffset = Vector2D{};
+            hics::window::setFloatingOffset(WINDOW, Vector2D{});
         TARGET->damageEntire();
     }
 
@@ -6562,7 +6627,7 @@ void CScrollOverview::moveViewportWorkspaceTo(size_t targetIndex) {
 
     closeOnWindow.reset();
 
-    if (const auto it = rememberedSelection.find(TARGETWORKSPACEIMAGE->pWorkspace->m_id); it != rememberedSelection.end()) {
+    if (const auto it = rememberedSelection.find(hics::window::workspaceKey(TARGETWORKSPACEIMAGE->pWorkspace)); it != rememberedSelection.end()) {
         const auto rememberedWindow = getOverviewWindowToShow(it->second.lock());
         if (rememberedWindow && rememberedWindow->m_workspace == TARGETWORKSPACEIMAGE->pWorkspace && shouldShowOverviewWindow(rememberedWindow))
             closeOnWindow = rememberedWindow;
@@ -6744,7 +6809,7 @@ void CScrollOverview::syncSelectionToViewport() {
         }
     }
 
-    if (const auto it = rememberedSelection.find(WSPACE->pWorkspace->m_id); it != rememberedSelection.end()) {
+    if (const auto it = rememberedSelection.find(hics::window::workspaceKey(WSPACE->pWorkspace)); it != rememberedSelection.end()) {
         const auto rememberedWindow = getOverviewWindowToShow(it->second.lock());
         if (rememberedWindow && rememberedWindow->m_workspace == WSPACE->pWorkspace && shouldShowOverviewWindow(rememberedWindow)) {
             for (const auto& windowRef : WSPACE->windows) {
@@ -6807,8 +6872,8 @@ void CScrollOverview::syncFocusedSelection() {
     Desktop::focusState()->fullWindowFocus(window, Desktop::FOCUS_REASON_KEYBIND);
     ensureCanvasKeyboardFocus(window);
 
-    if (window->m_workspace != PREVIOUSWORKSPACE && focusSyncedFromWorkspaceID == WORKSPACE_INVALID)
-        focusSyncedFromWorkspaceID = PREVIOUSWORKSPACE ? PREVIOUSWORKSPACE->m_id : WORKSPACE_INVALID;
+    if (window->m_workspace != PREVIOUSWORKSPACE && focusSyncedFromWorkspaceID == HICS_WORKSPACE_NONE)
+        focusSyncedFromWorkspaceID = PREVIOUSWORKSPACE ? hics::window::workspaceKey(PREVIOUSWORKSPACE) : HICS_WORKSPACE_NONE;
 }
 
 size_t CScrollOverview::dragWorkspaceIndex(PHLWINDOW window) const {
@@ -6837,7 +6902,7 @@ bool CScrollOverview::moveSelection(const std::string& direction) {
 
     if (isCanvasDesktop()) {
         markCanvasCameraActive(pMonitor.lock());
-        const bool METAHELD = g_pInputManager && (g_pInputManager->getModsFromAllKBs() & HL_MODIFIER_META);
+        const bool METAHELD = g_pInputManager && (static_cast<uint32_t>(g_pInputManager->getModsFromAllKBs()) & static_cast<uint32_t>(Input::HL_MODIFIER_META));
         if (!METAHELD)
             g_canvasKeyboardNavigationMonitor.reset();
         else if (const auto LOCKEDMONITOR = g_canvasKeyboardNavigationMonitor.lock()) {
@@ -7148,11 +7213,11 @@ void CScrollOverview::forceWindowSurfaceVisibility(PHLWINDOW window) {
 
     window->wlSurface()->resource()->breadthfirst([this](SP<CWLSurfaceResource> surface, const Vector2D&, void*) { forceSurfaceVisibility(surface); }, nullptr);
 
-    if (hics::window::x11(window) || !window->m_popupHead)
+    if (hics::window::x11(window) || !hics::window::popupHead(window))
         return;
 
-    window->m_popupHead->breadthfirst([this](WP<Desktop::View::CPopup> popup, void*) {
-        if (!popup || !popup->aliveAndVisible() || !popup->wlSurface() || !popup->wlSurface()->resource())
+    hics::window::popupHead(window)->breadthfirst([this](WP<Desktop::View::CPopup> popup, void*) {
+        if (!popup || !hics::window::popupVisible(popup) || !popup->wlSurface() || !popup->wlSurface()->resource())
             return;
 
         popup->wlSurface()->resource()->breadthfirst([this](SP<CWLSurfaceResource> surface, const Vector2D&, void*) { forceSurfaceVisibility(surface); }, nullptr);
@@ -7168,7 +7233,7 @@ void CScrollOverview::forceWindowVisible(PHLWINDOW window) {
     for (auto& entry : forcedWindowVisibility) {
         if (entry.window == window) {
             HicsPinned::field(window, HicsPinned::WindowHidden{}) = false;
-            window->alpha(FULLSCREENALPHA)->setValueAndWarp(1.F);
+            hics::window::fullscreenAlpha(window)->setValueAndWarp(1.F);
             return;
         }
     }
@@ -7178,7 +7243,7 @@ void CScrollOverview::forceWindowVisible(PHLWINDOW window) {
     entry.hidden                 = HicsPinned::field(window, HicsPinned::WindowHidden{});
 
     HicsPinned::field(window, HicsPinned::WindowHidden{}) = false;
-    window->alpha(FULLSCREENALPHA)->setValueAndWarp(1.F);
+    hics::window::fullscreenAlpha(window)->setValueAndWarp(1.F);
 }
 
 void CScrollOverview::forceLayersAboveFullscreen() {
@@ -7200,10 +7265,10 @@ void CScrollOverview::forceLayersAboveFullscreen() {
 
 			auto& lsAlpha = ls->alpha()[Desktop::View::LS_ALPHA_FADE];
             if (!known)
-                forcedLayerVisibility.push_back({ls, ls->m_aboveFullscreen, lsAlpha->value()});
+                forcedLayerVisibility.push_back({ls, hics::window::layerAboveFullscreen(ls), lsAlpha->value()});
 
-            if (!ls->m_aboveFullscreen)
-                ls->m_aboveFullscreen = true;
+            if (!hics::window::layerAboveFullscreen(ls))
+                hics::window::setLayerAboveFullscreen(ls, true);
 
             if (lsAlpha->value() != 1.F || lsAlpha->goal() != 1.F || lsAlpha->isBeingAnimated())
                 lsAlpha->setValueAndWarp(1.F);
@@ -7237,7 +7302,7 @@ void CScrollOverview::restoreForcedWindowVisibility() {
 
         constexpr auto FULLSCREENALPHA = Desktop::View::WINDOW_ALPHA_FULLSCREEN;
         WINDOW->updateFullscreenInputState();
-        *WINDOW->alpha(FULLSCREENALPHA) = WINDOW->isBlockedByFullscreen() ? 0.F : 1.F;
+        *hics::window::fullscreenAlpha(WINDOW) = WINDOW->isBlockedByFullscreen() ? 0.F : 1.F;
 
         if (hics::window::group(WINDOW)) {
             if (std::ranges::find(groupsToRefresh, hics::window::group(WINDOW)) == groupsToRefresh.end())
@@ -7264,7 +7329,7 @@ void CScrollOverview::restoreForcedLayerVisibility() {
 		auto& entryLsAlpha = entry.layer->alpha()[Desktop::View::LS_ALPHA_FADE];
         const auto MONITOR = entry.layer->m_monitor.lock();
         if (!MONITOR) {
-            entry.layer->m_aboveFullscreen = entry.aboveFullscreen;
+            hics::window::setLayerAboveFullscreen(entry.layer, entry.aboveFullscreen);
             entryLsAlpha->setValueAndWarp(entry.alpha);
             continue;
         }
@@ -7274,10 +7339,10 @@ void CScrollOverview::restoreForcedLayerVisibility() {
         // screen has no fullscreen window. The value saved when the canvas
         // opened may predate a fullscreen window, and would keep the bar on
         // top of it.
-        entry.layer->m_aboveFullscreen = !Fullscreen::controller()->hasFullscreen(MONITOR->m_activeWorkspace);
+        hics::window::setLayerAboveFullscreen(entry.layer, !Fullscreen::controller()->hasFullscreen(MONITOR->m_activeWorkspace));
 
         const bool fullscreen = Fullscreen::controller()->hasFullscreen(MONITOR);
-        const bool visible    = !fullscreen || entry.layer->m_layer >= ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY || entry.layer->m_aboveFullscreen;
+        const bool visible    = !fullscreen || entry.layer->m_layer >= ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY || hics::window::layerAboveFullscreen(entry.layer);
         entryLsAlpha->setValueAndWarp(visible ? 1.F : 0.F);
     }
 
@@ -7487,14 +7552,14 @@ void CScrollOverview::renderWorkspaceBackground(PHLMONITOR monitor, size_t works
         return;
 
     const auto workspace         = workspaceImage->pWorkspace;
-    const bool WASVISIBLE        = workspace->m_visible;
-    const bool WASFORCERENDERING = workspace->m_forceRendering;
-    workspace->m_visible         = true;
-    workspace->m_forceRendering  = true;
+    const bool WASVISIBLE        = hics::window::workspaceVisible(workspace);
+    const bool WASFORCERENDERING = hics::window::workspaceForceRendering(workspace);
+    hics::window::setWorkspaceVisible(workspace, true);
+    hics::window::setWorkspaceForceRendering(workspace, true);
 
     auto restoreWorkspaceState = Hyprutils::Utils::CScopeGuard([workspace, WASVISIBLE, WASFORCERENDERING] {
-        workspace->m_visible        = WASVISIBLE;
-        workspace->m_forceRendering = WASFORCERENDERING;
+        hics::window::setWorkspaceVisible(workspace, WASVISIBLE);
+        hics::window::setWorkspaceForceRendering(workspace, WASFORCERENDERING);
     });
 
     renderOverviewWorkspaceShadow(monitor, WORKSPACEBOX, renderScale, wallpaperMode == 0, WORKSPACEALPHA);
@@ -7522,14 +7587,14 @@ void CScrollOverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceId
         return;
 
     const auto workspace         = workspaceImage->pWorkspace;
-    const bool WASVISIBLE        = workspace->m_visible;
-    const bool WASFORCERENDERING = workspace->m_forceRendering;
-    workspace->m_visible         = true;
-    workspace->m_forceRendering  = true;
+    const bool WASVISIBLE        = hics::window::workspaceVisible(workspace);
+    const bool WASFORCERENDERING = hics::window::workspaceForceRendering(workspace);
+    hics::window::setWorkspaceVisible(workspace, true);
+    hics::window::setWorkspaceForceRendering(workspace, true);
 
     auto restoreWorkspaceState = Hyprutils::Utils::CScopeGuard([workspace, WASVISIBLE, WASFORCERENDERING] {
-        workspace->m_visible        = WASVISIBLE;
-        workspace->m_forceRendering = WASFORCERENDERING;
+        hics::window::setWorkspaceVisible(workspace, WASVISIBLE);
+        hics::window::setWorkspaceForceRendering(workspace, WASFORCERENDERING);
     });
 
     const auto renderOverviewWindow = [&](const PHLWINDOW& window) {
@@ -7655,7 +7720,7 @@ void CScrollOverview::renderWorkspaceOutline(PHLMONITOR monitor, size_t workspac
         fill.color         = fillColor;
         fill.round         = ROUNDING;
         fill.roundingPower = 2.F;
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(fill));
+        hics::render::passes().add(makeUnique<CRectPassElement>(fill));
     }
 
     if (BORDERWIDTH <= 0 || OPACITY <= 0.F || TRANSITIONALPHA <= 0.F)
@@ -7669,7 +7734,7 @@ void CScrollOverview::renderWorkspaceOutline(PHLMONITOR monitor, size_t workspac
     border.round         = ROUNDING;
     border.outerRound    = ROUNDING;
     border.roundingPower = 2.F;
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CBorderPassElement>(border));
+    hics::render::passes().add(makeUnique<CBorderPassElement>(border));
 }
 
 void CScrollOverview::renderCanvasBackgroundDim(PHLMONITOR monitor) {
@@ -7685,7 +7750,7 @@ void CScrollOverview::renderCanvasBackgroundDim(PHLMONITOR monitor) {
     CRectPassElement::SRectData overlay;
     overlay.box   = CBox{{}, monitor->m_size * monitor->m_scale}.round();
     overlay.color = CHyprColor{0.F, 0.F, 0.F, ALPHA};
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(overlay));
+    hics::render::passes().add(makeUnique<CRectPassElement>(overlay));
 }
 
 void CScrollOverview::renderCanvasGrid(PHLMONITOR monitor, size_t activeIdx, float workspacePitch, float renderScale) {
@@ -7730,7 +7795,7 @@ void CScrollOverview::renderCanvasGrid(PHLMONITOR monitor, size_t activeIdx, flo
     OverviewRender::flushPass(monitor);
 
     const double SPAN = cell * 2.0;
-    auto&        RENDERDATA = g_pHyprRenderer->m_renderData;
+    auto&        RENDERDATA = hics::render::data();
     const auto   PREVIOUSTL = RENDERDATA.primarySurfaceUVTopLeft;
     const auto   PREVIOUSBR = RENDERDATA.primarySurfaceUVBottomRight;
     auto         restoreUV  = Hyprutils::Utils::CScopeGuard([&RENDERDATA, PREVIOUSTL, PREVIOUSBR] {
@@ -7742,6 +7807,20 @@ void CScrollOverview::renderCanvasGrid(PHLMONITOR monitor, size_t activeIdx, flo
     RENDERDATA.primarySurfaceUVBottomRight = Vector2D{(FULLSIZE.x + cell * 0.5 - ORIGIN.x) / SPAN, (FULLSIZE.y + cell * 0.5 - ORIGIN.y) / SPAN};
 
     const CRegion DAMAGE{CBox{{}, monitor->m_transformedSize}};
+#ifdef HICS_RENDER_CONTEXT
+    g_pHyprRenderer->draw(
+        hics::render::frame(),
+        CTexPassElement::SRenderData{
+            .tex           = TILE,
+            .box           = CBox{{}, FULLSIZE},
+            .a             = OPACITY,
+            .damage        = DAMAGE,
+            .allowCustomUV = true,
+            .wrapX         = WRAP_REPEAT,
+            .wrapY         = WRAP_REPEAT,
+        },
+        DAMAGE);
+#else
     g_pHyprRenderer->draw(
         CTexPassElement::SRenderData{
             .tex           = TILE,
@@ -7753,6 +7832,7 @@ void CScrollOverview::renderCanvasGrid(PHLMONITOR monitor, size_t activeIdx, flo
             .wrapY         = WRAP_REPEAT,
         },
         DAMAGE);
+#endif
 }
 
 CBox CScrollOverview::canvasArrangeButtonBox() const {
@@ -7899,7 +7979,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
     background.color         = CHyprColor{0.025F, 0.03F, 0.045F, ScrollOverview::Config::getCanvasMinimapOpacity() * TRANSITION};
     background.round         = sc<int>(std::round(14.F * MONITORSCALE));
     background.roundingPower = 2.F;
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(background));
+    hics::render::passes().add(makeUnique<CRectPassElement>(background));
 
     visited.clear();
     for (const auto& windowRef : Desktop::windowState()->windows()) {
@@ -7914,7 +7994,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
         marker.color         = color;
         marker.round         = sc<int>(std::round(3.F * MONITORSCALE));
         marker.roundingPower = 2.F;
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(marker));
+        hics::render::passes().add(makeUnique<CRectPassElement>(marker));
     }
 
     auto viewportColor = activeColor;
@@ -7924,7 +8004,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
     viewportFill.color         = viewportColor;
     viewportFill.round         = sc<int>(std::round(5.F * MONITORSCALE));
     viewportFill.roundingPower = 2.F;
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(viewportFill));
+    hics::render::passes().add(makeUnique<CRectPassElement>(viewportFill));
 
     CBorderPassElement::SBorderData viewportBorder;
     viewportBorder.box           = viewportFill.box;
@@ -7934,7 +8014,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
     viewportBorder.round         = viewportFill.round;
     viewportBorder.outerRound    = viewportFill.round;
     viewportBorder.roundingPower = 2.F;
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CBorderPassElement>(viewportBorder));
+    hics::render::passes().add(makeUnique<CBorderPassElement>(viewportBorder));
 
     CBorderPassElement::SBorderData panelBorder;
     panelBorder.box           = PANEL.copy().round();
@@ -7944,7 +8024,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
     panelBorder.round         = background.round;
     panelBorder.outerRound    = background.round;
     panelBorder.roundingPower = 2.F;
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CBorderPassElement>(panelBorder));
+    hics::render::passes().add(makeUnique<CBorderPassElement>(panelBorder));
 
     const auto ARRANGEBUTTON = canvasArrangeButtonBox();
     if (!ARRANGEBUTTON.empty()) {
@@ -7953,7 +8033,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
         buttonBackground.color         = CHyprColor{0.025F, 0.03F, 0.045F, ScrollOverview::Config::getCanvasMinimapOpacity() * TRANSITION};
         buttonBackground.round         = sc<int>(std::round(10.F * MONITORSCALE));
         buttonBackground.roundingPower = 2.F;
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(buttonBackground));
+        hics::render::passes().add(makeUnique<CRectPassElement>(buttonBackground));
 
         CBorderPassElement::SBorderData buttonBorder;
         buttonBorder.box           = ARRANGEBUTTON;
@@ -7963,7 +8043,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
         buttonBorder.round         = buttonBackground.round;
         buttonBorder.outerRound    = buttonBackground.round;
         buttonBorder.roundingPower = 2.F;
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CBorderPassElement>(buttonBorder));
+        hics::render::passes().add(makeUnique<CBorderPassElement>(buttonBorder));
 
         const float INSET = ARRANGEBUTTON.width * 0.23F;
         const float CELLW = (ARRANGEBUTTON.width - INSET * 2.F) * 0.42F;
@@ -7984,7 +8064,7 @@ void CScrollOverview::renderCanvasMinimap(PHLMONITOR monitor) {
                 cell.color         = iconColor;
                 cell.round         = std::max(1, sc<int>(std::round(1.5F * MONITORSCALE)));
                 cell.roundingPower = 2.F;
-                g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(cell));
+                hics::render::passes().add(makeUnique<CRectPassElement>(cell));
             }
         }
     }
@@ -8012,7 +8092,7 @@ void CScrollOverview::renderCanvasViewport(PHLMONITOR monitor, float renderScale
         CRectPassElement::SRectData scrim;
         scrim.box   = roundedBox;
         scrim.color = scrimColor;
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(scrim));
+        hics::render::passes().add(makeUnique<CRectPassElement>(scrim));
     };
 
     drawScrim(CBox{0.F, 0.F, FULLSIZE.x, FRAMEBOX.y});
@@ -8035,7 +8115,7 @@ void CScrollOverview::renderCanvasViewport(PHLMONITOR monitor, float renderScale
     border.round         = sc<int>(std::round(ScrollOverview::Config::getCanvasViewportRounding() * monitor->m_scale));
     border.outerRound    = border.round;
     border.roundingPower = 2.F;
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CBorderPassElement>(border));
+    hics::render::passes().add(makeUnique<CBorderPassElement>(border));
 }
 
 void CScrollOverview::renderCanvasDesktopScene(PHLMONITOR monitor, float renderScale, const Time::steady_tp& now) {
@@ -8051,7 +8131,7 @@ void CScrollOverview::renderCanvasDesktopScene(PHLMONITOR monitor, float renderS
             if (dragActiveWindow && WINDOW == getOverviewWindowToShow(dragActiveWindow.lock()))
                 continue;
 
-            WINDOW->m_floatingOffset = Vector2D{};
+            hics::window::setFloatingOffset(WINDOW, Vector2D{});
 
             const auto WINDOWBOX = canvasDesktopWindowBox(WINDOW);
             if (!overviewBoxIntersectsMonitor(WINDOWBOX, monitor))
@@ -8094,7 +8174,11 @@ void CScrollOverview::renderChromeLayers(PHLMONITOR monitor, const Time::steady_
             const bool ISTOP    = !TOPNS.empty() && SURFACE->m_namespace == TOPNS;
             const bool ISBOTTOM = !BOTTOMNS.empty() && SURFACE->m_namespace == BOTTOMNS;
             if (!ANIMATE || PROGRESS <= 0.001F || (!ISTOP && !ISBOTTOM)) {
+                #ifdef HICS_HYPRLAND_057
+                HicsPinned::call(g_pHyprRenderer, HicsPinned::RenderLayerWithContext{}, hics::render::frame(), SURFACE, monitor, now, false, false, false);
+#else
                 HicsPinned::call(g_pHyprRenderer, HicsPinned::RenderLayer{}, SURFACE, monitor, now, false, false);
+#endif
                 continue;
             }
 
@@ -8108,16 +8192,20 @@ void CScrollOverview::renderChromeLayers(PHLMONITOR monitor, const Time::steady_
             Render::SRenderModifData modif;
             modif.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_SCALECENTER, LAYERSCALE);
             modif.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_TRANSLATE, Vector2D{0.F, ISTOP ? -DISTANCE : DISTANCE});
-            g_pHyprRenderer->m_renderPass.add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = modif}));
+            hics::render::passes().add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = modif}));
 
             auto& ALPHA = SURFACE->alpha()[Desktop::View::LS_ALPHA_FADE];
             const float PREVIOUSALPHA = ALPHA->value();
             const float TARGETALPHA   = ScrollOverview::Config::getChromeOpacity();
             ALPHA->setValueAndWarp(PREVIOUSALPHA * (1.F + (TARGETALPHA - 1.F) * PROGRESS));
-            HicsPinned::call(g_pHyprRenderer, HicsPinned::RenderLayer{}, SURFACE, monitor, now, false, false);
+            #ifdef HICS_HYPRLAND_057
+                HicsPinned::call(g_pHyprRenderer, HicsPinned::RenderLayerWithContext{}, hics::render::frame(), SURFACE, monitor, now, false, false, false);
+#else
+                HicsPinned::call(g_pHyprRenderer, HicsPinned::RenderLayer{}, SURFACE, monitor, now, false, false);
+#endif
             ALPHA->setValueAndWarp(PREVIOUSALPHA);
 
-            g_pHyprRenderer->m_renderPass.add(
+            hics::render::passes().add(
                 makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = Render::SRenderModifData{}}));
         }
     }
@@ -8245,12 +8333,12 @@ void CScrollOverview::renderWindowLive(PHLMONITOR monitor, PHLWINDOW window, con
         shadow.color = CHyprColor{0.F, 0.F, 0.F, 0.38F * overviewProgress()};
         shadow.round = std::max(1, sc<int>(std::round(10.F * monitor->m_scale)));
         shadow.roundingPower = 2.F;
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(shadow));
+        hics::render::passes().add(makeUnique<CRectPassElement>(shadow));
 
         CRectPassElement::SRectData edge;
         edge.box = CBox{windowBox.x + windowBox.width, windowBox.y + SHIFT * 0.35F, std::max(2.F, 8.F * monitor->m_scale), windowBox.height}.round();
         edge.color = CHyprColor{0.15F, 0.2F, 0.28F, 0.55F * overviewProgress()};
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(edge));
+        hics::render::passes().add(makeUnique<CRectPassElement>(edge));
     }
 
     OverviewWindow::renderOverviewWindow({
@@ -8281,12 +8369,12 @@ void CScrollOverview::redrawAll(bool forcelowres) {
     }
     pinnedFloatingWindows.clear();
 
-    std::unordered_map<WORKSPACEID, SP<SWorkspaceImage>> imagesByWorkspace;
+    std::unordered_map<HICS_WORKSPACEID, SP<SWorkspaceImage>> imagesByWorkspace;
     imagesByWorkspace.reserve(images.size());
 
     for (const auto& img : images) {
         if (img && img->pWorkspace)
-            imagesByWorkspace.emplace(img->pWorkspace->m_id, img);
+            imagesByWorkspace.emplace(hics::window::workspaceKey(img->pWorkspace), img);
     }
 
     std::vector<PHLWINDOW> addedWindows;
@@ -8303,7 +8391,7 @@ void CScrollOverview::redrawAll(bool forcelowres) {
         if (std::ranges::find(addedWindows, overviewWindow) != addedWindows.end())
             return;
 
-        const auto imageIt = imagesByWorkspace.find(overviewWindow->m_workspace->m_id);
+        const auto imageIt = imagesByWorkspace.find(hics::window::workspaceKey(overviewWindow->m_workspace));
         if (imageIt == imagesByWorkspace.end())
             return;
 
@@ -8971,7 +9059,7 @@ void CScrollOverview::close() {
         viewOffset->setValueAndWarp(Vector2D{});
         *viewOffset                = Vector2D{};
         startedOn                  = SELECTEDWORKSPACE;
-        focusSyncedFromWorkspaceID = WORKSPACE_INVALID;
+        focusSyncedFromWorkspaceID = HICS_WORKSPACE_NONE;
 
         if (ACTIVATESELECTION && FINALWINDOW)
             Desktop::focusState()->fullWindowFocus(FINALWINDOW, Desktop::FOCUS_REASON_DESKTOP_STATE_CHANGE);
@@ -8980,7 +9068,7 @@ void CScrollOverview::close() {
         return;
     }
 
-    if (closeOnWindow && focusSyncedFromWorkspaceID != WORKSPACE_INVALID) {
+    if (closeOnWindow && focusSyncedFromWorkspaceID != HICS_WORKSPACE_NONE) {
         const auto FINALWORKSPACE = closeOnWindow->m_workspace;
         size_t     sourceIdx      = images.size();
         size_t     targetIdx      = images.size();
@@ -8989,7 +9077,7 @@ void CScrollOverview::close() {
             if (!images[workspaceIdx] || !images[workspaceIdx]->pWorkspace)
                 continue;
 
-            if (images[workspaceIdx]->pWorkspace->m_id == focusSyncedFromWorkspaceID)
+            if (hics::window::workspaceKey(images[workspaceIdx]->pWorkspace) == focusSyncedFromWorkspaceID)
                 sourceIdx = workspaceIdx;
             if (images[workspaceIdx]->pWorkspace == FINALWORKSPACE)
                 targetIdx = workspaceIdx;
@@ -9009,7 +9097,7 @@ void CScrollOverview::close() {
             viewOffset->setValueAndWarp(workspaceOverviewLogicalVectorOffset(sourceIdx, targetIdx, FINALPITCH));
             *viewOffset = Vector2D{};
 
-            focusSyncedFromWorkspaceID = WORKSPACE_INVALID;
+            focusSyncedFromWorkspaceID = HICS_WORKSPACE_NONE;
 
             const auto FINALWINDOW = getOverviewWindowToShow(closeOnWindow.lock());
             finishClose(FINALWORKSPACE, FINALWINDOW);
@@ -9033,12 +9121,12 @@ void CScrollOverview::close() {
         if (SELECTEDWORKSPACE && SELECTEDWORKSPACE != MONITOR->m_activeWorkspace)
             MONITOR->changeWorkspace(SELECTEDWORKSPACE, false, true, true);
     } else if (closeOnWindow == Desktop::focusState()->window() && closeOnWindow->m_workspace == MONITOR->m_activeWorkspace) {
-        if (focusSyncedFromWorkspaceID != WORKSPACE_INVALID) {
+        if (focusSyncedFromWorkspaceID != HICS_WORKSPACE_NONE) {
             const auto ACTIVEIDX   = activeWorkspaceIndex();
             const auto FINALPITCH = getWorkspaceLogicalPitch(MONITOR, 1.F, layout);
 
             for (size_t workspaceIdx = 0; workspaceIdx < images.size(); ++workspaceIdx) {
-                if (!images[workspaceIdx] || !images[workspaceIdx]->pWorkspace || images[workspaceIdx]->pWorkspace->m_id != focusSyncedFromWorkspaceID)
+                if (!images[workspaceIdx] || !images[workspaceIdx]->pWorkspace || hics::window::workspaceKey(images[workspaceIdx]->pWorkspace) != focusSyncedFromWorkspaceID)
                     continue;
 
                 viewOffset->setValueAndWarp(workspaceOverviewLogicalVectorOffset(workspaceIdx, ACTIVEIDX, FINALPITCH));
@@ -9074,7 +9162,7 @@ void CScrollOverview::close() {
         }
     }
 
-    focusSyncedFromWorkspaceID = WORKSPACE_INVALID;
+    focusSyncedFromWorkspaceID = HICS_WORKSPACE_NONE;
 
     const auto FINALWINDOW    = getOverviewWindowToShow(closeOnWindow.lock());
     const auto FINALWORKSPACE = FINALWINDOW ? FINALWINDOW->m_workspace : SELECTEDWORKSPACE;
@@ -9251,12 +9339,12 @@ void CScrollOverview::onPreRender() {
         rebuildPending = false;
         markBlurDirty();
         onWorkspaceChange();
-        focusSyncedFromWorkspaceID = WORKSPACE_INVALID;
+        focusSyncedFromWorkspaceID = HICS_WORKSPACE_NONE;
         emitFullscreenVisibilityState(Desktop::focusState()->window(), true);
         return;
     }
 
-    focusSyncedFromWorkspaceID = WORKSPACE_INVALID;
+    focusSyncedFromWorkspaceID = HICS_WORKSPACE_NONE;
 
     if (rebuildPending) {
         rebuildPending = false;
@@ -9280,24 +9368,24 @@ void CScrollOverview::onWorkspaceChange() {
     const double GESTURESETTLEOFFSET = trackpadGestureSettleOffset;
     trackpadGestureSettlePending     = false;
 
-    std::vector<WORKSPACEID> previousWorkspaceIDs;
+    std::vector<HICS_WORKSPACEID> previousWorkspaceIDs;
     previousWorkspaceIDs.reserve(images.size());
-    std::unordered_map<WORKSPACEID, float> previousWorkspaceOffsets;
+    std::unordered_map<HICS_WORKSPACEID, float> previousWorkspaceOffsets;
     const auto PREVIOUSLOGICALPITCH = getWorkspaceLogicalPitch(pMonitor.lock(), scale->value(), layout);
     for (size_t i = 0; i < images.size(); ++i) {
         const auto& image = images[i];
         if (!image || !image->pWorkspace)
             continue;
 
-        previousWorkspaceIDs.push_back(image->pWorkspace->m_id);
-        previousWorkspaceOffsets.emplace(image->pWorkspace->m_id, workspaceOverviewLogicalOffset(i, previousActiveIdx, PREVIOUSLOGICALPITCH));
+        previousWorkspaceIDs.push_back(hics::window::workspaceKey(image->pWorkspace));
+        previousWorkspaceOffsets.emplace(hics::window::workspaceKey(image->pWorkspace), workspaceOverviewLogicalOffset(i, previousActiveIdx, PREVIOUSLOGICALPITCH));
     }
 
     const auto NEWWORKSPACE      = pMonitor->m_activeWorkspace;
-    const bool INSERTEDWORKSPACE = std::find(previousWorkspaceIDs.begin(), previousWorkspaceIDs.end(), NEWWORKSPACE->m_id) == previousWorkspaceIDs.end();
+    const bool INSERTEDWORKSPACE = std::find(previousWorkspaceIDs.begin(), previousWorkspaceIDs.end(), hics::window::workspaceKey(NEWWORKSPACE)) == previousWorkspaceIDs.end();
     const auto REQUESTEDREMOVEDWORKSPACE = pendingRemovedWorkspace.lock();
     const bool SHOULDREMOVEPREVIOUSWORKSPACE =
-        previousStartedOn && previousStartedOn != NEWWORKSPACE && !hics::window::specialWorkspace(previousStartedOn) && !previousStartedOn->isPersistent() && previousStartedOn->getWindowCount() == 0;
+        previousStartedOn && previousStartedOn != NEWWORKSPACE && !hics::window::specialWorkspace(previousStartedOn) && !hics::window::workspacePersistent(previousStartedOn) && previousStartedOn->getWindowCount() == 0;
     const auto REMOVEDWORKSPACE = REQUESTEDREMOVEDWORKSPACE ? REQUESTEDREMOVEDWORKSPACE : SHOULDREMOVEPREVIOUSWORKSPACE ? previousStartedOn : PHLWORKSPACE{};
 
     pendingRemovedWorkspace = REMOVEDWORKSPACE;
@@ -9312,7 +9400,7 @@ void CScrollOverview::onWorkspaceChange() {
 
     if (INSERTEDWORKSPACE || REMOVEDPREVIOUSWORKSPACE) {
         workspaceInsertTransition.active                 = true;
-        workspaceInsertTransition.transitionWorkspaceID  = INSERTEDWORKSPACE ? NEWWORKSPACE->m_id : REMOVEDWORKSPACE->m_id;
+        workspaceInsertTransition.transitionWorkspaceID  = INSERTEDWORKSPACE ? hics::window::workspaceKey(NEWWORKSPACE) : hics::window::workspaceKey(REMOVEDWORKSPACE);
         workspaceInsertTransition.transitionFadeIn       = INSERTEDWORKSPACE;
         workspaceInsertFadeProgress->setConfig(INSERTEDWORKSPACE ? workspaceInsertFadeConfig : workspaceRemoveFadeConfig);
         workspaceInsertTransition.oldRelativeOffsets.clear();
@@ -9322,7 +9410,7 @@ void CScrollOverview::onWorkspaceChange() {
         for (size_t i = 0; i < previousWorkspaceIDs.size(); ++i) {
             const auto OFFSET = previousWorkspaceOffsets.contains(previousWorkspaceIDs[i]) ? previousWorkspaceOffsets.at(previousWorkspaceIDs[i]) : 0.F;
             workspaceInsertTransition.oldRelativeOffsets.emplace(previousWorkspaceIDs[i], OFFSET);
-            if (REMOVEDPREVIOUSWORKSPACE && previousWorkspaceIDs[i] == REMOVEDWORKSPACE->m_id)
+            if (REMOVEDPREVIOUSWORKSPACE && previousWorkspaceIDs[i] == hics::window::workspaceKey(REMOVEDWORKSPACE))
                 workspaceInsertTransition.transitionOldRelativeOffset = OFFSET;
         }
 
@@ -9331,7 +9419,7 @@ void CScrollOverview::onWorkspaceChange() {
             if (!images[i] || !images[i]->pWorkspace)
                 continue;
 
-            workspaceInsertTransition.newRelativeOffsets.emplace(images[i]->pWorkspace->m_id, workspaceOverviewLogicalOffset(i, viewportCurrentWorkspace, NEWLOGICALPITCH));
+            workspaceInsertTransition.newRelativeOffsets.emplace(hics::window::workspaceKey(images[i]->pWorkspace), workspaceOverviewLogicalOffset(i, viewportCurrentWorkspace, NEWLOGICALPITCH));
         }
 
         workspaceInsertProgress->setValueAndWarp(0.F);
@@ -9342,7 +9430,7 @@ void CScrollOverview::onWorkspaceChange() {
         *viewOffset = Vector2D{};
     } else {
         workspaceInsertTransition.active                 = false;
-        workspaceInsertTransition.transitionWorkspaceID  = WORKSPACE_INVALID;
+        workspaceInsertTransition.transitionWorkspaceID  = HICS_WORKSPACE_NONE;
         workspaceInsertTransition.transitionFadeIn       = true;
         workspaceInsertFadeProgress->setConfig(workspaceInsertFadeConfig);
         workspaceInsertTransition.oldRelativeOffsets.clear();
@@ -9374,9 +9462,9 @@ void CScrollOverview::render() {
     if (g_pointerGrabOverview && g_pointerGrabOverview != this && g_pointerGrabOverview->dragActiveWindow && isOverviewPointerOnMonitor(MONITOR))
         lastMousePosLocal = getOverviewMousePosLocal(MONITOR);
 
-    const bool PREVBLOCKSURFACEFEEDBACK       = g_pHyprRenderer->m_bBlockSurfaceFeedback;
-    g_pHyprRenderer->m_bBlockSurfaceFeedback  = true;
-    auto restoreSurfaceFeedback               = Hyprutils::Utils::CScopeGuard([PREVBLOCKSURFACEFEEDBACK] { g_pHyprRenderer->m_bBlockSurfaceFeedback = PREVBLOCKSURFACEFEEDBACK; });
+    const bool PREVBLOCKSURFACEFEEDBACK       = hics::render::blockSurfaceFeedback();
+    hics::render::blockSurfaceFeedback()  = true;
+    auto restoreSurfaceFeedback               = Hyprutils::Utils::CScopeGuard([PREVBLOCKSURFACEFEEDBACK] { hics::render::blockSurfaceFeedback() = PREVBLOCKSURFACEFEEDBACK; });
 
     const auto NOW       = Time::steadyNow();
     const auto ACTIVEIDX = activeWorkspaceIndex();
@@ -9403,20 +9491,33 @@ void CScrollOverview::render() {
     const auto BACKDROP = WALLPAPERMODE == 1 ? SBackdropTransform{} : canvasBackdropTransform(MONITOR, SCALE);
     if (BACKDROP.active && updateBackdropSharpCache(MONITOR, NOW)) {
         OverviewRender::flushPass(MONITOR);
+#ifdef HICS_RENDER_CONTEXT
+        g_pHyprRenderer->draw(hics::render::frame(), CClearPassElement::SClearData{CHyprColor{0.F, 0.F, 0.F, 1.F}}, CRegion{CBox{{}, MONITOR->m_transformedSize}});
+#else
         g_pHyprRenderer->draw(CClearPassElement::SClearData{CHyprColor{0.F, 0.F, 0.F, 1.F}}, {});
+#endif
         renderBackdropTiled(MONITOR, backdropSharpFB->getTexture(), 1.F, BACKDROP);
     } else if (WALLPAPERMODE == 0 || WALLPAPERMODE == 2) {
         renderGlobalWallpaper(MONITOR, NOW);
         OverviewRender::flushPass(MONITOR);
     } else {
+#ifdef HICS_RENDER_CONTEXT
+        g_pHyprRenderer->draw(hics::render::frame(), CClearPassElement::SClearData{CHyprColor{0.F, 0.F, 0.F, 1.F}}, CRegion{CBox{{}, MONITOR->m_transformedSize}});
+#else
         g_pHyprRenderer->draw(CClearPassElement::SClearData{CHyprColor{0.F, 0.F, 0.F, 1.F}}, {});
+#endif
         OverviewRender::flushPass(MONITOR);
     }
 
     if (BLURALPHA > 0.001F && backdropBlurFB && backdropBlurFB->isAllocated() && backdropBlurFB->getTexture())
         renderBackdropBlurCache(MONITOR, BLURALPHA, BACKDROP);
 
+    #ifdef HICS_RENDER_CONTEXT
+    // The canvas renders inside a hook that already published its frame.
+    Event::bus()->m_events.render.stage.emit(Event::SRenderStageEvent{.stage = RENDER_POST_WALLPAPER, .monitor = MONITOR});
+#else
     Event::bus()->m_events.render.stage.emit(RENDER_POST_WALLPAPER);
+#endif
 
     if (isCanvasDesktop()) {
         renderCanvasBackgroundDim(MONITOR);
@@ -9466,7 +9567,7 @@ void CScrollOverview::render() {
 
     const bool NEEDS_PRECOMPUTED_BLUR = hasVisiblePrecomputedBlurWindow(MONITOR, ACTIVEIDX, PITCH, SCALE);
     if (NEEDS_PRECOMPUTED_BLUR && overviewBlurDirty)
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CPreBlurElement>());
+        hics::render::passes().add(makeUnique<CPreBlurElement>());
 
     OverviewRender::flushPass(MONITOR);
 
@@ -9553,19 +9654,12 @@ void CScrollOverview::releaseInputListeners() {
 }
 
 void CScrollOverview::activateSubmapIfConfigured() {
-    if (!sharedStateOwner || !usesSubmapKeybinds || !g_pKeybindManager)
+    if (!sharedStateOwner || !usesSubmapKeybinds || !hics::keybinds::manager())
         return;
 
-    previousSubmapName = g_pKeybindManager->getCurrentSubmap().name;
+    previousSubmapName = hics::keybinds::currentSubmap();
 
-    const auto DISPATCHER = g_pKeybindManager->m_dispatchers.find("submap");
-    if (DISPATCHER == g_pKeybindManager->m_dispatchers.end()) {
-        usesSubmapKeybinds = false;
-        return;
-    }
-
-    const auto RESULT = DISPATCHER->second(OVERVIEW_SUBMAP);
-    if (!RESULT.success) {
+    if (!hics::keybinds::setSubmap(OVERVIEW_SUBMAP)) {
         usesSubmapKeybinds = false;
         return;
     }
@@ -9574,49 +9668,34 @@ void CScrollOverview::activateSubmapIfConfigured() {
 }
 
 void CScrollOverview::restoreSubmapIfActive() {
-    if (!submapActive || !g_pKeybindManager)
+    if (!submapActive || !hics::keybinds::manager())
         return;
 
-    const auto CURRENT = g_pKeybindManager->getCurrentSubmap().name;
-    if (CURRENT == OVERVIEW_SUBMAP) {
-        const auto DISPATCHER = g_pKeybindManager->m_dispatchers.find("submap");
-        if (DISPATCHER != g_pKeybindManager->m_dispatchers.end())
-            DISPATCHER->second(previousSubmapName.empty() ? "reset" : previousSubmapName);
-    }
+    if (hics::keybinds::currentSubmap() == OVERVIEW_SUBMAP)
+        hics::keybinds::setSubmap(previousSubmapName.empty() ? "reset" : previousSubmapName);
 
     submapActive = false;
 }
 
 bool CScrollOverview::dispatchSubmapMouseClick(uint32_t button) {
-    if (!usesSubmapKeybinds || !isOverviewSubmapActive() || !g_pKeybindManager || !g_pInputManager)
+    if (!usesSubmapKeybinds || !isOverviewSubmapActive() || !hics::keybinds::manager() || !g_pInputManager)
         return false;
 
     const auto KEYNAME = "mouse:" + std::to_string(button);
     const auto MODS    = g_pInputManager->getModsFromAllKBs();
-
-    const auto KEYBIND = std::ranges::find_if(g_pKeybindManager->m_keybinds, [&](const auto& keybind) {
-        return keybind && keybind->enabled && !keybind->shadowed && keybind->key == KEYNAME && keybind->submap.name == OVERVIEW_SUBMAP &&
-            (keybind->modmask == MODS || keybind->ignoreMods);
-    });
-
-    if (KEYBIND == g_pKeybindManager->m_keybinds.end())
+    const auto KEYBIND = hics::keybinds::findMouseBind(KEYNAME, static_cast<uint32_t>(MODS), OVERVIEW_SUBMAP);
+    if (!KEYBIND)
         return false;
 
-    const auto DISPATCHERNAME = (*KEYBIND)->mouse ? "mouse" : (*KEYBIND)->handler;
-    const auto DISPATCHER     = g_pKeybindManager->m_dispatchers.find(DISPATCHERNAME);
-    if (DISPATCHER == g_pKeybindManager->m_dispatchers.end())
+    const auto DISPATCHERNAME = KEYBIND->mouse ? "mouse" : KEYBIND->handler;
+    if (!hics::keybinds::dispatcherExists(DISPATCHERNAME))
         return false;
 
-    const auto PREVIOUSKEYBIND = g_pKeybindManager->m_currentKeybind;
-    g_pKeybindManager->m_currentKeybind = *KEYBIND;
-    auto restoreKeybind = Hyprutils::Utils::CScopeGuard([PREVIOUSKEYBIND] { g_pKeybindManager->m_currentKeybind = PREVIOUSKEYBIND; });
-
-    const int PREVIOUSPASSPRESSED = Config::Actions::state()->m_passPressed;
+    const int PREVIOUSPASSPRESSED           = Config::Actions::state()->m_passPressed;
     Config::Actions::state()->m_passPressed = 0;
     auto restorePassPressed = Hyprutils::Utils::CScopeGuard([PREVIOUSPASSPRESSED] { Config::Actions::state()->m_passPressed = PREVIOUSPASSPRESSED; });
 
-    DISPATCHER->second((*KEYBIND)->mouse ? "0" + (*KEYBIND)->arg : (*KEYBIND)->arg);
-    return true;
+    return hics::keybinds::invokeDispatcher(DISPATCHERNAME, KEYBIND->mouse ? "0" + KEYBIND->argument : KEYBIND->argument);
 }
 
 void CScrollOverview::resetSwipe() {
@@ -10350,10 +10429,10 @@ bool CScrollOverview::handleNavigatorKey(const IKeyboard::SKeyEvent& event, uint
     Navigator::stopRepeat();
     // Super chords stay with Hyprland, so the canvas toggle, window
     // management and launcher bindings keep working while searching.
-    if (mods & HL_MODIFIER_META)
+    if (mods & static_cast<uint32_t>(Input::HL_MODIFIER_META))
         return false;
 
-    const bool TEXTINPUT = !(mods & (HL_MODIFIER_CTRL | HL_MODIFIER_ALT));
+    const bool TEXTINPUT = !(mods & (static_cast<uint32_t>(Input::HL_MODIFIER_CTRL) | static_cast<uint32_t>(Input::HL_MODIFIER_ALT)));
     const auto TEXT      = TEXTINPUT ? navigatorKeyText(event) : std::string{};
     if (!navigatorKeyAction(keysym, mods, TEXT, false)) {
         if (navigatorPassesThrough(keysym, mods) || !isCanvasNavigationActive() || !Navigator::isOpen())
@@ -10365,7 +10444,7 @@ bool CScrollOverview::handleNavigatorKey(const IKeyboard::SKeyEvent& event, uint
     Navigator::markConsumed(event.keycode);
 
     const bool REPEATS = keysym != XKB_KEY_Escape && keysym != XKB_KEY_Return && keysym != XKB_KEY_KP_Enter && keysym != XKB_KEY_F1 &&
-        !((mods & HL_MODIFIER_CTRL) && (keysym == XKB_KEY_a || keysym == XKB_KEY_A || keysym == XKB_KEY_0 || keysym == XKB_KEY_f || keysym == XKB_KEY_F ||
+        !((mods & static_cast<uint32_t>(Input::HL_MODIFIER_CTRL)) && (keysym == XKB_KEY_a || keysym == XKB_KEY_A || keysym == XKB_KEY_0 || keysym == XKB_KEY_f || keysym == XKB_KEY_F ||
                                          keysym == XKB_KEY_z || keysym == XKB_KEY_Z || keysym == XKB_KEY_y || keysym == XKB_KEY_Y || keysym == XKB_KEY_slash));
     if (REPEATS) {
         const auto KEYBOARD = g_pSeatManager->m_keyboard.lock();
@@ -10385,8 +10464,8 @@ bool CScrollOverview::handleNavigatorKey(const IKeyboard::SKeyEvent& event, uint
 bool CScrollOverview::tunerKeyAction(uint32_t keysym, uint32_t mods, const std::string& text) {
     namespace Navigator = SpatialOverview::Navigator;
     auto&      STATE = Navigator::state();
-    const bool CTRL  = mods & HL_MODIFIER_CTRL;
-    const bool SHIFT = mods & HL_MODIFIER_SHIFT;
+    const bool CTRL  = (mods & static_cast<uint32_t>(Input::HL_MODIFIER_CTRL));
+    const bool SHIFT = (mods & static_cast<uint32_t>(Input::HL_MODIFIER_SHIFT));
 
     const auto selected = [&]() -> const SpatialOverview::Tuning::SParam* {
         if (STATE.tunerResults.empty())
@@ -10461,9 +10540,9 @@ bool CScrollOverview::navigatorKeyAction(uint32_t keysym, uint32_t mods, const s
         return false;
 
     auto&      STATE = Navigator::state();
-    const bool CTRL  = mods & HL_MODIFIER_CTRL;
-    const bool SHIFT = mods & HL_MODIFIER_SHIFT;
-    const bool ALT   = mods & HL_MODIFIER_ALT;
+    const bool CTRL  = (mods & static_cast<uint32_t>(Input::HL_MODIFIER_CTRL));
+    const bool SHIFT = (mods & static_cast<uint32_t>(Input::HL_MODIFIER_SHIFT));
+    const bool ALT   = (mods & static_cast<uint32_t>(Input::HL_MODIFIER_ALT));
 
     const auto queryEdited = [&](bool changed) {
         if (!changed)
@@ -10520,7 +10599,7 @@ bool CScrollOverview::navigatorKeyAction(uint32_t keysym, uint32_t mods, const s
     // Alt reaches the experiment lab's single-key actions, which plain keys
     // can no longer carry while every letter types into the search.
     if (ALT && !CTRL)
-        return handleExperimentKey(keysym, mods & ~HL_MODIFIER_ALT);
+        return handleExperimentKey(keysym, mods & ~static_cast<uint32_t>(Input::HL_MODIFIER_ALT));
 
     if (const auto DIRECTION = direction(keysym)) {
         const auto FOCUSED = getOverviewWindowToShow(Desktop::focusState()->window());
@@ -10822,7 +10901,7 @@ static void drawCanvasText(const std::string& text, const CBox& box, const CHypr
     data.tex = texture;
     data.box = textBox;
     data.a = 1.F;
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CTexPassElement>(data));
+    hics::render::passes().add(makeUnique<CTexPassElement>(data));
 }
 
 void CScrollOverview::renderExperimentChrome(PHLMONITOR monitor) {
@@ -10841,7 +10920,7 @@ void CScrollOverview::renderExperimentChrome(PHLMONITOR monitor) {
                 CRectPassElement::SRectData mark;
                 mark.box = box.round();
                 mark.color = color;
-                g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(mark));
+                hics::render::passes().add(makeUnique<CRectPassElement>(mark));
             };
             arm(CBox{FRAME.x, FRAME.y, ARM, THICK});
             arm(CBox{FRAME.x, FRAME.y, THICK, ARM});
@@ -10858,8 +10937,8 @@ void CScrollOverview::renderExperimentChrome(PHLMONITOR monitor) {
     if (!SpatialOverview::Experiments::on(ECanvasExperiment::Areas) || !isCanvasNavigationActive())
         return;
 
-    std::unordered_map<WORKSPACEID, CBox> areas;
-    std::unordered_map<WORKSPACEID, std::string> names;
+    std::unordered_map<HICS_WORKSPACEID, CBox> areas;
+    std::unordered_map<HICS_WORKSPACEID, std::string> names;
     for (const auto& windowRef : Desktop::windowState()->windows()) {
         const auto WINDOW = getOverviewWindowToShow(windowRef);
         if (!shouldShowOverviewWindow(WINDOW) || !WINDOW->m_workspace)
@@ -10867,8 +10946,9 @@ void CScrollOverview::renderExperimentChrome(PHLMONITOR monitor) {
         const auto BOX = canvasDesktopWindowBox(WINDOW);
         if (BOX.empty())
             continue;
-        const auto ID = WINDOW->m_workspace->m_id;
-        names[ID] = WINDOW->m_workspace->m_name.empty() ? std::to_string(ID) : WINDOW->m_workspace->m_name;
+        const auto ID = hics::window::workspaceKey(WINDOW->m_workspace);
+        const auto& NAME = hics::window::workspaceName(WINDOW->m_workspace);
+        names[ID] = NAME.empty() ? std::to_string(ID) : NAME;
         if (!areas.contains(ID))
             areas[ID] = BOX;
         else {
@@ -10888,7 +10968,7 @@ void CScrollOverview::renderExperimentChrome(PHLMONITOR monitor) {
         border.round = sc<int>(std::round(10.F * SCALE));
         border.outerRound = border.round;
         border.roundingPower = 2.F;
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CBorderPassElement>(border));
+        hics::render::passes().add(makeUnique<CBorderPassElement>(border));
         drawCanvasText(names[id], CBox{box.x, std::max(0.F, sc<float>(box.y - 18.F * SCALE)), 160.F * SCALE, 16.F * SCALE},
                        CHyprColor{0.7F, 0.88F, 1.F, 0.9F * overviewProgress()}, sc<int>(std::round(12.F * SCALE)));
     }
@@ -10897,7 +10977,7 @@ void CScrollOverview::renderExperimentChrome(PHLMONITOR monitor) {
 bool CScrollOverview::handleExperimentKey(uint32_t keysym, uint32_t mods) {
     using SpatialOverview::Experiments::on;
     const bool NAV = isCanvasNavigationActive();
-    const bool PLAIN = (mods & ~(HL_MODIFIER_SHIFT)) == 0;
+    const bool PLAIN = (mods & ~static_cast<uint32_t>(Input::HL_MODIFIER_SHIFT)) == 0;
 
     if (!NAV)
         return false;
@@ -11037,7 +11117,7 @@ void CScrollOverview::renderNavigatorWindowOverlay(PHLMONITOR monitor, PHLWINDOW
         dim.color         = CHyprColor{0.01F, 0.015F, 0.02F, ScrollOverview::Config::getNavigatorDimUnmatched() * FADE};
         dim.round         = ROUNDING;
         dim.roundingPower = 2.F;
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(dim));
+        hics::render::passes().add(makeUnique<CRectPassElement>(dim));
     } else if (Navigator::queryActive() && !FOCUSED) {
         CBorderPassElement::SBorderData border;
         border.box           = windowBox.copy().expand(1.F * SCALE).round();
@@ -11047,7 +11127,7 @@ void CScrollOverview::renderNavigatorWindowOverlay(PHLMONITOR monitor, PHLWINDOW
         border.round         = ROUNDING + border.borderSize;
         border.outerRound    = border.round;
         border.roundingPower = 2.F;
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CBorderPassElement>(border));
+        hics::render::passes().add(makeUnique<CBorderPassElement>(border));
     }
 
     if (HOVERED && !FOCUSED) {
@@ -11059,7 +11139,7 @@ void CScrollOverview::renderNavigatorWindowOverlay(PHLMONITOR monitor, PHLWINDOW
         border.round         = ROUNDING + border.borderSize * 2;
         border.outerRound    = border.round;
         border.roundingPower = 2.F;
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CBorderPassElement>(border));
+        hics::render::passes().add(makeUnique<CBorderPassElement>(border));
     }
 
     if (!ScrollOverview::Config::getNavigatorLabels())
@@ -11073,7 +11153,7 @@ void CScrollOverview::renderNavigatorWindowOverlay(PHLMONITOR monitor, PHLWINDOW
     data.tex = LABEL.texture;
     data.box = CBox{windowBox.x + 8.F * SCALE, windowBox.y + 8.F * SCALE, LABEL.size.x, LABEL.size.y}.round();
     data.a   = FADE * (MATCH ? 1.F : 0.4F);
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CTexPassElement>(data));
+    hics::render::passes().add(makeUnique<CTexPassElement>(data));
 }
 
 void CScrollOverview::renderNavigatorReticle(PHLMONITOR monitor, const Time::steady_tp& now) {
@@ -11103,7 +11183,7 @@ void CScrollOverview::renderNavigatorReticle(PHLMONITOR monitor, const Time::ste
     border.round         = ROUNDING + sc<int>(GAP);
     border.outerRound    = border.round + border.borderSize;
     border.roundingPower = 2.F;
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CBorderPassElement>(border));
+    hics::render::passes().add(makeUnique<CBorderPassElement>(border));
 }
 
 void CScrollOverview::renderNavigatorHud(PHLMONITOR monitor) {
@@ -11148,19 +11228,23 @@ void CScrollOverview::renderNavigatorHud(PHLMONITOR monitor) {
     data.tex = texture;
     data.box = box.round();
     data.a   = EASE;
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CTexPassElement>(data));
+    hics::render::passes().add(makeUnique<CTexPassElement>(data));
     if (!chrome.texture)
         return;
 
     OverviewRender::flushPass(monitor);
-    auto&      RENDERDATA = g_pHyprRenderer->m_renderData;
+    auto&      RENDERDATA = hics::render::data();
     const auto PREVIOUSTL = RENDERDATA.primarySurfaceUVTopLeft;
     const auto PREVIOUSBR = RENDERDATA.primarySurfaceUVBottomRight;
     const CRegion DAMAGE{CBox{{}, monitor->m_transformedSize}};
     for (const auto& region : chrome.regions) {
         RENDERDATA.primarySurfaceUVTopLeft     = Vector2D{region.uv[0], region.uv[1]};
         RENDERDATA.primarySurfaceUVBottomRight = Vector2D{region.uv[0] + region.uv[2], region.uv[1] + region.uv[3]};
+#ifdef HICS_RENDER_CONTEXT
+        g_pHyprRenderer->draw(hics::render::frame(), CTexPassElement::SRenderData{.tex = chrome.texture, .box = region.screen, .a = EASE, .damage = DAMAGE, .allowCustomUV = true}, DAMAGE);
+#else
         g_pHyprRenderer->draw(CTexPassElement::SRenderData{.tex = chrome.texture, .box = region.screen, .a = EASE, .damage = DAMAGE, .allowCustomUV = true}, DAMAGE);
+#endif
     }
     RENDERDATA.primarySurfaceUVTopLeft     = PREVIOUSTL;
     RENDERDATA.primarySurfaceUVBottomRight = PREVIOUSBR;
@@ -11281,7 +11365,11 @@ bool CScrollOverview::flightDeckAction(const std::string& action) {
     }
     if (action.starts_with("area ")) {
         int id=0; try { id=std::stoi(action.substr(5)); } catch (...) { return false; }
+        #ifdef HICS_RENDER_CONTEXT
+        const auto ws = State::workspaceState()->query().numbered(::Workspace::SWorkspaceNumberedID{static_cast<::Workspace::WorkspaceIDContainer>(id)}).run();
+#else
         const auto ws = State::workspaceState()->query().id(id).run();
+#endif
         if (!ws || hics::window::specialWorkspace(ws)) return false;
         for (const auto& w : Desktop::windowState()->windows())
             if (shouldShowOverviewWindow(w) && w->m_workspace==ws) return followCanvasWindow(w,true,true);
@@ -11342,7 +11430,7 @@ bool CScrollOverview::canvasPlaceAction(const std::string& action) {
         return true;
     // You are at the place of the workspace you were on.
     if (g_place == 0) {
-        const auto ID      = MONITOR->m_activeWorkspace ? MONITOR->m_activeWorkspace->m_id : 1;
+        const auto ID      = MONITOR->m_activeWorkspace ? hics::window::workspaceKey(MONITOR->m_activeWorkspace) : 1;
         g_place            = ID >= 1 && ID <= 10 ? sc<int>(ID) : 1;
         g_placeAnchor      = g_place;
         g_placeAnchorCamera = viewOffset->goal();

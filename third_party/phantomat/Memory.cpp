@@ -13,7 +13,7 @@
 #include <sstream>
 
 #include <hyprland/src/desktop/state/WindowState.hpp>
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>

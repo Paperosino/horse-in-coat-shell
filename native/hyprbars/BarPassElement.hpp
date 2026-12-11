@@ -1,6 +1,7 @@
 #pragma once
+#include "../hyprland-version.hpp"
 #include <hyprland/src/render/pass/PassElement.hpp>
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/render/WindowRenderPresentation.hpp>
 #endif
 
@@ -11,7 +12,7 @@ class CBarPassElement : public IPassElement {
     struct SBarData {
         CHyprBar* deco = nullptr;
         float     a    = 1.F;
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
         Render::SWindowRenderPresentation presentation;
 #endif
     };
@@ -19,7 +20,7 @@ class CBarPassElement : public IPassElement {
     CBarPassElement(const SBarData& data_);
     virtual ~CBarPassElement() = default;
 
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     std::vector<UP<IPassElement>> draw(Render::CRenderContext& ctx) override;
     bool needsLiveBlur(Render::CRenderContext& ctx) override;
     bool needsPrecomputeBlur(Render::CRenderContext& ctx) override;

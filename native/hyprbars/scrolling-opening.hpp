@@ -4,7 +4,7 @@
 
 #include "barDeco.hpp"
 #include "globals.hpp"
-#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/workspace/HLWorkspace.hpp>
 #else
 #include <hyprland/src/desktop/Workspace.hpp>
@@ -16,11 +16,11 @@
 
 static bool normalizeTiledMaximize(PHLWINDOW window) {
     if (!window || !Desktop::View::validMapped(window) || hics::window::floating(window) || hics::window::pinned(window) ||
-        g_pGlobalState->config.enabled->value() || !window->m_workspace || !window->m_workspace->m_space ||
+        g_pGlobalState->config.enabled->value() || !window->m_workspace || !hics::window::space(window->m_workspace) ||
         Fullscreen::controller()->getFullscreenModes(window).internal != Fullscreen::FSMODE_MAXIMIZED)
         return false;
 
-    const auto algorithm = window->m_workspace->m_space->algorithm();
+    const auto algorithm = hics::window::space(window->m_workspace)->algorithm();
     const auto scrolling = algorithm ? dynamic_cast<Layout::Tiled::CScrollingAlgorithm*>(algorithm->tiledAlgo().get()) : nullptr;
     if (!scrolling) return false;
     const auto data = scrolling->dataFor(window->layoutTarget(), true);

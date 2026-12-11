@@ -3,6 +3,7 @@
 #define WLR_USE_UNSTABLE
 
 #include "globals.hpp"
+#include "../../native/window-compat.hpp"
 #include <hyprland/src/desktop/DesktopTypes.hpp>
 #include <hyprland/src/helpers/AnimatedVariable.hpp>
 #include <hyprland/src/helpers/signal/Signal.hpp>
@@ -311,10 +312,10 @@ class CScrollOverview : public IOverview {
 
     struct SWorkspaceInsertTransition {
         bool                             active              = false;
-        WORKSPACEID                      transitionWorkspaceID = WORKSPACE_INVALID;
+        HICS_WORKSPACEID transitionWorkspaceID = HICS_WORKSPACE_NONE;
         bool                             transitionFadeIn   = true;
-        std::unordered_map<WORKSPACEID, float> oldRelativeOffsets;
-        std::unordered_map<WORKSPACEID, float> newRelativeOffsets;
+        std::unordered_map<HICS_WORKSPACEID, float> oldRelativeOffsets;
+        std::unordered_map<HICS_WORKSPACEID, float> newRelativeOffsets;
         float                            transitionOldRelativeOffset = 0.F;
     };
 
@@ -341,7 +342,7 @@ class CScrollOverview : public IOverview {
     CBox                             dragOriginalOverviewBox    = CBox{};
     CBox                             dragOriginalOverviewHitbox = CBox{};
     CBox                             resizeOriginalBox          = CBox{};
-    WORKSPACEID                      focusSyncedFromWorkspaceID = WORKSPACE_INVALID;
+    HICS_WORKSPACEID                      focusSyncedFromWorkspaceID = HICS_WORKSPACE_NONE;
     size_t                           resizeWorkspaceIdx     = 0;
     Layout::eRectCorner              resizeCorner           = Layout::CORNER_NONE;
     bool                             dragPendingPrimary    = false;
@@ -368,7 +369,7 @@ class CScrollOverview : public IOverview {
 
     std::vector<SP<SWorkspaceImage>> images;
     std::vector<PHLWINDOWREF>        pinnedFloatingWindows;
-    std::unordered_map<WORKSPACEID, PHLWINDOWREF> rememberedSelection;
+    std::unordered_map<HICS_WORKSPACEID, PHLWINDOWREF> rememberedSelection;
     SWorkspaceInsertTransition       workspaceInsertTransition;
     PHLWORKSPACEREF                  pendingRemovedWorkspace;
     ScrollOverview::Config::ELayout  layout = ScrollOverview::Config::ELayout::VERTICAL;

@@ -1,3 +1,4 @@
+#include "../hyprland-version.hpp"
 // Complete requested window exports outside native output
 // coordinates. Canvas windows remain mapped there while the camera shows them.
 #include <algorithm>
@@ -17,7 +18,7 @@
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include "private-access.hpp"
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #define HICS_CAPTURE_RENDER_CONTEXT_API 1
 #else

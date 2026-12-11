@@ -1,4 +1,4 @@
-"""Session-scoped Xauthority and local root ACL for Hyprland 0.56.2."""
+"""Session-scoped Xauthority and local root ACL for Hyprland 0.57.2."""
 import ctypes
 import os
 from pathlib import Path

@@ -1,3 +1,4 @@
+#include "../../native/render-state.hpp"
 #include "../window-compat.hpp"
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
@@ -11,7 +12,7 @@
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
-#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/workspace/HLWorkspace.hpp>
 #else
 #include <hyprland/src/desktop/Workspace.hpp>
@@ -20,6 +21,9 @@
 #include <hyprland/src/render/pass/RendererHintsPassElement.hpp>
 #include <hyprland/src/render/pass/SurfacePassElement.hpp>
 #include <hyprland/src/render/decorations/DecorationPositioner.hpp>
+#ifdef HICS_HYPRLAND_057
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
+#endif
 extern "C" {
 #include <lua.h>
 #include <lauxlib.h>
@@ -50,7 +54,11 @@ void dragMotion(Vector2D position) {
     if (!animation) {
         if (!dragMotionEnabled() || CExpressiveTaskAnimation::find(window)) return;
         CStackFocusAnimation::clear(window);
+#ifdef HICS_HYPRLAND_057
+        window->effects().transformers()->emplace<CStackDragTilt>(window, position, dragMotionEnabled);
+#else
         window->m_transformers.emplace_back(makeUnique<CStackDragTilt>(window,position,dragMotionEnabled));
+#endif
         animation=CStackDragTilt::find(window);
     }
     if (animation) animation->move(position);
@@ -59,14 +67,25 @@ void dragMotion(Vector2D position) {
 PHLWINDOWREF handoffFrom, handoffTo;
 uint64_t handoffFrames = 0;
 void clearHandoff() { handoffFrom.reset(); handoffTo.reset(); }
+#ifdef HICS_HYPRLAND_057
+void renderHandoff(const Event::SRenderStageEvent& event) {
+    const auto stage = event.stage;
+    if (!event.context) return;
+    auto& ctx = event.context->get();
+#else
 void renderHandoff(eRenderStage stage) {
+#endif
     if (stage != RENDER_POST_WINDOWS) return;
     const auto from = handoffFrom.lock(), to = handoffTo.lock();
     if (!Desktop::View::validMapped(from) || !Desktop::View::validMapped(to) || from->isHidden() || to->isHidden() ||
         from->m_workspace != to->m_workspace || Desktop::focusState()->window() != to) { clearHandoff(); return; }
     const auto animation = CStackFocusAnimation::find(to);
     if (!animation || animation->progress() >= animation->peakTime()) { clearHandoff(); return; }
-    const auto monitor = g_pHyprRenderer->m_renderData.pMonitor.lock();
+#ifdef HICS_HYPRLAND_057
+    const auto monitor = ctx.m_data.pMonitor.lock();
+#else
+    const auto monitor = hics::render::data().pMonitor.lock();
+#endif
     if (!monitor || from->m_monitor.lock() != monitor) return;
     // Only the composition order is temporarily changed. Hyprland has already
     // focused and raised the target for hit testing and keyboard delivery.
@@ -75,8 +94,13 @@ void renderHandoff(eRenderStage stage) {
     const auto surface = from->wlSurface();
     if (!surface || !surface->resource()) return;
     const auto now = Time::steadyNow();
+#ifdef HICS_HYPRLAND_057
+    const auto presentation = from->presentation().renderPresentation();
+    const auto position = from->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + presentation.workspaceOffset + presentation.floatingOffset;
+#else
     const auto offset = from->m_workspace && !hics::window::pinned(from) ? from->m_workspace->m_renderOffset->value() : Vector2D{};
     const auto position = from->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + from->m_floatingOffset + offset;
+#endif
     const auto size = from->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
     const auto outgoing = CStackFocusAnimation::find(from);
     const double factor = outgoing ? outgoing->scale() : 1.0;
@@ -85,27 +109,60 @@ void renderHandoff(eRenderStage stage) {
     transform.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_SCALE, static_cast<float>(factor));
     transform.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_TRANSLATE,
         (origin + size * 0.5) * (1.0 - factor) * monitor->m_scale);
+#ifdef HICS_HYPRLAND_057
+    renderer->addPassElement(ctx, makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{transform}));
+#else
     renderer->addPassElement(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{transform}));
+#endif
     CSurfacePassElement::SRenderData data{monitor,now};
     data.pos = position; data.w = std::max(1.0,size.x); data.h = std::max(1.0,size.y); data.pWindow = from;
-    data.alpha = from->alphaValue(Desktop::View::WINDOW_ALPHA_ACTIVE); data.fadeAlpha = 1;
+#ifdef HICS_HYPRLAND_057
+    data.alpha = from->presentation().alphaValue(Desktop::View::WINDOW_ALPHA_ACTIVE);
+    data.workspacePresentation = presentation;
+#else
+    data.alpha = from->alphaValue(Desktop::View::WINDOW_ALPHA_ACTIVE);
+#endif
+    data.fadeAlpha = 1;
     data.rounding = std::round(hics::window::rounding(from)*monitor->m_scale); data.roundingPower = hics::window::roundingPower(from);
+#ifdef HICS_HYPRLAND_057
+    const auto oldWindow = ctx.m_data.currentWindow;
+    ctx.m_data.currentWindow = from;
+    Event::bus()->m_events.render.stage.emit({RENDER_PRE_WINDOW, monitor, ctx});
+#else
     const auto oldWindow = renderer->m_renderData.currentWindow;
     renderer->m_renderData.currentWindow = from;
     Event::bus()->m_events.render.stage.emit(RENDER_PRE_WINDOW);
+#endif
     g_pDecorationPositioner->onWindowUpdate(from);
+#ifdef HICS_HYPRLAND_057
+    if (!from->backend().traits().suggestsNoBorder) for (const auto& deco : from->presentation().decorations())
+        if (deco->getDecorationLayer() == DECORATION_LAYER_BOTTOM || deco->getDecorationLayer() == DECORATION_LAYER_UNDER) deco->draw(ctx, monitor, 1, presentation);
+#else
     if (!from->m_X11DoesntWantBorders) for (const auto& deco : from->m_windowDecorations)
         if (deco->getDecorationLayer() == DECORATION_LAYER_BOTTOM || deco->getDecorationLayer() == DECORATION_LAYER_UNDER) deco->draw(monitor,1);
+#endif
     surface->resource()->breadthfirst([&](SP<CWLSurfaceResource> child,const Vector2D& local,void*) {
         if (!child->m_current.texture || child->m_current.size.x < 1 || child->m_current.size.y < 1) return;
         data.surface=child; data.texture=child->m_current.texture; data.localPos=local; data.mainSurface=child==surface->resource();
+#ifdef HICS_HYPRLAND_057
+        renderer->addPassElement(ctx, makeUnique<CSurfacePassElement>(data));
+#else
         renderer->addPassElement(makeUnique<CSurfacePassElement>(data));
+#endif
     },nullptr);
+#ifdef HICS_HYPRLAND_057
+    if (!from->backend().traits().suggestsNoBorder) for (const auto& deco : from->presentation().decorations())
+        if (deco->getDecorationLayer() == DECORATION_LAYER_OVER) deco->draw(ctx, monitor, 1, presentation);
+    Event::bus()->m_events.render.stage.emit({RENDER_POST_WINDOW, monitor, ctx});
+    ctx.m_data.currentWindow = oldWindow;
+    renderer->addPassElement(ctx, makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{Render::SRenderModifData{}}));
+#else
     if (!from->m_X11DoesntWantBorders) for (const auto& deco : from->m_windowDecorations)
         if (deco->getDecorationLayer() == DECORATION_LAYER_OVER) deco->draw(monitor,1);
     Event::bus()->m_events.render.stage.emit(RENDER_POST_WINDOW);
     renderer->m_renderData.currentWindow = oldWindow;
     renderer->addPassElement(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{Render::SRenderModifData{}}));
+#endif
 }
 
 CHyprColor color(lua_State* L, int index, const char* fallback) {
@@ -141,10 +198,17 @@ int animate(lua_State* L) {
     if (duration < 0.001) return 0;
     const CBox target{{luaL_checknumber(L,4),luaL_checknumber(L,5)}, {std::max(1.0,luaL_checknumber(L,6)),std::max(1.0,luaL_checknumber(L,7))}};
     if (operation != "to" && operation != "from") return 0;
+#ifdef HICS_HYPRLAND_057
+    window->effects().transformers()->emplace<CExpressiveTaskAnimation>(window,
+        operation == "from" && !reversing ? target : current,
+        operation == "to" ? target : window->getFullWindowBoundingBox(), duration,
+        luaL_optnumber(L, 13, 0.8), luaL_optstring(L, 10, ""), color(L,11,"211f26"), color(L,12,"d0bcff"));
+#else
     window->m_transformers.emplace_back(makeUnique<CExpressiveTaskAnimation>(window,
         operation == "from" && !reversing ? target : current,
         operation == "to" ? target : window->getFullWindowBoundingBox(), duration,
         luaL_optnumber(L, 13, 0.8), luaL_optstring(L, 10, ""), color(L,11,"211f26"), color(L,12,"d0bcff")));
+#endif
     g_pHyprRenderer->damageWindow(window);
     return 0;
 }
@@ -194,12 +258,20 @@ int focusAnimation(lua_State* L) {
             std::format("{:x}", hics::window::stableID(other)) == outgoingId) {
             handoffFrom = other;
             handoffTo = window;
+#ifdef HICS_HYPRLAND_057
+            other->effects().transformers()->emplace<CStackFocusAnimation>(other, stiffness, damping, -amplitude * 0.65);
+#else
             other->m_transformers.emplace_back(makeUnique<CStackFocusAnimation>(other, stiffness, damping, -amplitude * 0.65));
+#endif
             g_pHyprRenderer->damageWindow(other);
             break;
         }
     }
+#ifdef HICS_HYPRLAND_057
+    window->effects().transformers()->emplace<CStackFocusAnimation>(window, stiffness, damping, amplitude);
+#else
     window->m_transformers.emplace_back(makeUnique<CStackFocusAnimation>(window, stiffness, damping, amplitude));
+#endif
     g_pHyprRenderer->damageWindow(window);
     lua_pushboolean(L, true); return 1;
 }

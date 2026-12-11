@@ -1,8 +1,9 @@
 // Middle-click autoscroll for ordinary client surfaces. No timer runs at rest.
 #pragma once
+#include "../hyprland-version.hpp"
 
 #include <hyprland/src/desktop/state/FocusState.hpp>
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
@@ -141,7 +142,7 @@ class Controller {
         if (!m_enabled || g_pSessionLockManager->isSessionLocked() || g_pInputManager->isConstrained() ||
             g_layoutManager->dragController()->target()) return false;
         const auto keyboard = g_pSeatManager->m_keyboard.lock();
-        if (keyboard && (keyboard->getModifiers() & (HL_MODIFIER_SHIFT|HL_MODIFIER_CTRL|HL_MODIFIER_ALT|HL_MODIFIER_META))) return false;
+        if (keyboard && (static_cast<uint32_t>(keyboard->getModifiers()) & (static_cast<uint32_t>(Input::HL_MODIFIER_SHIFT)|static_cast<uint32_t>(Input::HL_MODIFIER_CTRL)|static_cast<uint32_t>(Input::HL_MODIFIER_ALT)|static_cast<uint32_t>(Input::HL_MODIFIER_META)))) return false;
         const auto surface = g_pSeatManager->m_state.pointerFocus.lock();
         const auto owner = surface ? Desktop::View::CWLSurface::fromResource(surface) : nullptr;
         const auto window = owner ? dynamicPointerCast<Desktop::View::CWindow>(owner->view()) : nullptr;

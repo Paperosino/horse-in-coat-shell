@@ -93,7 +93,7 @@ hics — оболочка для Hyprland с четырьмя режимами �
   `quickshell` и `qt6-*` на оболочку не влияют.
 - [NixOS](INSTALL.md#nixos) — пакет и модули NixOS/Home Manager.
 
-Требуется **Hyprland 0.56.2**. После изменения ABI Hyprland нативные модули
+Требуется **Hyprland 0.57.2**. После изменения ABI Hyprland нативные модули
 нужно пересобрать.
 
 [Обновление и восстановление](MAINTENANCE.md#обновление).

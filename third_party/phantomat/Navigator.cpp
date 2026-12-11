@@ -12,14 +12,14 @@
 #include <unordered_set>
 
 #include <hyprland/src/Compositor.hpp>
-#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/workspace/HLWorkspace.hpp>
 #else
 #include <hyprland/src/desktop/Workspace.hpp>
 #endif
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/view/Group.hpp>
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>

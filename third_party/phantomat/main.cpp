@@ -1,18 +1,25 @@
+#include "../../native/render-state.hpp"
 #include "../../native/render-dispatch/dispatch.hpp"
 #define WLR_USE_UNSTABLE
 #include "../../native/window-compat.hpp"
+#ifdef HICS_HYPRLAND_057
+#include <hyprland/src/output/Monitor.hpp>
+#endif
+#ifdef HICS_HYPRLAND_057
+#include <hyprland/src/desktop/view/window/X11Backend.hpp>
+#endif
 
 #include <unistd.h>
 #include <sstream>
 
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
-#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/workspace/HLWorkspace.hpp>
 #else
 #include <hyprland/src/desktop/Workspace.hpp>
 #endif
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
@@ -22,7 +29,7 @@
 #include <hyprland/src/config/ConfigManager.hpp>
 #include <hyprland/src/desktop/DesktopTypes.hpp>
 #include <hyprland/src/event/EventBus.hpp>
-#include <hyprland/src/managers/KeybindManager.hpp>
+#include "../../native/keybind-compat.hpp"
 #include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/protocols/core/Compositor.hpp>
 #include <hyprland/src/protocols/core/DataDevice.hpp>
@@ -37,6 +44,7 @@
 using namespace Hyprutils::String;
 
 #include "globals.hpp"
+#include "PinnedAccess.hpp"
 #include "Config.hpp"
 #include "PluginVersion.hpp"
 #include "scrollOverview.hpp"
@@ -73,14 +81,22 @@ bool canvasTakeClientWindowGesture(const PHLWINDOW& window, std::optional<Layout
 CBox canvasX11Configure(void* surface, const CBox& box);
 CBox canvasX11Request(void* window, CBox box);
 void canvasReleaseX11Windows();
+#ifdef HICS_HYPRLAND_057
+typedef void (*origRenderWorkspace)(void*, Render::CRenderContext&, PHLMONITOR, PHLWORKSPACE, const Time::steady_tp&, const CBox&);
+#else
 typedef void (*origRenderWorkspace)(void*, PHLMONITOR, PHLWORKSPACE, const Time::steady_tp&, const CBox&);
+#endif
 typedef void (*origAddDamageA)(void*, const CBox&);
 typedef void (*origAddDamageB)(void*, const pixman_region32_t*);
 typedef void (*origDamageSurface)(void*, SP<CWLSurfaceResource>, double, double, double);
 typedef void (*origScheduleFrame)(void*, Aquamarine::IOutput::scheduleFrameReason);
 typedef void (*origSendFrameEventsToWorkspace)(void*, PHLMONITOR, PHLWORKSPACE, const Time::steady_tp&);
 typedef void (*origSurfaceFrame)(void*, const Time::steady_tp&);
+#ifdef HICS_HYPRLAND_057
+typedef void (*origDrawTex)(void*, Render::CRenderContext&, WP<CTexPassElement>, const CRegion&);
+#else
 typedef void (*origDrawTex)(void*, WP<CTexPassElement>, const CRegion&);
+#endif
 typedef void (*origElementDrawTex)(void*, WP<CTexPassElement>, const CRegion&);
 
 static bool g_unloading = false;
@@ -91,7 +107,9 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() {
 }
 
 static bool renderingOverview = false;
+#ifndef HICS_HYPRLAND_057
 static bool previousDirectScanoutBlock = false;
+#endif
 static bool damageFromSurface = false;
 static PHLMONITORREF renderingOverviewMonitor;
 static bool g_scrollOverviewHooksActive = false;
@@ -132,15 +150,32 @@ bool ensureScrollOverviewHooks() {
         return false;
     }
 
+#ifdef HICS_HYPRLAND_057
+    // 0.57 decides direct scanout per monitor from its solitary fullscreen
+    // client. A canvas draws every window elsewhere, so no monitor may keep
+    // one while the overview owns the screen.
+    for (const auto& monitor : State::monitorState()->monitors()) {
+        if (monitor && monitor->m_solitaryClient)
+            monitor->recheckSolitary();
+    }
+#else
     previousDirectScanoutBlock = g_pHyprRenderer->m_directScanoutBlocked;
     g_pHyprRenderer->m_directScanoutBlocked = true;
+#endif
     g_scrollOverviewHooksActive = true;
     return true;
 }
 
 void disableScrollOverviewHooks() {
+#ifdef HICS_HYPRLAND_057
+    if (g_scrollOverviewHooksActive)
+        for (const auto& monitor : State::monitorState()->monitors())
+            if (monitor)
+                monitor->recheckSolitary();
+#else
     if (g_scrollOverviewHooksActive && g_pHyprRenderer)
         g_pHyprRenderer->m_directScanoutBlocked = previousDirectScanoutBlock;
+#endif
     if (g_pCanvasDndMotionHook) g_pCanvasDndMotionHook->unhook();
     if (g_pX11ConfigureRequestHook)
         g_pX11ConfigureRequestHook->unhook();
@@ -188,10 +223,18 @@ static void hkScheduleFrame(void* thisptr, Aquamarine::IOutput::scheduleFrameRea
 }
 
 //
+#ifdef HICS_HYPRLAND_057
+static void hkRenderWorkspace(void* thisptr, Render::CRenderContext& ctx, PHLMONITOR pMonitor, PHLWORKSPACE pWorkspace, const Time::steady_tp& now, const CBox& geometry) {
+#else
 static void hkRenderWorkspace(void* thisptr, PHLMONITOR pMonitor, PHLWORKSPACE pWorkspace, const Time::steady_tp& now, const CBox& geometry) {
+#endif
     const auto OVERVIEW = scrollOverviewForMonitor(pMonitor);
     if (!OVERVIEW || renderingOverview)
+#ifdef HICS_HYPRLAND_057
+        rc<origRenderWorkspace>(g_pScrollRenderWorkspaceHook->m_original)(thisptr, ctx, pMonitor, pWorkspace, now, geometry);
+#else
         rc<origRenderWorkspace>(g_pScrollRenderWorkspaceHook->m_original)(thisptr, pMonitor, pWorkspace, now, geometry);
+#endif
     else {
         const bool PREVRENDERINGOVERVIEW = renderingOverview;
         const auto PREVRENDERINGMONITOR  = renderingOverviewMonitor;
@@ -235,15 +278,27 @@ static void hkSurfaceFrame(void* thisptr, const Time::steady_tp& now) {
     rc<origSurfaceFrame>(g_pScrollSurfaceFrameHook->m_original)(thisptr, now);
 }
 
+#ifdef HICS_HYPRLAND_057
+static void hkDrawTex(void* thisptr, Render::CRenderContext& ctx, WP<CTexPassElement> element, const CRegion& damage) {
+#else
 static void hkDrawTex(void* thisptr, WP<CTexPassElement> element, const CRegion& damage) {
+#endif
     if (!renderingOverview || !element || !g_pHyprRenderer) {
+        #ifdef HICS_HYPRLAND_057
+        rc<origDrawTex>(g_pScrollDrawTexHook->m_original)(thisptr, ctx, element, damage);
+#else
         rc<origDrawTex>(g_pScrollDrawTexHook->m_original)(thisptr, element, damage);
+#endif
         return;
     }
 
-    auto& renderModif = g_pHyprRenderer->m_renderData.renderModif;
+    auto& renderModif = hics::render::data(ctx).renderModif;
     if (!renderModif.enabled || renderModif.modifs.empty()) {
+        #ifdef HICS_HYPRLAND_057
+        rc<origDrawTex>(g_pScrollDrawTexHook->m_original)(thisptr, ctx, element, damage);
+#else
         rc<origDrawTex>(g_pScrollDrawTexHook->m_original)(thisptr, element, damage);
+#endif
         return;
     }
 
@@ -254,7 +309,7 @@ static void hkDrawTex(void* thisptr, WP<CTexPassElement> element, const CRegion&
     const auto previousElementClipBox    = element->m_data.clipBox;
 
     auto transformedDamage = damage.copy();
-    if (g_pHyprRenderer->m_renderData.currentWindow && element->m_data.surface) {
+    if (hics::render::data(ctx).currentWindow && element->m_data.surface) {
         // The backing workspace's visibility calculation may expose only the
         // part of a window that intersected its original monitor. Canvas mode
         // deliberately renders that window elsewhere, so use the complete
@@ -264,18 +319,22 @@ static void hkDrawTex(void* thisptr, WP<CTexPassElement> element, const CRegion&
         transformedSurfaceBox.round();
         element->m_data.clipRegion = CRegion{transformedSurfaceBox};
         element->m_data.clipBox    = {};
-        g_pHyprRenderer->m_renderData.clipBox = {};
+        hics::render::data(ctx).clipBox = {};
         transformedDamage                    = CRegion{transformedSurfaceBox};
     } else {
         if (!element->m_data.clipRegion.empty())
             renderModif.applyToRegion(element->m_data.clipRegion);
         if (!element->m_data.clipBox.empty())
             renderModif.applyToBox(element->m_data.clipBox);
-        else if (!g_pHyprRenderer->m_renderData.clipBox.empty())
-            renderModif.applyToBox(g_pHyprRenderer->m_renderData.clipBox);
+        else if (!hics::render::data(ctx).clipBox.empty())
+            renderModif.applyToBox(hics::render::data(ctx).clipBox);
     }
 
+    #ifdef HICS_HYPRLAND_057
+    rc<origDrawTex>(g_pScrollDrawTexHook->m_original)(thisptr, ctx, element, transformedDamage);
+#else
     rc<origDrawTex>(g_pScrollDrawTexHook->m_original)(thisptr, element, transformedDamage);
+#endif
 
     element->m_data.clipRegion = previousElementClipRegion;
     element->m_data.clipBox    = previousElementClipBox;
@@ -287,8 +346,8 @@ static void hkElementDrawTex(void* thisptr, WP<CTexPassElement> element, const C
         return;
     }
 
-    auto& renderModif = g_pHyprRenderer->m_renderData.renderModif;
-    if (!renderModif.enabled || renderModif.modifs.empty() || !g_pHyprRenderer->m_renderData.currentWindow || !element->m_data.surface) {
+    auto& renderModif = hics::render::data().renderModif;
+    if (!renderModif.enabled || renderModif.modifs.empty() || !hics::render::data().currentWindow || !element->m_data.surface) {
         original(thisptr, element, damage);
         return;
     }
@@ -304,7 +363,7 @@ static void hkElementDrawTex(void* thisptr, WP<CTexPassElement> element, const C
     const auto previousElementBox        = element->m_data.box;
     const auto previousElementClipRegion = element->m_data.clipRegion.copy();
     const auto previousElementClipBox    = element->m_data.clipBox;
-    const auto previousRendererClipBox   = g_pHyprRenderer->m_renderData.clipBox;
+    const auto previousRendererClipBox   = hics::render::data().clipBox;
 
     renderModif.applyToBox(element->m_data.box);
     element->m_data.box.round();
@@ -314,7 +373,7 @@ static void hkElementDrawTex(void* thisptr, WP<CTexPassElement> element, const C
     element->m_data.clipBox = {};
 
     const CRegion transformedDamage{element->m_data.box};
-    g_pHyprRenderer->m_renderData.clipBox = {};
+    hics::render::data().clipBox = {};
     renderModif                           = {};
 
     original(thisptr, element, transformedDamage);
@@ -323,7 +382,7 @@ static void hkElementDrawTex(void* thisptr, WP<CTexPassElement> element, const C
     element->m_data.box                      = previousElementBox;
     element->m_data.clipRegion               = previousElementClipRegion;
     element->m_data.clipBox                  = previousElementClipBox;
-    g_pHyprRenderer->m_renderData.clipBox     = previousRendererClipBox;
+    hics::render::data().clipBox     = previousRendererClipBox;
 }
 
 // Wayland data-device motion has its own coordinate route, independent of
@@ -385,10 +444,18 @@ static void hkX11ClientMessage(void* thisptr, xcb_client_message_event_t* e) {
 
     SP<CXWaylandSurface> surface;
     for (const auto& window : Desktop::windowState()->windows()) {
+#ifdef HICS_HYPRLAND_057
+        const auto SURFACE = window && hics::window::x11(window) ? hics::window::xwaylandSurface(window) : SP<CXWaylandSurface>{};
+        if (SURFACE && SURFACE->m_xID == e->window) {
+            surface = SURFACE;
+            break;
+        }
+#else
         if (window && hics::window::x11(window) && window->m_xwaylandSurface && window->m_xwaylandSurface->m_xID == e->window) {
             surface = window->m_xwaylandSurface.lock();
             break;
         }
+#endif
     }
     if (!surface)
         return CALL();
@@ -401,7 +468,11 @@ static void hkX11ClientMessage(void* thisptr, xcb_client_message_event_t* e) {
 
 typedef void (*origPopupReposition)(void*);
 static void hkPopupReposition(void* thisptr) {
+#ifdef HICS_POPUP_REPOSITION
     if (!canvasRepositionPopup(rc<Desktop::View::CPopup*>(thisptr)))
+#else
+    if (false)
+#endif
         rc<origPopupReposition>(g_pPopupRepositionHook->m_original)(thisptr);
 }
 
@@ -471,8 +542,8 @@ static std::vector<PHLMONITOR> overviewTargetMonitors(const std::string& target)
 }
 
 static SP<IOverview> dispatcherOverview() {
-    const auto CURRENTKEYBIND = g_pKeybindManager ? g_pKeybindManager->m_currentKeybind : SP<SKeybind>{};
-    if (CURRENTKEYBIND && CURRENTKEYBIND->key.starts_with("mouse"))
+    const auto CURRENTKEYBIND = hics::keybinds::currentKeybindKey();
+    if (CURRENTKEYBIND.starts_with("mouse"))
         return g_pInputManager ? scrollOverviewAt(g_pInputManager->getMouseCoordsInternal()) : SP<IOverview>{};
 
     return activeScrollOverview();
@@ -503,7 +574,11 @@ bool openCanvasOverview(PHLMONITOR monitor) {
 void canvasFullscreenEvent(PHLWINDOW window); // scrollOverview.cpp
 bool canvasPointerMoved();
 std::string canvasStateJson();
+#ifdef HICS_HYPRLAND_057
+static SP<IPC::Socket1::SCommand> g_stateCommand;
+#else
 static SP<SHyprCtlCommand> g_stateCommand;
+#endif
 void canvasFullscreenReset();
 bool canvasToggleFill(PHLWINDOW window);
 bool canvasTogglePin(PHLWINDOW window);
@@ -768,11 +843,16 @@ static std::expected<void, std::string> applyOverviewGesture(size_t fingerCount,
     if (direction == TRACKPAD_GESTURE_DIR_NONE)
         return std::unexpected("Invalid direction");
 
+#ifdef HICS_HYPRLAND_057
+    const auto MASKTYPE = Input::ModifierMask{modMask};
+#else
+    const auto MASKTYPE = modMask;
+#endif
     if (action == "overview")
-        return g_pTrackpadGestures->addGesture(makeUnique<COverviewGesture>(), fingerCount, direction, modMask, deltaScale, disableInhibit);
+        return g_pTrackpadGestures->addGesture(makeUnique<COverviewGesture>(), fingerCount, direction, MASKTYPE, deltaScale, disableInhibit);
 
     if (action == "unset")
-        return g_pTrackpadGestures->removeGesture(fingerCount, direction, modMask, deltaScale, disableInhibit);
+        return g_pTrackpadGestures->removeGesture(fingerCount, direction, MASKTYPE, deltaScale, disableInhibit);
 
     return std::unexpected(std::format("Invalid gesture: {}", action));
 }
@@ -789,8 +869,8 @@ static SDispatchResult onRegisterOverviewGesture(size_t fingerCount, const std::
         return {.success = false, .error = std::format("Invalid direction: {}", directionStr)};
 
     uint32_t modMask = 0;
-    if (!mods.empty() && g_pKeybindManager)
-        modMask = g_pKeybindManager->stringToModMask(mods);
+    if (!mods.empty())
+        modMask = hics::keybinds::modMask(mods);
 
     const auto res = applyOverviewGesture(fingerCount, direction, action, modMask, std::clamp(deltaScale, 0.1F, 10.F), disableInhibit);
     if (!res)
@@ -831,7 +911,7 @@ static Hyprlang::CParseResult overviewGestureKeyword(const char* LHS, const char
     while (true) {
 
         if (data[startDataIdx].starts_with("mod:")) {
-            modMask = g_pKeybindManager->stringToModMask(std::string{data[startDataIdx].substr(4)});
+            modMask = hics::keybinds::modMask(std::string{data[startDataIdx].substr(4)});
             startDataIdx++;
             continue;
         } else if (data[startDataIdx].starts_with("scale:")) {
@@ -875,7 +955,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     g_pScrollRenderWorkspaceHook = HyprlandAPI::createFunctionHook(
         SCROLLOVERVIEW_HANDLE,
+#ifdef HICS_HYPRLAND_057
+        findFnOrThrow("renderWorkspace", {"IHyprRenderer::renderWorkspace(Render::CRenderContext&, Hyprutils::Memory::CSharedPointer<Monitor::CMonitor>"}),
+#else
         findFnOrThrow("renderWorkspace", {"CHyprRenderer::renderWorkspace(", "IHyprRenderer::renderWorkspace("}),
+#endif
         rc<void*>(hkRenderWorkspace));
 
     g_pScrollScheduleFrameHook = HyprlandAPI::createFunctionHook(
@@ -916,7 +1000,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     g_pScrollDrawTexHook = HyprlandAPI::createFunctionHook(
         SCROLLOVERVIEW_HANDLE,
+        #ifdef HICS_HYPRLAND_057
+        findFnOrThrow("draw", {"CGLElementRenderer::draw(Render::CRenderContext&, Hyprutils::Memory::CWeakPointer<CTexPassElement>"}),
+#else
         findFnOrThrow("draw", {"CGLElementRenderer::draw(Hyprutils::Memory::CWeakPointer<CTexPassElement>"}),
+#endif
         rc<void*>(hkDrawTex));
 
 
@@ -929,7 +1017,13 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     g_pX11ConfigureHook = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("configure", {"CXWaylandSurface::configure("}),
                                                           rc<void*>(hkX11Configure));
-    g_pX11ConfigureRequestHook = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("onX11ConfigureRequest", {"CWindow::onX11ConfigureRequest("}),
+    g_pX11ConfigureRequestHook = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE,
+#ifdef HICS_HYPRLAND_057
+        // 0.57 renamed the X11 configure hook and passes the requested box.
+        findFnOrThrow("onConfigureRequest", {"Desktop::View::CWindow::onConfigureRequest("}),
+#else
+        findFnOrThrow("onX11ConfigureRequest", {"CWindow::onX11ConfigureRequest("}),
+#endif
                                                                  rc<void*>(hkX11ConfigureRequest));
 
     g_pX11ClientMessageHook = HyprlandAPI::createFunctionHook(SCROLLOVERVIEW_HANDLE, findFnOrThrow("handleClientMessage", {"CXWM::handleClientMessage("}),
@@ -945,10 +1039,17 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         if (const auto overview = scrollOverviewForMonitor(monitor))
             overview->onPreRender();
     });
+#ifdef HICS_HYPRLAND_057
+    static auto HUDSTAGE = Event::bus()->m_events.render.stage.listen([](Event::SRenderStageEvent event) {
+        if (event.stage == RENDER_LAST_MOMENT)
+            SpatialOverview::BarrelShader::applyPendingHud();
+    });
+#else
     static auto HUDSTAGE = Event::bus()->m_events.render.stage.listen([](eRenderStage stage) {
         if (stage == RENDER_LAST_MOMENT)
             SpatialOverview::BarrelShader::applyPendingHud();
     });
+#endif
     const auto dropMonitorOverview = [](PHLMONITOR monitor) {
         g_overviewMonitorTeardown = true;
         unregisterScrollOverviewForMonitor(monitor);
@@ -997,9 +1098,14 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     });
 
     // hyprctl spatialoverview: the canvases' state as JSON, for scripts and tests.
+#ifdef HICS_HYPRLAND_057
+    g_stateCommand = HyprlandAPI::registerHyprCtlCommand(SCROLLOVERVIEW_HANDLE, IPC::Socket1::SCommand{.name = "spatialoverview", .match = IPC::Socket1::COMMAND_MATCH_EXACT,
+                                                        .handler = [](const IPC::Socket1::SRequest&) { return IPC::Socket1::SResponse{canvasStateJson()}; }});
+#else
     g_stateCommand = HyprlandAPI::registerHyprCtlCommand(SCROLLOVERVIEW_HANDLE, SHyprCtlCommand{.name = "spatialoverview", .exact = true, .fn = [](eHyprCtlOutputFormat, std::string) {
                                                              return canvasStateJson();
                                                          }});
+#endif
 
     ScrollOverview::Config::registerDispatcher("overview", ::onOverviewDispatcher);
     ScrollOverview::Config::registerDispatcher("navigate", ::onNavigateDispatcher);
@@ -1029,7 +1135,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_flightDeckIdle = nullptr;
     g_flightDeckRequest.reset();
     g_flightDeckNativePending = false;
-    g_pHyprRenderer->m_renderPass.removeAllOfType("CScrollOverviewPassElement");
+    hics::render::passes().removeAllOfType("CScrollOverviewPassElement");
 
     g_unloading = true;
     if (g_stateCommand)

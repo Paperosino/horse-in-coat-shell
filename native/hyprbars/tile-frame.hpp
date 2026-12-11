@@ -1,11 +1,22 @@
 // Square shared tile edges, concentric accent arcs at the desktop frame.
 #pragma once
+#include "../../native/render-state.hpp"
 #include "../window-compat.hpp"
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/plugins/HookSystem.hpp>
 #include <hyprland/src/render/ElementRenderer.hpp>
 #include <hyprland/src/render/Renderer.hpp>
-#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#ifdef HICS_HYPRLAND_057
+#include <hyprland/src/render/Context.hpp>
+#define HICS_BORDER_CONTEXT Render::CRenderContext& ctx,
+#define HICS_BORDER_ARGUMENT ctx,
+#define HICS_BORDER_DATA ctx.m_data
+#else
+#define HICS_BORDER_CONTEXT
+#define HICS_BORDER_ARGUMENT
+#define HICS_BORDER_DATA hics::render::data()
+#endif
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/workspace/HLWorkspace.hpp>
 #else
 #include <hyprland/src/desktop/Workspace.hpp>
@@ -19,23 +30,23 @@
 #include <map>
 #include <array>
 
-bool hyprstackOverviewRendering();
+bool hyprstackOverviewRendering(PHLMONITOR monitor);
 namespace HyprstackTileFrame {
 static std::map<std::string, double> radii;
 static CFunctionHook* borderHook = nullptr;
-using BorderDraw = void (*)(void*, WP<CBorderPassElement>, const CRegion&);
+using BorderDraw = void (*)(void*, HICS_BORDER_CONTEXT WP<CBorderPassElement>, const CRegion&);
 
-static void drawBorder(void* renderer, WP<CBorderPassElement> element, const CRegion& damage) {
+static void drawBorder(void* renderer, HICS_BORDER_CONTEXT WP<CBorderPassElement> element, const CRegion& damage) {
     const auto original = reinterpret_cast<BorderDraw>(borderHook->m_original);
     const auto window = element ? element->m_data.window.lock() : nullptr;
-    const auto monitor = g_pHyprRenderer->m_renderData.pMonitor.lock();
+    const auto monitor = HICS_BORDER_DATA.pMonitor.lock();
     if (!window || !monitor || !Desktop::View::validMapped(window) || hics::window::floating(window) || hics::window::pinned(window) ||
-        !window->m_workspace || !window->m_workspace->m_space || hics::window::specialWorkspace(window->m_workspace) ||
-        !radii.contains(monitor->m_name) || radii.at(monitor->m_name) <= 0 || hyprstackOverviewRendering() ||
+        !window->m_workspace || !hics::window::space(window->m_workspace) || hics::window::specialWorkspace(window->m_workspace) ||
+        !radii.contains(monitor->m_name) || radii.at(monitor->m_name) <= 0 || hyprstackOverviewRendering(monitor) ||
         Fullscreen::controller()->getFullscreenModes(window).internal != Fullscreen::FSMODE_NONE) {
-        original(renderer, element, damage); return;
+        original(renderer, HICS_BORDER_ARGUMENT element, damage); return;
     }
-    const auto area = window->m_workspace->m_space->workArea();
+    const auto area = hics::window::space(window->m_workspace)->workArea();
     const double border = hics::window::borderSize(window);
     const CBox outer{window->positionAnimation()->goal()-Vector2D{border,border},
         window->sizeAnimation()->goal()+Vector2D{2*border,2*border}};
@@ -46,9 +57,9 @@ static void drawBorder(void* renderer, WP<CBorderPassElement> element, const CRe
         auto data=element->m_data;
         data.round=data.outerRound=0;
         const auto part=makeShared<CBorderPassElement>(data);
-        original(renderer, part, damage); return;
+        original(renderer, HICS_BORDER_ARGUMENT part, damage); return;
     }
-    auto& render = g_pHyprRenderer->m_renderData;
+    auto& render = HICS_BORDER_DATA;
     const auto savedDamage = render.damage.copy();
     auto bounds = element->m_data.box.copy().expand(std::round(border*monitor->m_scale));
     render.renderModif.applyToBox(bounds);
@@ -68,10 +79,13 @@ static void drawBorder(void* renderer, WP<CBorderPassElement> element, const CRe
         data.outerRound = corners[i] ? radius : 0;
         data.roundingPower = 2.F;
         const auto part = makeShared<CBorderPassElement>(data);
-        original(renderer, part, damage);
+        original(renderer, HICS_BORDER_ARGUMENT part, damage);
     }
     render.damage = savedDamage;
 }
+#undef HICS_BORDER_CONTEXT
+#undef HICS_BORDER_ARGUMENT
+#undef HICS_BORDER_DATA
 
 static int luaFrame(lua_State* L) {
     const std::string monitor = luaL_checkstring(L,1);

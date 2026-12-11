@@ -1,11 +1,20 @@
 // Cached wallpaper blur for Hyprstack's pinned Hyprland 0.56 renderer.
 // Filter in linear light, with FP16 intermediates and a normalized Gaussian.
 #pragma once
+#include "../hyprland-version.hpp"
 
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/Shader.hpp>
 #include <hyprland/src/render/Framebuffer.hpp>
+#ifdef HICS_HYPRLAND_057
+#include <hyprland/src/render/Context.hpp>
+#define HICS_BLUR_CONTEXT Render::CRenderContext& ctx,
+#define HICS_BLUR_ARGUMENT ctx,
+#else
+#define HICS_BLUR_CONTEXT
+#define HICS_BLUR_ARGUMENT
+#endif
 #include <hyprutils/utils/ScopeGuard.hpp>
 #include <algorithm>
 #include <cmath>
@@ -21,7 +30,7 @@ class WallpaperBlur {
         uint64_t total=0;for(const auto& buffer:{m_half,m_small,m_horizontal,m_output})if(buffer)total+=uint64_t(buffer->m_size.x)*uint64_t(buffer->m_size.y)*8;return total;
     }
 
-    SP<Render::IFramebuffer> render(SP<Render::IFramebuffer> source, double sigma) {
+    SP<Render::IFramebuffer> render(HICS_BLUR_CONTEXT SP<Render::IFramebuffer> source, double sigma) {
         auto* renderer = g_pHyprRenderer.get();
         if (!source || !source->getTexture()) return nullptr;
         GLint viewport[4], scissor[4], vao, arrayBuffer, activeTexture, texture;
@@ -32,7 +41,7 @@ class WallpaperBlur {
         glActiveTexture(GL_TEXTURE0); glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
         glGetBooleanv(GL_COLOR_WRITEMASK, mask);
         const bool blend = glIsEnabled(GL_BLEND), stencil = glIsEnabled(GL_STENCIL_TEST), clipping = glIsEnabled(GL_SCISSOR_TEST);
-        auto bind = renderer->bindTempFB(source);
+        auto bind = renderer->bindTempFB(HICS_BLUR_ARGUMENT source);
         Hyprutils::Utils::CScopeGuard restore([&] {
             renderer->setViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
             renderer->blend(blend);
@@ -46,7 +55,11 @@ class WallpaperBlur {
         if (!shader()) return nullptr;
         const auto half = Vector2D{std::max(1.0, std::ceil(source->m_size.x / 2)), std::max(1.0, std::ceil(source->m_size.y / 2))};
         const auto quarter = Vector2D{std::max(1.0, std::ceil(half.x / 2)), std::max(1.0, std::ceil(half.y / 2))};
-        const auto description = source->imageDescription() ? source->imageDescription() : renderer->workBufferImageDescription();
+        const auto description = source->imageDescription() ? source->imageDescription() : renderer->workBufferImageDescription(
+#ifdef HICS_HYPRLAND_057
+            ctx
+#endif
+        );
         const auto allocate = [&](SP<Render::IFramebuffer>& fb, Vector2D size, const char* name) {
             if (!fb) fb = renderer->createFB(name);
             if (!fb || !fb->alloc(size.x, size.y, DRM_FORMAT_ABGR16161616F)) { m_error = "Cannot allocate floating-point wallpaper blur buffer"; return false; }
@@ -68,19 +81,19 @@ class WallpaperBlur {
         glUniform1i(m_transfer, transfer(description->value().transferFunction));
         // Two antialiased 2x reductions avoid aliasing before the convolution.
         // Decode each source sample before averaging, rather than filtering gamma.
-        draw(source->getTexture(), m_half, 0, {});
-        draw(m_half->getTexture(), m_small, 1, {});
+        draw(HICS_BLUR_ARGUMENT source->getTexture(), m_half, 0, {});
+        draw(HICS_BLUR_ARGUMENT m_half->getTexture(), m_small, 1, {});
         kernel(sigma * quarter.x / source->m_size.x);
-        draw(m_small->getTexture(), m_horizontal, 2, {1.0 / quarter.x, 0.0});
+        draw(HICS_BLUR_ARGUMENT m_small->getTexture(), m_horizontal, 2, {1.0 / quarter.x, 0.0});
         kernel(sigma * quarter.y / source->m_size.y);
-        draw(m_horizontal->getTexture(), m_small, 2, {0.0, 1.0 / quarter.y});
+        draw(HICS_BLUR_ARGUMENT m_horizontal->getTexture(), m_small, 2, {0.0, 1.0 / quarter.y});
         // Upsample in linear light, then encode the original working transfer
         // function. Gamut, HDR range and the compositor's output transform stay intact.
         // Linear working buffers can be sampled at quarter resolution directly:
         // the compositor performs the same GL_LINEAR upsample and output CM.
         // Nonlinear/HDR encoded working buffers retain the final linear-light
         // upsample-before-encode pass to preserve gradients and transfer semantics.
-        if (!linear) draw(m_small->getTexture(), m_output, 3, {});
+        if (!linear) draw(HICS_BLUR_ARGUMENT m_small->getTexture(), m_output, 3, {});
         m_error.clear();
         return linear ? m_small : m_output;
     }
@@ -191,8 +204,8 @@ void main() {
         glUniform1i(m_count, pairs.size() / 2);
         glUniform2fv(m_pairs, pairs.size() / 2, pairs.data());
     }
-    void draw(SP<Render::ITexture> texture, SP<Render::IFramebuffer> target, int stage, Vector2D direction) {
-        g_pHyprRenderer->bindFB(target);
+    void draw(HICS_BLUR_CONTEXT SP<Render::ITexture> texture, SP<Render::IFramebuffer> target, int stage, Vector2D direction) {
+        g_pHyprRenderer->bindFB(HICS_BLUR_ARGUMENT target);
         g_pHyprRenderer->setViewport(0, 0, target->m_size.x, target->m_size.y);
         glActiveTexture(GL_TEXTURE0);
         texture->bind();
@@ -214,3 +227,5 @@ void main() {
     GLint m_stage=-1, m_transfer=-1, m_texel=-1, m_direction=-1, m_centre=-1, m_count=-1, m_pairs=-1;
 };
 } // namespace HyprstackOverview
+#undef HICS_BLUR_CONTEXT
+#undef HICS_BLUR_ARGUMENT

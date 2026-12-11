@@ -14,7 +14,7 @@ let
     networkmanager pipewire pulseaudio wireplumber polkit hyprlock hyprpicker xdg-utils
     xdg-user-dirs libxml2 systemd libqalculate blueman gnome-keyring cups accountsservice fprintd fwupd colord poppler-utils hyprland-guiutils gamemode flatpak apparmor-utils restic timeshift seahorse fcitx5 fcitx5-configtool squeekboard ];
 in
-assert lib.assertMsg (hyprland.version == "0.56.2") "Hyprstack requires Hyprland 0.56.2";
+assert lib.assertMsg (hyprland.version == "0.57.2") "Hyprstack requires Hyprland 0.57.2";
 assert lib.assertMsg (lib.versionAtLeast quickshell.version "0.3.1") "Hyprstack requires Quickshell >= 0.3.1";
 assert lib.assertMsg (lib.versionAtLeast qt6.qtbase.version "6.9") "Hyprstack requires Qt >= 6.9";
 (hyprland.stdenv or stdenv).mkDerivation {
@@ -57,7 +57,7 @@ assert lib.assertMsg (lib.versionAtLeast qt6.qtbase.version "6.9") "Hyprstack re
 
   passthru = { inherit hyprland quickshell; };
   meta = {
-    description = "Hyprstack desktop shell for Hyprland 0.56.2";
+    description = "Hyprstack desktop shell for Hyprland 0.57.2";
     homepage = "https://github.com/Paperosino/horse-in-coat-shell";
     license = lib.licenses.gpl3Only;
     platforms = [ "x86_64-linux" "aarch64-linux" ];

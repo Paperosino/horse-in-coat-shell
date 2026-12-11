@@ -3,12 +3,12 @@
 #include "../window-compat.hpp"
 
 #include <hyprland/src/desktop/state/WindowState.hpp>
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
 #endif
-#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/workspace/HLWorkspace.hpp>
 #else
 #include <hyprland/src/desktop/Workspace.hpp>
@@ -23,7 +23,7 @@ static PHLWINDOW telegramWebviewParent(PHLWINDOW window) {
     // Telegram's WebKit helper owns a separate, parentless toplevel. Identify
     // its process argument, so ordinary chats and arbitrary bot titles stay
     // ordinary windows. PPid ties it to the correct Telegram instance.
-    const auto process = "/proc/" + std::to_string(window->getPID()) + "/";
+    const auto process = "/proc/" + std::to_string(hics::window::processID(window)) + "/";
     std::ifstream command(process + "cmdline", std::ios::binary);
     std::string argument;
     bool helper = false;
@@ -43,7 +43,7 @@ static PHLWINDOW telegramWebviewParent(PHLWINDOW window) {
     PHLWINDOW parent;
     for (const auto& candidate : Desktop::windowState()->windows()) {
         if (candidate == window || !Desktop::View::validMapped(candidate) || candidate->isHidden() ||
-            candidate->getPID() != parentPID || !candidate->m_workspace || hics::window::specialWorkspace(candidate->m_workspace))
+            hics::window::processID(candidate) != parentPID || !candidate->m_workspace || hics::window::specialWorkspace(candidate->m_workspace))
             continue;
         if (!parent || (hics::window::floating(parent) && !hics::window::floating(candidate))) parent = candidate;
     }
@@ -51,18 +51,18 @@ static PHLWINDOW telegramWebviewParent(PHLWINDOW window) {
 }
 
 static bool centerFloatingWindow(PHLWINDOW window, bool inferParent) {
-    if (!Desktop::View::validMapped(window) || !hics::window::floating(window) || window->isX11OverrideRedirect() ||
+    if (!Desktop::View::validMapped(window) || !hics::window::floating(window) || hics::window::overrideRedirect(window) ||
         hics::window::pinned(window) || Fullscreen::controller()->isFullscreen(window) || !window->layoutTarget())
         return false;
 
-    auto parent = window->parent();
+    auto parent = hics::window::parent(window);
     if (!parent && inferParent) parent = telegramWebviewParent(window);
     // Telegram's Linux auxiliary windows do not always set a transient parent.
     // Use the originating process, rather than another account on a different output.
     if (!parent && inferParent) {
         for (const auto& candidate : Desktop::windowState()->windows()) {
             if (candidate == window || !Desktop::View::validMapped(candidate) || candidate->isHidden() ||
-                candidate->getPID() != window->getPID() || hics::window::appID(candidate) != hics::window::appID(window) ||
+                hics::window::processID(candidate) != hics::window::processID(window) || hics::window::appID(candidate) != hics::window::appID(window) ||
                 !candidate->m_workspace || hics::window::specialWorkspace(candidate->m_workspace))
                 continue;
             if (!parent || (hics::window::floating(parent) && !hics::window::floating(candidate))) parent = candidate;

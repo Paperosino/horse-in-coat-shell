@@ -1,3 +1,4 @@
+#include "../../native/render-state.hpp"
 #include "PinnedAccess.hpp"
 #include "OverviewPassElement.hpp"
 #include <algorithm>
@@ -89,21 +90,21 @@ CScrollOverviewPassElement::CScrollOverviewPassElement() {
     ;
 }
 
-std::vector<UP<IPassElement>> CScrollOverviewPassElement::draw() {
+std::vector<UP<IPassElement>> CScrollOverviewPassElement::draw(HICS_PASS_CONTEXT_ARG) {
     if (const auto overview = activeScrollOverview())
         overview->fullRender();
     return {};
 }
 
-bool CScrollOverviewPassElement::needsLiveBlur() {
+bool CScrollOverviewPassElement::needsLiveBlur(HICS_PASS_CONTEXT_ARG) {
     return false;
 }
 
-bool CScrollOverviewPassElement::needsPrecomputeBlur() {
+bool CScrollOverviewPassElement::needsPrecomputeBlur(HICS_PASS_CONTEXT_ARG) {
     return false;
 }
 
-std::optional<CBox> CScrollOverviewPassElement::boundingBox() {
+std::optional<CBox> CScrollOverviewPassElement::boundingBox(HICS_PASS_CONTEXT_ARG) {
     const auto overview = activeScrollOverview();
     if (!overview || !overview->pMonitor)
         return std::nullopt;
@@ -111,7 +112,7 @@ std::optional<CBox> CScrollOverviewPassElement::boundingBox() {
     return CBox{{}, overview->pMonitor->m_size};
 }
 
-CRegion CScrollOverviewPassElement::opaqueRegion() {
+CRegion CScrollOverviewPassElement::opaqueRegion(HICS_PASS_CONTEXT_ARG) {
     const auto overview = activeScrollOverview();
     if (!overview || !overview->pMonitor)
         return CRegion{};
@@ -123,26 +124,26 @@ COverviewShadowPassElement::COverviewShadowPassElement(const SData& data_) : dat
     ;
 }
 
-std::vector<UP<IPassElement>> COverviewShadowPassElement::draw() {
+std::vector<UP<IPassElement>> COverviewShadowPassElement::draw(HICS_PASS_CONTEXT_ARG) {
     const auto MONITOR = data.monitor.lock();
     const bool HASVISIBLECOLOR = std::ranges::any_of(data.color.m_colors, [](const CHyprColor& color) { return color.a > 0.F; });
     if (!MONITOR || data.fullBox.width < 1 || data.fullBox.height < 1 || data.range <= 0 || !HASVISIBLECOLOR || data.alpha <= 0.F)
         return {};
 
-    CRegion shadowDamage = g_pHyprRenderer->m_renderData.damage.copy().intersect(data.fullBox);
+    CRegion shadowDamage = hics::render::data().damage.copy().intersect(data.fullBox);
     if (data.ignoreWindow)
         shadowDamage.subtract(roundedRectRegion(data.cutoutBox, data.rounding + 1, data.roundingPower));
 
     if (shadowDamage.empty())
         return {};
 
-    const auto SAVEDDAMAGE       = g_pHyprRenderer->m_renderData.damage;
-    const auto SAVEDCURRENTWINDOW = g_pHyprRenderer->m_renderData.currentWindow;
-    g_pHyprRenderer->m_renderData.damage = shadowDamage;
-    g_pHyprRenderer->m_renderData.currentWindow.reset();
+    const auto SAVEDDAMAGE       = hics::render::data().damage;
+    const auto SAVEDCURRENTWINDOW = hics::render::data().currentWindow;
+    hics::render::data().damage = shadowDamage;
+    hics::render::data().currentWindow.reset();
     auto restoreRenderData = Hyprutils::Utils::CScopeGuard([SAVEDDAMAGE, SAVEDCURRENTWINDOW] {
-        g_pHyprRenderer->m_renderData.damage        = SAVEDDAMAGE;
-        g_pHyprRenderer->m_renderData.currentWindow = SAVEDCURRENTWINDOW;
+        hics::render::data().damage        = SAVEDDAMAGE;
+        hics::render::data().currentWindow = SAVEDCURRENTWINDOW;
     });
 
     std::optional<int> previousRenderPower;
@@ -158,20 +159,24 @@ std::vector<UP<IPassElement>> COverviewShadowPassElement::draw() {
         ScrollOverview::Config::setValue("decoration:shadow:render_power", *previousRenderPower);
     });
 
+#ifdef HICS_RENDER_CONTEXT
+    Render::GL::g_pHyprOpenGL->renderRoundedShadow(ctx, data.fullBox, data.rounding, data.roundingPower, data.range, data.color, std::clamp(data.alpha, 0.F, 1.F), data.presentation);
+#else
     Render::GL::g_pHyprOpenGL->renderRoundedShadow(data.fullBox, data.rounding, data.roundingPower, data.range, data.color, std::clamp(data.alpha, 0.F, 1.F));
+#endif
 
     return {};
 }
 
-bool COverviewShadowPassElement::needsLiveBlur() {
+bool COverviewShadowPassElement::needsLiveBlur(HICS_PASS_CONTEXT_ARG) {
     return false;
 }
 
-bool COverviewShadowPassElement::needsPrecomputeBlur() {
+bool COverviewShadowPassElement::needsPrecomputeBlur(HICS_PASS_CONTEXT_ARG) {
     return false;
 }
 
-std::optional<CBox> COverviewShadowPassElement::boundingBox() {
+std::optional<CBox> COverviewShadowPassElement::boundingBox(HICS_PASS_CONTEXT_ARG) {
     const auto MONITOR = data.monitor.lock();
     if (!MONITOR)
         return std::nullopt;
@@ -179,6 +184,6 @@ std::optional<CBox> COverviewShadowPassElement::boundingBox() {
     return data.fullBox.copy().scale(1.F / MONITOR->m_scale).round();
 }
 
-CRegion COverviewShadowPassElement::opaqueRegion() {
+CRegion COverviewShadowPassElement::opaqueRegion(HICS_PASS_CONTEXT_ARG) {
     return {};
 }

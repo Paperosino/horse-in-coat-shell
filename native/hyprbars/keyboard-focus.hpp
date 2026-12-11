@@ -9,7 +9,7 @@
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/view/WLSurface.hpp>
 #include <hyprland/src/desktop/view/LayerSurface.hpp>
-#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/workspace/HLWorkspace.hpp>
 #else
 #include <hyprland/src/desktop/Workspace.hpp>
@@ -37,9 +37,14 @@ inline void syncXwm() {
         // cached X11 target when the seat leaves for a shell popup, and can
         // suppress WM_TAKE_FOCUS when returning to that same application.
         activate(g_pXWayland->m_wm.get(), nullptr, false);
-    } else if (window && Desktop::View::validMapped(window) && hics::window::x11(window) && !window->isX11OverrideRedirect() &&
-        window == Desktop::focusState()->window())
+    } else if (window && Desktop::View::validMapped(window) && hics::window::x11(window) && !hics::window::overrideRedirect(window) &&
+        window == Desktop::focusState()->window()) {
+#ifdef HICS_HYPRLAND_057
+        window->backend().setActive(true);
+#else
         activate(g_pXWayland->m_wm.get(), window->m_xwaylandSurface.lock(), true);
+#endif
+    }
     reconciling = false;
     // Let unmap/focus transitions finish before repairing a vacant seat.
     // WM_TAKE_FOCUS clients need this round trip before the first key arrives.
@@ -51,10 +56,19 @@ inline void syncXwm() {
 }
 #endif
 inline void repairFocus() {
-    if (!g_pSeatManager ||
-        g_pSessionLockManager->isSessionLocked() || !g_pInputManager->m_exclusiveLSes.empty() || g_pSeatManager->m_seatGrab) return;
+    if (!g_pSeatManager || g_pSessionLockManager->isSessionLocked() || g_pSeatManager->m_seatGrab) return;
+#ifdef HICS_HYPRLAND_057
+    if (!g_pInputManager->m_exclusiveKeyboardLSes.empty()) return;
+#else
+    if (!g_pInputManager->m_exclusiveLSes.empty()) return;
+#endif
     const auto window = Desktop::focusState()->window();
-    if (!window || !hics::window::x11(window) || !Desktop::View::validMapped(window) || window->isHidden() || !window->m_workspace || !window->m_workspace->isVisible()) return;
+    if (!window || !hics::window::x11(window) || !Desktop::View::validMapped(window) || window->isHidden() || !window->m_workspace) return;
+#ifdef HICS_HYPRLAND_057
+    if (!window->m_workspace->visible()) return;
+#else
+    if (!window->m_workspace->isVisible()) return;
+#endif
     const auto target = window->resource();
     if (!target) return;
     const auto current = g_pSeatManager->m_state.keyboardFocus.lock();
@@ -63,7 +77,11 @@ inline void repairFocus() {
         const auto view = Desktop::View::CWLSurface::fromResource(current);
         const auto layer = view ? Desktop::View::CLayerSurface::fromView(view->view()) : nullptr;
         // Never steal from another app, a text field or an interactive popup.
+#ifdef HICS_HYPRLAND_057
+        if (!layer || (Desktop::View::validMapped(layer) && layer->m_keyboardInteractivity != 0)) return;
+#else
         if (!layer || (Desktop::View::validMapped(layer) && layer->m_interactivity != 0)) return;
+#endif
     }
     // fullWindowFocus can early-return on a cached desktop surface. Repair
     // the surface focus itself before this very key is forwarded to the seat.

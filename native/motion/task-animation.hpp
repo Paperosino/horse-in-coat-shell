@@ -1,8 +1,9 @@
 // Hyprstack visual task animation for the pinned Hyprland 0.56 renderer.
 // The client's layout and configured size stay intact throughout the animation.
 #pragma once
+#include "../../native/render-state.hpp"
 
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
@@ -12,6 +13,12 @@
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/pass/ClearPassElement.hpp>
 #include <hyprland/src/render/transformer/Transformer.hpp>
+#ifdef HICS_HYPRLAND_057
+#include <hyprland/src/render/Context.hpp>
+#include <hyprland/src/render/OpenGL.hpp>
+#include <hyprland/src/render/transformer/TransformerList.hpp>
+#include <hyprland/src/desktop/view/window/WindowEffectsController.hpp>
+#endif
 #include <hyprutils/utils/ScopeGuard.hpp>
 #include <algorithm>
 #include <chrono>
@@ -72,6 +79,102 @@ class CExpressiveTaskAnimation final : public Render::IWindowTransformer {
         return {m_from.middle() + direction * p - size * 0.5, size};
     }
 
+#ifdef HICS_HYPRLAND_057
+    void preWindowRender(Render::CRenderContext& ctx, CSurfacePassElement::SRenderData*) override {
+        const auto monitor = ctx.m_data.pMonitor.lock();
+        m_hasSource = monitor && !ctx.m_renderingSnapshot;
+        if (m_hasSource) {
+            m_frameProgress = progress();
+            m_destination = currentAt(m_frameProgress).translate(-monitor->m_position);
+        }
+    }
+    CBox transformedExtents(const CBox& source) const override {
+        if (!m_hasSource) return source;
+        const double left = std::min(source.x, m_destination.x - 16), top = std::min(source.y, m_destination.y - 16);
+        return {left, top, std::max(source.x + source.w, m_destination.x + m_destination.w + 16) - left,
+                std::max(source.y + source.h, m_destination.y + m_destination.h + 16) - top};
+    }
+    CBox sourceBoxForOutput(const CBox&, const CBox& source) const override { return source; }
+    bool active() const override { return !m_removed; }
+    void amendTransformedRenderData(Render::CRenderContext&, const CBox&, SMotionBlurData* data,
+                                    const Render::SWindowRenderPresentation&) override {
+        if (data) data->enabled = false;
+    }
+    Render::SWindowTransformBuffer transform(Render::CRenderContext& ctx, const Render::SWindowTransformBuffer& in,
+                                              const Render::SWindowTransformContext& context) override {
+        ++m_renderCount;
+        const auto monitor = context.monitor.lock();
+        if (!monitor || !m_hasSource || context.standalone || context.renderingSnapshot || !in.framebuffer ||
+            !in.framebuffer->getTexture() || context.currentBox.empty()) return in;
+        const auto canvas = Render::pixelBoxForLogical(context.outputBox, monitor->m_scale);
+        if (canvas.empty()) return in;
+        const auto output = g_pHyprRenderer->getWorkBuffer(ctx, canvas.size());
+        if (!output) return {.framebuffer = in.framebuffer, .box = in.box, .success = false};
+        ++m_paintCount;
+        const auto ratio = m_destination.size() / context.currentBox.size();
+        Render::GL::CFramebufferBindingGuard bindings{g_pHyprRenderer->glBackend()};
+        auto state = ctx.saveDrawState();
+        auto& render = ctx.m_data;
+        g_pHyprRenderer->bindFB(ctx, output);
+        render.damage = CRegion{0, 0, static_cast<int>(canvas.w), static_cast<int>(canvas.h)};
+        render.fbSize = canvas.size();
+        g_pHyprRenderer->setProjectionType(ctx, Render::RPT_EXPORT);
+        g_pHyprRenderer->draw(ctx, CClearPassElement::SClearData{CHyprColor(0, 0, 0, 0)});
+        CTexPassElement::SRenderData texture;
+        texture.tex = in.framebuffer->getTexture();
+        texture.box = {m_destination.pos() * monitor->m_scale - canvas.pos() +
+                           (in.box.pos() - context.currentBox.pos() * monitor->m_scale) * ratio,
+                       in.box.size() * ratio};
+        const double t = m_frameProgress;
+        const double shape = std::clamp(spring(t), 0.0, 1.0);
+        const double morph = m_minimizing ? shape : 1.0 - shape;
+        const double contentAlpha = std::clamp(1.0 - morph * 2.2, 0.0, 1.0);
+        const auto box = m_destination.copy().scale(monitor->m_scale).translate(-canvas.pos());
+        const double radius = std::min(box.w, box.h) * 0.5;
+        const int rounding = static_cast<int>(std::lerp(24.0 * monitor->m_scale, radius, std::clamp(morph * 2.0, 0.0, 1.0)));
+        const double fade = m_minimizing ? std::clamp((1.0 - t) / 0.04, 0.0, 1.0) : 1.0;
+        for (int layer = 3; layer > 0; --layer) {
+            CRectPassElement::SRectData shadow;
+            shadow.box = box.copy().expand(layer * 5.0 * monitor->m_scale);
+            shadow.round = rounding + layer * 5 * monitor->m_scale;
+            shadow.color = m_accent.modifyA(0.025 * (1.0 - contentAlpha) * fade);
+            g_pHyprRenderer->draw(ctx, shadow, render.damage);
+        }
+        CRectPassElement::SRectData token;
+        token.box = box; token.round = rounding;
+        token.color = m_surface.modifyA((1.0 - contentAlpha) * fade);
+        g_pHyprRenderer->draw(ctx, token, render.damage);
+        texture.a = contentAlpha; texture.round = rounding; texture.clipBox = box;
+        g_pHyprRenderer->draw(ctx, texture, CRegion{box.copy().expand(2).round()});
+        if (!m_iconAttempted) {
+            m_iconAttempted = true;
+            if (!m_iconPath.empty()) {
+                Hyprgraphics::CImage image(m_iconPath, {96, 96});
+                if (image.success()) m_icon = g_pHyprRenderer->createTexture(image.cairoSurface()->cairo());
+            }
+            if (!m_icon) {
+                auto surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 64, 64);
+                auto painter = cairo_create(surface);
+                cairo_set_source_rgba(painter, m_accent.r, m_accent.g, m_accent.b, 1);
+                for (int row = 0; row < 3; ++row) for (int column = 0; column < 3; ++column) {
+                    cairo_arc(painter, 16 + column * 16, 16 + row * 16, 4, 0, 2 * M_PI); cairo_fill(painter);
+                }
+                cairo_surface_flush(surface);
+                m_icon = g_pHyprRenderer->createTexture(surface);
+                cairo_destroy(painter); cairo_surface_destroy(surface);
+            }
+            if (m_icon) m_icon->m_imageDescription = NColorManagement::getDefaultImageDescription();
+        }
+        if (m_icon && contentAlpha < 1.0) {
+            CTexPassElement::SRenderData icon;
+            const double size = std::min({box.w * 0.62, box.h * 0.62, 96.0 * monitor->m_scale});
+            icon.tex = m_icon; icon.box = {box.middle() - Vector2D{size, size} * 0.5, {size, size}};
+            icon.a = (1.0 - contentAlpha) * fade;
+            g_pHyprRenderer->draw(ctx, icon, render.damage);
+        }
+        return {.framebuffer = output, .box = canvas};
+    }
+#else
     void preWindowRender(CSurfacePassElement::SRenderData*) override {
         // Snapshot/standalone passes skip amendTransformedRenderData. They must
         // never reuse coordinates left behind by an earlier desktop frame.
@@ -79,7 +182,7 @@ class CExpressiveTaskAnimation final : public Render::IWindowTransformer {
     }
 
     void amendTransformedRenderData(const CBox& source, SMotionBlurData* data) override {
-        const auto monitor = g_pHyprRenderer->m_renderData.pMonitor;
+        const auto monitor = hics::render::data().pMonitor;
         if (!monitor || !data) return;
         m_source = source;
         m_frameProgress = progress();
@@ -96,7 +199,7 @@ class CExpressiveTaskAnimation final : public Render::IWindowTransformer {
 
     SP<Render::IFramebuffer> transform(SP<Render::IFramebuffer> in) override {
         ++m_renderCount;
-        const auto monitor = g_pHyprRenderer->m_renderData.pMonitor;
+        const auto monitor = hics::render::data().pMonitor;
         if (!monitor || !m_hasSource || m_source.w < 1 || m_source.h < 1) return in;
         ++m_paintCount;
         const auto output = monitor->resources()->getUnusedWorkBuffer();
@@ -105,7 +208,7 @@ class CExpressiveTaskAnimation final : public Render::IWindowTransformer {
         // Re-sampling time here clips moving edges and misaligns transparency.
         const Vector2D ratio = m_destination.size() / m_source.size();
         auto guard = g_pHyprRenderer->bindTempFB(output);
-        auto& render = g_pHyprRenderer->m_renderData;
+        auto& render = hics::render::data();
         const auto sourceDamage = render.damage.copy();
         Hyprutils::Utils::CScopeGuard damageGuard([&render, sourceDamage] { render.damage = sourceDamage; });
         // The nested window pass leaves damage in source coordinates. Clear
@@ -172,11 +275,16 @@ class CExpressiveTaskAnimation final : public Render::IWindowTransformer {
         }
         return output;
     }
+#endif
 
     static CExpressiveTaskAnimation* find(PHLWINDOW window) {
+#ifdef HICS_HYPRLAND_057
+        return window ? window->effects().transformers()->get<CExpressiveTaskAnimation>() : nullptr;
+#else
         for (const auto& transformer : window->m_transformers)
             if (auto task = dynamic_cast<CExpressiveTaskAnimation*>(transformer.get())) return task;
         return nullptr;
+#endif
     }
 
     static void clear(PHLWINDOW window) {
@@ -184,7 +292,12 @@ class CExpressiveTaskAnimation final : public Render::IWindowTransformer {
         const auto task = find(window);
         if (!task) return;
         const auto damage = task->m_damage;
+#ifdef HICS_HYPRLAND_057
+        task->m_removed = true;
+        window->effects().transformers()->removeInactive();
+#else
         std::erase_if(window->m_transformers, [](const auto& t) { return dynamic_cast<CExpressiveTaskAnimation*>(t.get()) != nullptr; });
+#endif
         if (const auto monitor = window->m_monitor.lock())
             monitor->addDamage(damage.copy().translate(-monitor->m_position).scale(monitor->m_scale).round());
     }
@@ -194,6 +307,9 @@ class CExpressiveTaskAnimation final : public Render::IWindowTransformer {
     PHLWINDOWREF m_window;
     CBox m_from, m_to, m_source, m_destination, m_damage;
     bool m_hasSource = false;
+#ifdef HICS_HYPRLAND_057
+    bool m_removed = false;
+#endif
     int m_renderCount=0,m_paintCount=0;
     double m_duration, m_damping, m_frameProgress = 0;
     std::string m_iconPath;

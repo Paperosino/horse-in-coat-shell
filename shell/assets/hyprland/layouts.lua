@@ -4,6 +4,7 @@ hl.env("XDG_SESSION_DESKTOP", "hics")
 -- Intentional desktop identity selects the hics Inhibit portal.
 hl.config({ misc = { disable_xdg_env_checks = true } })
 local json = require("utils.json")
+local windowIdentity = require("utils.identity")
 local refresh_mode_bindings = function() end
 local config_dir = (os.getenv("XDG_CONFIG_HOME") or os.getenv("HOME") .. "/.config") .. "/hics"
 local runtime_path = os.getenv("XDG_RUNTIME_DIR") .. "/hics-layouts-" .. os.getenv("HYPRLAND_INSTANCE_SIGNATURE") .. ".json"
@@ -166,7 +167,7 @@ function layouts.effects(options)
 end
 
 local function key(workspace)
-    return workspace.id > 0 and tostring(workspace.id) or "name:" .. workspace.name
+    return workspace.id and workspace.id > 0 and tostring(workspace.id) or "name:" .. workspace.name
 end
 
 local function monitor_for(monitor)
@@ -289,7 +290,7 @@ end
 
 local function record_for(window)
     local record = records[window.address]
-    if record and record.id ~= window.stable_id then
+    if record and not windowIdentity.same(record.id, window.stable_id) then
         records[window.address] = nil
         record = nil
     end
@@ -379,7 +380,7 @@ end
 local function header_height(window)
     local plugin = hl.plugin.hyprbars
     if plugin and plugin.titlebar_height then
-        local height = plugin.titlebar_height(window.address, string.format("%x", window.stable_id))
+        local height = plugin.titlebar_height(window.address, windowIdentity.hex(window.stable_id))
         if type(height) == "number" then return height end
     end
     -- No titlebar plugin means no server header; never guess from app IDs.
@@ -413,7 +414,7 @@ local function set_geometry(window, value)
     assert(value.width > 0 and value.height > 0, "Invalid floating geometry for " .. window.title .. ": " .. json.encode(value))
     local plugin = hl.plugin.hyprbars
     if plugin and plugin.animate_window and plugin.animate_window(window.address,
-        string.format("%x", window.stable_id), "geometry", value.x, value.y, value.width, value.height) then return end
+        windowIdentity.hex(window.stable_id), "geometry", value.x, value.y, value.width, value.height) then return end
     hl.dispatch(hl.dsp.window.resize({ window = window, x = value.width, y = value.height, relative = false }))
     hl.dispatch(hl.dsp.window.move({ window = window, x = value.x, y = value.y, relative = false }))
 end
@@ -552,13 +553,13 @@ local function visual_animation(window, operation, box)
     if task_operation and hl.plugin.hics_motion then plugin = hl.plugin.hics_motion end
     if not plugin or not plugin.animate_window then return false end
     if operation ~= "to" and operation ~= "from" then
-        return plugin.animate_window(window.address,string.format("%x",window.stable_id),operation,
+        return plugin.animate_window(window.address,windowIdentity.hex(window.stable_id),operation,
             box and box.x,box and box.y,box and (box.width or box.w),box and (box.height or box.h),box and box.bar_top)
     end
     local motion = read(config_dir .. "/dock.json")
     local appearance = read(config_dir .. "/shell.json").appearance or {}
     local duration = motion.windowAnimations ~= false and not appearance.reducedMotion and (tonumber(motion.animationDuration) or 420) or 0
-    return plugin.animate_window(window.address, string.format("%x", window.stable_id), operation,
+    return plugin.animate_window(window.address, windowIdentity.hex(window.stable_id), operation,
         box and box.x, box and box.y, box and (box.width or box.w), box and (box.height or box.h),
         box and box.bar_top, duration, box and box.icon or "", theme_palette.surfaceContainerLow or "211f26", theme_palette.primary or "d0bcff", tonumber(motion.damping) or 0.8)
 end
@@ -608,7 +609,7 @@ local function task_target(window)
     local dock = read(config_dir .. "/dock.json")
     local targets = dock.enabled == true and sources.dock and #sources.dock > 0 and sources.dock or sources.bar or {}
     for _, target in ipairs(targets) do
-        if target.address == window.address and target.id == string.format("%x", window.stable_id) then
+        if target.address == window.address and target.id == windowIdentity.hex(window.stable_id) then
             return { x = target.x, y = target.y, w = target.w, h = target.h, bar_top = target.barTop, icon = target.icon }
         end
     end
@@ -703,7 +704,7 @@ local function tile(workspace, prepared)
         local sa, sb = a.record.scroll or {}, b.record.scroll or {}
         if (sa.column or 100000) ~= (sb.column or 100000) then return (sa.column or 100000) < (sb.column or 100000) end
         if (sa.row or 0) ~= (sb.row or 0) then return (sa.row or 0) < (sb.row or 0) end
-        return a.window.stable_id < b.window.stable_id
+        return windowIdentity.less(a.window.stable_id, b.window.stable_id)
     end)
     for _, entry in ipairs(entries) do
         cancel_minimize(entry.window)
@@ -964,7 +965,7 @@ local function refresh_decorations(animate, keep_appearance)
         for _, window in ipairs(hl.get_windows()) do
             local record = record_for(window)
             if record and record.keep_above then
-                plugin.animate_window(window.address,string.format("%x",window.stable_id),"keep-above",true)
+                plugin.animate_window(window.address,windowIdentity.hex(window.stable_id),"keep-above",true)
             end
         end
     end
@@ -1224,7 +1225,7 @@ end
 function layouts.snap(address, stable_id, zone, monitor_name)
     if layouts.mode() ~= "stacking" then return false end
     local window = hl.get_window("address:" .. address)
-    if not window or window.stable_id ~= tonumber(stable_id,16) or not eligible(window) or window.fullscreen == 2 then return false end
+    if not window or not windowIdentity.same(window.stable_id, stable_id) or not eligible(window) or window.fullscreen == 2 then return false end
     local zones = {
         full={0,0,1,1}, left={0,0,0.5,1}, right={0.5,0,1,1}, top={0,0,1,0.5}, bottom={0,0.5,1,1},
         ["top-left"]={0,0,0.5,0.5}, ["top-right"]={0.5,0,1,0.5},
@@ -1320,11 +1321,11 @@ function layouts.overview_snapshot(name)
             local box = hidden and hidden.geometry or visible_geometry[window.address] or geometry(window)
             local scroll = not window.floating and scroll_position(window) or {}
             result.windows[#result.windows + 1] = { address = window.address,
-                identity = string.format("%x", window.stable_id), title = window.title,
+                identity = windowIdentity.hex(window.stable_id), title = window.title,
                 appId = window.class, workspace = hidden and (tonumber(hidden.workspace) or monitor.active_workspace.id) or window.workspace.id,
                 minimized = hidden ~= nil, floating = window.floating,
                 column = scroll.column, row = scroll.row, columnWidth = scroll.width,
-                overviewOrder = record and record.overview_order or window.stable_id,
+                overviewOrder = windowIdentity.order(record and record.overview_order or window.stable_id),
                 extents = visible_geometry[window.address] and visible_geometry[window.address].extents or nil,
                 x = box.x - monitor.x, y = box.y - monitor.y,
                 width = math.max(1, box.width), height = math.max(1, box.height) }
@@ -1356,7 +1357,7 @@ function layouts.overview_close(address, identity, name)
     if not overview_active then return end
     local window = address and hl.get_window("address:" .. address)
     local monitor = hl.get_monitor(name)
-    if not window or not window.mapped or not monitor or tonumber(identity, 16) ~= window.stable_id then return end
+    if not window or not window.mapped or not monitor or not windowIdentity.same(identity, window.stable_id) then return end
     local record = record_for(window)
     if window.monitor ~= monitor and not (record and record.minimized and record.minimized.monitor == name) then return end
     hl.dispatch(hl.dsp.window.close({ window = window }))
@@ -1364,7 +1365,7 @@ end
 
 function layouts.overview_activate(address, identity, workspace, name)
     local window = address ~= "" and hl.get_window("address:" .. address) or nil
-    if window and window.mapped and tonumber(identity, 16) == window.stable_id then
+    if window and window.mapped and windowIdentity.same(identity, window.stable_id) then
         if layouts.mode() == "stacking" then
             local record = record_for(window)
             local destination = record and record.minimized and tonumber(record.minimized.workspace) or (window.workspace and window.workspace.id)
@@ -1395,10 +1396,10 @@ function layouts.overview_drag_drop(source_address, target_address, target_works
     if not source or not source.mapped or not monitor or source.pinned then return false end
     local source_record = record_for(source)
     if source.monitor ~= monitor and not (source_record and source_record.minimized and source_record.minimized.monitor == name) then return false end
-    if source_identity and tonumber(source_identity, 16) ~= source.stable_id then return false end
+    if source_identity and not windowIdentity.same(source_identity, source.stable_id) then return false end
     if target == source then target = nil end
     if target and (not target.mapped or target.monitor ~= monitor or target.pinned
-        or (target_identity and tonumber(target_identity, 16) ~= target.stable_id)) then return false end
+        or (target_identity and not windowIdentity.same(target_identity, target.stable_id))) then return false end
     local ws_id = tonumber(target_workspace) or (target and target.workspace and target.workspace.id)
     if not ws_id or ws_id < 1 or ws_id ~= math.floor(ws_id) then return false end
     local base = layouts.workspace_base(monitor)
@@ -1422,7 +1423,7 @@ function layouts.overview_drag_drop(source_address, target_address, target_works
                     set_geometry(target, fit_geometry(target, s_geo, 0))
                     local sr = record_for(source) or {id = source.stable_id}
                     local tr = record_for(target) or {id = target.stable_id}
-                    sr.overview_order, tr.overview_order = tr.overview_order or target.stable_id, sr.overview_order or source.stable_id
+                    sr.overview_order, tr.overview_order = tr.overview_order or windowIdentity.order(target.stable_id), sr.overview_order or windowIdentity.order(source.stable_id)
                     records[source.address], records[target.address] = sr, tr
                 end
             end
@@ -1519,7 +1520,7 @@ local function restore_canvas_workspaces()
     -- Native workspace objects can disappear while the shared canvas is active.
     for address, saved in pairs(canvas_snapshot.windows or {}) do
         local window = hl.get_window("address:" .. address)
-        if window and window.mapped and window.stable_id == saved.id then
+        if window and window.mapped and windowIdentity.same(window.stable_id, saved.id) then
             if not window.workspace or key(window.workspace) ~= saved.workspace then
                 move_to_workspace(window, saved.workspace)
             end
@@ -1697,7 +1698,7 @@ end
 function layouts.action(operation, address, stable_id)
     local window = address and hl.get_window("address:" .. address) or hl.get_active_window()
     if not window or not window.mapped then return end
-    if stable_id and tonumber(stable_id, 16) ~= window.stable_id then return end
+    if stable_id and not windowIdentity.same(stable_id, window.stable_id) then return end
     if operation == "dock-activate" then
         local record = record_for(window)
         if record and record.minimized then
@@ -1731,7 +1732,7 @@ function layouts.action(operation, address, stable_id)
     if operation == "keep-above" then
         local plugin = hl.plugin.hyprbars
         local enabled = not record.keep_above
-        if plugin and plugin.animate_window and plugin.animate_window(window.address, string.format("%x",window.stable_id), "keep-above", enabled) then
+        if plugin and plugin.animate_window and plugin.animate_window(window.address, windowIdentity.hex(window.stable_id), "keep-above", enabled) then
             record.keep_above = enabled
             save()
         end
@@ -1864,7 +1865,7 @@ local function prepare_workspace_banks()
     for _, monitor in ipairs(hl.get_monitors()) do layouts.workspace_base(monitor) end
     for _, workspace in ipairs(hl.get_workspaces()) do
         local monitor = workspace.monitor
-        if workspace.id > 0 and monitor then
+        if workspace.id and workspace.id > 0 and monitor then
             local base = layouts.workspace_base(monitor)
             if workspace.id <= base or workspace.id > base + workspace_count then
                 local owner
@@ -1963,7 +1964,7 @@ local function place_telegram_webview(window)
     if record and record.webview then return end
     local plugin = hl.plugin.hyprbars
     if not plugin or not plugin.animate_window then return end
-    local parent_address = plugin.animate_window(window.address, string.format("%x", window.stable_id), "telegram-webview-parent")
+    local parent_address = plugin.animate_window(window.address, windowIdentity.hex(window.stable_id), "telegram-webview-parent")
     if not parent_address then return end
     local parent
     for _, candidate in ipairs(hl.get_windows()) do
@@ -1985,7 +1986,7 @@ local function place_telegram_webview(window)
     box.width = math.min(box.width, math.floor(width * 0.82))
     box.height = math.min(box.height, math.floor(height * 0.82))
     set_geometry(window, box)
-    plugin.animate_window(window.address, string.format("%x", window.stable_id), "center", true)
+    plugin.animate_window(window.address, windowIdentity.hex(window.stable_id), "center", true)
     if record.origin then record.origin = { workspace = key(window.workspace), monitor = window.monitor.name } end
     save()
 end
@@ -2034,7 +2035,7 @@ local function place_telegram_media(window)
             set_geometry(window, fit_geometry(window, box, 0))
             local plugin = hl.plugin.hyprbars
             if plugin and plugin.animate_window then
-                plugin.animate_window(window.address, string.format("%x", window.stable_id), "center", true)
+                plugin.animate_window(window.address, windowIdentity.hex(window.stable_id), "center", true)
             end
         end
     end
@@ -2058,7 +2059,7 @@ local function schedule_float_center(window)
         local plugin = hl.plugin.hyprbars
         if window.mapped and window.floating and plugin and plugin.animate_window then
             local record = record_for(window)
-            local placed = plugin.animate_window(window.address, string.format("%x", window.stable_id), "center",
+            local placed = plugin.animate_window(window.address, windowIdentity.hex(window.stable_id), "center",
                 telegram_auxiliary(window) or (record and record.webview) or false)
             -- A parentless Qt window can first map on the focused output.
             -- Stacking must remember its originating application's workspace
@@ -2085,7 +2086,7 @@ layouts.monitor_directions()
 hl.on("monitor.added", layouts.monitor_directions)
 
 hl.window_rule({ name = "hyprstack-no-telegram-activation", match = {
-    class = telegram_classes
+    class = "(?i)^.*(telegram|ayugram).*$"
 }, suppress_event = "activate activatefocus", focus_on_activate = false })
 hl.window_rule({ name = "hyprstack-telegram-media", match = {
     class = telegram_classes, initial_title = "(?i)^(" .. table.concat(telegram_media_titles, "|") .. ")$"
@@ -2150,7 +2151,7 @@ for _, window in ipairs(hl.get_windows()) do
     if window.mapped then stack_seen[window.address] = window.stable_id end
 end
 hl.on("window.close", function(window)
-    if window and stack_seen[window.address] == window.stable_id then stack_seen[window.address] = nil end
+    if window and windowIdentity.same(stack_seen[window.address], window.stable_id) then stack_seen[window.address] = nil end
 end)
 local initially_active = hl.get_active_window()
 if initially_active and initially_active.mapped then
@@ -2158,8 +2159,8 @@ if initially_active and initially_active.mapped then
 end
 hl.on("window.active", function(window)
     local previous = stack_previous and hl.get_window("address:" .. stack_previous.address) or nil
-    if previous and (not previous.mapped or previous.stable_id ~= stack_previous.id) then previous = nil end
-    local known = window and stack_seen[window.address] == window.stable_id
+    if previous and (not previous.mapped or not windowIdentity.same(previous.stable_id, stack_previous.id)) then previous = nil end
+    local known = window and windowIdentity.same(stack_seen[window.address], window.stable_id)
     if window and window.mapped then
         stack_seen[window.address] = window.stable_id
         stack_previous = {address = window.address, id = window.stable_id}
@@ -2181,8 +2182,8 @@ hl.on("window.active", function(window)
     end
     if changing or canvas_focus_restore_pending or layouts.mode() ~= "stacking" or not known
         or not overlap or appearance.reducedMotion or overview_active then profile = "off" end
-    plugin.focus_animation(window.address, string.format("%x", window.stable_id), profile,
-        previous and previous.address or "", previous and string.format("%x", previous.stable_id) or "",
+    plugin.focus_animation(window.address, windowIdentity.hex(window.stable_id), profile,
+        previous and previous.address or "", previous and windowIdentity.hex(previous.stable_id) or "",
         theme_palette.primary or "d0bcff")
 end)
 
@@ -2597,7 +2598,7 @@ end)
 hl.on("window.close", function(window)
     local recent = canvas_focus_history[1]
     local restore = layouts.mode() == "canvas" and recent and recent.address == window.address
-        and recent.id == window.stable_id
+        and windowIdentity.same(recent.id, window.stable_id)
     for i = #canvas_focus_history, 1, -1 do
         if canvas_focus_history[i].address == window.address then table.remove(canvas_focus_history, i) end
     end
@@ -2616,7 +2617,7 @@ hl.on("window.close", function(window)
             for _, entry in ipairs(candidates) do
                 local candidate = hl.get_window("address:" .. entry.address)
                 local record = candidate and record_for(candidate)
-                if eligible(candidate) and candidate.stable_id == entry.id and not candidate.hidden
+                if eligible(candidate) and windowIdentity.same(candidate.stable_id, entry.id) and not candidate.hidden
                     and not (record and record.minimized) then
                     hl.dispatch(hl.dsp.focus({ window = candidate }))
                     remember_canvas_focus(candidate)
@@ -2640,7 +2641,7 @@ end)
 local live = {}
 for _, window in ipairs(hl.get_windows()) do live[window.address] = window.stable_id end
 for address, record in pairs(records) do
-    if live[address] ~= record.id then records[address] = nil end
+    if not windowIdentity.same(live[address], record.id) then records[address] = nil end
 end
 -- Reloading during an animation completes the bookkeeping without losing an
 -- application in a tiny rectangle on the visible desktop.

@@ -5,23 +5,23 @@
 
 pkgname=hics-hyprland
 pkgver=0.57.2
-pkgrel=4
+pkgrel=5
 pkgdesc='Pinned Hyprland compositor for hics'
 arch=(x86_64 aarch64)
 url="https://github.com/hyprwm/Hyprland"
 license=(BSD-3-Clause)
 depends=(cairo # libcairo.so
-         aquamarine
+         'aquamarine>=0.16.0'
          libgcc # libgcc_s.so
          'libstdc++' # libstdc++.so
          glibc # libc.so libm.so
          glib2
          glslang # libglslang-default-resource-limits.so libglslang.so
-         hyprcursor
-         hyprgraphics
+         'hyprcursor>=0.1.14'
+         'hyprgraphics>=0.8.0'
          hyprland-guiutils
          hyprlang
-         hyprutils
+         'hyprutils>=0.14.5'
          hyprwire
          lcms2
          libcanberra
@@ -58,8 +58,8 @@ depends=(cairo # libcairo.so
          xorg-xwayland)
 makedepends=(cmake
              glaze
-             hyprland-protocols
-             hyprwayland-scanner
+             'hyprland-protocols>=0.8.0'
+             'hyprwayland-scanner>=0.4.0'
              meson
              ninja
              xorgproto)
@@ -70,12 +70,15 @@ provides=("hyprland=$pkgver" wayland-compositor)
 conflicts=(hyprland hyprland-git)
 replaces=(hyprland)
 _archive="Hyprland-$pkgver"
-source=("$_archive.tar.gz::$url/releases/download/v$pkgver/source-v$pkgver.tar.gz")
-sha256sums=('34dbec0738ab88c8228caf89385662688ab1601ea58fbe5c60a6b6ab383db46d')
+source=("$_archive.tar.gz::$url/releases/download/v$pkgver/source-v$pkgver.tar.gz"
+        xdg-size-hints.patch)
+sha256sums=('34dbec0738ab88c8228caf89385662688ab1601ea58fbe5c60a6b6ab383db46d'
+            '6b6bb7bbf2fe91e059f9364912a10c263ae9a582c4d3ef8b5f3a719992b11121')
 
 prepare() {
 	ln -sf hyprland-source "$_archive"
 	cd "$_archive"
+	patch -Np1 -i "$srcdir/xdg-size-hints.patch"
 	sed -i -e '/^release:/{n;s/-D/-DCMAKE_SKIP_RPATH=ON -D/}' Makefile
 	sed -i -e '/find_package.glaze/s/7...<8 //' {.,hyprpm,start}/CMakeLists.txt
 }

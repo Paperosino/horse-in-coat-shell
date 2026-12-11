@@ -1,5 +1,6 @@
 // Compositor-native drag targets: full, halves and quarters of the work area.
 #pragma once
+#include "../../native/render-state.hpp"
 #include "../window-compat.hpp"
 #include "globals.hpp"
 #include <hyprland/src/event/EventBus.hpp>
@@ -7,6 +8,14 @@
 #include <hyprland/src/layout/LayoutManager.hpp>
 #include <hyprland/src/layout/supplementary/DragController.hpp>
 #include <hyprland/src/render/Renderer.hpp>
+#ifdef HICS_HYPRLAND_057
+#include <hyprland/src/render/Context.hpp>
+#define HICS_SNAP_CONTEXT Render::CRenderContext& ctx,
+#define HICS_SNAP_ARGUMENT ctx,
+#else
+#define HICS_SNAP_CONTEXT
+#define HICS_SNAP_ARGUMENT
+#endif
 #include <hyprland/src/render/pass/RectPassElement.hpp>
 #include <hyprland/src/render/pass/BorderPassElement.hpp>
 #include <hyprland/src/config/lua/ConfigManager.hpp>
@@ -35,8 +44,13 @@ static CHyprColor parseColour(const std::string& text) {
 class Preview {
   public:
     Preview() {
+#ifdef HICS_HYPRLAND_057
+        m_render = Event::bus()->m_events.render.stage.listen([this](const Event::SRenderStageEvent& event) {
+            if (event.stage == RENDER_POST_WINDOWS && event.context) render(event.context->get());
+#else
         m_render = Event::bus()->m_events.render.stage.listen([this](eRenderStage stage) {
             if (stage == RENDER_POST_WINDOWS) render();
+#endif
         });
     }
     ~Preview() { clear(); }
@@ -89,38 +103,46 @@ class Preview {
         return result;
     }
   private:
-    void rectangle(CBox box,CHyprColor colour,int radius,PHLMONITOR monitor) {
+    void rectangle(HICS_SNAP_CONTEXT CBox box,CHyprColor colour,int radius,PHLMONITOR monitor) {
         CRectPassElement::SRectData data;
         data.box=box.translate(-monitor->m_position).scale(monitor->m_scale);
         data.color=colour; data.round=std::round(radius*monitor->m_scale);
-        g_pHyprRenderer->addPassElement(makeUnique<CRectPassElement>(data));
+        g_pHyprRenderer->addPassElement(HICS_SNAP_ARGUMENT makeUnique<CRectPassElement>(data));
     }
-    void outline(CBox box,CHyprColor colour,int radius,PHLMONITOR monitor) {
+    void outline(HICS_SNAP_CONTEXT CBox box,CHyprColor colour,int radius,PHLMONITOR monitor) {
         CBorderPassElement::SBorderData data;
         data.box=box.translate(-monitor->m_position).scale(monitor->m_scale);
         data.grad1=Config::CGradientValueData(colour); data.round=std::round(radius*monitor->m_scale); data.borderSize=2;
-        g_pHyprRenderer->addPassElement(makeUnique<CBorderPassElement>(data));
+        g_pHyprRenderer->addPassElement(HICS_SNAP_ARGUMENT makeUnique<CBorderPassElement>(data));
     }
+#ifdef HICS_HYPRLAND_057
+    void render(Render::CRenderContext& ctx) {
+#else
     void render() {
+#endif
         const auto monitor=m_monitor.lock();
         const auto window=m_window.lock();
         if (!monitor || !window) return;
         const auto drag=g_layoutManager->dragController().get();
         if (!g_pGlobalState->config.enabled->value() || !Desktop::View::validMapped(window) || window->isHidden() ||
             !drag->target() || drag->target()->window()!=window || drag->mode()!=MBIND_MOVE) { clear(); return; }
-        if (g_pHyprRenderer->m_renderData.pMonitor!=monitor) return;
+#ifdef HICS_HYPRLAND_057
+        if (ctx.m_data.pMonitor!=monitor) return;
+#else
+        if (hics::render::data().pMonitor!=monitor) return;
+#endif
         if (!m_selected.empty()) {
             auto fill=m_accent; fill.a=.18;
             auto edge=m_accent; edge.a=.9;
             const auto box=m_dropBox.copy().expand(-4);
-            rectangle(box,fill,12,monitor); outline(box,edge,12,monitor);
+            rectangle(HICS_SNAP_ARGUMENT box,fill,12,monitor); outline(HICS_SNAP_ARGUMENT box,edge,12,monitor);
         }
         auto backing=m_surface; backing.a=.97;
-        rectangle(m_palette,backing,16,monitor);
+        rectangle(HICS_SNAP_ARGUMENT m_palette,backing,16,monitor);
         for (const auto& choice:m_choices) {
             auto colour=m_accent; colour.a=choice.zone==m_selected ? .9 : .23;
-            rectangle(choice.box,colour,5,monitor);
-            if (choice.zone==m_selected) outline(choice.box,m_accent,5,monitor);
+            rectangle(HICS_SNAP_ARGUMENT choice.box,colour,5,monitor);
+            if (choice.zone==m_selected) outline(HICS_SNAP_ARGUMENT choice.box,m_accent,5,monitor);
         }
     }
     PHLWINDOWREF m_window;
@@ -143,6 +165,8 @@ static bool apply(PHLWINDOW window,const Drop& target) {
         Json(target.zone).dump(),Json(target.monitor).dump()),true);
     return result && *result=="true";
 }
+#undef HICS_SNAP_CONTEXT
+#undef HICS_SNAP_ARGUMENT
 static int luaSnap(lua_State* L) {
     const std::string action=luaL_checkstring(L,1);
     if (action=="status") {

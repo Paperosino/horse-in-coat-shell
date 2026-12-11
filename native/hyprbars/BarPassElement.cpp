@@ -1,13 +1,14 @@
+#include "../../native/render-state.hpp"
 #include "BarPassElement.hpp"
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/Renderer.hpp>
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/render/Context.hpp>
 #define HICS_PASS_CONTEXT Render::CRenderContext& ctx
 #define HICS_PASS_RENDER_DATA ctx.m_data
 #else
 #define HICS_PASS_CONTEXT
-#define HICS_PASS_RENDER_DATA g_pHyprRenderer->m_renderData
+#define HICS_PASS_RENDER_DATA hics::render::data()
 #endif
 #include "barDeco.hpp"
 
@@ -18,7 +19,7 @@ CBarPassElement::CBarPassElement(const CBarPassElement::SBarData& data_) : data(
 }
 
 std::vector<UP<IPassElement>> CBarPassElement::draw(HICS_PASS_CONTEXT) {
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     data.deco->renderPass(ctx, HICS_PASS_RENDER_DATA.pMonitor.lock(), data.a, data.presentation);
 #else
     data.deco->renderPass(HICS_PASS_RENDER_DATA.pMonitor.lock(), data.a);
@@ -38,7 +39,7 @@ bool CBarPassElement::needsLiveBlur(HICS_PASS_CONTEXT) {
 
 std::optional<CBox> CBarPassElement::boundingBox(HICS_PASS_CONTEXT) {
     // Temporary fix: expand the bar bb a bit, otherwise occlusion gets too aggressive.
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     return data.deco->assignedBoxGlobal(data.presentation).translate(-HICS_PASS_RENDER_DATA.pMonitor->m_position).expand(10);
 #else
     return data.deco->assignedBoxGlobal().translate(-HICS_PASS_RENDER_DATA.pMonitor->m_position).expand(10);

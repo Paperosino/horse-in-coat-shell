@@ -47,8 +47,13 @@ class Controller {
                 m_pressed = true; m_pressedWindow = m_window; info.cancelled = true;
             } else clear();
         });
+#ifdef HICS_RENDER_CONTEXT
+        m_render = Event::bus()->m_events.render.stage.listen([this](Event::SRenderStageEvent event) {
+            if (event.stage != RENDER_POST_WINDOWS || !m_window) return;
+#else
         m_render = Event::bus()->m_events.render.stage.listen([this](eRenderStage stage) {
             if (stage != RENDER_POST_WINDOWS || !m_window) return;
+#endif
             const auto monitor = m_monitor.lock();
             if (!valid(m_window.lock(), monitor) || blocked(monitor,m_box) || overPanel(monitor,m_box.middle())) clear(true);
         });
@@ -97,13 +102,13 @@ class Controller {
             g_layoutManager->dragController()->target() || g_pInputManager->hasHeldButtons() ||
             monitor->m_activeSpecialWorkspace || (HyprstackOverview::scene && HyprstackOverview::scene->runningFor(monitor))) return false;
         const auto keyboard = g_pSeatManager->m_keyboard.lock();
-        if (keyboard && (keyboard->getModifiers() & (HL_MODIFIER_SHIFT|HL_MODIFIER_CTRL|HL_MODIFIER_ALT|HL_MODIFIER_META))) return false;
+        if (keyboard && (static_cast<uint32_t>(keyboard->getModifiers()) & (static_cast<uint32_t>(Input::HL_MODIFIER_SHIFT)|static_cast<uint32_t>(Input::HL_MODIFIER_CTRL)|static_cast<uint32_t>(Input::HL_MODIFIER_ALT)|static_cast<uint32_t>(Input::HL_MODIFIER_META)))) return false;
         return monitor->m_activeWorkspace && !Fullscreen::controller()->hasFullscreen(monitor->m_activeWorkspace);
     }
     static SP<Layout::Tiled::SScrollingTargetData> dataFor(PHLWINDOW window) {
         if (!window || !Desktop::View::validMapped(window) || window->isHidden() || hics::window::floating(window) || !window->m_workspace ||
-            !window->m_workspace->m_space || !window->layoutTarget()) return nullptr;
-        const auto algorithm = window->m_workspace->m_space->algorithm();
+            !hics::window::space(window->m_workspace) || !window->layoutTarget()) return nullptr;
+        const auto algorithm = hics::window::space(window->m_workspace)->algorithm();
         const auto scrolling = algorithm ? dynamic_cast<Layout::Tiled::CScrollingAlgorithm*>(algorithm->tiledAlgo().get()) : nullptr;
         return scrolling ? scrolling->dataFor(window->layoutTarget(),true) : nullptr;
     }
@@ -118,7 +123,7 @@ class Controller {
     static Side sideFor(PHLWINDOW window) {
         const auto data = dataFor(window);
         const auto tape = data->column->scrollingData.lock();
-        const auto area = window->m_workspace->m_space->workArea();
+        const auto area = hics::window::space(window->m_workspace)->workArea();
         const auto box = window->layoutBox();
         if (tape->controller->isPrimaryHorizontal()) return box.middle().x < area.middle().x ? LEFT : RIGHT;
         return box.middle().y < area.middle().y ? TOP : BOTTOM;

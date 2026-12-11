@@ -2,6 +2,7 @@
 // Hyprstack's overview is a compositor scene, not a layer-shell application.
 // Pinned to the same Hyprland 0.56 renderer ABI as the titlebar adaptation.
 #pragma once
+#include "../../native/render-state.hpp"
 #include "../window-compat.hpp"
 #include "tile-frame.hpp"
 
@@ -9,19 +10,45 @@
 #include <hyprland/src/render/ElementRenderer.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/Framebuffer.hpp>
+#ifdef HICS_HYPRLAND_057
+#include <hyprland/src/render/Context.hpp>
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
+#include <hyprland/src/render/scene/SceneSelection.hpp>
+#define HICS_SCENE_CONTEXT Render::CRenderContext& ctx,
+#define HICS_SCENE_ARGUMENT ctx,
+#define HICS_SCENE_DATA(renderer) (sceneFrame->m_data)
+// Other members of the scene render inside the same hooked call but do not
+// receive the context, so it is published for the duration of that call.
+inline thread_local Render::CRenderContext* sceneFrame = nullptr;
+#else
+#define HICS_SCENE_CONTEXT
+#define HICS_SCENE_ARGUMENT
+#define HICS_SCENE_DATA(renderer) (renderer)->m_renderData
+#endif
+// The queued passes need the frame context on 0.57 and nothing on 0.56.
+#ifdef HICS_RENDER_CONTEXT
+#define HICS_PASS_CTX
+// 0.57 passes the frame context to the hooked renderer; the scene body needs it
+// for every queued pass, so it is published for that call only.
+inline thread_local Render::CRenderContext* activePassContext = nullptr;
+#define HICS_ADD_PASS(r, element) Render::IHyprRenderer::addPassElement(*activePassContext, (element))
+#else
+#define HICS_PASS_CTX
+#define HICS_ADD_PASS(r, element) (r)->addPassElement((element))
+#endif
 #include <hyprland/src/render/pass/BorderPassElement.hpp>
 #include <hyprland/src/render/pass/ClearPassElement.hpp>
 #include <hyprland/src/render/pass/RendererHintsPassElement.hpp>
 #include <hyprland/src/render/pass/SurfacePassElement.hpp>
 #include <hyprland/protocols/wlr-layer-shell-unstable-v1.hpp>
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
 #endif
 #include <hyprland/src/desktop/view/LayerSurface.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
-#if __has_include(<hyprland/src/workspace/HLWorkspace.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/workspace/HLWorkspace.hpp>
 #else
 #include <hyprland/src/desktop/Workspace.hpp>
@@ -30,12 +57,12 @@
 #include <hyprland/src/state/WorkspaceState.hpp>
 #include <hyprland/src/managers/SessionLockManager.hpp>
 #include <hyprland/src/managers/SeatManager.hpp>
-#if __has_include(<hyprland/src/keybinds/Manager.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/keybinds/Manager.hpp>
 #else
-#include <hyprland/src/managers/KeybindManager.hpp>
+#include "../keybind-compat.hpp"
 #endif
-#if __has_include(<hyprland/src/config/shared/actions/ConfigActions.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/config/shared/actions/ConfigActions.hpp>
 #endif
 #include <hyprland/src/managers/input/InputManager.hpp>
@@ -54,11 +81,19 @@
 namespace HyprstackOverview {
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
+#ifdef HICS_HYPRLAND_057
+using WorkspaceRender = void (*)(Render::IHyprRenderer*, Render::CRenderContext&, PHLMONITOR, PHLWORKSPACE,
+    const Time::steady_tp&, Render::eSceneMode, const Vector2D&, const float&);
+using LayerRender = void (*)(Render::IHyprRenderer*, Render::CRenderContext&, PHLLS, PHLMONITOR, const Time::steady_tp&, bool, bool, bool);
+using BackgroundRender = void (*)(Render::IHyprRenderer*, Render::CRenderContext&, PHLMONITOR);
+using FadeoutRender = void (*)(Render::IHyprRenderer*, Render::CRenderContext&, PHLMONITOR, Desktop::eFadeoutPlane, PHLWORKSPACE, Render::eSceneMode);
+#else
 using WorkspaceRender = void (*)(Render::IHyprRenderer*, PHLMONITOR, PHLWORKSPACE,
     const Time::steady_tp&, const Vector2D&, const float&);
 using LayerRender = void (*)(Render::IHyprRenderer*, PHLLS, PHLMONITOR, const Time::steady_tp&, bool, bool);
 using BackgroundRender = void (*)(Render::IHyprRenderer*, PHLMONITOR);
 using FadeoutRender = void (*)(Render::IHyprRenderer*, PHLMONITOR, Desktop::eFadeoutPlane, PHLWORKSPACE);
+#endif
 
 static CFunctionHook* renderHook = nullptr;
 static CFunctionHook* rectHook = nullptr;
@@ -103,29 +138,58 @@ struct ClosedWindow {
 // The blur is cached in a private framebuffer, never in a borrowed work buffer.
 class BackgroundPass final : public IPassElement {
   public:
+#ifdef HICS_HYPRLAND_057
+    explicit BackgroundPass(std::function<std::vector<UP<IPassElement>>(Render::CRenderContext&)> draw) : m_draw(std::move(draw)) {}
+    std::vector<UP<IPassElement>> draw(Render::CRenderContext& ctx) override { return m_draw(ctx); }
+    bool needsLiveBlur(Render::CRenderContext&) override { return false; }
+    bool needsPrecomputeBlur(Render::CRenderContext&) override { return false; }
+    bool disableSimplification(Render::CRenderContext&) override { return true; }
+#else
     explicit BackgroundPass(std::function<std::vector<UP<IPassElement>>()> draw) : m_draw(std::move(draw)) {}
     std::vector<UP<IPassElement>> draw() override { return m_draw(); }
     bool needsLiveBlur() override { return false; }
     bool needsPrecomputeBlur() override { return false; }
     bool disableSimplification() override { return true; }
+#endif
     const char* passName() override { return "HyprstackOverviewBackground"; }
     ePassElementType type() override { return EK_CUSTOM; }
   private:
+#ifdef HICS_HYPRLAND_057
+    std::function<std::vector<UP<IPassElement>>(Render::CRenderContext&)> m_draw;
+#else
     std::function<std::vector<UP<IPassElement>>()> m_draw;
+#endif
 };
 
 class Scene {
   public:
     Scene() {
         m_unmap = Event::bus()->m_events.window.close.listen([this](PHLWINDOW window) { captureClosingWindow(window); });
+#ifdef HICS_HYPRLAND_057
+        // Runs after the scheduler selects a solitary client but before the
+        // renderer tests scanout/tearing. Limit the override to our output.
+        m_preChecks = Event::bus()->m_events.render.preChecks.listen([this](PHLMONITOR monitor) {
+            if (runningFor(monitor)) monitor->m_solitaryClient.reset();
+        });
+        m_render = Event::bus()->m_events.render.stage.listen([this](const Event::SRenderStageEvent& event) {
+            const auto stage = event.stage;
+            const auto monitor = m_monitor.lock();
+            if (!monitor || !event.context || event.monitor != monitor) return;
+            auto& ctx = event.context->get();
+            if (stage == RENDER_BEGIN && m_running) {
+                monitor->m_solitaryClient.reset();
+                ctx.m_data.noSimplify = true;
+            }
+#else
         m_render = Event::bus()->m_events.render.stage.listen([this](eRenderStage stage) {
             const auto monitor = m_monitor.lock();
-            if (!monitor || g_pHyprRenderer->m_renderData.pMonitor != monitor) return;
+            if (!monitor || hics::render::data().pMonitor != monitor) return;
             if (stage == RENDER_BEGIN && m_running) {
                 // A fullscreen client must still go through the workspace scene.
                 monitor->m_solitaryClient.reset();
-                g_pHyprRenderer->m_renderData.noSimplify = true;
-            } else if (stage == RENDER_POST) g_pHyprRenderer->m_renderData.noSimplify = false;
+                hics::render::data().noSimplify = true;
+            } else if (stage == RENDER_POST) hics::render::data().noSimplify = false;
+#endif
         });
         m_key = Event::bus()->m_events.input.keyboard.key.listen([this](IKeyboard::SKeyEvent event, Event::SCallbackInfo& info) {
             if (event.state == WL_KEYBOARD_KEY_STATE_RELEASED) {
@@ -134,21 +198,25 @@ class Scene {
             }
             if (!acceptsInput()) return;
             const auto keyboard = g_pSeatManager->m_keyboard.lock();
-            const auto mods = keyboard ? keyboard->getModifiers() : 0;
+#ifdef HICS_HYPRLAND_057
+            const uint32_t mods = keyboard ? static_cast<uint32_t>(keyboard->getModifiers()) : 0u;
+#else
+            const uint32_t mods = keyboard ? static_cast<uint32_t>(keyboard->getModifiers()) : 0u;
+#endif
             std::string action;
             switch (event.keycode) {
                 case 1: action = "overviewCancel"; break;
                 case 28: case 96: action = "overviewAccept"; break;
-                case 15: action = mods & HL_MODIFIER_SHIFT ? "overviewBackcycle" : "overviewCycle"; break;
+                case 15: action = mods & static_cast<uint32_t>(Input::HL_MODIFIER_SHIFT) ? "overviewBackcycle" : "overviewCycle"; break;
                 case 35: case 105: action = "overviewH"; break;
                 case 36: case 108: action = "overviewJ"; break;
                 case 37: case 103: action = "overviewK"; break;
                 case 38: case 106: action = "overviewL"; break;
-                case 24: if (mods & HL_MODIFIER_META) action = "overview"; break;
-                case 16: if (mods & HL_MODIFIER_META) action = "overviewClose"; break;
-                case 32: if (mods & HL_MODIFIER_META) action = "launcher"; break;
+                case 24: if (mods & static_cast<uint32_t>(Input::HL_MODIFIER_META)) action = "overview"; break;
+                case 16: if (mods & static_cast<uint32_t>(Input::HL_MODIFIER_META)) action = "overviewClose"; break;
+                case 32: if (mods & static_cast<uint32_t>(Input::HL_MODIFIER_META)) action = "launcher"; break;
             }
-            if (!action.empty() || !(mods & HL_MODIFIER_META)) {
+            if (!action.empty() || !(mods & static_cast<uint32_t>(Input::HL_MODIFIER_META))) {
                 m_keys.insert(event.keycode);
                 info.cancelled = true;
             }
@@ -358,7 +426,9 @@ class Scene {
         if (const auto monitor = m_monitor.lock()) g_pHyprRenderer->damageMonitor(monitor);
         if (m_running) {
             Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_SPECIAL_ACTION);
+#ifndef HICS_HYPRLAND_057
             g_pHyprRenderer->m_directScanoutBlocked = m_previousScanout;
+#endif
         }
         m_running = m_closing = false;
         m_blur.releaseScratch();
@@ -378,9 +448,9 @@ class Scene {
         Json result = Json::object();
         for (const auto& w : Desktop::windowState()->windows()) {
             if (!Desktop::View::validMapped(w)) continue;
-            const auto pos = w->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + w->m_floatingOffset;
+            const auto pos = hics::window::floatingPosition(w);
             const auto size = w->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
-            auto rect = encode({pos, size});
+            auto rect = encode(CBox{pos, size});
             const auto ext = w->getWindowExtentsUnified(Desktop::View::INPUT_EXTENTS | Desktop::View::RESERVED_EXTENTS);
             rect["extents"] = {{"left", ext.topLeft.x}, {"top", ext.topLeft.y}, {"right", ext.bottomRight.x}, {"bottom", ext.bottomRight.y}};
             result[std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get()))] = rect;
@@ -408,8 +478,10 @@ class Scene {
             m_cameraFrom = m_cameraTo = m_home;
             m_started = m_cameraStarted = Clock::now();
             m_originalWorkspace = data.value("originalWorkspace", m_workspace);
+#ifndef HICS_HYPRLAND_057
             m_previousScanout = g_pHyprRenderer->m_directScanoutBlocked;
             g_pHyprRenderer->m_directScanoutBlocked = true;
+#endif
             // Overview owns pointer input, so it must also own its image.
             // The previously focused client may have supplied a hidden cursor.
             Pointer::Cursor::overrideController->setOverride("left_ptr", Pointer::Cursor::CURSOR_OVERRIDE_SPECIAL_ACTION);
@@ -467,7 +539,7 @@ class Scene {
                 const auto w = state.window.lock();
                 w->positionAnimation()->setValueAndWarp(w->positionAnimation()->goal());
                 w->sizeAnimation()->setValueAndWarp(w->sizeAnimation()->goal());
-                w->updateWindowDecos();
+                hics::window::updateDecorations(w);
             }
             // Outgoing workspace fades/slides must also have ended at handoff.
             for (const auto& weak : State::workspaceState()->workspaces()) {
@@ -529,8 +601,13 @@ class Scene {
         return result;
     }
 
+#ifdef HICS_RENDER_CONTEXT
+    void render(Render::CRenderContext& ctx, Render::IHyprRenderer* renderer, PHLMONITOR monitor, const Time::steady_tp& now) {
+        sceneFrame = &ctx;
+#else
     void render(Render::IHyprRenderer* renderer, PHLMONITOR monitor, const Time::steady_tp& now) {
-        renderer->m_renderData.noSimplify = true;
+#endif
+        HICS_SCENE_DATA(renderer).noSimplify = true;
         const auto renderCamera = currentCamera();
         if (m_dragActive && m_dragMoved) {
             const double dt = std::clamp(std::chrono::duration<double>(Clock::now()-m_dragRendered).count(), 0.0, .05);
@@ -539,14 +616,25 @@ class Scene {
             m_dragRendered = Clock::now();
         }
         watchBackground(monitor);
+#ifdef HICS_RENDER_CONTEXT
+        renderBackground(renderer, ctx, monitor);
+        const auto layers = [&](int layer) {
+            for (const auto& weak : monitor->m_layerSurfaceLayers[layer]) renderLayer(renderer, ctx, weak.lock(), monitor, now, false, false, false);
+        };
+#else
         renderBackground(renderer, monitor);
         const auto layers = [&](int layer) {
             for (const auto& weak : monitor->m_layerSurfaceLayers[layer]) renderLayer(renderer, weak.lock(), monitor, now, false, false);
         };
+#endif
         // One full-screen wallpaper joins every workspace seamlessly. Only the
         // windows belong to the ribbon; there are no separate wallpaper cards.
         layers(ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND);
-        renderer->addPassElement(makeUnique<BackgroundPass>([this] { return backgroundPass(); }));
+#ifdef HICS_RENDER_CONTEXT
+        HICS_ADD_PASS(renderer, makeUnique<BackgroundPass>([this](Render::CRenderContext&) { return backgroundPass(); }));
+#else
+        HICS_ADD_PASS(renderer, makeUnique<BackgroundPass>([this] { return backgroundPass(); }));
+#endif
         layers(ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM);
         std::erase_if(m_closed, [&](const auto& w) { return closedAlpha(w) <= 0; });
         // Preserve native stacking order during the transition. Grid windows
@@ -563,7 +651,7 @@ class Scene {
                 border.borderSize = m_dragMoved && area.containsPoint(pointer) ? 3 : 1;
                 border.round = std::round(18 * monitor->m_scale);
                 border.roundingPower = 2;
-                renderer->addPassElement(makeUnique<CBorderPassElement>(border));
+                HICS_ADD_PASS(renderer, makeUnique<CBorderPassElement>(border));
             }
         }
         size_t zIndex = 0, closedIndex = 0;
@@ -628,10 +716,10 @@ class Scene {
     bool acceptsInput() const { return m_running && !m_closing && !g_pSessionLockManager->isSessionLocked(); }
     bool contains(Vector2D point) const { const auto m=m_monitor.lock(); return m && CBox{m->m_position, m->m_size}.containsPoint(point); }
     static void dispatch(const std::string& action) {
-#if __has_include(<hyprland/src/config/shared/actions/ConfigActions.hpp>)
+#ifdef HICS_HYPRLAND_057
         Config::Actions::global("hyprstack:"+action);
 #else
-        g_pKeybindManager->m_dispatchers["global"]("hyprstack:"+action);
+        hics::keybinds::invokeDispatcher("global","hyprstack:"+action);
 #endif
     }
     double phase() const { return ease(std::chrono::duration<double>(Clock::now()-m_started).count()/m_duration); }
@@ -656,11 +744,15 @@ class Scene {
     }
     void closedPass(Render::IHyprRenderer* r, const ClosedWindow& w, const Camera& cam, PHLMONITOR monitor) const {
         CTexPassElement::SRenderData data;
-        data.tex = w.snapshot->getTexture(); data.flipEndFrame = true; data.a = closedAlpha(w);
+        data.tex = w.snapshot->getTexture();
+#ifndef HICS_RENDER_CONTEXT
+        data.flipEndFrame = true;
+#endif
+        data.a = closedAlpha(w);
         const double scale = m_stacking ? 1 : cam.zoom / w.camera.zoom;
         data.box = CBox{{},monitor->m_transformedSize}.scale(scale);
         if (!m_stacking) data.box.translate(Vector2D{cam.x-w.camera.x*scale,cam.y-w.camera.y*scale}*monitor->m_scale);
-        r->addPassElement(makeUnique<CTexPassElement>(data));
+        HICS_ADD_PASS(r, makeUnique<CTexPassElement>(data));
     }
     void captureClosingWindow(PHLWINDOW window) {
         const auto monitor = m_monitor.lock();
@@ -676,16 +768,28 @@ class Scene {
         snapshot->setImageDescription(monitor->workBufferImageDescription());
         CRegion damage{CBox{{},monitor->m_transformedSize}};
         if (!r->beginFullFakeRender(monitor,damage,snapshot)) return;
+#ifdef HICS_RENDER_CONTEXT
+        // The snapshot render owns its own context; use it explicitly.
+        activePassContext = &r->context();
+        r->draw(r->context(), CClearPassElement::SClearData{CHyprColor(0,0,0,0)}, damage);
+        r->startRenderPass(r->context());
+#else
         const bool oldSnapshot = r->m_bRenderingSnapshot;
         r->m_bRenderingSnapshot = true;
         r->draw(CClearPassElement::SClearData{CHyprColor(0,0,0,0)});
         r->startRenderPass();
+#endif
         const auto wsOffset = window->m_workspace && !hics::window::pinned(window) ? window->m_workspace->m_renderOffset->value() : Vector2D{};
         const double scale = destination.w / std::max(1.0,source.w);
         hints(r,scale,destination.pos()-(source.pos()+wsOffset)*scale,monitor);
         windowPass(r,window,monitor,Time::steadyNow(),1);
         hints(r,1,{},monitor);
+#ifdef HICS_RENDER_CONTEXT
+        r->endRender();
+        activePassContext = nullptr;
+#else
         r->endRender(); r->m_bRenderingSnapshot = oldSnapshot;
+#endif
         const auto& windows = Desktop::windowState()->windows();
         const auto position = std::ranges::find(windows,window);
         m_closed.push_back({state->address,snapshot,destination,cam,Clock::now(),static_cast<size_t>(std::distance(windows.begin(),position))});
@@ -703,20 +807,20 @@ class Scene {
     }
     CBox nativeBox(PHLWINDOW w, bool goal) const {
         const auto monitor=m_monitor.lock();
-        return { (goal ? w->positionAnimation()->goal() : w->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT)) + w->m_floatingOffset - monitor->m_position,
+        return { (goal ? w->positionAnimation()->goal() : w->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT)) + hics::window::floatingOffset(w) - monitor->m_position,
             goal ? w->sizeAnimation()->goal() : w->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT) };
     }
     static void hints(Render::IHyprRenderer* r, double scale, Vector2D translation, PHLMONITOR monitor) {
         Render::SRenderModifData transform;
         if (std::abs(scale-1) > .00001) transform.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_SCALE, static_cast<float>(scale));
         if (translation != Vector2D{}) transform.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_TRANSLATE, translation*monitor->m_scale);
-        r->addPassElement(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{transform}));
+        HICS_ADD_PASS(r, makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{transform}));
     }
     void watchBackground(PHLMONITOR monitor) {
         std::vector<SP<CWLSurfaceResource>> sources;
         for (const auto& weak : monitor->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND]) {
             const auto layer = weak.lock();
-            if (!layer || !layer->m_mapped || !layer->wlSurface()) continue;
+            if (!layer || !Desktop::View::validMapped(layer) || !layer->wlSurface()) continue;
             const auto surface = layer->wlSurface()->resource();
             if (surface) sources.push_back(surface);
         }
@@ -737,14 +841,18 @@ class Scene {
         const auto monitor = m_monitor.lock();
         if (!m_running || !monitor) return elements;
         auto* r = g_pHyprRenderer.get();
-        const auto target = r->m_renderData.currentFB;
+        const auto target = HICS_SCENE_DATA(r).currentFB;
         if (!target) return elements;
         const CBox canvas{{}, monitor->m_transformedSize};
         if (!m_background || m_backgroundMonitor != monitor || m_backgroundScale != monitor->m_scale ||
             m_backgroundTransform != static_cast<int>(monitor->m_transform) || m_backgroundSourceSize != target->m_size ||
             m_backgroundDescription != target->imageDescription()) m_backgroundDirty = true;
         if (m_backgroundDirty) {
+#ifdef HICS_RENDER_CONTEXT
+            m_background = m_blur.render(*sceneFrame, target, 48.0 * monitor->m_scale);
+#else
             m_background = m_blur.render(target, 48.0 * monitor->m_scale);
+#endif
             if (!m_background) return elements;
             m_backgroundDirty = false;
             m_backgroundSourceSize = target->m_size; m_backgroundDescription = target->imageDescription();
@@ -772,7 +880,7 @@ class Scene {
         border.borderSize = 4;
         border.round = std::round(std::max(12.0, static_cast<double>(hics::window::rounding(window))) * scale * monitor->m_scale);
         border.roundingPower = hics::window::roundingPower(window);
-        r->addPassElement(makeUnique<CBorderPassElement>(border));
+        HICS_ADD_PASS(r, makeUnique<CBorderPassElement>(border));
     }
     void outline(Render::IHyprRenderer* r, const Window& state, const Camera& cam, PHLMONITOR monitor) const {
         const auto window = state.window.lock();
@@ -791,36 +899,56 @@ class Scene {
         border.borderSize = 2;
         border.round = std::round(std::max(12.0, static_cast<double>(hics::window::rounding(window))) * scale * monitor->m_scale);
         border.roundingPower = hics::window::roundingPower(window);
-        r->addPassElement(makeUnique<CBorderPassElement>(border));
+        HICS_ADD_PASS(r, makeUnique<CBorderPassElement>(border));
     }
     static void windowPass(Render::IHyprRenderer* r, PHLWINDOW window, PHLMONITOR monitor, const Time::steady_tp& now, float opacity) {
         const auto surface=window->wlSurface(); if (!surface || !surface->resource()) return;
         const auto offset=window->m_workspace && !hics::window::pinned(window) ? window->m_workspace->m_renderOffset->value() : Vector2D{};
         CSurfacePassElement::SRenderData data{monitor,now};
-        data.pos=window->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT)+window->m_floatingOffset+offset;
+        data.pos=window->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT)+hics::window::floatingOffset(window)+offset;
         const auto size=window->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
         data.w=std::max(1.0,size.x); data.h=std::max(1.0,size.y); data.pWindow=window;
-        data.alpha=window->alphaValue(Desktop::View::WINDOW_ALPHA_ACTIVE); data.fadeAlpha=opacity;
+        data.alpha=hics::window::activeAlphaValue(window); data.fadeAlpha=opacity;
         data.dontRound=false; data.rounding=std::round(hics::window::rounding(window)*monitor->m_scale); data.roundingPower=hics::window::roundingPower(window);
         // Overview opacity is independent of hidden-workspace/fullscreen alpha.
         // Keep actual subsurfaces, native CSD geometry and compositor decorations.
-        r->m_renderData.currentWindow=window;
+        HICS_SCENE_DATA(r).currentWindow=window;
         // Decorations read native animated geometry during this stage too.
+        #ifdef HICS_RENDER_CONTEXT
+        Event::bus()->m_events.render.stage.emit(Event::SRenderStageEvent{.stage = RENDER_PRE_WINDOW});
+#else
         Event::bus()->m_events.render.stage.emit(RENDER_PRE_WINDOW);
+#endif
         g_pDecorationPositioner->onWindowUpdate(window);
-        const bool decorate=!window->m_X11DoesntWantBorders;
-        if (decorate) for (const auto& deco:window->m_windowDecorations)
-            if (deco->getDecorationLayer()==DECORATION_LAYER_BOTTOM || deco->getDecorationLayer()==DECORATION_LAYER_UNDER) deco->draw(monitor,opacity);
+        const bool decorate=!hics::window::suggestsNoBorder(window);
+        if (decorate) for (const auto& deco:hics::window::decorations(window))
+            if (deco->getDecorationLayer()==DECORATION_LAYER_BOTTOM || deco->getDecorationLayer()==DECORATION_LAYER_UNDER) {
+#ifdef HICS_RENDER_CONTEXT
+                deco->draw(*sceneFrame, monitor, opacity, window->presentation().renderPresentation());
+#else
+                deco->draw(monitor, opacity);
+#endif
+            }
         surface->resource()->breadthfirst([&](SP<CWLSurfaceResource> child,const Vector2D& local,void*) {
             if (!child->m_current.texture || child->m_current.size.x<1 || child->m_current.size.y<1) return;
             data.surface=child; data.texture=child->m_current.texture; data.localPos=local; data.mainSurface=child==surface->resource();
-            r->addPassElement(makeUnique<CSurfacePassElement>(data));
+            HICS_ADD_PASS(r, makeUnique<CSurfacePassElement>(data));
             child->frame(now);
         },nullptr);
-        if (decorate) for (const auto& deco:window->m_windowDecorations)
-            if (deco->getDecorationLayer()==DECORATION_LAYER_OVER) deco->draw(monitor,opacity);
+        if (decorate) for (const auto& deco:hics::window::decorations(window))
+            if (deco->getDecorationLayer()==DECORATION_LAYER_OVER) {
+#ifdef HICS_RENDER_CONTEXT
+                deco->draw(*sceneFrame, monitor, opacity, window->presentation().renderPresentation());
+#else
+                deco->draw(monitor, opacity);
+#endif
+            }
+#ifdef HICS_RENDER_CONTEXT
+        Event::bus()->m_events.render.stage.emit(Event::SRenderStageEvent{.stage = RENDER_POST_WINDOW});
+#else
         Event::bus()->m_events.render.stage.emit(RENDER_POST_WINDOW);
-        r->m_renderData.currentWindow.reset();
+#endif
+        HICS_SCENE_DATA(r).currentWindow.reset();
     }
 
     PHLMONITORREF m_monitor;
@@ -852,6 +980,9 @@ class Scene {
     std::set<uint32_t> m_keys,m_buttons;
     SP<CEventLoopTimer> m_timer;
     CHyprSignalListener m_key,m_move,m_button,m_axis,m_render,m_unmap,m_swipeBegin,m_swipeUpdate,m_swipeEnd;
+#ifdef HICS_HYPRLAND_057
+    CHyprSignalListener m_preChecks;
+#endif
     bool m_swipeOwned = false;
     Vector2D m_swipeDelta;
     bool m_dragActive = false;
@@ -865,13 +996,30 @@ class Scene {
     double m_dragSmoothing = .035;
 };
 static UP<Scene> scene;
+#ifdef HICS_HYPRLAND_057
+using RectDraw = void (*)(Render::GL::CHyprOpenGLImpl*, Render::CRenderContext&, const CBox&, const CHyprColor&, Render::GL::CHyprOpenGLImpl::SRectRenderData);
+#else
 using RectDraw = void (*)(Render::GL::CHyprOpenGLImpl*, const CBox&, const CHyprColor&, Render::GL::CHyprOpenGLImpl::SRectRenderData);
+#endif
+#ifdef HICS_HYPRLAND_057
+static void drawSceneRect(Render::GL::CHyprOpenGLImpl* renderer, Render::CRenderContext& ctx, const CBox& source, const CHyprColor& colour,
+    Render::GL::CHyprOpenGLImpl::SRectRenderData data) {
+#else
 static void drawSceneRect(Render::GL::CHyprOpenGLImpl* renderer, const CBox& source, const CHyprColor& colour,
     Render::GL::CHyprOpenGLImpl::SRectRenderData data) {
-    auto& render = g_pHyprRenderer->m_renderData;
+#endif
+#ifdef HICS_HYPRLAND_057
+    auto& render = hics::render::data(ctx);
+#else
+    auto& render = hics::render::data();
+#endif
     const auto original = reinterpret_cast<RectDraw>(rectHook->m_original);
     if (!scene || !scene->runningFor(render.pMonitor.lock()) || render.renderModif.modifs.empty()) {
+#ifdef HICS_HYPRLAND_057
+        original(renderer, ctx, source, colour, data); return;
+#else
         original(renderer, source, colour, data); return;
+#endif
     }
     // The pinned GL rectangle path transforms its geometry but leaves rounded
     // corner/stencil uniforms in source coordinates. A scaled titlebar then
@@ -885,11 +1033,15 @@ static void drawSceneRect(Render::GL::CHyprOpenGLImpl* renderer, const CBox& sou
     data.round = std::round(data.round * transform.combinedScale());
     data.damage = &render.damage;
     render.renderModif = {};
+#ifdef HICS_HYPRLAND_057
+    original(renderer, ctx, destination, colour, data);
+#else
     original(renderer, destination, colour, data);
+#endif
 }
 using TextureDraw = void (*)(Render::IElementRenderer*, WP<CTexPassElement>, const CRegion&);
 static void drawSceneTexture(void* renderer, WP<CTexPassElement> element, const CRegion& damage, hics::render::Draw original) {
-    auto& render = g_pHyprRenderer->m_renderData;
+    auto& render = hics::render::data();
     if (!element || !scene || !scene->runningFor(render.pMonitor.lock()) || render.renderModif.modifs.empty()) {
         original(renderer, element, damage); return;
     }
@@ -916,17 +1068,36 @@ static void drawSceneTexture(void* renderer, WP<CTexPassElement> element, const 
     render.renderModif = {};
     original(renderer, element, render.damage);
 }
+#ifdef HICS_RENDER_CONTEXT
+static void renderScene(Render::IHyprRenderer* renderer, Render::CRenderContext& ctx, PHLMONITOR monitor, PHLWORKSPACE workspace,
+    const Time::steady_tp& now, Render::eSceneMode mode, const Vector2D& translate, const float& scale) {
+    activePassContext = &ctx;
+    if (!canvasSuspended && scene && scene->runningFor(monitor)) scene->render(ctx,renderer,monitor,now);
+    else reinterpret_cast<WorkspaceRender>(renderHook->m_original)(renderer,ctx,monitor,workspace,now,mode,translate,scale);
+    activePassContext = nullptr;
+}
+#else
 static void renderScene(Render::IHyprRenderer* renderer, PHLMONITOR monitor, PHLWORKSPACE workspace,
     const Time::steady_tp& now, const Vector2D& translate, const float& scale) {
     if (!canvasSuspended && scene && scene->runningFor(monitor)) scene->render(renderer,monitor,now);
     else reinterpret_cast<WorkspaceRender>(renderHook->m_original)(renderer,monitor,workspace,now,translate,scale);
 }
+#endif
+#ifdef HICS_RENDER_CONTEXT
+static void renderSceneFadeouts(Render::IHyprRenderer* renderer, Render::CRenderContext& ctx, PHLMONITOR monitor, Desktop::eFadeoutPlane plane, PHLWORKSPACE workspace,
+                                Render::eSceneMode mode) {
+#else
 static void renderSceneFadeouts(Render::IHyprRenderer* renderer, PHLMONITOR monitor, Desktop::eFadeoutPlane plane, PHLWORKSPACE workspace) {
+#endif
     // Closing previews already own their last transformed frame. Rendering the
     // ordinary desktop fade too would flash a second image at native size.
     if (scene && scene->runningFor(monitor) && (plane == Desktop::FADEOUT_PLANE_WINDOW_TILED ||
         plane == Desktop::FADEOUT_PLANE_WINDOW_FLOATING || plane == Desktop::FADEOUT_PLANE_WINDOW_OVER_FULLSCREEN)) return;
+#ifdef HICS_RENDER_CONTEXT
+    reinterpret_cast<FadeoutRender>(fadeoutHook->m_original)(renderer,ctx,monitor,plane,workspace,mode);
+#else
     reinterpret_cast<FadeoutRender>(fadeoutHook->m_original)(renderer,monitor,plane,workspace);
+#endif
 }
 static int luaScene(lua_State* L) {
     const std::string action=luaL_checkstring(L,1);
@@ -961,7 +1132,7 @@ static int luaOverviewHooks(lua_State* L) {
 }
 static void remove(HANDLE handle) {
     HyprstackTileFrame::remove(handle);
-    g_pHyprRenderer->m_renderPass.removeAllOfType("HyprstackOverviewBackground");
+    hics::render::passes().removeAllOfType("HyprstackOverviewBackground");
     scene.reset();
     canvasSuspended = false;
     g_canvasOwnsPointer = false;
@@ -1003,6 +1174,6 @@ static void install(HANDLE handle) {
 
 // The native titlebar's explicit scissor must use the same camera transform as
 // its drawing primitives. This is evaluated when the render pass is executed.
-bool hyprstackOverviewRendering() {
-    return HyprstackOverview::scene && HyprstackOverview::scene->runningFor(g_pHyprRenderer->m_renderData.pMonitor.lock());
+bool hyprstackOverviewRendering(PHLMONITOR monitor) {
+    return HyprstackOverview::scene && HyprstackOverview::scene->runningFor(monitor);
 }

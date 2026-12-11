@@ -130,6 +130,8 @@ inline void removeFunctionHook(HANDLE,CFunctionHook*h){delete h;}}
 ''')
    tex=base/'hyprland/src/render/pass/TexPassElement.hpp';tex.parent.mkdir(parents=True);tex.write_text('#pragma once\n#include <hyprland/src/plugins/PluginAPI.hpp>\n')
    marker=base/'hyprland/src/desktop/view/window/Window.hpp';marker.parent.mkdir(parents=True);marker.write_text('#pragma once\n')
+   # The 0.57 marker header the dispatcher asks for; it stands in for the API probe.
+   meta=base/'hyprland/src/desktop/view/window/WindowMetadata.hpp';meta.write_text('#pragma once\n')
    source='''#include "dispatch.cpp"
 #include <cassert>
 #include <vector>

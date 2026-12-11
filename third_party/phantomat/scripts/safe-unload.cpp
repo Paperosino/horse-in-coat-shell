@@ -69,17 +69,17 @@ namespace {
                 continue;
             ++pass.checked;
             const auto WS = w->m_workspace;
-            if (valid(WS) && FROM == WS->m_space && FROM->workspace() == WS)
+            if (valid(WS) && FROM == hics::window::space(WS) && FROM->workspace() == WS)
                 continue;
             // Pinned windows follow the monitor on their own; leave them unless stranded.
             if (hics::window::pinned(w) && FROM->workspace())
                 continue;
-            const bool PLACEABLE = valid(WS) && WS->m_space && (TARGET->floating() || (WS->m_monitor && Desktop::focusState()->monitor()));
+            const bool PLACEABLE = valid(WS) && hics::window::space(WS) && (TARGET->floating() || (WS->m_monitor && Desktop::focusState()->monitor()));
             if (!PLACEABLE || !safeToDetach(TARGET, FROM)) {
                 ++pass.unresolved;
                 continue;
             }
-            g_layoutManager->newTarget(TARGET, WS->m_space);
+            g_layoutManager->newTarget(TARGET, hics::window::space(WS));
             ++pass.repaired;
         }
         return pass;

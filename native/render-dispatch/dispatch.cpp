@@ -1,3 +1,4 @@
+#include "../hyprland-version.hpp"
 #include "dispatch.hpp"
 #include <algorithm>
 #include <vector>
@@ -19,7 +20,7 @@ void selectClient() {
             selectedCallback = client.callback; selectedPriority = client.priority;
         }
 }
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 // Hyprland 0.57 passes a render context to drawTex. Keep the participants'
 // existing synchronous callback contract while forwarding that same context
 // to the original function. Save it across nested draws on the render thread.
@@ -70,6 +71,9 @@ void enable(Callback callback, bool enabled) {
 Diagnostics diagnostics() {
     return {patches, static_cast<unsigned>(clients.size()), selectedPriority};
 }
+#ifdef HICS_HYPRLAND_057
+Render::CRenderContext* context() { return currentContext; }
+#endif
 void detach(HANDLE owner) {
     std::erase_if(clients, [owner](const auto& client) { return client.owner == owner; });
     selectClient();

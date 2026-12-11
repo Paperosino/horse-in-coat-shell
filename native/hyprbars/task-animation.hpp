@@ -1,8 +1,9 @@
 // Hyprstack visual task animation for the pinned Hyprland 0.56 renderer.
 // The client's layout and configured size stay intact throughout the animation.
 #pragma once
+#include "../../native/render-state.hpp"
 
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
@@ -12,7 +13,7 @@
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/pass/ClearPassElement.hpp>
 #include <hyprland/src/render/transformer/Transformer.hpp>
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/render/Context.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/transformer/TransformerList.hpp>
@@ -59,7 +60,7 @@ class CTaskAnimation final : public Render::IWindowTransformer {
             m_from.size() + (m_to.size() - m_from.size()) * p};
     }
 
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     void preWindowRender(Render::CRenderContext& ctx, CSurfacePassElement::SRenderData*) override {
         const auto monitor = ctx.m_data.pMonitor.lock();
         m_hasSource = monitor && !ctx.m_renderingSnapshot;
@@ -127,7 +128,7 @@ class CTaskAnimation final : public Render::IWindowTransformer {
     }
 
     void amendTransformedRenderData(const CBox& source, SMotionBlurData* data) override {
-        const auto monitor = g_pHyprRenderer->m_renderData.pMonitor;
+        const auto monitor = hics::render::data().pMonitor;
         if (!monitor || !data) return;
         m_source = source;
         m_destination = current().translate(-monitor->m_position);
@@ -139,7 +140,7 @@ class CTaskAnimation final : public Render::IWindowTransformer {
     }
 
     SP<Render::IFramebuffer> transform(SP<Render::IFramebuffer> in) override {
-        const auto monitor = g_pHyprRenderer->m_renderData.pMonitor;
+        const auto monitor = hics::render::data().pMonitor;
         if (!monitor || !m_hasSource || m_source.w < 1 || m_source.h < 1) return in;
         const auto output = monitor->resources()->getUnusedWorkBuffer();
         if (!output) return in;
@@ -147,7 +148,7 @@ class CTaskAnimation final : public Render::IWindowTransformer {
         // Re-sampling time here clips moving edges and misaligns transparency.
         const Vector2D ratio = m_destination.size() / m_source.size();
         auto guard = g_pHyprRenderer->bindTempFB(output);
-        auto& render = g_pHyprRenderer->m_renderData;
+        auto& render = hics::render::data();
         const auto sourceDamage = render.damage.copy();
         Hyprutils::Utils::CScopeGuard damageGuard([&render, sourceDamage] { render.damage = sourceDamage; });
         // The nested window pass leaves damage in source coordinates. Clear
@@ -174,7 +175,7 @@ class CTaskAnimation final : public Render::IWindowTransformer {
 #endif
 
     static CTaskAnimation* find(PHLWINDOW window) {
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
         return window ? window->effects().transformers()->get<CTaskAnimation>() : nullptr;
 #else
         for (const auto& transformer : window->m_transformers)
@@ -188,7 +189,7 @@ class CTaskAnimation final : public Render::IWindowTransformer {
         const auto task = find(window);
         if (!task) return;
         const auto damage = task->m_damage;
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
         task->m_removed = true;
         window->effects().transformers()->removeInactive();
 #else
@@ -203,7 +204,7 @@ class CTaskAnimation final : public Render::IWindowTransformer {
     PHLWINDOWREF m_window;
     CBox m_from, m_to, m_source, m_destination, m_damage;
     bool m_hasSource = false;
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     bool m_removed = false;
 #endif
     double m_panelTop;

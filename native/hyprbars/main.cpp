@@ -1,3 +1,4 @@
+#include "../../native/render-state.hpp"
 #define WLR_USE_UNSTABLE
 #include "../window-compat.hpp"
 
@@ -6,7 +7,7 @@
 
 #include <any>
 #include <hyprland/src/Compositor.hpp>
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
@@ -34,12 +35,8 @@
 #include "client-surface.hpp" // HYPRSTACK_CLIENT_SURFACE
 #include <set>
 #include <nlohmann/json.hpp>
-#if __has_include(<hyprland/src/keybinds/Manager.hpp>)
-#include <hyprland/src/keybinds/Manager.hpp>
-#else
-#include <hyprland/src/managers/KeybindManager.hpp>
-#endif
-#if __has_include(<hyprland/src/config/shared/actions/ConfigActions.hpp>)
+#include "../../native/keybind-compat.hpp"
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/config/shared/actions/ConfigActions.hpp>
 #endif
 #include <hyprland/src/devices/IKeyboard.hpp>
@@ -71,14 +68,23 @@ static int soloSuperLua(lua_State* L) { lua_pushboolean(L, !superUsed); return 1
 
 static void onNewWindow(PHLWINDOW window) {
     hics::decoration::observe(window);
-    if (!window->isX11OverrideRedirect()) {
-        if (std::ranges::any_of(window->m_windowDecorations, [](const auto& d) { return d->getDisplayName() == "Hyprbar"; }))
+    if (!hics::window::overrideRedirect(window)) {
+        if (std::ranges::any_of(hics::window::decorations(window), [](const auto& d) { return d && d->getDisplayName() == "Hyprbar"; }))
             return;
 
+#ifdef HICS_PINNED_WINDOW_DECORATION
+        // 0.57 hands the decoration over as a shared pointer; keeping the unique
+        // pointer here would make it own a second copy.
+        auto bar = SP<CHyprBar>(new CHyprBar(window));
+        bar->m_self = bar;
+        g_pGlobalState->bars.emplace_back(bar);
+        HyprlandAPI::addWindowDecoration(PHANDLE, window, std::move(bar));
+#else
         auto bar = makeUnique<CHyprBar>(window);
         g_pGlobalState->bars.emplace_back(bar);
         bar->m_self = bar;
         HyprlandAPI::addWindowDecoration(PHANDLE, window, std::move(bar));
+#endif
     }
 }
 
@@ -102,7 +108,7 @@ static void onUpdateWindowRules(PHLWINDOW window) {
         return;
 
     (*BARIT)->updateRules();
-    window->updateWindowDecos();
+    hics::window::updateDecorations(window);
 }
 
 Hyprlang::CParseResult onNewButton(const char* K, const char* V) {
@@ -172,7 +178,7 @@ static int unresponsiveLua(lua_State* L) {
 // Resolve its PID from the compositor and fail closed if procfs is absent.
 static bool protectedShellWindow(PHLWINDOW window) {
     if (!window || hics::window::appID(window) == "org.hics.Shell") return true;
-    const auto pid = window->getPID();
+    const auto pid = hics::window::processID(window);
     if (pid < 2) return true;
     std::ifstream input("/proc/" + std::to_string(pid) + "/comm");
     std::string name;
@@ -196,13 +202,7 @@ int animateLuaWindow(lua_State* L) {
         // Resolve both compositor identities in this event-loop turn. Never
         // accept a PID from QML or target the newly focused application.
         if (protectedShellWindow(window) || !window->isNotResponding()) {lua_pushboolean(L,false);return 1;}
-#if __has_include(<hyprland/src/config/shared/actions/ConfigActions.hpp>)
-        lua_pushboolean(L, Config::Actions::signalWindow(9, window).has_value());return 1;
-#else
-        const auto dispatcher=g_pKeybindManager->m_dispatchers.find("signalwindow");
-        if(dispatcher==g_pKeybindManager->m_dispatchers.end()){lua_pushboolean(L,false);return 1;}
-        dispatcher->second("address:"+address+",9");lua_pushboolean(L,true);return 1;
-#endif
+        lua_pushboolean(L,hics::keybinds::signalWindow(address,9));return 1;
     }
     if (operation == "telegram-webview-parent") {
         const auto parent = telegramWebviewParent(window);
@@ -250,7 +250,7 @@ int animateLuaWindow(lua_State* L) {
         return 0;
     }
     if (operation == "clear-maximize-echo") {
-        window->m_suppressNextMaximize = false;
+        hics::window::setSuppressMaximizeEcho(window, false);
         return 0;
     }
     if (operation == "busy") {
@@ -259,8 +259,8 @@ int animateLuaWindow(lua_State* L) {
         return 1;
     }
     if (operation == "workspace-opacity") {
-        window->alpha(Desktop::View::WINDOW_ALPHA_MOVE_TO_WORKSPACE)->setValueAndWarp(1.F);
-        window->alpha(Desktop::View::WINDOW_ALPHA_MOVE_FROM_WORKSPACE)->setValueAndWarp(1.F);
+        hics::window::alpha(window, Desktop::View::WINDOW_ALPHA_MOVE_TO_WORKSPACE)->setValueAndWarp(1.F);
+        hics::window::alpha(window, Desktop::View::WINDOW_ALPHA_MOVE_FROM_WORKSPACE)->setValueAndWarp(1.F);
         return 0;
     }
     if (operation == "clear") { CTaskAnimation::clear(window); return 0; }
@@ -280,13 +280,13 @@ int animateLuaWindow(lua_State* L) {
     const CBox current = previous ? previous->current() : window->getFullWindowBoundingBox();
     CTaskAnimation::clear(window);
     if (operation == "from") {
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
         window->effects().transformers()->emplace<CTaskAnimation>(window, reversing ? current : target, window->getFullWindowBoundingBox(), panelTop);
 #else
         window->m_transformers.emplace_back(makeUnique<CTaskAnimation>(window, reversing ? current : target, window->getFullWindowBoundingBox(), panelTop));
 #endif
     } else if (operation == "to") {
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
         window->effects().transformers()->emplace<CTaskAnimation>(window, current, target, panelTop);
 #else
         window->m_transformers.emplace_back(makeUnique<CTaskAnimation>(window, current, target, panelTop));
@@ -460,9 +460,12 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.onMaximize);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.onDoubleClick);
 
+#ifndef HICS_CONFIG_LUA_ONLY
     if (Config::mgr()->type() == Config::CONFIG_LEGACY)
         HyprlandAPI::addConfigKeyword(PHANDLE, "plugin:hyprbars:hyprbars-button", onNewButton, Hyprlang::SHandlerOptions{});
-    else {
+    else
+#endif
+    {
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "unresponsive", ::unresponsiveLua);
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "ready", +[](lua_State* L) {
             lua_pushboolean(L, g_pCompositor && g_pCompositor->m_initialized);
@@ -539,7 +542,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     for (auto& m : State::monitorState()->monitors())
         m->m_scheduledRecalc = true;
 
-    g_pHyprRenderer->m_renderPass.removeAllOfType("CBarPassElement");
+    hics::render::passes().removeAllOfType("CBarPassElement");
 
     // Hyprland defers decoration removal for hidden/unmapped windows. Their
     // unique_ptr deleters live in this library, so leaving one behind until
@@ -554,6 +557,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
         if (!window)
             continue;
         HyprlandAPI::removeWindowDecoration(PHANDLE, decoration);
+#ifndef HICS_PINNED_WINDOW_DECORATION
         const auto remaining = std::ranges::find_if(window->m_windowDecorations,
             [decoration](const auto& item) { return item.get() == decoration; });
         if (remaining != window->m_windowDecorations.end()) {
@@ -561,6 +565,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
             std::erase(window->m_decosToRemove, decoration);
             window->m_windowDecorations.erase(remaining);
         }
+#endif
     }
 
     Desktop::Rule::windowEffects()->unregisterEffect(g_pGlobalState->barColorRuleIdx);

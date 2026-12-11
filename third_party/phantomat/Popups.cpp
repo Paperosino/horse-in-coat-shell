@@ -29,7 +29,7 @@
 #include <hyprland/src/helpers/math/Math.hpp>
 
 #include <hyprland/src/desktop/view/Popup.hpp>
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
@@ -38,22 +38,25 @@
 
 std::optional<CBox> canvasPopupConstraint(const PHLWINDOW& window);
 
+#ifdef HICS_HYPRLAND_057
 bool canvasRepositionPopup(Desktop::View::CPopup* popup) {
-    if (!popup || !HicsPinned::field(popup, HicsPinned::PopupResource{}) || HicsPinned::field(popup, HicsPinned::PopupOwner{}).expired())
+    const auto OWNER = popup ? popup->windowOwner() : PHLWINDOW{};
+    if (!OWNER)
         return false;
-    const auto CONSTRAINT = canvasPopupConstraint(HicsPinned::field(popup, HicsPinned::PopupOwner{}).lock());
+    const auto CONSTRAINT = canvasPopupConstraint(OWNER);
     if (!CONSTRAINT)
         return false;
-    HicsPinned::field(popup, HicsPinned::PopupResource{})->applyPositioning(*CONSTRAINT, HicsPinned::call(popup, HicsPinned::PopupParentCoords{}));
-    return true;
+    return hics::popup::reposition(popup, *CONSTRAINT);
 }
+#endif
 
 // Whether any popup of the window is fading in or out.
 bool popupTreeFading(const PHLWINDOW& window) {
-    if (!window || hics::window::x11(window) || !window->m_popupHead)
+    const auto HEAD = window ? hics::window::popupHead(window) : SP<Desktop::View::CPopup>{};
+    if (!window || hics::window::x11(window) || !HEAD)
         return false;
     bool fading = false;
-    window->m_popupHead->breadthfirst(
+    HEAD->breadthfirst(
         [&fading](SP<Desktop::View::CPopup> popup, void*) {
             if (popup && popup->alpha().get(Desktop::View::POPUP_ALPHA_FADE)->isBeingAnimated())
                 fading = true;

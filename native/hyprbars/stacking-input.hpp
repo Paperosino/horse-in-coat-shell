@@ -1,5 +1,6 @@
 // Click transactions and native drag gestures for the pinned Hyprland 0.56 API.
 #pragma once
+#include "../../native/render-state.hpp"
 #include "../window-compat.hpp"
 
 #include "titlebar-actions.hpp"
@@ -72,7 +73,11 @@ class CStackingInput {
             for (const auto& window : Desktop::windowState()->windows())
                 if (window != incoming && window->m_workspace == incoming->m_workspace) {
                     if (!m_openingAnchor && validMapped(window) && !hics::window::floating(window) &&
+#ifdef HICS_HYPRLAND_057
+                        window->presentation().visibleOnMonitor(incoming->m_monitor.lock()))
+#else
                         window->visibleOnMonitor(incoming->m_monitor.lock()))
+#endif
                         m_openingAnchor = window;
                     normalizeTiledMaximize(window);
                 }
@@ -95,11 +100,20 @@ class CStackingInput {
             incoming->sizeAnimation()->setValueAndWarp(incoming->sizeAnimation()->goal());
             incoming->positionAnimation()->setValueAndWarp(destination + cameraDelta);
             incoming->move(destination);
+#ifdef HICS_HYPRLAND_057
+            incoming->presentation().updateDecorations();
+#else
             incoming->updateWindowDecos();
+#endif
         });
         // Read the very same geometry as renderWindow(), for each output's
         // frame. Animation callbacks can otherwise cache an earlier tick.
+#ifdef HICS_HYPRLAND_057
+        m_render = Event::bus()->m_events.render.stage.listen([this](const Event::SRenderStageEvent& event) {
+            const auto stage = event.stage;
+#else
         m_render = Event::bus()->m_events.render.stage.listen([this](eRenderStage stage) {
+#endif
             // Native mouse bindings consume motion/release before the public
             // mouse signals. Reconcile only an active drag on existing frames.
             // This also covers client-side move requests without a shell bar.
@@ -109,8 +123,13 @@ class CStackingInput {
                 else if (m_dragWindow && m_dragMode != MBIND_INVALID) finishDrag();
             }
             if (stage != RENDER_PRE_WINDOW) return;
-            const auto window = g_pHyprRenderer->m_renderData.currentWindow.lock();
-            if (!validMapped(window) || window->isHidden()) return;
+#ifdef HICS_HYPRLAND_057
+            if (!event.context) return;
+            const auto window = event.context->get().m_data.currentWindow.lock();
+#else
+            const auto window = hics::render::data().currentWindow.lock();
+#endif
+            if (!Desktop::View::validMapped(window) || window->isHidden()) return;
             if (window->sizeAnimation()->isBeingAnimated())
                 g_pDecorationPositioner->forceRecalcFor(window);
             g_pDecorationPositioner->onWindowUpdate(window);
@@ -290,8 +309,14 @@ class CStackingInput {
         if (!window) return;
         std::string app = hics::window::appID(window);
         std::ranges::transform(app, app.begin(), [](unsigned char c) { return std::tolower(c); });
-        if (app.find("telegram") != std::string::npos || app.find("ayugram") != std::string::npos)
+        if (app.find("telegram") != std::string::npos || app.find("ayugram") != std::string::npos) {
+#ifdef HICS_HYPRLAND_057
+            // 0.57 keeps this request state private; the equivalent public
+            // suppress_event rule is installed by layouts.lua before maps.
+#else
             window->m_suppressedEvents |= Desktop::View::SUPPRESS_ACTIVATE | Desktop::View::SUPPRESS_ACTIVATE_FOCUSONLY;
+#endif
+        }
     }
 
     CHyprSignalListener m_button, m_move, m_rules, m_reload, m_render, m_fullscreen, m_openEarly, m_openLate, m_workspaceMove;

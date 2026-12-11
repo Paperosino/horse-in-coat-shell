@@ -1,10 +1,11 @@
 #pragma once
+#include "../hyprland-version.hpp"
 
 #define WLR_USE_UNSTABLE
 
 #include <hyprland/src/render/decorations/IHyprWindowDecoration.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/render/WindowRenderPresentation.hpp>
 #endif
 #include <hyprland/src/render/gl/GLTexture.hpp>
@@ -36,7 +37,7 @@ class CHyprBar : public IHyprWindowDecoration {
 
     virtual void                       onPositioningReply(const SDecorationPositioningReply& reply);
 
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     void draw(Render::CRenderContext& ctx, PHLMONITOR, float const& a, const Render::SWindowRenderPresentation& presentation) override;
 #else
     void draw(PHLMONITOR, float const& a) override;
@@ -97,7 +98,7 @@ class CHyprBar : public IHyprWindowDecoration {
 
     Vector2D                   cursorRelativeToBar();
 
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     void renderPass(Render::CRenderContext& ctx, PHLMONITOR, float const& a, const Render::SWindowRenderPresentation& presentation);
     void renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, float scale, float a);
     void renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, float scale, float a);

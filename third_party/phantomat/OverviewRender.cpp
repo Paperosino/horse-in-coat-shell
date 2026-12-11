@@ -1,3 +1,4 @@
+#include "../../native/render-state.hpp"
 #include "OverviewRender.hpp"
 #include <chrono>
 #include <cmath>
@@ -9,12 +10,12 @@
 namespace OverviewRender {
 
 void flushPass(PHLMONITOR monitor) {
-    if (!monitor || g_pHyprRenderer->m_renderPass.empty())
+    if (!monitor || hics::render::passes().empty())
         return;
 
     // Sub-passes include wallpaper capture into temporary framebuffers. Their
     // per-element damage and clipping must never become the next pass's state.
-    auto& state = g_pHyprRenderer->m_renderData;
+    auto& state = hics::render::data();
     const auto damage = state.damage;
     const auto clip = state.clipBox;
     const auto transform = state.renderModif;
@@ -26,8 +27,12 @@ void flushPass(PHLMONITOR monitor) {
         state.currentWindow = window; state.primarySurfaceUVTopLeft = uvTL;
         state.primarySurfaceUVBottomRight = uvBR; state.useNearestNeighbor = nearest;
     });
-    g_pHyprRenderer->m_renderPass.render(CRegion{CBox{{}, monitor->m_transformedSize}});
-    g_pHyprRenderer->m_renderPass.clear();
+    #ifdef HICS_RENDER_CONTEXT
+    hics::render::passes().render(hics::render::frame(), CRegion{CBox{{}, monitor->m_transformedSize}});
+#else
+    hics::render::passes().render(CRegion{CBox{{}, monitor->m_transformedSize}});
+#endif
+    hics::render::passes().clear();
 }
 
 void queueBlur(const CBox& box, int rounding, float roundingPower, float alpha, bool usePrecomputedBlur) {
@@ -45,7 +50,7 @@ void queueBlur(const CBox& box, int rounding, float roundingPower, float alpha, 
     data.blur          = true;
     data.blurA         = alpha;
     data.xray          = usePrecomputedBlur;
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(data));
+    hics::render::passes().add(makeUnique<CRectPassElement>(data));
 }
 
 void renderBlur(PHLMONITOR monitor, const CBox& box, int rounding, float roundingPower, float alpha, bool usePrecomputedBlur) {

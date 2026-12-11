@@ -22,9 +22,12 @@ elif name=='sudo':
  if os.environ.get('HICS_INSTALL_DENY_SUDO'):sys.exit(1)
  assert args[0]=='--',args
  os.execvp(args[1],args[1:])
-elif name=='Hyprland':print(json.dumps({'version':'0.56.2','abiHash':'fixture'}))
+elif name=='Hyprland':print(json.dumps({'version':'0.57.2','abiHash':'fixture'}))
 elif name=='python3':
  if args[0]=='-c':print('fixture')
+ elif args[0]=='-':
+  # The version probe reads a heredoc; answer as the compositor check would.
+  sys.stdin.read();print('ok')
  else:assert args[0].endswith('distribution/check_headers.py'),args
 elif name=='rsync':
  # The real source staging is covered by package tests; avoid copying 400MB.
@@ -41,8 +44,8 @@ elif name=='makepkg':
    path=self.bin/name;path.write_text(tool);path.chmod(0o755)
   # Run a source copy of scripts in a path with spaces. Only installer artifacts
   # may be written to this private repository, never to the real checkout.
-  self.repo=self.base/'repo with spaces';(self.repo/'packaging/arch').mkdir(parents=True);(self.repo/'distribution').mkdir()
-  for relative in ('packaging/arch/build-package.sh','packaging/arch/PKGBUILD','packaging/arch/hic-shell.install','install.sh'):
+  self.repo=self.base/'repo with spaces';(self.repo/'packaging/arch').mkdir(parents=True);(self.repo/'distribution').mkdir();(self.repo/'packaging/arch/hics-hyprland').mkdir(parents=True)
+  for relative in ('packaging/arch/build-package.sh','packaging/arch/PKGBUILD','packaging/arch/hic-shell.install','packaging/arch/hics-hyprland/PKGBUILD','install.sh'):
    target=self.repo/relative;target.write_bytes((ROOT/relative).read_bytes());target.chmod(0o755)
  def run_script(self,*args,entry='packaging/arch/build-package.sh'):
   result=subprocess.run(['bash',str(self.repo/entry),*args],env=self.env,capture_output=True,text=True,timeout=10)
@@ -51,7 +54,7 @@ elif name=='makepkg':
  def test_source_installs_runtime_and_build_dependencies_before_staging(self):
   result,commands=self.run_script('--install')
   self.assertEqual(result.returncode,0,result.stderr)
-  check=next(c for c in commands if c[:2]==['pacman','-T']);self.assertIn('libsecret',check);self.assertIn('rsync',check);self.assertIn('hyprland=0.56.2',check)
+  check=next(c for c in commands if c[:2]==['pacman','-T']);self.assertIn('libsecret',check);self.assertIn('rsync',check);self.assertIn('hyprland=0.57.2',check)
   install=next(c for c in commands if c[:2]==['pacman','-S']);self.assertEqual(install,['pacman','-S','--needed','--','rsync','libsecret'])
   self.assertLess(commands.index(install),next(i for i,c in enumerate(commands) if c[0]=='rsync'))
   built=[c for c in commands if c[0]=='makepkg'];self.assertEqual(len(built),2)

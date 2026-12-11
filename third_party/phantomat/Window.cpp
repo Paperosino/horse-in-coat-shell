@@ -1,3 +1,4 @@
+#include "../../native/render-state.hpp"
 #include "../../native/window-compat.hpp"
 #include "PinnedAccess.hpp"
 #include "Window.hpp"
@@ -9,7 +10,7 @@
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/config/ConfigValue.hpp>
 #include <hyprland/src/managers/SeatManager.hpp>
-#include <hyprland/src/managers/KeybindManager.hpp>
+#include "../../native/keybind-compat.hpp"
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/view/Group.hpp>
 #include <hyprland/src/desktop/view/Popup.hpp>
@@ -126,20 +127,71 @@ static float getOverviewWindowTargetOpacity(const PHLWINDOW& window) {
     return std::clamp(targetOpacity, 0.F, 1.F);
 }
 
+#ifdef HICS_HYPRLAND_057 && __has_include(<hyprland/src/render/decorations/CHyprBorderDecoration.hpp>)
+#define HICS_DECORATION_COLOURS 1
+using hics::window::eColourTarget;
+static void applyColour(eColourTarget target, const PHLWINDOW& window, const Config::CGradientValueData& colour) {
+    hics::window::setColour(target, window, colour);
+}
+#else
+enum class eColourTarget : uint8_t { BORDER, SHADOW, GLOW };
+static void applyColour(eColourTarget target, const PHLWINDOW& window, const Config::CGradientValueData& colour) {
+    if (target == eColourTarget::BORDER)
+        window->m_realBorderColor = colour;
+    else if (target == eColourTarget::SHADOW)
+        window->m_realShadowColor = colour;
+    else
+        window->m_realGlowColor = colour;
+}
+#endif
+
 struct SOverviewPseudoFocusState {
     PHLWINDOW                     window;
     SP<Desktop::CFocusState>       focusState;
     PHLWINDOWREF                  previousFocusWindow;
     WP<CWLSurfaceResource>         previousFocusSurface;
-    Config::CGradientValueData     previousBorderColor;
-    Config::CGradientValueData     previousBorderColorPrevious;
-    Config::CGradientValueData     previousShadowColor;
-    Config::CGradientValueData     previousShadowColorPrevious;
-    Config::CGradientValueData     previousGlowColor;
-    Config::CGradientValueData     previousGlowColorPrevious;
+#ifdef HICS_DECORATION_COLOURS
+    std::vector<hics::window::SColourSnapshot> previousColours;
+#else
+    Config::CGradientValueData previousBorderColor, previousBorderColorPrevious;
+    Config::CGradientValueData previousShadowColor, previousShadowColorPrevious;
+    Config::CGradientValueData previousGlowColor, previousGlowColorPrevious;
+#endif
     float                          previousOpacity = 1.F;
     float                          previousDim     = 0.F;
     bool                           active          = false;
+
+    void saveColours(const PHLWINDOW& target) {
+#ifdef HICS_DECORATION_COLOURS
+        for (const auto kind : {eColourTarget::BORDER, eColourTarget::SHADOW, eColourTarget::GLOW}) {
+            bool present = false;
+            const auto COLOUR = hics::window::shownColour(kind, target, present);
+            if (present)
+                previousColours.push_back({kind, COLOUR, true});
+        }
+#else
+        previousBorderColor         = target->m_realBorderColor;
+        previousBorderColorPrevious = target->m_realBorderColorPrevious;
+        previousShadowColor         = target->m_realShadowColor;
+        previousShadowColorPrevious = target->m_realShadowColorPrevious;
+        previousGlowColor           = target->m_realGlowColor;
+        previousGlowColorPrevious   = target->m_realGlowColorPrevious;
+#endif
+    }
+
+    void restoreColours() {
+#ifdef HICS_DECORATION_COLOURS
+        for (const auto& colour : previousColours)
+            hics::window::setColour(colour.target, window, colour.colour);
+#else
+        window->m_realBorderColor         = previousBorderColor;
+        window->m_realBorderColorPrevious = previousBorderColorPrevious;
+        window->m_realShadowColor         = previousShadowColor;
+        window->m_realShadowColorPrevious = previousShadowColorPrevious;
+        window->m_realGlowColor           = previousGlowColor;
+        window->m_realGlowColorPrevious   = previousGlowColorPrevious;
+#endif
+    }
 
     SOverviewPseudoFocusState(const PHLWINDOW& window_, const PHLWINDOW& pseudoFocusWindow) : window(window_) {
         if (!window || !pseudoFocusWindow)
@@ -149,22 +201,17 @@ struct SOverviewPseudoFocusState {
         focusState                  = Desktop::focusState();
         previousFocusWindow         = HicsPinned::field(focusState, HicsPinned::FocusWindow{});
         previousFocusSurface        = HicsPinned::field(focusState, HicsPinned::FocusSurface{});
-        previousBorderColor         = window->m_realBorderColor;
-        previousBorderColorPrevious = window->m_realBorderColorPrevious;
-        previousShadowColor         = window->m_realShadowColor;
-        previousShadowColorPrevious = window->m_realShadowColorPrevious;
-        previousGlowColor           = window->m_realGlowColor;
-        previousGlowColorPrevious   = window->m_realGlowColorPrevious;
-        previousOpacity             = window->alpha(Desktop::View::WINDOW_ALPHA_ACTIVE)->value();
-        previousDim                 = window->m_dimPercent->value();
+        saveColours(window);
+        previousOpacity             = hics::window::activeAlpha(window)->value();
+        previousDim                 = hics::window::dimPercent(window);
 
         HicsPinned::field(focusState, HicsPinned::FocusWindow{}) = pseudoFocusWindow;
         if (pseudoFocusWindow->wlSurface() && pseudoFocusWindow->wlSurface()->resource())
             HicsPinned::field(focusState, HicsPinned::FocusSurface{}) = pseudoFocusWindow->wlSurface()->resource();
 
         const bool ISACTIVE    = window == pseudoFocusWindow;
-        const bool GROUPLOCKED = hics::window::group(window) ? hics::window::group(window)->locked() || g_pKeybindManager->m_groupsLocked : g_pKeybindManager->m_groupsLocked;
-        const bool NOGROUP     = window->m_groupRules & Desktop::View::GROUP_DENY;
+        const bool GROUPLOCKED = hics::window::group(window) ? hics::window::group(window)->locked() || hics::keybinds::groupsLocked() : hics::keybinds::groupsLocked();
+        const bool NOGROUP     = hics::window::groupRules(window) & Desktop::View::GROUP_DENY;
         const auto BORDERKEY   = hics::window::group(window) ?
             (ISACTIVE ? (GROUPLOCKED ? "group:col.border_locked_active" : "group:col.border_active") :
                         (GROUPLOCKED ? "group:col.border_locked_inactive" : "group:col.border_inactive")) :
@@ -172,9 +219,8 @@ struct SOverviewPseudoFocusState {
                         (NOGROUP ? "general:col.nogroup_border" : "general:col.inactive_border"));
         const auto BORDERCOLOR = ScrollOverview::Config::getValue<Config::CGradientValueData>(BORDERKEY);
 
-        window->m_realBorderColor =
-            ISACTIVE ? window->m_ruleApplicator->activeBorderColor().valueOr(BORDERCOLOR) : window->m_ruleApplicator->inactiveBorderColor().valueOr(BORDERCOLOR);
-        window->m_realBorderColorPrevious = window->m_realBorderColor;
+        const auto BORDER = ISACTIVE ? window->m_ruleApplicator->activeBorderColor().valueOr(BORDERCOLOR) : window->m_ruleApplicator->inactiveBorderColor().valueOr(BORDERCOLOR);
+        applyColour(eColourTarget::BORDER, window, BORDER);
 
         const auto SHADOWACTIVE   = ScrollOverview::Config::getValue<Config::CGradientValueData>("decoration:shadow:color");
         const auto SHADOWINACTIVE = Config::mgr()->getConfigValue("decoration:shadow:color_inactive").setByUser ?
@@ -185,40 +231,33 @@ struct SOverviewPseudoFocusState {
             ScrollOverview::Config::getValue<Config::CGradientValueData>("decoration:glow:color_inactive") :
             GLOWACTIVE;
 
-        if (window->isX11OverrideRedirect() || window->m_X11DoesntWantBorders) {
+        if (hics::window::overrideRedirect(window) || hics::window::suggestsNoBorder(window)) {
             const Config::CGradientValueData TRANSPARENT{CHyprColor{0, 0, 0, 0}};
-            window->m_realShadowColor = TRANSPARENT;
-            window->m_realGlowColor   = TRANSPARENT;
+            applyColour(eColourTarget::SHADOW, window, TRANSPARENT);
+            applyColour(eColourTarget::GLOW, window, TRANSPARENT);
         } else {
-            window->m_realShadowColor = ISACTIVE ? SHADOWACTIVE : SHADOWINACTIVE;
-            window->m_realGlowColor   = ISACTIVE ? GLOWACTIVE : GLOWINACTIVE;
+            applyColour(eColourTarget::SHADOW, window, ISACTIVE ? SHADOWACTIVE : SHADOWINACTIVE);
+            applyColour(eColourTarget::GLOW, window, ISACTIVE ? GLOWACTIVE : GLOWINACTIVE);
         }
-        window->m_realShadowColorPrevious = window->m_realShadowColor;
-        window->m_realGlowColorPrevious   = window->m_realGlowColor;
 
-        window->alpha(Desktop::View::WINDOW_ALPHA_ACTIVE)->value() = getOverviewWindowTargetOpacity(window);
+        hics::window::activeAlpha(window)->value() = getOverviewWindowTargetOpacity(window);
 
-        const bool ISMODALSHADOWED = window->m_xdgSurface && window->m_xdgSurface->m_toplevel && window->m_xdgSurface->m_toplevel->anyChildModal();
+        const bool ISMODALSHADOWED = hics::window::hasModalChild(window);
         float      dim             = ISACTIVE || window->m_ruleApplicator->noDim().valueOrDefault() || !ScrollOverview::Config::getValue<bool>("decoration:dim_inactive") ?
                  0.F :
                  ScrollOverview::Config::getValue<float>("decoration:dim_strength");
         if (ISMODALSHADOWED && ScrollOverview::Config::getValue<bool>("decoration:dim_modal"))
             dim += (1.F - dim) / 2.F;
-        window->m_dimPercent->value() = dim;
+        hics::window::setDimPercent(window, dim);
     }
 
     ~SOverviewPseudoFocusState() {
         if (!active)
             return;
 
-        window->m_realBorderColor         = previousBorderColor;
-        window->m_realBorderColorPrevious = previousBorderColorPrevious;
-        window->m_realShadowColor         = previousShadowColor;
-        window->m_realShadowColorPrevious = previousShadowColorPrevious;
-        window->m_realGlowColor           = previousGlowColor;
-        window->m_realGlowColorPrevious   = previousGlowColorPrevious;
-        window->alpha(Desktop::View::WINDOW_ALPHA_ACTIVE)->value() = previousOpacity;
-        window->m_dimPercent->value()                 = previousDim;
+        restoreColours();
+        hics::window::activeAlpha(window)->value() = previousOpacity;
+        hics::window::setDimPercent(window, previousDim);
         HicsPinned::field(focusState, HicsPinned::FocusWindow{})                     = previousFocusWindow;
         HicsPinned::field(focusState, HicsPinned::FocusSurface{})                    = previousFocusSurface;
     }
@@ -238,7 +277,7 @@ static void roundStandaloneWindowPassElements(const PHLWINDOW& window, PHLMONITO
     if (rounding <= 0)
         return;
 
-    auto& passElements = HicsPinned::field(&g_pHyprRenderer->m_renderPass, HicsPinned::PassElements{});
+    auto& passElements = HicsPinned::field(&hics::render::passes(), HicsPinned::PassElements{});
     for (size_t i = firstElement; i < passElements.size(); ++i) {
         const auto& passElement = passElements[i];
         if (!passElement.element)
@@ -290,7 +329,7 @@ static float getOverviewHyprbarLogicalHeight(const PHLWINDOW& window) {
     if (!window || !window->m_ruleApplicator->decorate().valueOrDefault())
         return 0.F;
 
-    for (const auto& deco : window->m_windowDecorations) {
+    for (const auto& deco : hics::window::decorations(window)) {
         if (!isOverviewHyprbarDecoration(deco.get()))
             continue;
 
@@ -327,7 +366,7 @@ static void blockOverviewWindowBlurOptimization(const PHLWINDOW& window, size_t 
     if (!window)
         return;
 
-    auto& passElements = HicsPinned::field(&g_pHyprRenderer->m_renderPass, HicsPinned::PassElements{});
+    auto& passElements = HicsPinned::field(&hics::render::passes(), HicsPinned::PassElements{});
     for (size_t i = firstElement; i < passElements.size(); ++i) {
         const auto& passElement = passElements[i];
         if (!passElement.element)
@@ -346,12 +385,12 @@ static void scaleOverviewChildSurfaceGeometry(const PHLWINDOW& window, const Vec
     if (!window)
         return;
 
-    const auto REPORTEDSIZE = window->getReportedSize();
+    const auto REPORTEDSIZE = hics::window::reportedSize(window);
     if (REPORTEDSIZE.x <= 0 || REPORTEDSIZE.y <= 0)
         return;
 
     const Vector2D SURFACESCALE = targetSize / REPORTEDSIZE;
-    auto&          passElements = HicsPinned::field(&g_pHyprRenderer->m_renderPass, HicsPinned::PassElements{});
+    auto&          passElements = HicsPinned::field(&hics::render::passes(), HicsPinned::PassElements{});
 
     for (size_t i = firstElement; i < passElements.size(); ++i) {
         const auto& passElement = passElements[i];
@@ -394,7 +433,7 @@ static void raiseWindowPopups(const PHLWINDOW& window, size_t firstElement, cons
     if (!window)
         return;
 
-    auto& passElements = HicsPinned::field(&g_pHyprRenderer->m_renderPass, HicsPinned::PassElements{});
+    auto& passElements = HicsPinned::field(&hics::render::passes(), HicsPinned::PassElements{});
     if (firstElement >= passElements.size())
         return;
 
@@ -416,10 +455,10 @@ static void raiseWindowPopups(const PHLWINDOW& window, size_t firstElement, cons
         if (popups.empty())
             return;
 
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = *popupTransform}));
+        hics::render::passes().add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = *popupTransform}));
         for (auto& popup : popups)
             passElements.emplace_back(std::move(popup));
-        g_pHyprRenderer->m_renderPass.add(
+        hics::render::passes().add(
             makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = Render::SRenderModifData{}}));
         return;
     }
@@ -532,16 +571,15 @@ static void renderOverviewHyprbarDecoration(SOverviewCustomDecorationRenderState
     const auto     previousReply           = previousReplyData ? previousReplyData->lastReply : SDecorationPositioningReply{};
     const auto     previousRounding        = window->m_ruleApplicator->rounding();
     const auto     previousBorderSize      = window->m_ruleApplicator->borderSize();
-    const bool     previousBorderCacheDirty = window->m_borderSizeCacheDirty;
-    const int      previousCachedBorderSize = window->m_cachedBorderSize;
+
 
     const auto scaledRounding   = std::max<Config::INTEGER>(0, sc<Config::INTEGER>(std::round(window->m_ruleApplicator->rounding().valueOrDefault() * metrics.renderScale)));
     const auto scaledBorderSize = std::max<Config::INTEGER>(0, sc<Config::INTEGER>(std::round(hics::window::borderSize(window) * metrics.renderScale)));
     window->m_ruleApplicator->rounding().set(scaledRounding, Desktop::Types::PRIORITY_SET_PROP);
     window->m_ruleApplicator->borderSize().set(scaledBorderSize, Desktop::Types::PRIORITY_SET_PROP);
-    window->m_borderSizeCacheDirty = true;
+    hics::window::invalidateBorderSize(window);
 
-    window->positionAnimation()->value() = monitor->m_position + windowBox.pos() / monitor->m_scale - window->m_floatingOffset;
+    window->positionAnimation()->value() = monitor->m_position + windowBox.pos() / monitor->m_scale - hics::window::floatingOffset(window);
     window->sizeAnimation()->value()     = windowBox.size() / monitor->m_scale;
 
     const auto REPLY = getOverviewTopStickyDecorationReply(decoration, window, metrics.renderScale);
@@ -552,8 +590,7 @@ static void renderOverviewHyprbarDecoration(SOverviewCustomDecorationRenderState
         ScrollOverview::Config::setValue("plugin:hyprbars:bar_button_padding", previousButtonPadding);
         window->m_ruleApplicator->roundingOverride(previousRounding);
         window->m_ruleApplicator->borderSizeOverride(previousBorderSize);
-        window->m_borderSizeCacheDirty = previousBorderCacheDirty;
-        window->m_cachedBorderSize     = previousCachedBorderSize;
+        (void)0;
         if (HYPRBARGLOBALSTATE) {
             for (size_t i = 0; i < previousButtonSizes.size() && i < HYPRBARGLOBALSTATE->buttons.size(); ++i)
                 HYPRBARGLOBALSTATE->buttons[i].size = previousButtonSizes[i];
@@ -568,12 +605,15 @@ static void renderOverviewHyprbarDecoration(SOverviewCustomDecorationRenderState
         previousReplyData->lastReply = *REPLY;
     decoration->onPositioningReply(*REPLY);
 
+#ifdef HICS_HYPRLAND_057
+    decoration->draw(hics::render::frame(), monitor, PARTOFWINDOW ? 1.F : metrics.targetOpacity, hics::window::renderPresentationOf(window));
+#else
     decoration->draw(monitor, PARTOFWINDOW ? 1.F : metrics.targetOpacity);
+#endif
 
     state.queuedAny = true;
     state.restoreFns.emplace_back([window, decoration, WORKSPACE, OVERRIDEWORKSPACEOFFSET, previousWindowPos, previousWindowSize, previousWorkspaceOffset, previousReply,
-                                   previousReplyData, previousBarTextSize, previousButtonPadding, previousButtonSizes, previousRounding, previousBorderSize,
-                                   previousBorderCacheDirty, previousCachedBorderSize] {
+                                   previousReplyData, previousBarTextSize, previousButtonPadding, previousButtonSizes, previousRounding, previousBorderSize] {
         if (!window || !decoration)
             return;
 
@@ -590,8 +630,7 @@ static void renderOverviewHyprbarDecoration(SOverviewCustomDecorationRenderState
         ScrollOverview::Config::setValue("plugin:hyprbars:bar_button_padding", previousButtonPadding);
         window->m_ruleApplicator->roundingOverride(previousRounding);
         window->m_ruleApplicator->borderSizeOverride(previousBorderSize);
-        window->m_borderSizeCacheDirty = previousBorderCacheDirty;
-        window->m_cachedBorderSize     = previousCachedBorderSize;
+        (void)0;
         if (auto* const HYPRBARGLOBALSTATE = getOverviewHyprbarGlobalState()) {
             for (size_t i = 0; i < previousButtonSizes.size() && i < HYPRBARGLOBALSTATE->buttons.size(); ++i)
                 HYPRBARGLOBALSTATE->buttons[i].size = previousButtonSizes[i];
@@ -611,7 +650,7 @@ static void renderOverviewWindowShadow(PHLMONITOR monitor, const PHLWINDOW& wind
     if (PSHADOWS != 1 || PSHADOWSIZE <= 0)
         return;
 
-    if (window->isX11OverrideRedirect() || window->m_X11DoesntWantBorders || !window->m_ruleApplicator->decorate().valueOrDefault() ||
+    if (hics::window::overrideRedirect(window) || hics::window::suggestsNoBorder(window) || !window->m_ruleApplicator->decorate().valueOrDefault() ||
         window->m_ruleApplicator->noShadow().valueOrDefault())
         return;
 
@@ -630,11 +669,18 @@ static void renderOverviewWindowShadow(PHLMONITOR monitor, const PHLWINDOW& wind
     if (shadowBox.width < 1 || shadowBox.height < 1)
         return;
 
+#ifdef HICS_DECORATION_COLOURS
+    bool              shadowPresent = false;
+    const auto        shadowColor   = hics::window::shownColour(hics::window::eColourTarget::SHADOW, window, shadowPresent);
+    if (!shadowPresent)
+        return;
+#else
     const auto& shadowColor = window->m_realShadowColor;
+#endif
     if (std::ranges::none_of(shadowColor.m_colors, [](const CHyprColor& color) { return color.a > 0.F; }))
         return;
 
-    g_pHyprRenderer->m_renderPass.add(makeUnique<COverviewShadowPassElement>(COverviewShadowPassElement::SData{
+    hics::render::passes().add(makeUnique<COverviewShadowPassElement>(COverviewShadowPassElement::SData{
         .monitor       = monitor,
         .fullBox       = shadowBox,
         .cutoutBox     = cutoutBox.round(),
@@ -655,7 +701,12 @@ static void renderOverviewWindowBorder(PHLMONITOR monitor, const PHLWINDOW& wind
     if (metrics.borderSize <= 0.F)
         return;
 
+    #ifdef HICS_DECORATION_COLOURS
+    bool present = false;
+    const auto grad = hics::window::shownColour(hics::window::eColourTarget::BORDER, window, present);
+#else
     auto grad = window->m_realBorderColor;
+#endif
 
     const CBox borderBox = getOverviewBorderBox(windowBox, metrics);
 
@@ -667,6 +718,11 @@ static void renderOverviewWindowBorder(PHLMONITOR monitor, const PHLWINDOW& wind
     data.roundingPower = metrics.roundingPower;
     data.a             = metrics.targetOpacity;
     data.borderSize    = metrics.borderSize;
+#ifdef HICS_DECORATION_COLOURS
+    // 0.57 animates the border gradient inside the decoration; the compositor
+    // already blends it, so the overview draws the settled colour.
+    data.grad1 = grad;
+#else
     if (window->m_borderFadeAnimationProgress->isBeingAnimated()) {
         data.hasGrad2 = true;
         data.grad1    = window->m_realBorderColorPrevious;
@@ -674,7 +730,8 @@ static void renderOverviewWindowBorder(PHLMONITOR monitor, const PHLWINDOW& wind
         data.lerp     = window->m_borderFadeAnimationProgress->value();
     } else
         data.grad1 = grad;
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CBorderPassElement>(data));
+#endif
+    hics::render::passes().add(makeUnique<CBorderPassElement>(data));
 }
 
 static void renderOverviewGroupTabIndicators(PHLMONITOR monitor, const PHLWINDOW& window, const CBox& windowBox, const SOverviewWindowMetrics& metrics, float alpha) {
@@ -695,7 +752,7 @@ static void renderOverviewGroupTabIndicators(PHLMONITOR monitor, const PHLWINDOW
     if (PINDICATORHEIGHT <= 0)
         return;
 
-    const bool  groupLocked  = hics::window::group(window)->locked() || g_pKeybindManager->m_groupsLocked;
+    const bool  groupLocked  = hics::window::group(window)->locked() || hics::keybinds::groupsLocked();
     const auto  groupWindows = hics::window::group(window)->windows();
     const auto  focusedWindow = Desktop::focusState()->window();
     const float indicatorH   = sc<float>(PINDICATORHEIGHT) * metrics.pxScale;
@@ -746,7 +803,7 @@ static void renderOverviewGroupTabIndicators(PHLMONITOR monitor, const PHLWINDOW
         data.color         = color;
         data.round         = rounding;
         data.roundingPower = PROUNDINGPOWER;
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(data));
+        hics::render::passes().add(makeUnique<CRectPassElement>(data));
     }
 }
 
@@ -772,7 +829,7 @@ static void renderOverviewGroupTabTitles(PHLMONITOR monitor, const PHLWINDOW& wi
     if (!PRENDERTITLES || PHEIGHT <= 0)
         return;
 
-    const bool  groupLocked  = hics::window::group(window)->locked() || g_pKeybindManager->m_groupsLocked;
+    const bool  groupLocked  = hics::window::group(window)->locked() || hics::keybinds::groupsLocked();
     const auto  groupWindows = hics::window::group(window)->windows();
     const auto  focusedWindow = Desktop::focusState()->window();
     const float outerGap     = sc<float>(POUTERGAP) * metrics.pxScale;
@@ -849,7 +906,7 @@ static void renderOverviewGroupTabTitles(PHLMONITOR monitor, const PHLWINDOW& wi
         data.tex = titleTex;
         data.box = textBox;
         data.a   = 1.F;
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CTexPassElement>(data));
+        hics::render::passes().add(makeUnique<CTexPassElement>(data));
     }
 }
 
@@ -858,7 +915,7 @@ static void renderOverviewGroupTabs(PHLMONITOR monitor, const PHLWINDOW& window,
     if (!monitor || !window || !hics::window::group(window) || hics::window::group(window)->size() < 1)
         return;
 
-    auto* const GROUPBAR = dc<CHyprGroupBarDecoration*>(window->getDecorationByType(DECORATION_GROUPBAR));
+    auto* const GROUPBAR = dynamic_cast<CHyprGroupBarDecoration*>(hics::window::decorationByType(window, DECORATION_GROUPBAR).get());
     if (!GROUPBAR)
         return;
 
@@ -890,9 +947,13 @@ static void renderOverviewGroupTabs(PHLMONITOR monitor, const PHLWINDOW& window,
     modif.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_TRANSLATE, workspaceBox.pos());
 
     GROUPBAR->updateWindow(window);
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = modif}));
+    hics::render::passes().add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = modif}));
+#ifdef HICS_HYPRLAND_057
+    GROUPBAR->draw(hics::render::frame(), monitor, metrics.targetOpacity, hics::window::renderPresentationOf(window));
+#else
     GROUPBAR->draw(monitor, metrics.targetOpacity);
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = Render::SRenderModifData{}}));
+#endif
+    hics::render::passes().add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = Render::SRenderModifData{}}));
     renderOverviewGroupTabIndicators(monitor, window, windowBox, metrics, metrics.targetOpacity);
 }
 
@@ -903,14 +964,14 @@ static SOverviewCustomDecorationRenderState renderOverviewCustomDecorations(PHLM
     if (!monitor || !window)
         return state;
 
-    window->updateWindowDecos();
+    hics::window::updateDecorations(window);
 
     Render::SRenderModifData modif;
     modif.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_SCALE, metrics.renderScale);
     modif.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_TRANSLATE, workspaceBox.pos());
     bool        drewAny = false;
 
-    for (const auto& deco : window->m_windowDecorations) {
+    for (const auto& deco : hics::window::decorations(window)) {
         if (!deco || deco->getDecorationType() != DECORATION_CUSTOM || deco->getDecorationLayer() != layer)
             continue;
 
@@ -921,17 +982,21 @@ static SOverviewCustomDecorationRenderState renderOverviewCustomDecorations(PHLM
         }
 
         if (!drewAny) {
-            g_pHyprRenderer->m_renderPass.add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = modif}));
+            hics::render::passes().add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = modif}));
             drewAny = true;
         }
 
         deco->updateWindow(window);
+#ifdef HICS_RENDER_CONTEXT
+        deco->draw(hics::render::frame(), monitor, metrics.targetOpacity, hics::window::renderPresentationOf(window));
+#else
         deco->draw(monitor, metrics.targetOpacity);
+#endif
         state.queuedAny = true;
     }
 
     if (drewAny)
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = Render::SRenderModifData{}}));
+        hics::render::passes().add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = Render::SRenderModifData{}}));
 
     return state;
 }
@@ -939,7 +1004,11 @@ static SOverviewCustomDecorationRenderState renderOverviewCustomDecorations(PHLM
 } // namespace
 
 bool shouldBlurBackground(const PHLWINDOW& window) {
+#ifdef HICS_HYPRLAND_057
+    return window && window->shouldBlur();
+#else
     return window && g_pHyprRenderer && HicsPinned::call(g_pHyprRenderer, HicsPinned::ShouldBlur{}, window);
+#endif
 }
 
 static bool overviewBoxContains(const CBox& outer, const CBox& inner) {
@@ -980,7 +1049,7 @@ void forceDecoRecalc(const PHLWINDOW& window) {
         return;
 
     g_pDecorationPositioner->forceRecalcFor(WINDOW);
-    WINDOW->updateWindowDecos();
+    hics::window::updateDecorations(WINDOW);
 }
 
 void renderOverviewWindow(const SRenderParams& params) {
@@ -1003,10 +1072,14 @@ void renderOverviewWindow(const SRenderParams& params) {
             (*it)();
     }
 
-    const Vector2D previousFloatingOffset  = params.window->m_floatingOffset;
+    const Vector2D previousFloatingOffset  = hics::window::floatingOffset(params.window);
     const Vector2D previousWindowPos       = params.window->positionAnimation()->value();
     const Vector2D previousWindowSize      = params.window->sizeAnimation()->value();
+    #ifdef HICS_HYPRLAND_057
+    const bool     previousAnimatingIn     = false;
+#else
     const bool     previousAnimatingIn     = params.window->m_animatingIn;
+#endif
     const bool     previousSizeAnimating   = params.window->sizeAnimation()->isBeingAnimated();
     const auto     WORKSPACE               = params.window->m_workspace;
     const bool     OVERRIDEWORKSPACEOFFSET = WORKSPACE && !hics::window::pinned(params.window);
@@ -1014,11 +1087,11 @@ void renderOverviewWindow(const SRenderParams& params) {
     const float    previousWorkspaceAlpha  = OVERRIDEWORKSPACEOFFSET && WORKSPACE->m_alpha ? WORKSPACE->m_alpha->value() : 1.F;
     std::optional<Render::SRenderModifData> cameraTransform;
 
-    // Hyprland's renderWindow adds window->m_floatingOffset to the window's
+    // Hyprland's renderWindow adds the floating offset to the window's
     // draw coordinates. In overview, window positions are managed directly via
     // cameraTransform or positionAnimation based on windowBox. Zeroing m_floatingOffset
     // during rendering ensures the window surface aligns precisely with its frame/collision.
-    params.window->m_floatingOffset = {};
+    hics::window::setFloatingOffset(params.window, Vector2D{});
 
     if (params.cameraTransform && params.monitor) {
         const auto SOURCEGEOMETRY = params.window->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
@@ -1037,7 +1110,9 @@ void renderOverviewWindow(const SRenderParams& params) {
     if (!cameraTransform) {
         params.window->positionAnimation()->value() = params.monitor->m_position + params.windowBox.pos() / params.monitor->m_scale;
         params.window->sizeAnimation()->value()     = params.windowBox.size() / params.monitor->m_scale;
+#ifndef HICS_HYPRLAND_057
         params.window->m_animatingIn                 = true;
+#endif
         COverviewAnimatedVariableAccess::setBeingAnimated(params.window->sizeAnimation().get(), true);
     }
     if (OVERRIDEWORKSPACEOFFSET) {
@@ -1052,11 +1127,13 @@ void renderOverviewWindow(const SRenderParams& params) {
     }
 
     auto restoreWindowGeometry = Hyprutils::Utils::CScopeGuard([&] {
-        params.window->m_floatingOffset = previousFloatingOffset;
+        hics::window::setFloatingOffset(params.window, previousFloatingOffset);
         if (!cameraTransform) {
             params.window->positionAnimation()->value() = previousWindowPos;
             params.window->sizeAnimation()->value()     = previousWindowSize;
+#ifndef HICS_HYPRLAND_057
             params.window->m_animatingIn                 = previousAnimatingIn;
+#endif
             COverviewAnimatedVariableAccess::setBeingAnimated(params.window->sizeAnimation().get(), previousSizeAnimating);
         }
         if (OVERRIDEWORKSPACEOFFSET && WORKSPACE) {
@@ -1066,13 +1143,18 @@ void renderOverviewWindow(const SRenderParams& params) {
         }
     });
 
-    const size_t firstWindowPassElement = HicsPinned::field(&g_pHyprRenderer->m_renderPass, HicsPinned::PassElements{}).size();
+    const size_t firstWindowPassElement = HicsPinned::field(&hics::render::passes(), HicsPinned::PassElements{}).size();
     const bool   usePrecomputedBlur     = shouldUsePrecomputedBlur(params.window, params.monitor, params.workspaceBox, &params.windowBox, params.dragged);
     if (cameraTransform)
-        g_pHyprRenderer->m_renderPass.add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = *cameraTransform}));
+        hics::render::passes().add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = *cameraTransform}));
+#ifdef HICS_HYPRLAND_057
+    HicsPinned::call(g_pHyprRenderer, HicsPinned::RenderWindowWithContext{}, hics::render::frame(), params.window, params.monitor,
+                     hics::window::renderPresentationOf(params.window), params.now, false, Render::RENDER_PASS_ALL, false, false);
+#else
     HicsPinned::call(g_pHyprRenderer, HicsPinned::RenderWindow{}, params.window, params.monitor, params.now, false, Render::RENDER_PASS_ALL, false, false);
+#endif
     if (cameraTransform)
-        g_pHyprRenderer->m_renderPass.add(
+        hics::render::passes().add(
             makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = Render::SRenderModifData{}}));
     else {
         const Vector2D targetWindowPosition = params.monitor->m_position + params.windowBox.pos() / params.monitor->m_scale;
@@ -1094,11 +1176,11 @@ void renderOverviewWindow(const SRenderParams& params) {
         renderOverviewWindowBorder(params.monitor, params.window, params.windowBox, metrics, params.selected);
 
     raiseWindowPopups(params.window, firstWindowPassElement, cameraTransform);
-    const bool previousNoSimplify = g_pHyprRenderer->m_renderData.noSimplify;
+    const bool previousNoSimplify = hics::render::data().noSimplify;
     if (cameraTransform)
-        g_pHyprRenderer->m_renderData.noSimplify = true;
+        hics::render::data().noSimplify = true;
     auto restoreNoSimplify = Hyprutils::Utils::CScopeGuard(
-        [previousNoSimplify] { g_pHyprRenderer->m_renderData.noSimplify = previousNoSimplify; });
+        [previousNoSimplify] { hics::render::data().noSimplify = previousNoSimplify; });
     OverviewRender::flushPass(params.monitor);
 }
 

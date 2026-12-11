@@ -1,3 +1,4 @@
+#include "../../native/render-state.hpp"
 #include "../window-compat.hpp"
 #include "barDeco.hpp"
 #include "../ipc-event.hpp"
@@ -11,7 +12,7 @@
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/state/LayerState.hpp>
 #include <hyprland/src/desktop/state/ViewHitTester.hpp>
-#if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
@@ -21,7 +22,7 @@
 #include <hyprland/src/managers/SeatManager.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/render/Renderer.hpp>
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
 #include <hyprland/src/render/Context.hpp>
 #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/desktop/view/window/WindowFullscreenPolicy.hpp>
@@ -31,7 +32,7 @@
 #else
 #define HICS_DRAW_CONTEXT_DECL
 #define HICS_DRAW_CONTEXT_ARG
-#define HICS_DRAW_DATA g_pHyprRenderer->m_renderData
+#define HICS_DRAW_DATA hics::render::data()
 #endif
 #include <hyprland/src/config/ConfigManager.hpp>
 #include <hyprland/src/protocols/XDGShell.hpp>
@@ -139,7 +140,7 @@ CHyprBar::~CHyprBar() {
         if (g_pEventLoopManager) g_pEventLoopManager->removeTimer(m_fitResizeTimer);
     }
     if (m_ownsMaximizePolicy && m_pWindow) {
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
         auto& policy = m_pWindow->fullscreenPolicy();
         auto suppression = policy.requestSuppression();
         suppression.maximize = false;
@@ -223,7 +224,7 @@ static WP<CHyprBar> pointerBar(Vector2D pos) {
     const auto window = Desktop::viewState()->hitTest().windowAt(pos,
         Desktop::View::ALLOW_FLOATING | Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS);
     if (!validMapped(window) || Fullscreen::controller()->getFullscreenModes(window).internal == Fullscreen::FSMODE_FULLSCREEN) return {};
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     for (const auto& decoration : window->presentation().decorations())
 #else
     for (const auto& decoration : window->m_windowDecorations)
@@ -341,7 +342,7 @@ void CHyprBar::onTouchMove(Event::SCallbackInfo& info, ITouch::SMotionEvent e) {
 
     if (!m_bDraggingThis) {
         // Initial setup for dragging a window.
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
         const auto window = m_pWindow.lock();
         if (!window) return;
         (void)Config::Actions::floatWindow(Config::Actions::TOGGLE_ACTION_ENABLE, window);
@@ -354,7 +355,7 @@ void CHyprBar::onTouchMove(Event::SCallbackInfo& info, ITouch::SMotionEvent e) {
         g_pKeybindManager->m_dispatchers["pin"]("activewindow");
 #endif
     }
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     (void)Config::Actions::move(Vector2D{COORDS.x - assignedBoxGlobal().w / 2, COORDS.y}, false, m_pWindow.lock());
 #else
     g_pKeybindManager->m_dispatchers["movewindowpixel"](std::format("exact {} {},activewindow", (int)(COORDS.x - (assignedBoxGlobal().w / 2)), (int)COORDS.y));
@@ -391,7 +392,7 @@ void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch:
     if (!VECINRECT(COORDS, 0, 0, assignedBoxGlobal().w, HEIGHT - 1)) {
 
         if (m_bDraggingThis) {
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
             if (m_bTouchEv)
                 (void)Config::Actions::floatWindow(Config::Actions::TOGGLE_ACTION_DISABLE, PWINDOW);
             if (g_layoutManager->dragController()->target() == PWINDOW->layoutTarget())
@@ -446,7 +447,7 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
     m_bCancelledDown = false;
 
     if (m_bDraggingThis) {
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
         const auto window = m_pWindow.lock();
         if (window && g_layoutManager->dragController()->target() == window->layoutTarget())
             g_layoutManager->endDragTarget();
@@ -455,7 +456,7 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
 #endif
         m_bDraggingThis = false;
         if (m_bTouchEv) {
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
             if (const auto window = m_pWindow.lock())
                 (void)Config::Actions::floatWindow(Config::Actions::TOGGLE_ACTION_DISABLE, window);
 #else
@@ -463,7 +464,7 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
 #endif
         }
 
-#if !__has_include(<hyprland/src/render/Context.hpp>)
+#ifndef HICS_HYPRLAND_057
         Log::logger->log(Log::DEBUG, "[hyprbars] Dragging ended on {:x}", (uintptr_t)m_pWindow.lock().get());
 #endif
     }
@@ -482,7 +483,7 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
 }
 
 void CHyprBar::handleMovement() {
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     const auto window = m_pWindow.lock();
     if (!window || !window->layoutTarget() || g_layoutManager->dragController()->target()) return;
     g_layoutManager->beginDragTarget(window->layoutTarget(), MBIND_MOVE);
@@ -682,7 +683,7 @@ void CHyprBar::renderBarButtonsText(HICS_DRAW_CONTEXT_DECL CBox* barBox, const f
     }
 }
 
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
 void CHyprBar::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, const float& a, const Render::SWindowRenderPresentation& presentation) {
 #else
 void CHyprBar::draw(PHLMONITOR pMonitor, const float& a) {
@@ -703,7 +704,7 @@ void CHyprBar::draw(PHLMONITOR pMonitor, const float& a) {
     if (!PWINDOW->m_ruleApplicator->decorate().valueOrDefault())
         return;
 
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     auto data = CBarPassElement::SBarData{this, a, presentation};
 #else
     auto data = CBarPassElement::SBarData{this, a};
@@ -711,9 +712,9 @@ void CHyprBar::draw(PHLMONITOR pMonitor, const float& a) {
     g_pHyprRenderer->addPassElement(HICS_DRAW_CONTEXT_ARG makeUnique<CBarPassElement>(data));
 }
 
-extern bool hyprstackOverviewRendering();
+extern bool hyprstackOverviewRendering(PHLMONITOR monitor);
 
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
 void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, const float& a, const Render::SWindowRenderPresentation& presentation) {
 #else
 void CHyprBar::renderPass(PHLMONITOR pMonitor, const float& a) {
@@ -753,7 +754,7 @@ void CHyprBar::renderPass(PHLMONITOR pMonitor, const float& a) {
         return;
     }
 
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     const auto WORKSPACEOFFSET = presentation.workspaceOffset;
     const auto FLOATINGOFFSET = presentation.floatingOffset;
 #else
@@ -768,7 +769,7 @@ void CHyprBar::renderPass(PHLMONITOR pMonitor, const float& a) {
 
     m_seExtents = {{0, HEIGHT}, {}};
 
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     const auto DECOBOX = assignedBoxGlobal(presentation);
 #else
     const auto DECOBOX = assignedBoxGlobal();
@@ -785,7 +786,7 @@ void CHyprBar::renderPass(PHLMONITOR pMonitor, const float& a) {
         return;
 
     auto scissorBox = titleBarBox;
-    if (hyprstackOverviewRendering())
+    if (hyprstackOverviewRendering(pMonitor))
         HICS_DRAW_DATA.renderModif.applyToBox(scissorBox);
     g_pHyprOpenGL->scissor(HICS_DRAW_CONTEXT_ARG scissorBox);
 
@@ -956,7 +957,7 @@ void CHyprBar::syncNativePolicy() {
     // Native capabilities and maximize state do not depend on decoration
     // ownership. A CSD client stays movable/resizable when our header is off.
     const bool stacking = g_pGlobalState->config.enabled->value();
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     auto& policy = window->fullscreenPolicy();
     auto suppression = policy.requestSuppression();
     if (stacking || !hics::window::floating(window)) {
@@ -1072,7 +1073,7 @@ CBox CHyprBar::assignedBoxGlobal() {
     if (!validMapped(m_pWindow))
         return {};
 
-#if __has_include(<hyprland/src/render/Context.hpp>)
+#ifdef HICS_HYPRLAND_057
     return assignedBoxGlobal(m_pWindow->presentation().renderPresentation());
 }
 
