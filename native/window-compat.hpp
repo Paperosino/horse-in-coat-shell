@@ -5,6 +5,7 @@
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowMetadata.hpp>
 #include <hyprland/src/desktop/view/window/WindowGroupMembership.hpp>
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/workspace/HLWorkspace.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
@@ -13,6 +14,27 @@
 
 // Stable compositor identity, not an address that can be reused after close.
 namespace hics::window {
+template <typename Window> float rounding(const Window& window) {
+#if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
+    return window->presentation().rounding();
+#else
+    return window->rounding();
+#endif
+}
+template <typename Window> float roundingPower(const Window& window) {
+#if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
+    return window->presentation().roundingPower();
+#else
+    return window->roundingPower();
+#endif
+}
+template <typename Window> int borderSize(const Window& window) {
+#if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
+    return window->presentation().borderSize();
+#else
+    return window->getRealBorderSize();
+#endif
+}
 template <typename Window> decltype(auto) group(const Window& window) {
 #if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
     return window->grouping().group();

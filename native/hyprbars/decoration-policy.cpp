@@ -6,6 +6,7 @@
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #if __has_include(<hyprland/src/desktop/view/window/Window.hpp>)
 #include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #else
 #include <hyprland/src/desktop/view/Window.hpp>
 #endif
@@ -98,7 +99,11 @@ void refresh(PHLWINDOW window) {
     if (!window || !Desktop::View::validMapped(window) || !g_pGlobalState) return;
     for (const auto& bar : g_pGlobalState->bars)
         if (bar && bar->getOwner() == window) bar->updateRules();
+#if __has_include(<hyprland/src/render/Context.hpp>)
+    window->presentation().updateDecorations();
+#else
     window->updateWindowDecos();
+#endif
 }
 PHLWINDOW windowFor(SP<CWLSurfaceResource> surface) {
     const auto wl = surface ? Desktop::View::CWLSurface::fromResource(surface) : nullptr;
@@ -229,6 +234,27 @@ std::unordered_map<CXWaylandSurface*, std::unique_ptr<Motif>> motif;
 struct Pending { WP<CXWaylandSurface> surface; unsigned sequence; uint64_t revision; };
 std::vector<Pending> pending;
 xcb_connection_t* xConnection = nullptr;
+#if __has_include(<hyprland/src/render/Context.hpp>)
+struct ModernMotif { PHLWINDOWREF window; std::optional<bool> title; uint64_t revision = 0; };
+struct ModernPending { PHLWINDOWREF window; unsigned sequence; uint64_t revision; };
+std::unordered_map<Desktop::View::CWindow*, ModernMotif> modernMotif;
+std::vector<ModernPending> modernPending;
+
+ModernMotif& modernMotifFor(PHLWINDOW window) {
+    auto& cache = modernMotif[window.get()];
+    if (cache.window.lock() != window) cache = {.window = window};
+    return cache;
+}
+void eraseModernMotif(Desktop::View::CWindow* key) {
+    std::erase_if(modernPending, [key](const auto& item) {
+        const auto window = item.window.lock();
+        if (window && window.get() != key) return false;
+        if (xConnection) xcb_discard_reply(xConnection, item.sequence);
+        return true;
+    });
+    modernMotif.erase(key);
+}
+#endif
 wl_event_source* xSource = nullptr;
 CFunctionHook* xRead = nullptr;
 UP<SEventLoopDoLaterLock> xDrain;
@@ -268,7 +294,17 @@ void received(SP<CXWaylandSurface> surface, xcb_get_property_reply_t* reply) {
     const bool changed = cache.revision == 0 || cache.title != title;
     cache.title = title;
     ++cache.revision;
+#if __has_include(<hyprland/src/render/Context.hpp>)
+    if (const auto window = windowFor(surface->m_surface.lock())) {
+        auto& current = modernMotifFor(window);
+        const bool changed = current.revision == 0 || current.title != title;
+        current.title = title;
+        ++current.revision;
+        if (changed) refresh(window);
+    }
+#else
     if (changed) refresh(windowFor(surface->m_surface.lock()));
+#endif
 }
 void readProp(CXWM* wm, SP<CXWaylandSurface> surface, uint32_t atom, xcb_get_property_reply_t* reply) {
     reinterpret_cast<void (*)(CXWM*, SP<CXWaylandSurface>, uint32_t, xcb_get_property_reply_t*)>(xRead->m_original)(wm, surface, atom, reply);
@@ -282,6 +318,9 @@ void disconnectX() {
     if (xConnection) xcb_disconnect(xConnection);
     xConnection = nullptr;
     pending.clear();
+#if __has_include(<hyprland/src/render/Context.hpp>)
+    modernPending.clear();
+#endif
 }
 int drainX(int, uint32_t mask, void*) {
     if (!xConnection) return 0;
@@ -301,6 +340,25 @@ int drainX(int, uint32_t mask, void*) {
             received(surface, static_cast<xcb_get_property_reply_t*>(reply));
         std::free(reply); std::free(error);
     }
+#if __has_include(<hyprland/src/render/Context.hpp>)
+    for (auto it = modernPending.begin(); it != modernPending.end();) {
+        void* reply = nullptr;
+        xcb_generic_error_t* error = nullptr;
+        if (!xcb_poll_for_reply(xConnection, it->sequence, &reply, &error)) { ++it; continue; }
+        const auto window = it->window.lock();
+        const auto revision = it->revision;
+        it = modernPending.erase(it);
+        const auto current = window ? modernMotif.find(window.get()) : modernMotif.end();
+        if (current != modernMotif.end() && current->second.window.lock() == window && current->second.revision == revision) {
+            const auto title = parseMotif(static_cast<xcb_get_property_reply_t*>(reply));
+            const bool changed = current->second.revision == 0 || current->second.title != title;
+            current->second.title = title;
+            ++current->second.revision;
+            if (changed) refresh(window);
+        }
+        std::free(reply); std::free(error);
+    }
+#endif
     return 0;
 }
 #endif
@@ -321,8 +379,13 @@ Diagnostics diagnostics() {
 Decision evaluate(PHLWINDOW window) {
     Decision result;
     if (!window) return result;
+#if __has_include(<hyprland/src/render/Context.hpp>)
+    const auto traits = window->backend().traits();
+    if (traits.overrideRedirect || traits.suggestsNoBorder) return {Mode::None, "unmanaged-role"};
+#else
     if (window->m_xdgSurface && window->m_xdgSurface->m_popup) return {Mode::None, "popup-role"};
     if (window->isX11OverrideRedirect() || window->m_X11DoesntWantBorders) return {Mode::None, "unmanaged-role"};
+#endif
     if (!window->m_ruleApplicator->decorate().valueOrDefault()) return {Mode::None, "decoration-rule"};
     if (g_pGlobalState) {
         const auto& props = window->m_ruleApplicator->m_otherProps.props;
@@ -333,15 +396,30 @@ Decision evaluate(PHLWINDOW window) {
             result.titlebar = !hidden;
         } else if (hics::window::x11(window)) {
 #ifndef NO_XWAYLAND
+#if __has_include(<hyprland/src/render/Context.hpp>)
+            const auto it = modernMotif.find(window.get());
+            const bool valid = it != modernMotif.end() && it->second.window.lock() == window;
+            const bool title = !valid || it->second.title.value_or(true);
+            result = {title ? Mode::Server : Mode::Client, valid && it->second.title.has_value() ? "motif-hints" : "x11-default"};
+#else
             const auto it = motif.find(window->m_xwaylandSurface.get());
             const bool title = it == motif.end() || it->second->title.value_or(true);
             result = {title ? Mode::Server : Mode::Client, it != motif.end() && it->second->title.has_value() ? "motif-hints" : "x11-default"};
+#endif
             result.titlebar = title;
 #endif
         } else {
+#if __has_include(<hyprland/src/render/Context.hpp>)
+            const auto surface = window->resource();
+            const auto negotiated = surface ? std::ranges::find_if(xdg, [&](const auto& entry) {
+                const auto top = entry.second->surface.lock();
+                return top && top->m_surface.lock() == surface;
+            }) : xdg.end();
+#else
             const auto top = window->m_xdgSurface.lock();
             const auto surface = window->resource();
             const auto negotiated = top ? xdg.find(top.get()) : xdg.end();
+#endif
             const auto legacy = surface ? kde.find(surface.get()) : kde.end();
             if (negotiated != xdg.end() && negotiated->second->applied != Mode::Unknown)
                 result = {negotiated->second->applied, "xdg-decoration"};
@@ -358,12 +436,20 @@ Decision evaluate(PHLWINDOW window) {
 }
 void observe(PHLWINDOW window) {
 #ifndef NO_XWAYLAND
+#if __has_include(<hyprland/src/render/Context.hpp>)
+    if (!window || !hics::window::x11(window) || window->backend().traits().overrideRedirect) return;
+    if (const auto it = modernMotif.find(window.get()); it != modernMotif.end()) {
+        if (it->second.window.lock() == window) return;
+        eraseModernMotif(window.get());
+    }
+#else
     const auto surface = window && hics::window::x11(window) ? window->m_xwaylandSurface.lock() : nullptr;
     if (!surface || window->isX11OverrideRedirect()) return;
     if (const auto it = motif.find(surface.get()); it != motif.end()) {
         if (it->second->surface.lock() == surface) return;
         motif.erase(it);
     }
+#endif
     if (xConnection && xcb_connection_has_error(xConnection)) disconnectX();
     if (!xConnection) {
         xConnection = xcb_connect(nullptr, nullptr);
@@ -373,9 +459,15 @@ void observe(PHLWINDOW window) {
     }
     const auto found = HYPRATOMS.find("_MOTIF_WM_HINTS");
     if (found == HYPRATOMS.end()) return;
+#if __has_include(<hyprland/src/render/Context.hpp>)
+    modernMotifFor(window);
+    const auto cookie = xcb_get_property(xConnection, false, static_cast<xcb_window_t>(window->backend().clientID().id), found->second, XCB_ATOM_ANY, 0, 5);
+    modernPending.push_back({window, cookie.sequence, 0});
+#else
     motifFor(surface);
     const auto cookie = xcb_get_property(xConnection, false, surface->m_xID, found->second, XCB_ATOM_ANY, 0, 5);
     pending.push_back({surface, cookie.sequence, 0});
+#endif
     xcb_flush(xConnection);
     // libxcb may have buffered a reply while flushing; drain once at idle,
     // then exclusively on fd readiness. There is no polling timer.
@@ -388,6 +480,9 @@ void remove(HANDLE handle) {
     if (xRead) HyprlandAPI::removeFunctionHook(handle, xRead);
     xRead = nullptr;
     motif.clear();
+#if __has_include(<hyprland/src/render/Context.hpp>)
+    modernMotif.clear();
+#endif
 #endif
     closed.reset();
     for (auto& [key, binding] : xdgBindings)
@@ -419,9 +514,13 @@ void install(HANDLE handle) {
 #ifndef NO_XWAYLAND
         xRead = hook("readProp", "CXWM::readProp(", reinterpret_cast<void*>(readProp));
         closed = Event::bus()->m_events.window.close.listen([](PHLWINDOW window) {
+#if __has_include(<hyprland/src/render/Context.hpp>)
+            if (window) eraseModernMotif(window.get());
+#else
             const auto surface = window->m_xwaylandSurface.lock();
             if (!surface) return;
             eraseMotif(surface.get());
+#endif
         });
 #endif
     } catch (...) { remove(handle); throw; }

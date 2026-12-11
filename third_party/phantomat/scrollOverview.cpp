@@ -4379,7 +4379,7 @@ static CBox canvasFillArea(const PHLMONITOR& monitor, const PHLWINDOW& window) {
         box.width -= GAPS->m_left + GAPS->m_right;
         box.height -= GAPS->m_top + GAPS->m_bottom;
     }
-    const double BORDER = window ? window->getRealBorderSize() : 0;
+    const double BORDER = window ? hics::window::borderSize(window) : 0;
     return CBox{box.x + BORDER, box.y + BORDER, box.width - 2 * BORDER, box.height - 2 * BORDER};
 }
 
@@ -4551,7 +4551,7 @@ PHLWINDOW CScrollOverview::canvasDesktopWindowAtPoint(const Vector2D& point, CBo
             continue;
 
         const auto BOX = canvasDesktopWindowBox(WINDOW);
-        const float BORDER_PX = WINDOW->getRealBorderSize() * FACTOR;
+        const float BORDER_PX = hics::window::borderSize(WINDOW) * FACTOR;
         const auto HITBOX = BOX.copy().expand(BORDER_PX);
         if (!HITBOX.containsPoint(point))
             continue;
@@ -5634,7 +5634,7 @@ CBox CScrollOverview::resizedWindowBox() const {
 
     const auto WORKSPACEOFFSET = workspaceOverviewOffset(resizeWorkspaceIdx, activeWorkspaceIndex(), getWorkspaceRenderedPitch(MONITOR, scale->value(), layout));
     const auto WORKSPACEBOX = getOverviewWorkspaceBox(MONITOR, scale->value(), viewOffset->value(), WORKSPACEOFFSET, layout);
-    const auto BORDERMARGIN = WINDOW->getRealBorderSize() * MONITOR->m_scale * scale->value();
+    const auto BORDERMARGIN = hics::window::borderSize(WINDOW) * MONITOR->m_scale * scale->value();
 
     if (ScrollOverview::Config::getCanvasEnabled() && ScrollOverview::Config::getCanvasAllowWindowOverflow())
         return box;
@@ -6445,7 +6445,7 @@ void CScrollOverview::endWindowDrag() {
             if (FREECANVAS)
                 GLOBALBOX = dropOverview->snapCanvasWindowBox(GLOBALBOX, DROPMONITOR);
             if (dropWorkspaceFullyVisible && !FREECANVAS)
-                GLOBALBOX = clampBoxToWorkspace(GLOBALBOX, DROPWORKSPACE, DROPMONITOR, WINDOW->getRealBorderSize());
+                GLOBALBOX = clampBoxToWorkspace(GLOBALBOX, DROPWORKSPACE, DROPMONITOR, hics::window::borderSize(WINDOW));
 
             TARGET->setPositionGlobal(GLOBALBOX);
             TARGET->warpPositionSize();
@@ -6463,7 +6463,7 @@ void CScrollOverview::endWindowDrag() {
         const auto WORKSPACE  = workspaceIdx < images.size() && images[workspaceIdx] ? images[workspaceIdx]->pWorkspace : WINDOW->m_workspace;
 
         if (!ScrollOverview::Config::getCanvasEnabled() || !ScrollOverview::Config::getCanvasAllowWindowOverflow())
-            GLOBALBOX = clampBoxToWorkspace(GLOBALBOX, WORKSPACE, MONITOR, WINDOW->getRealBorderSize());
+            GLOBALBOX = clampBoxToWorkspace(GLOBALBOX, WORKSPACE, MONITOR, hics::window::borderSize(WINDOW));
         else
             GLOBALBOX = snapCanvasWindowBox(GLOBALBOX, MONITOR);
 

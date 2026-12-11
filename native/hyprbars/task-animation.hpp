@@ -12,6 +12,12 @@
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/pass/ClearPassElement.hpp>
 #include <hyprland/src/render/transformer/Transformer.hpp>
+#if __has_include(<hyprland/src/render/Context.hpp>)
+#include <hyprland/src/render/Context.hpp>
+#include <hyprland/src/render/OpenGL.hpp>
+#include <hyprland/src/render/transformer/TransformerList.hpp>
+#include <hyprland/src/desktop/view/window/WindowEffectsController.hpp>
+#endif
 #include <hyprutils/utils/ScopeGuard.hpp>
 #include <algorithm>
 #include <chrono>
@@ -53,6 +59,67 @@ class CTaskAnimation final : public Render::IWindowTransformer {
             m_from.size() + (m_to.size() - m_from.size()) * p};
     }
 
+#if __has_include(<hyprland/src/render/Context.hpp>)
+    void preWindowRender(Render::CRenderContext& ctx, CSurfacePassElement::SRenderData*) override {
+        const auto monitor = ctx.m_data.pMonitor.lock();
+        m_hasSource = monitor && !ctx.m_renderingSnapshot;
+        if (m_hasSource) m_destination = current().translate(-monitor->m_position);
+    }
+
+    CBox transformedExtents(const CBox& source) const override {
+        if (!m_hasSource) return source;
+        // Keep the original bounds in the plan as well: standalone/snapshot
+        // passes return the untransformed buffer and must remain visible.
+        const double left = std::min(source.x, m_destination.x);
+        const double top = std::min(source.y, m_destination.y);
+        return {left, top, std::max(source.x + source.w, m_destination.x + m_destination.w) - left,
+                std::max(source.y + source.h, m_destination.y + m_destination.h) - top};
+    }
+
+    CBox sourceBoxForOutput(const CBox&, const CBox& source) const override { return source; }
+    bool active() const override { return !m_removed; }
+
+    void amendTransformedRenderData(Render::CRenderContext&, const CBox&, SMotionBlurData* data,
+                                    const Render::SWindowRenderPresentation&) override {
+        // The transformer already places the output; do not map it again.
+        if (data) data->enabled = false;
+    }
+
+    Render::SWindowTransformBuffer transform(Render::CRenderContext& ctx, const Render::SWindowTransformBuffer& in,
+                                              const Render::SWindowTransformContext& context) override {
+        const auto monitor = context.monitor.lock();
+        if (!monitor || !m_hasSource || context.standalone || context.renderingSnapshot || !in.framebuffer ||
+            !in.framebuffer->getTexture() || context.currentBox.empty()) return in;
+        const auto canvas = Render::pixelBoxForLogical(context.outputBox, monitor->m_scale);
+        if (canvas.empty()) return in;
+        const auto output = g_pHyprRenderer->getWorkBuffer(ctx, canvas.size());
+        if (!output) return {.framebuffer = in.framebuffer, .box = in.box, .success = false};
+        const auto ratio = m_destination.size() / context.currentBox.size();
+        Render::GL::CFramebufferBindingGuard bindings{g_pHyprRenderer->glBackend()};
+        auto state = ctx.saveDrawState();
+        auto& render = ctx.m_data;
+        g_pHyprRenderer->bindFB(ctx, output);
+        render.damage = CRegion{0, 0, static_cast<int>(canvas.w), static_cast<int>(canvas.h)};
+        render.fbSize = canvas.size();
+        g_pHyprRenderer->setProjectionType(ctx, Render::RPT_EXPORT);
+        g_pHyprRenderer->draw(ctx, CClearPassElement::SClearData{CHyprColor(0, 0, 0, 0)});
+        CTexPassElement::SRenderData texture;
+        texture.tex = in.framebuffer->getTexture();
+        texture.box = {m_destination.pos() * monitor->m_scale - canvas.pos() +
+                           (in.box.pos() - context.currentBox.pos() * monitor->m_scale) * ratio,
+                       in.box.size() * ratio};
+        const double panelTop = (m_panelTop - monitor->m_position.y) * monitor->m_scale;
+        if (panelTop > monitor->m_transformedSize.y / 2)
+            texture.clipBox = CBox{0, 0, monitor->m_transformedSize.x, std::max(1.0, panelTop)}.translate(-canvas.pos());
+        else {
+            const auto task = m_from.h < m_to.h ? m_from : m_to;
+            const double bottom = (task.y + task.h - monitor->m_position.y + 4) * monitor->m_scale;
+            texture.clipBox = CBox{0, bottom, monitor->m_transformedSize.x, std::max(1.0, monitor->m_transformedSize.y - bottom)}.translate(-canvas.pos());
+        }
+        g_pHyprRenderer->draw(ctx, texture, render.damage);
+        return {.framebuffer = output, .box = canvas};
+    }
+#else
     void preWindowRender(CSurfacePassElement::SRenderData*) override {
         // Snapshot/standalone passes skip amendTransformedRenderData. They must
         // never reuse coordinates left behind by an earlier desktop frame.
@@ -104,11 +171,16 @@ class CTaskAnimation final : public Render::IWindowTransformer {
         g_pHyprRenderer->draw(texture, CRegion{m_destination.copy().scale(monitor->m_scale).expand(2).round()});
         return output;
     }
+#endif
 
     static CTaskAnimation* find(PHLWINDOW window) {
+#if __has_include(<hyprland/src/render/Context.hpp>)
+        return window ? window->effects().transformers()->get<CTaskAnimation>() : nullptr;
+#else
         for (const auto& transformer : window->m_transformers)
             if (auto task = dynamic_cast<CTaskAnimation*>(transformer.get())) return task;
         return nullptr;
+#endif
     }
 
     static void clear(PHLWINDOW window) {
@@ -116,7 +188,12 @@ class CTaskAnimation final : public Render::IWindowTransformer {
         const auto task = find(window);
         if (!task) return;
         const auto damage = task->m_damage;
+#if __has_include(<hyprland/src/render/Context.hpp>)
+        task->m_removed = true;
+        window->effects().transformers()->removeInactive();
+#else
         std::erase_if(window->m_transformers, [](const auto& t) { return dynamic_cast<CTaskAnimation*>(t.get()) != nullptr; });
+#endif
         if (const auto monitor = window->m_monitor.lock())
             monitor->addDamage(damage.copy().translate(-monitor->m_position).scale(monitor->m_scale).round());
     }
@@ -126,6 +203,9 @@ class CTaskAnimation final : public Render::IWindowTransformer {
     PHLWINDOWREF m_window;
     CBox m_from, m_to, m_source, m_destination, m_damage;
     bool m_hasSource = false;
+#if __has_include(<hyprland/src/render/Context.hpp>)
+    bool m_removed = false;
+#endif
     double m_panelTop;
     Time::steady_tp m_start = Time::steadyNow();
     SP<CEventLoopTimer> m_timer;

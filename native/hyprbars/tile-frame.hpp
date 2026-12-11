@@ -36,7 +36,7 @@ static void drawBorder(void* renderer, WP<CBorderPassElement> element, const CRe
         original(renderer, element, damage); return;
     }
     const auto area = window->m_workspace->m_space->workArea();
-    const double border = window->getRealBorderSize();
+    const double border = hics::window::borderSize(window);
     const CBox outer{window->positionAnimation()->goal()-Vector2D{border,border},
         window->sizeAnimation()->goal()+Vector2D{2*border,2*border}};
     const bool left = std::abs(outer.x-area.x) <= 1, right = std::abs(outer.x+outer.w-area.x-area.w) <= 1;

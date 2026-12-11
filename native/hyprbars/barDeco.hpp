@@ -4,6 +4,9 @@
 
 #include <hyprland/src/render/decorations/IHyprWindowDecoration.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
+#if __has_include(<hyprland/src/render/Context.hpp>)
+#include <hyprland/src/render/WindowRenderPresentation.hpp>
+#endif
 #include <hyprland/src/render/gl/GLTexture.hpp>
 #include <hyprland/src/devices/IPointer.hpp>
 #include <hyprland/src/devices/ITouch.hpp>
@@ -33,7 +36,11 @@ class CHyprBar : public IHyprWindowDecoration {
 
     virtual void                       onPositioningReply(const SDecorationPositioningReply& reply);
 
-    virtual void                       draw(PHLMONITOR, float const& a);
+#if __has_include(<hyprland/src/render/Context.hpp>)
+    void draw(Render::CRenderContext& ctx, PHLMONITOR, float const& a, const Render::SWindowRenderPresentation& presentation) override;
+#else
+    void draw(PHLMONITOR, float const& a) override;
+#endif
 
     virtual eDecorationType            getDecorationType();
 
@@ -90,10 +97,17 @@ class CHyprBar : public IHyprWindowDecoration {
 
     Vector2D                   cursorRelativeToBar();
 
-    void                       renderPass(PHLMONITOR, float const& a);
+#if __has_include(<hyprland/src/render/Context.hpp>)
+    void renderPass(Render::CRenderContext& ctx, PHLMONITOR, float const& a, const Render::SWindowRenderPresentation& presentation);
+    void renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, float scale, float a);
+    void renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, float scale, float a);
+    CBox assignedBoxGlobal(const Render::SWindowRenderPresentation& presentation);
+#else
+    void renderPass(PHLMONITOR, float const& a);
+    void renderBarButtons(CBox* barBox, float scale, float a);
+    void renderBarButtonsText(CBox* barBox, float scale, float a);
+#endif
     void                       renderBarTitle(const Vector2D& bufferSize, const float scale);
-    void renderBarButtons(CBox* barBox, const float scale, const float a);
-    void renderBarButtonsText(CBox* barBox, const float scale, const float a);
     void damageOnButtonHover();
 
     bool inputIsValid();

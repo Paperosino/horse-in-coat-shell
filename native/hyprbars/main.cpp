@@ -280,9 +280,17 @@ int animateLuaWindow(lua_State* L) {
     const CBox current = previous ? previous->current() : window->getFullWindowBoundingBox();
     CTaskAnimation::clear(window);
     if (operation == "from") {
+#if __has_include(<hyprland/src/render/Context.hpp>)
+        window->effects().transformers()->emplace<CTaskAnimation>(window, reversing ? current : target, window->getFullWindowBoundingBox(), panelTop);
+#else
         window->m_transformers.emplace_back(makeUnique<CTaskAnimation>(window, reversing ? current : target, window->getFullWindowBoundingBox(), panelTop));
+#endif
     } else if (operation == "to") {
+#if __has_include(<hyprland/src/render/Context.hpp>)
+        window->effects().transformers()->emplace<CTaskAnimation>(window, current, target, panelTop);
+#else
         window->m_transformers.emplace_back(makeUnique<CTaskAnimation>(window, current, target, panelTop));
+#endif
     } else if (operation == "reset") {
         window->positionAnimation()->setValueAndWarp(pos);
         window->sizeAnimation()->setValueAndWarp(size);

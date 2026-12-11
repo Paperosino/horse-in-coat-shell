@@ -89,7 +89,7 @@ void renderHandoff(eRenderStage stage) {
     CSurfacePassElement::SRenderData data{monitor,now};
     data.pos = position; data.w = std::max(1.0,size.x); data.h = std::max(1.0,size.y); data.pWindow = from;
     data.alpha = from->alphaValue(Desktop::View::WINDOW_ALPHA_ACTIVE); data.fadeAlpha = 1;
-    data.rounding = std::round(from->rounding()*monitor->m_scale); data.roundingPower = from->roundingPower();
+    data.rounding = std::round(hics::window::rounding(from)*monitor->m_scale); data.roundingPower = hics::window::roundingPower(from);
     const auto oldWindow = renderer->m_renderData.currentWindow;
     renderer->m_renderData.currentWindow = from;
     Event::bus()->m_events.render.stage.emit(RENDER_PRE_WINDOW);

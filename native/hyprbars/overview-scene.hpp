@@ -770,8 +770,8 @@ class Scene {
         border.box = b.copy().scale(monitor->m_scale);
         border.grad1 = Config::CGradientValueData(colour);
         border.borderSize = 4;
-        border.round = std::round(std::max(12.0, static_cast<double>(window->rounding())) * scale * monitor->m_scale);
-        border.roundingPower = window->roundingPower();
+        border.round = std::round(std::max(12.0, static_cast<double>(hics::window::rounding(window))) * scale * monitor->m_scale);
+        border.roundingPower = hics::window::roundingPower(window);
         r->addPassElement(makeUnique<CBorderPassElement>(border));
     }
     void outline(Render::IHyprRenderer* r, const Window& state, const Camera& cam, PHLMONITOR monitor) const {
@@ -789,8 +789,8 @@ class Scene {
         border.box = b.copy().scale(monitor->m_scale);
         border.grad1 = Config::CGradientValueData(colour);
         border.borderSize = 2;
-        border.round = std::round(std::max(12.0, static_cast<double>(window->rounding())) * scale * monitor->m_scale);
-        border.roundingPower = window->roundingPower();
+        border.round = std::round(std::max(12.0, static_cast<double>(hics::window::rounding(window))) * scale * monitor->m_scale);
+        border.roundingPower = hics::window::roundingPower(window);
         r->addPassElement(makeUnique<CBorderPassElement>(border));
     }
     static void windowPass(Render::IHyprRenderer* r, PHLWINDOW window, PHLMONITOR monitor, const Time::steady_tp& now, float opacity) {
@@ -801,7 +801,7 @@ class Scene {
         const auto size=window->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
         data.w=std::max(1.0,size.x); data.h=std::max(1.0,size.y); data.pWindow=window;
         data.alpha=window->alphaValue(Desktop::View::WINDOW_ALPHA_ACTIVE); data.fadeAlpha=opacity;
-        data.dontRound=false; data.rounding=std::round(window->rounding()*monitor->m_scale); data.roundingPower=window->roundingPower();
+        data.dontRound=false; data.rounding=std::round(hics::window::rounding(window)*monitor->m_scale); data.roundingPower=hics::window::roundingPower(window);
         // Overview opacity is independent of hidden-workspace/fullscreen alpha.
         // Keep actual subsurfaces, native CSD geometry and compositor decorations.
         r->m_renderData.currentWindow=window;
