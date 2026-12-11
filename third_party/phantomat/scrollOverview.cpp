@@ -152,7 +152,7 @@ static bool canvasFullscreenWindow(const PHLWINDOW& window) {
 static bool isScreensaverWindow(const PHLWINDOW& window) {
     if (!window)
         return false;
-    const auto APPID = window->m_class.empty() ? window->m_initialClass : window->m_class;
+    const auto APPID = hics::window::appID(window).empty() ? hics::window::initialAppID(window) : hics::window::appID(window);
     return APPID == "org.omarchy.screensaver" || APPID.ends_with(".screensaver");
 }
 // Each window's box when the canvas last drew it outside fullscreen. After
@@ -287,7 +287,7 @@ static std::set<std::string> canvasContextTokens(const PHLWINDOW& window) {
     }();
 
     std::set<std::string> result;
-    const auto TEXT = canvasLowercase(window ? window->m_title + " " + window->m_class : std::string{});
+    const auto TEXT = canvasLowercase(window ? hics::window::title(window) + " " + hics::window::appID(window) : std::string{});
     std::string token;
     const auto commit = [&] {
         if (token.size() >= 4 && !STOPWORDS.contains(token))
@@ -4288,13 +4288,13 @@ std::string canvasStateJson() {
     for (const auto& entry : g_canvasFullscreen) {
         const auto WINDOW  = entry.window.lock();
         const auto MONITOR = entry.monitor.lock();
-        fullscreen += std::format("{}{{\"window\": {}, \"monitor\": {}}}", fullscreen.empty() ? "" : ", ", jsonString(WINDOW ? WINDOW->m_title : ""), jsonString(MONITOR ? MONITOR->m_name : ""));
+        fullscreen += std::format("{}{{\"window\": {}, \"monitor\": {}}}", fullscreen.empty() ? "" : ", ", jsonString(WINDOW ? hics::window::title(WINDOW) : ""), jsonString(MONITOR ? MONITOR->m_name : ""));
     }
     const auto* LEADER   = g_linkedLeader;
     const auto  SELECTED = SpatialOverview::Navigator::isOpen() ? SpatialOverview::Navigator::selectedWindow() : PHLWINDOW{};
     return std::format("{{\"linked\": {}, \"leader\": {}, \"screens\": [{}], \"fullscreen\": [{}], \"filled\": [{}], \"selected\": {}}}\n",
                        ScrollOverview::Config::getCanvasLinkedScreens() ? "true" : "false", jsonString(LEADER && LEADER->canvasMonitor() ? LEADER->canvasMonitor()->m_name : ""),
-                       screens, fullscreen, canvasFillJson(), jsonString(SELECTED ? SELECTED->m_title : ""));
+                       screens, fullscreen, canvasFillJson(), jsonString(SELECTED ? hics::window::title(SELECTED) : ""));
 }
 
 // ---- Fill the screen (Super+T on the canvas) ---------------------------------------
@@ -4314,7 +4314,7 @@ static std::string canvasFillJson() {
     std::string out;
     for (const auto& [_, entry] : g_canvasFill) {
         if (const auto WINDOW = entry.window.lock())
-            out += (out.empty() ? "" : ", ") + jsonString(WINDOW->m_title);
+            out += (out.empty() ? "" : ", ") + jsonString(hics::window::title(WINDOW));
     }
     return out;
 }
@@ -9690,8 +9690,8 @@ void CScrollOverview::saveSharedCanvasLayout() {
         if (!shouldShowOverviewWindow(WINDOW) || hics::window::pinned(WINDOW) || !WINDOW->layoutTarget() || !visited.emplace(WINDOW.get()).second)
             continue;
         const auto BOX = WINDOW->layoutTarget()->position();
-        std::string klass = WINDOW->m_class;
-        std::string title = WINDOW->m_title;
+        std::string klass = hics::window::appID(WINDOW);
+        std::string title = hics::window::title(WINDOW);
         std::ranges::replace(klass, '\t', ' ');
         std::ranges::replace(title, '\t', ' ');
         std::ranges::replace(title, '\n', ' ');
@@ -9752,11 +9752,11 @@ void CScrollOverview::loadSharedCanvasLayout() {
             const auto WINDOW = getOverviewWindowToShow(windowRef);
             if (!shouldShowOverviewWindow(WINDOW) || !WINDOW->layoutTarget() || used.contains(WINDOW.get()))
                 continue;
-            if (WINDOW->m_class != saved.klass)
+            if (hics::window::appID(WINDOW) != saved.klass)
                 continue;
             ++classCount;
             byClass = WINDOW;
-            if (WINDOW->m_title == saved.title)
+            if (hics::window::title(WINDOW) == saved.title)
                 exact = WINDOW;
         }
         const auto MATCH = exact ? exact : (classCount == 1 ? byClass : PHLWINDOW{});

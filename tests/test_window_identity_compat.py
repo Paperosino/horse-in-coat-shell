@@ -17,21 +17,23 @@ class WindowIdentityAdapter(unittest.TestCase):
                     folder.mkdir(parents=True)
                     (folder / 'Window.hpp').write_text('''#pragma once
 #include <cstdint>
-struct Metadata { uint64_t stableID() const { return 0x1234; } };
+#include <string>
+struct Metadata { std::string a="app", b="first-app", c="title", d="first-title"; uint64_t stableID() const { return 0x1234; } const std::string& appID() const { return a; } const std::string& initialAppID() const { return b; } const std::string& title() const { return c; } const std::string& initialTitle() const { return d; } };
 namespace Desktop::View { constexpr int WINDOW_STATE_PINNED = 1; }
 struct Backend { bool flag = true; bool isX11() const { return flag; } };
-struct Window { bool floating = true; int m_state = 1; Backend value; Metadata metadata() const { return {}; } bool isFloating() const { return floating; } Backend backend() const { return value; } };
+struct Window { bool floating = true; int m_state = 1; Backend value; Metadata meta; const Metadata& metadata() const { return meta; } bool isFloating() const { return floating; } Backend backend() const { return value; } };
 ''')
                     (folder / 'WindowMetadata.hpp').write_text('#pragma once\n')
                 else:
                     folder = base / 'hyprland/src/desktop/view'
                     folder.mkdir(parents=True)
-                    (folder / 'Window.hpp').write_text('#pragma once\n#include <cstdint>\nstruct Window { uint64_t m_stableID = 0x1234; bool m_isFloating = true; bool m_isX11 = true; bool m_pinned = true; };\n')
+                    (folder / 'Window.hpp').write_text('#pragma once\n#include <cstdint>\n#include <string>\nstruct Window { uint64_t m_stableID = 0x1234; bool m_isFloating = true; bool m_isX11 = true; bool m_pinned = true; std::string m_class="app", m_initialClass="first-app", m_title="title", m_initialTitle="first-title"; };\n')
                 source = base / 'test.cpp'
                 source.write_text('''#include "native/window-compat.hpp"
 #include <cassert>
 int main() {
  Window w; assert(hics::window::stableID(&w) == 0x1234); assert(hics::window::floating(&w)); assert(hics::window::x11(&w)); assert(hics::window::pinned(&w));
+ assert(hics::window::appID(&w) == "app"); assert(hics::window::initialAppID(&w) == "first-app"); assert(hics::window::title(&w) == "title"); assert(hics::window::initialTitle(&w) == "first-title");
 #if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
  w.floating = false; w.value.flag = false; w.m_state = 0;
 #else

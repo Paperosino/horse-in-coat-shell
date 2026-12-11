@@ -161,7 +161,7 @@ static int unresponsiveLua(lua_State* L) {
     for (const auto& window : Desktop::windowState()->windows()) {
         if (!window || !Desktop::View::validMapped(window) || !window->isNotResponding()) continue;
         rows.push_back({{"address",std::format("0x{:x}",reinterpret_cast<uintptr_t>(window.get()))},
-            {"stableId",std::format("{:x}",hics::window::stableID(window))}, {"application",window->m_class.substr(0,256)}, {"title",window->m_title.substr(0,512)}});
+            {"stableId",std::format("{:x}",hics::window::stableID(window))}, {"application",hics::window::appID(window).substr(0,256)}, {"title",hics::window::title(window).substr(0,512)}});
         if(rows.size()>=64)break;
     }
     const auto json=rows.dump(-1,' ',false,nlohmann::json::error_handler_t::replace);
@@ -171,7 +171,7 @@ static int unresponsiveLua(lua_State* L) {
 // An unresponsive shell dialog shares its process with the entire desktop.
 // Resolve its PID from the compositor and fail closed if procfs is absent.
 static bool protectedShellWindow(PHLWINDOW window) {
-    if (!window || window->m_class == "org.hics.Shell") return true;
+    if (!window || hics::window::appID(window) == "org.hics.Shell") return true;
     const auto pid = window->getPID();
     if (pid < 2) return true;
     std::ifstream input("/proc/" + std::to_string(pid) + "/comm");

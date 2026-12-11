@@ -37,6 +37,19 @@ def syntax_command(command):
     return [*result, "-fsyntax-only", "-fmax-errors=5"]
 
 
+def target_sources(commands, target):
+    """Select this target's compilation commands, excluding dependencies."""
+    selected = []
+    for command in commands:
+        args = shlex.split(command)
+        if "-c" not in args or "-MT" not in args:
+            continue
+        output = args[args.index("-MT") + 1]
+        if f"CMakeFiles/{target}.dir/" in output:
+            selected.append((args[args.index("-c") + 1], command))
+    return selected
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, help="root with usr/include from matching packages")
@@ -75,15 +88,16 @@ def main():
             failed = True
             print(f"\n{method}: ABI CHANGED\n  current: {current}\n  candidate: {candidate}", flush=True)
     for target, source in TARGETS.items():
-        matches = [line for line in commands if " -c " in line and line.endswith("/" + source)]
-        if not matches:
+        matches = target_sources(commands, target)
+        if not matches or not any(path.endswith("/" + source) for path, _ in matches):
             raise RuntimeError(f"Ninja compile command not found for {target}: {source}")
-        result = subprocess.run([*mounts, "--chdir", str(build), "--", *syntax_command(matches[-1])],
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        print(f"\n{target}: {'SYNTAX PASS (ABI not proven)' if result.returncode == 0 else 'SYNTAX FAIL'}", flush=True)
-        if result.stdout:
-            print(result.stdout, flush=True)
-        failed |= result.returncode != 0
+        for path, command in matches:
+            result = subprocess.run([*mounts, "--chdir", str(build), "--", *syntax_command(command)],
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            print(f"\n{target} ({path}): {'SYNTAX PASS (ABI not proven)' if result.returncode == 0 else 'SYNTAX FAIL'}", flush=True)
+            if result.stdout:
+                print(result.stdout, flush=True)
+            failed |= result.returncode != 0
     return int(failed)
 
 

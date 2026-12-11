@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <string>
 #if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowMetadata.hpp>
@@ -9,6 +10,34 @@
 
 // Stable compositor identity, not an address that can be reused after close.
 namespace hics::window {
+template <typename Window> const std::string& appID(const Window& window) {
+#if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
+    return window->metadata().appID();
+#else
+    return window->m_class;
+#endif
+}
+template <typename Window> const std::string& initialAppID(const Window& window) {
+#if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
+    return window->metadata().initialAppID();
+#else
+    return window->m_initialClass;
+#endif
+}
+template <typename Window> const std::string& title(const Window& window) {
+#if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
+    return window->metadata().title();
+#else
+    return window->m_title;
+#endif
+}
+template <typename Window> const std::string& initialTitle(const Window& window) {
+#if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
+    return window->metadata().initialTitle();
+#else
+    return window->m_initialTitle;
+#endif
+}
 template <typename Window> uint64_t stableID(const Window& window) {
 #if __has_include(<hyprland/src/desktop/view/window/WindowMetadata.hpp>)
     return window->metadata().stableID();

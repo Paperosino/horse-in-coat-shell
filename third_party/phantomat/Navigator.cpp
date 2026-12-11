@@ -38,8 +38,8 @@ ECanvasWindowCategory canvasWindowCategory(const PHLWINDOW& window) {
     if (!window)
         return ECanvasWindowCategory::OTHER;
 
-    const auto CLASS = canvasLowercaseAscii(window->m_class + " " + window->m_initialClass);
-    const auto TITLE = canvasLowercaseAscii(window->m_title + " " + window->m_initialTitle);
+    const auto CLASS = canvasLowercaseAscii(hics::window::appID(window) + " " + hics::window::initialAppID(window));
+    const auto TITLE = canvasLowercaseAscii(hics::window::title(window) + " " + hics::window::initialTitle(window));
     const auto ALL   = CLASS + " " + TITLE;
 
     if (canvasContainsAny(CLASS, {"foot", "alacritty", "kitty", "ghostty", "wezterm", "konsole", "terminal"}))
@@ -346,20 +346,20 @@ namespace SpatialOverview::Navigator {
     std::string displayTitle(const PHLWINDOW& window) {
         if (!window)
             return {};
-        if (!window->m_title.empty())
-            return window->m_title;
-        if (!window->m_initialTitle.empty())
-            return window->m_initialTitle;
+        if (!hics::window::title(window).empty())
+            return hics::window::title(window);
+        if (!hics::window::initialTitle(window).empty())
+            return hics::window::initialTitle(window);
         return displayClass(window);
     }
 
     std::string displayClass(const PHLWINDOW& window) {
         if (!window)
             return {};
-        if (!window->m_class.empty())
-            return window->m_class;
-        if (!window->m_initialClass.empty())
-            return window->m_initialClass;
+        if (!hics::window::appID(window).empty())
+            return hics::window::appID(window);
+        if (!hics::window::initialAppID(window).empty())
+            return hics::window::initialAppID(window);
         return hics::window::x11(window) ? "xwayland" : "window";
     }
 

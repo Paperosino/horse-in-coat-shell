@@ -288,7 +288,7 @@ class CStackingInput {
 
     static void suppressTelegram(PHLWINDOW window) {
         if (!window) return;
-        std::string app = window->m_class;
+        std::string app = hics::window::appID(window);
         std::ranges::transform(app, app.begin(), [](unsigned char c) { return std::tolower(c); });
         if (app.find("telegram") != std::string::npos || app.find("ayugram") != std::string::npos)
             window->m_suppressedEvents |= Desktop::View::SUPPRESS_ACTIVATE | Desktop::View::SUPPRESS_ACTIVATE_FOCUSONLY;

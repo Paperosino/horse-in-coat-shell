@@ -62,7 +62,7 @@ static bool centerFloatingWindow(PHLWINDOW window, bool inferParent) {
     if (!parent && inferParent) {
         for (const auto& candidate : Desktop::windowState()->windows()) {
             if (candidate == window || !Desktop::View::validMapped(candidate) || candidate->isHidden() ||
-                candidate->getPID() != window->getPID() || candidate->m_class != window->m_class ||
+                candidate->getPID() != window->getPID() || hics::window::appID(candidate) != hics::window::appID(window) ||
                 !candidate->m_workspace || candidate->m_workspace->m_isSpecialWorkspace)
                 continue;
             if (!parent || (hics::window::floating(parent) && !hics::window::floating(candidate))) parent = candidate;

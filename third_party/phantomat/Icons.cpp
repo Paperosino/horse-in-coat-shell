@@ -1,4 +1,5 @@
 #define WLR_USE_UNSTABLE
+#include "../../native/window-compat.hpp"
 
 #include "Icons.hpp"
 
@@ -269,7 +270,7 @@ namespace SpatialOverview::Icons {
         const std::string* pathFor(const PHLWINDOW& window) {
             if (!window)
                 return nullptr;
-            const auto APPID = window->m_class.empty() ? window->m_initialClass : window->m_class;
+            const auto APPID = hics::window::appID(window).empty() ? hics::window::initialAppID(window) : hics::window::appID(window);
             if (APPID.empty())
                 return nullptr;
             auto pathIt = g_paths.find(APPID);

@@ -1125,7 +1125,7 @@ namespace SpatialOverview::Hud {
         // Width buckets keep zoom animations from re-rendering every frame.
         const double WIDTH = NATURAL <= LIMIT ? NATURAL : std::max(48.0 * s, std::floor(LIMIT / (24.0 * s)) * 24.0 * s);
 
-        const auto KEY = std::format("{}\x1f{}\x1f{:.2f}\x1f{}\x1f{}\x1f{}", TITLE, window->m_class, s, sc<int>(WIDTH), selected, THEME.signature);
+        const auto KEY = std::format("{}\x1f{}\x1f{:.2f}\x1f{}\x1f{}\x1f{}", TITLE, hics::window::appID(window), s, sc<int>(WIDTH), selected, THEME.signature);
         if (const auto IT = g_labels.find(KEY); IT != g_labels.end()) {
             IT->second.lastUsed = g_frame;
             return IT->second.label;

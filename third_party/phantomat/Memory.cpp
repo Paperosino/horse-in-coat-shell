@@ -98,7 +98,7 @@ namespace SpatialOverview::Memory {
             return std::nullopt;
         load();
 
-        const auto KLASS = clean(window->m_class.empty() ? window->m_initialClass : window->m_class);
+        const auto KLASS = clean(hics::window::appID(window).empty() ? hics::window::initialAppID(window) : hics::window::appID(window));
         const auto TITLE = clean(Navigator::displayTitle(window));
         if (KLASS.empty())
             return std::nullopt;
@@ -123,7 +123,7 @@ namespace SpatialOverview::Memory {
                 return std::nullopt;
             const auto& WINDOWS = Desktop::windowState()->windows();
             const bool  SIBLING = std::ranges::any_of(WINDOWS, [&](const PHLWINDOW& other) {
-                return other && other != window && Desktop::View::validMapped(other) && clean(other->m_class) == KLASS;
+                return other && other != window && Desktop::View::validMapped(other) && clean(hics::window::appID(other)) == KLASS;
             });
             if (SIBLING)
                 return std::nullopt;
@@ -149,7 +149,7 @@ namespace SpatialOverview::Memory {
         for (const auto& placement : windows) {
             if (!placement.window || !saneBox(placement.box))
                 continue;
-            const auto KLASS = clean(placement.window->m_class.empty() ? placement.window->m_initialClass : placement.window->m_class);
+            const auto KLASS = clean(hics::window::appID(placement.window).empty() ? hics::window::initialAppID(placement.window) : hics::window::appID(placement.window));
             if (KLASS.empty())
                 continue;
             next.push_back({.klass = KLASS, .title = clean(Navigator::displayTitle(placement.window)), .box = placement.box, .seen = NOW,
