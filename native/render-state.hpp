@@ -19,12 +19,9 @@ namespace hics::render {
 #ifdef HICS_RENDER_CONTEXT
 inline Render::CRenderContext& frame() {
     const auto CTX = context();
-    if (!CTX) {
-        // Never silently fall back to freed or unrelated render state.
-        std::fputs("hics: render state requested outside a draw callback\n", stderr);
-        std::abort();
-    }
-    return *CTX;
+    // The renderer owns the main context for its lifetime, including plugin
+    // teardown. Explicitly scoped callbacks may temporarily use another one.
+    return CTX ? *CTX : g_pHyprRenderer->context();
 }
 // Preferred form: the caller already holds the frame context (hooks receive it).
 inline Render::SRenderData& data(Render::CRenderContext& ctx) {

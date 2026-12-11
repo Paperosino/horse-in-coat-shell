@@ -122,7 +122,14 @@ inline int64_t workspaceKey(const PHLWORKSPACE& workspace) {
     if (!workspace)
         return HICS_WORKSPACE_NONE_INTERNAL;
     const Workspace::WorkspaceID ID = workspace->id();
-    return numberedWorkspaceKey(ID);
+    if (const auto* numbered = std::get_if<Workspace::SWorkspaceNumberedID>(&ID))
+        return int64_t{numbered->value};
+    // Named workspaces have a special variant even when they are normal
+    // workspaces. Derive a stable negative key from their addressable name.
+    uint64_t hash = 14695981039346656037ULL;
+    for (const unsigned char c : workspace->addressableName())
+        hash = (hash ^ c) * 1099511628211ULL;
+    return -1 - static_cast<int64_t>(hash & INT64_MAX);
 }
 }
 using HICS_WORKSPACEID    = int64_t;

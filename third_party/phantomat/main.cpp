@@ -236,6 +236,9 @@ static void hkRenderWorkspace(void* thisptr, PHLMONITOR pMonitor, PHLWORKSPACE p
         rc<origRenderWorkspace>(g_pScrollRenderWorkspaceHook->m_original)(thisptr, pMonitor, pWorkspace, now, geometry);
 #endif
     else {
+#ifdef HICS_HYPRLAND_057
+        hics::render::ContextScope renderContext{ctx};
+#endif
         const bool PREVRENDERINGOVERVIEW = renderingOverview;
         const auto PREVRENDERINGMONITOR  = renderingOverviewMonitor;
         const auto PREVOVERVIEW          = g_pScrollOverview;

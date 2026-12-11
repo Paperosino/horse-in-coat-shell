@@ -20,6 +20,7 @@ CBarPassElement::CBarPassElement(const CBarPassElement::SBarData& data_) : data(
 
 std::vector<UP<IPassElement>> CBarPassElement::draw(HICS_PASS_CONTEXT) {
 #ifdef HICS_HYPRLAND_057
+    hics::render::ContextScope renderContext{ctx};
     data.deco->renderPass(ctx, HICS_PASS_RENDER_DATA.pMonitor.lock(), data.a, data.presentation);
 #else
     data.deco->renderPass(HICS_PASS_RENDER_DATA.pMonitor.lock(), data.a);

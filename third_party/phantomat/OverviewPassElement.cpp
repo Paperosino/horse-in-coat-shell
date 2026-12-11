@@ -125,6 +125,9 @@ COverviewShadowPassElement::COverviewShadowPassElement(const SData& data_) : dat
 }
 
 std::vector<UP<IPassElement>> COverviewShadowPassElement::draw(HICS_PASS_CONTEXT_ARG) {
+#ifdef HICS_HYPRLAND_057
+    hics::render::ContextScope renderContext{ctx};
+#endif
     const auto MONITOR = data.monitor.lock();
     const bool HASVISIBLECOLOR = std::ranges::any_of(data.color.m_colors, [](const CHyprColor& color) { return color.a > 0.F; });
     if (!MONITOR || data.fullBox.width < 1 || data.fullBox.height < 1 || data.range <= 0 || !HASVISIBLECOLOR || data.alpha <= 0.F)

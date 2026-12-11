@@ -17,10 +17,14 @@ Hyprland, PAM and Polkit modules, and **Qt ≥ 6.9**.
 ## One-command Arch installation
 
 Run as a regular user: `./install.sh`. It installs missing runtime and build
-dependencies from `packaging/arch/PKGBUILD`, validates Hyprland 0.57.2 and its
-headers, builds a package, and installs it through pacman. Sudo prompts normally.
+dependencies from `packaging/arch/PKGBUILD`, builds and installs the pinned
+`hics-hyprland` 0.57.2 package if necessary, checks its headers, and builds and
+installs the shell. Pacman prompts before replacing official Hyprland. Log out and
+back in to run the new compositor. Sudo prompts normally.
 `./install.sh --package /path/to/hic-shell.pkg.tar.zst` installs a prebuilt package
-and its runtime dependencies without build tools. Add `--dry-run` to inspect the plan.
+and its runtime dependencies without build tools; install the repository's
+`hics-hyprland` package first if it is not available in pacman repositories. Add
+`--dry-run` to inspect the plan.
 
 The package enables `hics-system` and `hics-memory` system services, and
 `hic-session`, `hics-desktop`, `hics-displays`, `hics-configuration` user services.
@@ -35,18 +39,14 @@ compositor session; user applications are preserved during shell restarts.
 
 ### 1. Dependencies
 
-Check the Hyprland version in the repositories. Continue only if Hyprland
-**0.57.2** is available:
-
-```bash
-pacman -Si hyprland
-```
+The source installer builds the pinned `hics-hyprland` 0.57.2 package from
+this repository when it is not already installed.
 
 Common dependencies and applications:
 
 ```bash
 sudo pacman -Syu --needed base-devel git cmake ninja pkgconf gettext \
-  hyprland libqalculate lm_sensors libcups python python-pillow kitty firefox \
+  libqalculate lm_sensors libcups python python-pillow kitty firefox \
   fuzzel btop pavucontrol wl-clipboard cliphist grim slurp wf-recorder \
   swappy libnotify brightnessctl networkmanager libnm libsecret pipewire pipewire-pulse \
   wireplumber polkit hyprlock hyprpicker xdg-utils xdg-user-dirs \

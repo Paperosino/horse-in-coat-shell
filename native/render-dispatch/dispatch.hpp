@@ -17,5 +17,14 @@ Diagnostics diagnostics();
 #ifdef HICS_HYPRLAND_057
 // Borrowed for the duration of a synchronous draw callback only.
 Render::CRenderContext* context();
+class ContextScope {
+  public:
+    explicit ContextScope(Render::CRenderContext& context);
+    ~ContextScope();
+    ContextScope(const ContextScope&) = delete;
+    ContextScope& operator=(const ContextScope&) = delete;
+  private:
+    Render::CRenderContext* previous;
+};
 #endif
 }

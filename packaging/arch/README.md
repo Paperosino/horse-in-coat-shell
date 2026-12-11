@@ -10,6 +10,13 @@ packaging/arch/build-package.sh            # build only
 packaging/arch/build-package.sh --install  # build and install via pacman -U
 ```
 
+The installer requires the repository's `hics-hyprland` 0.57.2 package. With
+`--install` it builds and installs that package first when needed; pacman handles
+the conflict with official Hyprland. Log out and back in to run the new binary.
+Build-only mode leaves the compositor package for manual installation and asks
+you to rerun the build against its installed headers. For a prebuilt shell,
+install `hics-hyprland` separately if it is unavailable in your pacman repositories.
+
 Notes:
 
 - The built package is copied to the repository root; `KEEP_STAGING=1` keeps
@@ -37,7 +44,7 @@ passwords; passwordless/autologin sessions may require a separate unlock prompt.
 
 From the repository root, `./install.sh` builds and installs everything required.
 `./install.sh --package FILE` installs a prebuilt package and runtime dependencies.
-`./install.sh --dry-run` checks dependencies without installing or building.
+`./install.sh --dry-run` prints the plan without installing or building.
 Optional integrations from `optdepends` are not installed indiscriminately.
 Persistent unit enabling also works offline; daemon activation requires a running
 system manager. `hics-session start` imports the compositor environment and starts

@@ -12,12 +12,17 @@ from pathlib import Path
 name=Path(sys.argv[0]).name;args=sys.argv[1:];base=Path(os.environ['HICS_INSTALL_FIXTURE'])
 with open(os.environ['HICS_INSTALL_TEST_LOG'],'a') as log:log.write(json.dumps([name,*args])+'\\n')
 if name=='pacman':
- if args[0]=='-T':
-  if not (base/'dependencies-installed').exists():print('rsync\\nlibsecret');sys.exit(127)
+ if args[0]=='-Q':
+  if os.environ.get('HICS_TEST_NO_COMPOSITOR') and not (base/'compositor-installed').exists():sys.exit(1)
+ elif args[0]=='-T':
+  if args[1:]==['hics-hyprland=0.57.2']:
+   if os.environ.get('HICS_TEST_NO_COMPOSITOR') and not (base/'compositor-installed').exists():print(args[1]);sys.exit(127)
+  elif not (base/'dependencies-installed').exists():print('rsync\\nlibsecret');sys.exit(127)
  elif args[0]=='-S':(base/'dependencies-installed').touch()
  elif args[0]=='-Qqp':print('hic-shell')
  elif args[0]=='-U':
   assert all(Path(arg).exists() for arg in args[2:]),args
+  if any('hics-hyprland-' in arg for arg in args):(base/'compositor-installed').touch()
 elif name=='sudo':
  if os.environ.get('HICS_INSTALL_DENY_SUDO'):sys.exit(1)
  assert args[0]=='--',args
@@ -33,11 +38,11 @@ elif name=='rsync':
  # The real source staging is covered by package tests; avoid copying 400MB.
  pass
 elif name=='makepkg':
- target=Path(os.environ['PKGDEST'])/'hic-shell-1.1.1-67-x86_64.pkg.tar.zst'
+ target=(Path.cwd()/'hics-hyprland-0.57.2-5-x86_64.pkg.tar.zst' if Path.cwd().name=='hics-hyprland' else Path(os.environ['PKGDEST'])/'hic-shell-1.1.1-67-x86_64.pkg.tar.zst')
  if '--packagelist' in args:print(target)
  else:
   assert '-i' not in args and '--install' not in args,args
-  assert (base/'dependencies-installed').exists()
+  assert Path.cwd().name=='hics-hyprland' or (base/'dependencies-installed').exists()
   target.write_text('fixture package');Path(str(target)+'.sig').write_text('signature')
 '''
   for name in ('pacman','sudo','Hyprland','python3','rsync','makepkg'):
@@ -54,7 +59,7 @@ elif name=='makepkg':
  def test_source_installs_runtime_and_build_dependencies_before_staging(self):
   result,commands=self.run_script('--install')
   self.assertEqual(result.returncode,0,result.stderr)
-  check=next(c for c in commands if c[:2]==['pacman','-T']);self.assertIn('libsecret',check);self.assertIn('rsync',check);self.assertIn('hyprland=0.57.2',check)
+  check=next(c for c in commands if c[:2]==['pacman','-T'] and 'libsecret' in c);self.assertIn('libsecret',check);self.assertIn('rsync',check);self.assertIn('hics-hyprland=0.57.2',check)
   install=next(c for c in commands if c[:2]==['pacman','-S']);self.assertEqual(install,['pacman','-S','--needed','--','rsync','libsecret'])
   self.assertLess(commands.index(install),next(i for i,c in enumerate(commands) if c[0]=='rsync'))
   built=[c for c in commands if c[0]=='makepkg'];self.assertEqual(len(built),2)
@@ -62,9 +67,19 @@ elif name=='makepkg':
   self.assertEqual(len(upgrades[0]),4);self.assertTrue(upgrades[0][-1].endswith('.pkg.tar.zst'))
   artifact=Path(upgrades[0][-1]);self.assertTrue(artifact.exists());self.assertTrue(Path(str(artifact)+'.sig').exists())
   self.assertFalse(any('-n' in c or '--noconfirm' in c or '-Sy' in c for c in commands))
+ def test_replaces_official_compositor_before_building_shell(self):
+  self.env['HICS_TEST_NO_COMPOSITOR']='1'
+  result,commands=self.run_script('--install')
+  self.assertEqual(result.returncode,0,result.stderr)
+  upgrades=[c for c in commands if c[:2]==['pacman','-U']]
+  self.assertEqual(len(upgrades),2)
+  self.assertIn('hics-hyprland-',upgrades[0][-1])
+  self.assertIn('hic-shell-',upgrades[1][-1])
+  install=next(c for c in commands if c[:2]==['pacman','-S'])
+  self.assertNotIn('hyprland=0.57.2',install)
  def test_dry_run_never_installs_or_builds(self):
   result,commands=self.run_script('--dry-run','--install');self.assertEqual(result.returncode,0,result.stderr)
-  self.assertEqual([c[0] for c in commands],['pacman']);self.assertIn('libsecret',result.stdout)
+  self.assertEqual(commands,[]);self.assertIn('hics-hyprland',result.stdout)
  def test_build_only_does_not_install_artifact(self):
   result,commands=self.run_script();self.assertEqual(result.returncode,0,result.stderr);self.assertFalse(any(c[:2]==['pacman','-U'] for c in commands))
  def test_prebuilt_installs_without_build_dependencies(self):

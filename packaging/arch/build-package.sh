@@ -22,8 +22,30 @@ for arg in "$@"; do
         *) args+=("$arg") ;;
     esac
 done
-# Runtime libraries are also required to link the source build. Pacman resolves
-# virtual providers/version constraints; PKGBUILD is the only dependency list.
+# Build the compositor first: the official hyprland package also satisfies the
+# virtual hyprland dependency but does not contain our pinned patches.
+hyprland_dir="$here/hics-hyprland"
+if ((dry_run)); then
+    printf 'Plan: build/install hics-hyprland if needed; install missing dependencies; build the shell.\n'
+    if ((install_requested)); then printf 'Install both packages with pacman and log out before using the new compositor.\n'; fi
+    exit 0
+fi
+if ! pacman -Q 'hics-hyprland' >/dev/null 2>&1 || ! pacman -T 'hics-hyprland=0.57.2' >/dev/null 2>&1; then
+    [[ -f $hyprland_dir/PKGBUILD ]] || { printf 'Missing hics-hyprland PKGBUILD.\n' >&2; exit 1; }
+    printf 'Building the pinned hics-hyprland compositor.\n'
+    (cd -- "$hyprland_dir" && makepkg -s --needed -f)
+    mapfile -t compositor_pkgs < <(cd -- "$hyprland_dir" && makepkg --packagelist)
+    ((${#compositor_pkgs[@]})) || { printf 'No compositor package was built.\n' >&2; exit 1; }
+    for pkg in "${compositor_pkgs[@]}"; do
+        [[ -f $pkg && $pkg != *.sig ]] || { printf 'Missing compositor package: %s\n' "$pkg" >&2; exit 1; }
+    done
+    if ((!install_requested)); then
+        printf 'Built %s; install it and rerun to build the shell against its headers.\n' "${compositor_pkgs[*]}" >&2
+        exit 1
+    fi
+    # Pacman handles the declared conflict/replacement with official hyprland.
+    sudo -- pacman -U -- "${compositor_pkgs[@]}"
+fi
 mapfile -t dependencies < <(bash -c 'source "$1"; printf "%s\n" "${depends[@]}" "${makedepends[@]}"' _ "$here/PKGBUILD")
 missing=()
 if output=$(pacman -T "${dependencies[@]}"); then
@@ -36,47 +58,12 @@ else
     fi
     mapfile -t missing <<< "$output"
 fi
-if ((dry_run)); then
-    printf 'Missing runtime/build dependencies: %s\n' "${missing[*]:-(none)}"
-    printf 'Plan: install missing dependencies with pacman; validate Hyprland ABI; build as user; copy package to %s\n' "$root"
-    if ((install_requested)); then printf 'Then install the package with pacman -U; package hooks enable hics services.\n'; fi
-    exit 0
-fi
 if ((${#missing[@]})); then
     printf 'Installing missing runtime/build dependencies: %s\n' "${missing[*]}"
-    # Prompt normally. Do not silently downgrade --install to build-only.
     sudo -- pacman -S --needed -- "${missing[@]}"
 fi
 command -v rsync >/dev/null || { printf 'rsync is required for source staging.\n' >&2; exit 1; }
-# The pinned compositor ships as hics-hyprland. Build it here so the native
-# plugins and the running compositor always share one ABI. Nothing is installed
-# or restarted silently: the package is offered to pacman -U with the shell, and
-# a session that is still on the old compositor is told to log out first.
-hyprland_dir="$here/hics-hyprland"
-compositor_pkgs=()
-hypr_ok=$(python3 - <<'PYCHECK' || true
-import json, subprocess
-try:
-    version = json.loads(subprocess.check_output(["Hyprland", "--version-json"]))
-except Exception:
-    print("missing"); raise SystemExit
-print("ok" if version.get("version") == "0.57.2" and version.get("abiHash") else "other")
-PYCHECK
-)
-if [[ $hypr_ok == ok ]]; then
-    abi=$(python3 -c 'import json,subprocess; print(json.loads(subprocess.check_output(["Hyprland","--version-json"]))["abiHash"])')
-else
-    [[ -f $hyprland_dir/PKGBUILD ]] || { printf 'Hyprland 0.57.2 is required; %s/PKGBUILD is missing.\n' "$hyprland_dir" >&2; exit 1; }
-    printf 'Current compositor: %s. Building the pinned compositor package.\n' "$hypr_ok"
-    if ! (cd -- "$hyprland_dir" && makepkg -f --nocheck --nodeps); then
-        printf 'The compositor package did not build; see %s.\n' "$hyprland_dir" >&2
-        exit 1
-    fi
-    mapfile -t compositor_pkgs < <(cd -- "$hyprland_dir" && makepkg --packagelist)
-    printf 'Built the pinned compositor: %s\n' "${compositor_pkgs[@]}"
-    printf 'Install it with pacman -U %s, log out and back in, then rerun this script.\n' "${compositor_pkgs[*]}" >&2
-    exit 1
-fi
+abi=$(python3 -c 'import json,subprocess; v=json.loads(subprocess.check_output(["Hyprland","--version-json"])); assert v.get("version") == "0.57.2" and v.get("abiHash"), "Unexpected Hyprland version or ABI"; print(v["abiHash"])')
 python3 "$root/distribution/check_headers.py" "$abi"
 stage=$(mktemp -d "${TMPDIR:-/tmp}/hics-package.XXXXXXXX")
 cleanup() {

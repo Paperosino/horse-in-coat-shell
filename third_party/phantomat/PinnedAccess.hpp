@@ -136,7 +136,7 @@ inline Vector2D xwaylandSizeToReal(const PHLWINDOW& window, const Vector2D& size
 }
 #endif
 
-#ifdef HICS_HYPRLAND_057 && __has_include(<hyprland/src/render/decorations/CHyprBorderDecoration.hpp>)
+#if defined(HICS_HYPRLAND_057) && __has_include(<hyprland/src/render/decorations/CHyprBorderDecoration.hpp>)
 namespace hics::window {
 inline Config::CGradientValueData decorationGradient(const SP<CHyprBorderDecoration>& decoration) {
     return HicsPinned::field(decoration, HicsPinned::BorderGradient{}).renderState().current;

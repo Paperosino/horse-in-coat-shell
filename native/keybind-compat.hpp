@@ -107,7 +107,7 @@ inline uint64_t scrollAgeMillis() {
 #endif
 inline std::optional<BindView> findMouseBind(const std::string& key, uint32_t mods, std::string_view submap) {
     for (const auto& bind : binds(submap))
-        if (bind.usable && bind.mouse && (bind.modmask == mods || bind.ignoreMods))
+        if (bind.usable && bind.key == key && (bind.modmask == mods || bind.ignoreMods))
             return bind;
     return std::nullopt;
 }
@@ -166,7 +166,7 @@ inline bool groupsLocked() {
 }
 inline std::optional<BindView> findMouseBind(const std::string& key, uint32_t mods, std::string_view submap) {
     for (const auto& bind : binds(submap))
-        if (bind.usable && bind.mouse && (bind.modmask == mods || bind.ignoreMods))
+        if (bind.usable && bind.key == key && (bind.modmask == mods || bind.ignoreMods))
             return bind;
     return std::nullopt;
 }

@@ -1071,10 +1071,12 @@ static void drawSceneTexture(void* renderer, WP<CTexPassElement> element, const 
 #ifdef HICS_RENDER_CONTEXT
 static void renderScene(Render::IHyprRenderer* renderer, Render::CRenderContext& ctx, PHLMONITOR monitor, PHLWORKSPACE workspace,
     const Time::steady_tp& now, Render::eSceneMode mode, const Vector2D& translate, const float& scale) {
+    hics::render::ContextScope renderContext{ctx};
+    const auto previousPassContext = activePassContext;
     activePassContext = &ctx;
     if (!canvasSuspended && scene && scene->runningFor(monitor)) scene->render(ctx,renderer,monitor,now);
     else reinterpret_cast<WorkspaceRender>(renderHook->m_original)(renderer,ctx,monitor,workspace,now,mode,translate,scale);
-    activePassContext = nullptr;
+    activePassContext = previousPassContext;
 }
 #else
 static void renderScene(Render::IHyprRenderer* renderer, PHLMONITOR monitor, PHLWORKSPACE workspace,

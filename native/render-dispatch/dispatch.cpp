@@ -30,11 +30,7 @@ void originalWithContext(void* renderer, WP<CTexPassElement> element, const CReg
     reinterpret_cast<DrawWithContext>(hook->m_original)(renderer, *currentContext, element, damage);
 }
 void dispatch(void* renderer, Render::CRenderContext& context, WP<CTexPassElement> element, const CRegion& damage) {
-    struct ContextGuard {
-        Render::CRenderContext* previous;
-        ~ContextGuard() { currentContext = previous; }
-    } guard{currentContext};
-    currentContext = &context;
+    ContextScope guard{context};
     if (selectedCallback) selectedCallback(renderer, element, damage, originalWithContext);
     else originalWithContext(renderer, element, damage);
 }
@@ -73,6 +69,8 @@ Diagnostics diagnostics() {
 }
 #ifdef HICS_HYPRLAND_057
 Render::CRenderContext* context() { return currentContext; }
+ContextScope::ContextScope(Render::CRenderContext& ctx) : previous(currentContext) { currentContext = &ctx; }
+ContextScope::~ContextScope() { currentContext = previous; }
 #endif
 void detach(HANDLE owner) {
     std::erase_if(clients, [owner](const auto& client) { return client.owner == owner; });
