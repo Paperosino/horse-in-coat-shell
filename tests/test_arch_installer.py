@@ -1,5 +1,5 @@
 """Exercise installer commands with fake pacman/makepkg; no host mutations."""
-import json,os,subprocess,tempfile,unittest
+import json,os,shutil,subprocess,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 class ArchInstaller(unittest.TestCase):
@@ -63,6 +63,8 @@ elif name=='makepkg':
   install=next(c for c in commands if c[:2]==['pacman','-S']);self.assertEqual(install,['pacman','-S','--needed','--','rsync','libsecret'])
   self.assertLess(commands.index(install),next(i for i,c in enumerate(commands) if c[0]=='rsync'))
   stage=next(c for c in commands if c[0]=='rsync')
+  self.assertIn('--exclude=/.research',stage)
+  self.assertIn('--exclude=/packaging/arch/hics-hyprland/*.tar.gz',stage)
   self.assertIn('--exclude=/packaging/arch/hics-hyprland/src',stage)
   self.assertIn('--exclude=/packaging/arch/hics-hyprland/pkg',stage)
   built=[c for c in commands if c[0]=='makepkg'];self.assertEqual(len(built),2)
@@ -80,6 +82,33 @@ elif name=='makepkg':
   self.assertIn('hic-shell-',upgrades[1][-1])
   install=next(c for c in commands if c[:2]==['pacman','-S'])
   self.assertNotIn('hyprland=0.57.2',install)
+ @unittest.skipUnless(shutil.which('makepkg') and shutil.which('rsync'), 'Arch makepkg and rsync required')
+ def test_real_makepkg_preserves_staged_sources(self):
+  # The mocks above check command ordering; this exercises makepkg's actual
+  # --cleanbuild, BUILDDIR and startdir semantics on a disposable tiny package.
+  for name in ('makepkg','rsync'):
+   (self.bin/name).unlink()
+   (self.bin/name).symlink_to(shutil.which(name))
+  (self.base/'dependencies-installed').touch()
+  (self.repo/'source-sentinel').write_text('staged source survived')
+  (self.repo/'packaging/arch/PKGBUILD').write_text("""pkgname=hic-shell
+pkgver=1.0
+pkgrel=1
+pkgdesc='installer staging test'
+arch=(x86_64)
+license=(MIT)
+depends=()
+makedepends=()
+source=()
+options=(!strip !debug)
+build() { test -f "$startdir/src/hics/source-sentinel"; }
+package() { install -Dm644 "$startdir/src/hics/source-sentinel" "$pkgdir/usr/share/hics/source-sentinel"; }
+""")
+  result,_=self.run_script('--nodeps','--nocheck','--nosign')
+  self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+  package=next(self.repo.glob('hic-shell-1.0-1-*.pkg.tar.*'))
+  listing=subprocess.check_output(['bsdtar','-tf',str(package)],text=True)
+  self.assertIn('usr/share/hics/source-sentinel',listing)
  def test_dry_run_never_installs_or_builds(self):
   result,commands=self.run_script('--dry-run','--install');self.assertEqual(result.returncode,0,result.stderr)
   self.assertEqual(commands,[]);self.assertIn('hics-hyprland',result.stdout)
