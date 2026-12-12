@@ -53,9 +53,11 @@ def run(work,name,argv):
 def fields(path):
     return dict(re.findall(r'#define (QT_FEATURE_\w+) (-?\d+)',path.read_text()))
 
-def header(headers,module,private=False):
+def header(headers,module,private=False,version=VERSION):
     name=module.lower()+'-config'+('_p' if private else '')+'.h'
-    return headers/module/VERSION/module/'private'/name if private else headers/module/name
+    # Private headers live under the installed version; on a system carrying a
+    # newer patch release that is not the version this script builds from.
+    return headers/module/version/module/'private'/name if private else headers/module/name
 
 def header_digest(directory):
     digest=hashlib.sha256()
@@ -113,7 +115,8 @@ def main():
             apply_source_patch(source, patch)
     renderdoc=work/'deps/renderdoc';renderdoc.mkdir(parents=True,exist_ok=True)
     fetch(renderdoc/'renderdoc_app.h',*SOURCES['renderdoc'])
-    expected_core=fields(header(headers,'QtCore',True));expected_gui=fields(header(headers,'QtGui',True))
+    system_version=version
+    expected_core=fields(header(headers,'QtCore',True,system_version));expected_gui=fields(header(headers,'QtGui',True,system_version))
     def enabled(values,name):return 'ON' if values['QT_FEATURE_'+name]=='1' else 'OFF'
     base=work/'build-qtbase';media=work/'build-qtmultimedia'
     options=['-DQT_BUILD_TESTS=OFF','-DQT_BUILD_EXAMPLES=OFF','-DCMAKE_BUILD_TYPE=Release',
