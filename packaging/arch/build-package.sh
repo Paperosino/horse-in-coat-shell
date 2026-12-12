@@ -36,6 +36,18 @@ if ! pacman -Q 'hics-hyprland' >/dev/null 2>&1 || ! pacman -T 'hics-hyprland=0.5
     # Never `makepkg -s` here: the new libraries change sonames, so installing
     # only the missing ones is refused while hyprland/hyprlock/hyprtoolkit still
     # link the old versions. upgrade-hyprland.sh moves the whole set at once.
+    # Build-time tools (hyprwayland-scanner, hyprland-protocols, glaze) are
+    # installed explicitly, because building without dependency checks would
+    # otherwise fail halfway through configure.
+    mapfile -t build_deps < <(bash -c 'source "$1"; printf "%s\n" "${makedepends[@]}"' _ "$hyprland_dir/PKGBUILD")
+    missing_deps=()
+    if ! output=$(pacman -T "${build_deps[@]}"); then
+        mapfile -t missing_deps <<< "$output"
+    fi
+    if ((${#missing_deps[@]})); then
+        printf 'Installing compositor build dependencies: %s\n' "${missing_deps[*]}"
+        sudo -- pacman -S --needed -- "${missing_deps[@]}"
+    fi
     (cd -- "$hyprland_dir" && makepkg -f --nocheck --nodeps)
     mapfile -t compositor_pkgs < <(cd -- "$hyprland_dir" && makepkg --packagelist)
     ((${#compositor_pkgs[@]})) || { printf 'No compositor package was built.\n' >&2; exit 1; }

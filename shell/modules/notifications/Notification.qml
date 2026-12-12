@@ -595,10 +595,29 @@ StyledRect {
                     onClicked: {
                         if (!root.modelData)
                             return;
-                        Quickshell.clipboardText = root.modelData.body;
+                        // A screenshot notification carries a picture, not just
+                        // text. Copying modelData.body put an empty string on
+                        // the clipboard, so a paste produced nothing and the
+                        // entry only worked after a trip through history.
+                        if (root.isScreenshot && root.modelData.image) {
+                            copyImage.command = ["python3", Notifs.imageHelper, "action", "copy",
+                                root.modelData.image, root.modelData.image];
+                            copyImage.running = true;
+                        } else {
+                            Quickshell.clipboardText = root.modelData.body;
+                        }
                         copyTimer.restart();
                     }
                     label.animate: true
+
+                    Process {
+                        id: copyImage
+
+                        onExited: (code, status) => {
+                            if (code !== 0)
+                                Notifs.lastError = Tr.tr("Unable to copy the screenshot to the clipboard");
+                        }
+                    }
 
                     Timer {
                         id: copyTimer

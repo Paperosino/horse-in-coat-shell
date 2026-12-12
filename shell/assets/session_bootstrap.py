@@ -39,6 +39,14 @@ def prepare(data, config):
     # and leave a persistent config error in a running compositor.
     copy_missing(shipped/'hyprland.lua',directory/'hyprland.lua')
     copy_missing(shipped/'scheme/default.lua',directory/'scheme/current.lua')
+    # The integration modules (utils.json, utils.identity, variables) are
+    # required through package.path by hyprland.lua, so every shipped module
+    # must exist next to it. Copying only the entrypoint left an upgraded
+    # install without the modules a newer entrypoint requires.
+    modules=(shipped/'utils').glob('*.lua') if (shipped/'utils').is_dir() else ()
+    for source in [*sorted(modules), shipped/'variables.lua']:
+        if source.is_file():
+            copy_missing(source,directory/'utils'/source.name if source.parent.name=='utils' else directory/source.name)
     return {
         'HICS_DATA_DIR':str(data),'HYPRSTACK_DATA_DIR':str(data),
         'HICS_HYPR_CONFIG_DIR':str(directory),

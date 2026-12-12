@@ -25,6 +25,7 @@ command -v pacman >/dev/null || { printf 'This requires Arch Linux and pacman.\n
 ((EUID != 0)) || { printf 'Run this as your regular user, not root.\n' >&2; exit 1; }
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+root=$(cd -- "$here/../.." && pwd -P)
 # Use HICS_HYPRLAND_PACKAGE, else the newest built copy next to the recipe.
 custom_pkg=${HICS_HYPRLAND_PACKAGE:-$(ls -1 "$here"/hics-hyprland/hics-hyprland-0.57.2-*.pkg.tar.zst 2>/dev/null | sort -V | tail -1)}
 if [[ -z $custom_pkg || ! -f $custom_pkg ]]; then
@@ -39,11 +40,35 @@ fi
 # without seeing the repository's versions of its own dependencies, which are
 # pulled by the same transaction and are exactly the ones we require.
 # hic-shell is rebuilt from this repository right after the move and pins the
-# old compositor, so it is removed first. gimp is rebuilt for the libjxl that
-# aquamarine pulls in; leaving it out makes pacman refuse the transaction.
+# old compositor, so it is removed first.
 stale_shell=()
 pacman -Q hic-shell >/dev/null 2>&1 && stale_shell=(hic-shell)
-mapfile -t targets < <(printf '%s\n' hyprland hyprland-guiutils hyprlock hyprtoolkit hyprlang hyprutils hyprgraphics hyprcursor aquamarine gimp | sort -u)
+
+# The set is not hand-written. Every installed package that links a library
+# whose soname changes must move in the same transaction, and that includes
+# packages nobody thinks of in advance: an earlier version of this script
+# listed the Hyprland packages only, so after the move ffmpeg and Telegram
+# could no longer load libjxl. Ask pacman instead: -S with the versions we
+# need reports exactly which packages would be broken, and those are the ones
+# to upgrade together.
+soname_deps=(
+    'hyprutils>=0.14.5' 'hyprgraphics>=0.8.0' 'hyprcursor>=0.1.14'
+    'aquamarine>=0.16.0' 'libjxl>=0.13.0'
+)
+targets=()
+while IFS= read -r line; do
+    package=${line##* }          # ":: installing ffmpeg (2:9.0-1.1) breaks ..."
+    package=${package#\(}; package=${package%\)}
+    [[ $package =~ ^[a-z0-9@._+-]+$ ]] && targets+=("$package")
+done < <(pacman -S --print --needed "${soname_deps[@]}" 2>&1 | grep -oE "installing [^ ]+ \([^)]+\) breaks dependency '[^']+' required by [^ ]+" | awk '{print ":: " $NF}')
+
+# Always include the compositor packages themselves: the soname check only
+# names the packages that would be left broken, not the ones whose upgrade
+# introduces the new libraries.
+for package in hyprland hyprland-guiutils hyprlock hyprtoolkit hyprlang hyprutils hyprgraphics hyprcursor aquamarine libjxl; do
+    targets+=("$package")
+done
+mapfile -t targets < <(printf '%s\n' "${targets[@]}" | sort -u)
 
 printf 'Packages to move:\n'
 pacman -Qu "${targets[@]}" 2>/dev/null || true
@@ -56,8 +81,9 @@ if ((dry_run)); then
     exit 0
 fi
 
-# 1. Drop the shell that pins the old compositor. Its files stay on disk until
-#    the new package is installed, so the session is not affected.
+# 1. Drop the shell that pins the old compositor. pacman deletes its files, so
+#    a running session loses the shell until ./install.sh restores it: do this
+#    step when a logout is acceptable, not in the middle of work.
 ((${#stale_shell[@]})) && sudo -- pacman -R --noconfirm -- "${stale_shell[@]}"
 
 # 2. Repository half: every dependant moves to the new sonames together.
@@ -65,7 +91,20 @@ sudo -- pacman -S --needed --noconfirm -- "${targets[@]}"
 
 # 3. Swap the compositor itself; pacman's conflict handling replaces the
 #    official package in place.
-sudo -- pacman -U --noconfirm "$custom_pkg"
+sudo -- pacman -U --noconfirm --ask=4 "$custom_pkg"
 
 pacman -Q hyprland hics-hyprland 2>/dev/null || true
-printf '\nNow log out and log back in so the session runs Hyprland 0.57.2,\nthen run ./install.sh to build and install hic-shell.\n'
+
+# 4. Put the shell back. Removing it in step 1 deleted its files, so a session
+#    left without this step has no panel at all; ./install.sh does this too,
+#    but the script must not end in a state the user did not ask for.
+shell_pkg=${HICS_SHELL_PACKAGE:-$(ls -1 "$root"/hic-shell-*.pkg.tar.zst 2>/dev/null | sort -V | tail -1)}
+if ((${#stale_shell[@]})); then
+    if [[ -n $shell_pkg && -f $shell_pkg ]]; then
+        printf 'Installing the shell back from %s\n' "$shell_pkg"
+        sudo -- pacman -U --noconfirm "$shell_pkg"
+    else
+        printf '\nNo built shell package found. Run ./install.sh to rebuild and install it;\nuntil then the panel is missing from this session.\n' >&2
+    fi
+fi
+printf '\nLog out and log back in so the session runs Hyprland 0.57.2.\n'

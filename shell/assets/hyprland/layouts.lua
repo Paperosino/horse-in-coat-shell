@@ -2213,15 +2213,18 @@ hl.define_submap("hyprstack-switcher", function()
         { ignore_mods = true, description = "Windows: Activate selected window" })
     hl.bind("Escape", function() layouts.end_switcher("Cancel") end,
         { ignore_mods = true, description = "Windows: Cancel window switching" })
-    for _, key in ipairs({ "Alt_L", "Alt_R" }) do
-        hl.bind("ALT + " .. key, function() layouts.end_switcher("Accept") end,
-            -- Alt was pressed before entering this submap. Hyprland matches
-            -- releases against the submap at press time; later Tab presses
-            -- must not shadow the held modifier either.
-            { release = true, ignore_mods = true, non_consuming = true,
-                submap_universal = true, transparent = true, description = "Windows: Activate selected window" })
-    end
 end)
+-- Alt is pressed before the switcher submap is entered, so Hyprland matches its
+-- release against the submap that was active at press time (the default one).
+-- A release binding declared inside the submap could therefore never fire and
+-- the switcher stayed open until Escape. Declare it in the default submap and
+-- let it act only while the switcher is running.
+for _, key in ipairs({ "Alt_L", "Alt_R" }) do
+    hl.bind(key, function()
+        if switcher_active then layouts.end_switcher("Accept") end
+    end, { release = true, non_consuming = true, ignore_mods = true,
+        transparent = true, description = "Windows: Activate selected window" })
+end
 hl.unbind("SUPER + CTRL + F")
 hl.bind("SUPER + CTRL + F", layouts.toggle_width, { description = "Windows: Toggle column width" })
 for _, direction in ipairs({ "Left", "Right", "Up", "Down" }) do

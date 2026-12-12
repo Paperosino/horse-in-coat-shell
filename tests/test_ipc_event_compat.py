@@ -14,6 +14,18 @@ class SocketEventAdapter(unittest.TestCase):
                 base = Path(directory)
                 include = base / ("hyprland/src/ipc/s2/S2.hpp" if modern else "hyprland/src/managers/EventManager.hpp")
                 include.parent.mkdir(parents=True)
+                if not modern:
+                    (base / 'hyprland/src/ipc/s2/S2.hpp').parent.mkdir(parents=True, exist_ok=True)
+                    (base / 'hyprland/src/ipc/s2/S2.hpp').write_text('#pragma once\n')
+                # Version selection keys off a header only 0.57 provides, so the
+                # synthetic tree states which API it is simulating. The legacy
+                # case also shadows the header lookup, because the real installed
+                # tree provides the 0.57 headers this test must not pick up.
+                marker = base / 'hyprland/src/desktop/view/window/WindowMetadata.hpp'
+                if modern:
+                    marker.parent.mkdir(parents=True, exist_ok=True)
+                    marker.write_text('#pragma once\n')
+
                 common = '''#include <string>
 struct Event { std::string event, data; };
 struct Sink { Event last; void postEvent(Event e) { last = e; } };
@@ -35,7 +47,12 @@ int main() {
 }
 ''')
                 binary = base / 'test'
-                subprocess.run(['c++', '-std=c++23', '-I', str(base), '-I', str(ROOT), str(source), '-o', str(binary)], check=True)
+                # Select the simulated API explicitly: the installed headers are
+                # 0.57, so detection alone can only ever pick the modern branch.
+                command = ['c++', '-std=c++23', '-I', str(base), '-I', str(ROOT),
+                           '-DHICS_HYPRLAND_API=' + ('057' if modern else '056'), str(source), '-o', str(binary)]
+                result = subprocess.run(command, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
                 subprocess.run([str(binary)], check=True)
 
 

@@ -88,6 +88,16 @@ static void onNewWindow(PHLWINDOW window) {
     }
 }
 
+// The plugin can be loaded after windows already exist (a reload, or a session
+// that fixes its configuration on the fly). Those windows never saw the
+// openWindow event, so give them a bar too; otherwise the titlebars appear only
+// for windows opened afterwards.
+static void adoptExistingWindows() {
+    for (const auto& window : Desktop::windowState()->windows())
+        if (Desktop::View::validMapped(window))
+            onNewWindow(window);
+}
+
 static void onPreConfigReload() {
     g_pGlobalState->buttons.clear();
 }
@@ -99,6 +109,9 @@ static void onConfigReloaded() {
 
         b->onConfigReloaded();
     }
+    // A reload is also the moment a session repairs its configuration, so
+    // windows that predate the plugin get their titlebar here.
+    adoptExistingWindows();
 }
 
 static void onUpdateWindowRules(PHLWINDOW window) {

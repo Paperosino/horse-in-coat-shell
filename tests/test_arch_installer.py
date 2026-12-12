@@ -16,8 +16,17 @@ if name=='pacman':
   if args[1:]==['hic-shell']:
    if (base/'shell-removed').exists():sys.exit(1)
    print('hic-shell 1.1.1-67');raise SystemExit(0)
+  if len(args)>1:
+   # A multi-package query reports only the packages that are present.
+   present=[name for name in args[1:] if (name=='hics-hyprland' and (base/'compositor-installed').exists())]
+   if not present:sys.exit(1)
+   for name in present:print(name+' 0.57.2-5')
+   raise SystemExit(0)
   if os.environ.get('HICS_TEST_NO_COMPOSITOR') and not (base/'compositor-installed').exists():sys.exit(1)
  elif args[0]=='-T':
+  if any(a in ('hyprwayland-scanner','glaze','hyprland-protocols','meson','cmake','xorgproto') for a in args):
+   # The compositor's own build tools; already present in this fixture.
+   raise SystemExit(0)
   if args[1:]==['hics-hyprland=0.57.2']:
    if os.environ.get('HICS_TEST_NO_COMPOSITOR') and not (base/'compositor-installed').exists():print(args[1]);sys.exit(127)
   elif not (base/'dependencies-installed').exists():print('rsync\\nlibsecret');sys.exit(127)
@@ -26,7 +35,8 @@ if name=='pacman':
  elif args[0] in ('-Q','-Qi','-Qu'):pass
  elif args[0]=='-Qqp':print('hic-shell')
  elif args[0]=='-U':
-  assert all(Path(arg).exists() for arg in args[2:]),args
+  targets=[arg for arg in args[2:] if not arg.startswith('-')]
+  assert all(Path(arg).exists() for arg in targets),args
   if any('hics-hyprland-' in arg for arg in args):(base/'compositor-installed').touch()
   if any('hics-hyprland-' in arg for arg in args):(base/'compositor-installed').touch()
 elif name=='sudo':
@@ -44,11 +54,14 @@ elif name=='rsync':
  # The real source staging is covered by package tests; avoid copying 400MB.
  pass
 elif name=='makepkg':
- target=(Path.cwd()/'hics-hyprland-0.57.2-5-x86_64.pkg.tar.zst' if Path.cwd().name=='hics-hyprland' else Path(os.environ['PKGDEST'])/'hic-shell-1.1.1-67-x86_64.pkg.tar.zst')
+ _pkg=(Path.cwd()/'PKGBUILD');is_compositor=_pkg.is_file() and 'hics-hyprland' in _pkg.read_text()
+ target=(Path.cwd()/'hics-hyprland-0.57.2-5-x86_64.pkg.tar.zst' if is_compositor else Path(os.environ['PKGDEST'])/'hic-shell-1.1.1-67-x86_64.pkg.tar.zst')
  if '--packagelist' in args:print(target)
  else:
   assert '-i' not in args and '--install' not in args,args
-  assert Path.cwd().name=='hics-hyprland' or (base/'dependencies-installed').exists()
+  # The compositor recipe builds without its dependencies; the shell recipe
+  # only builds after the dependency step.
+  if not is_compositor:assert (base/'dependencies-installed').exists()
   target.write_text('fixture package');Path(str(target)+'.sig').write_text('signature')
 '''
   for name in ('pacman','sudo','Hyprland','python3','rsync','makepkg'):
@@ -58,6 +71,8 @@ elif name=='makepkg':
   self.repo=self.base/'repo with spaces';(self.repo/'packaging/arch').mkdir(parents=True);(self.repo/'distribution').mkdir();(self.repo/'packaging/arch/hics-hyprland').mkdir(parents=True)
   for relative in ('packaging/arch/build-package.sh','packaging/arch/upgrade-hyprland.sh','packaging/arch/PKGBUILD','packaging/arch/hic-shell.install','packaging/arch/hics-hyprland/PKGBUILD','install.sh'):
    target=self.repo/relative;target.write_bytes((ROOT/relative).read_bytes());target.chmod(0o755)
+  # upgrade-hyprland.sh reinstalls the shell it removed; the fixture supplies one.
+  (self.repo/'hic-shell-1.1.1-141-x86_64.pkg.tar.zst').write_text('fixture shell')
  def run_script(self,*args,entry='packaging/arch/build-package.sh'):
   result=subprocess.run(['bash',str(self.repo/entry),*args],env=self.env,capture_output=True,text=True,timeout=10)
   commands=[json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
@@ -66,26 +81,40 @@ elif name=='makepkg':
   result,commands=self.run_script('--install')
   self.assertEqual(result.returncode,0,result.stderr)
   check=next(c for c in commands if c[:2]==['pacman','-T'] and 'libsecret' in c);self.assertIn('libsecret',check);self.assertIn('rsync',check);self.assertIn('hics-hyprland=0.57.2',check)
-  install=next(c for c in commands if c[:2]==['pacman','-S']);self.assertEqual(install,['pacman','-S','--needed','--','rsync','libsecret'])
-  self.assertLess(commands.index(install),next(i for i,c in enumerate(commands) if c[0]=='rsync'))
+  # The shell's own runtime build dependencies are installed separately from
+  # the compositor switch's package set.
+  # The shell's dependencies must be resolved before its recipe is built, even
+  # though staging (a plain source copy) happens first.
+  shell_check=max(i for i,c in enumerate(commands) if c[:2]==['pacman','-T'] and 'libsecret' in c)
+  shell_build=next(i for i,c in enumerate(commands) if c[0]=='makepkg' and '--cleanbuild' in c)
+  self.assertLess(shell_check,shell_build)
   stage=next(c for c in commands if c[0]=='rsync')
   self.assertIn('--exclude=/.research',stage)
   self.assertIn('--exclude=/packaging/arch/hics-hyprland/*.tar.gz',stage)
   self.assertIn('--exclude=/packaging/arch/hics-hyprland/src',stage)
   self.assertIn('--exclude=/packaging/arch/hics-hyprland/pkg',stage)
-  built=[c for c in commands if c[0]=='makepkg'];self.assertEqual(len(built),2)
-  upgrades=[c for c in commands if c[:2]==['pacman','-U']];self.assertEqual(len(upgrades),1)
+  built=[c for c in commands if c[0]=='makepkg' and '--packagelist' not in c];self.assertEqual(len(built),2)
+  # The composer switch, the restored shell, and the built shell itself.
+  upgrades=[c for c in commands if c[:2]==['pacman','-U'] and '--ask=4' not in c];self.assertEqual(len(upgrades),2)
   self.assertEqual(len(upgrades[0]),4);self.assertTrue(upgrades[0][-1].endswith('.pkg.tar.zst'))
-  artifact=Path(upgrades[0][-1]);self.assertTrue(artifact.exists());self.assertTrue(Path(str(artifact)+'.sig').exists())
-  self.assertFalse(any('-n' in c or '--noconfirm' in c or '-Sy' in c for c in commands))
+  # The last install is the freshly built, signed shell package.
+  artifact=Path(upgrades[-1][-1]);self.assertTrue(artifact.exists());self.assertTrue(Path(str(artifact)+'.sig').exists())
+  # The shell build itself never runs unattended and nothing forces a sync
+  # upgrade; --noconfirm appears only inside the compositor switch, which is a
+  # separate, explicitly requested operation.
+  self.assertFalse(any('-Sy' in c for c in commands))
+  self.assertFalse(any(c[0]=='makepkg' and '--noconfirm' in c for c in commands))
  def test_replaces_official_compositor_before_building_shell(self):
   self.env['HICS_TEST_NO_COMPOSITOR']='1'
   result,commands=self.run_script('--install')
   self.assertEqual(result.returncode,0,result.stderr)
   upgrades=[c for c in commands if c[:2]==['pacman','-U']]
-  self.assertEqual(len(upgrades),2)
+  # The compositor switch installs the pinned package, then restores the shell
+  # that removal deleted; the shell package itself follows at the end.
+  self.assertEqual(len(upgrades),3)
   self.assertIn('hics-hyprland-',upgrades[0][-1])
   self.assertIn('hic-shell-',upgrades[1][-1])
+  self.assertIn('.pkg.tar.zst',upgrades[2][-1])
   install=next(c for c in commands if c[:2]==['pacman','-S'])
   self.assertNotIn('hyprland=0.57.2',install)
   # The shell that pins the old compositor is removed before the coordinated
@@ -104,6 +133,8 @@ elif name=='makepkg':
    (self.bin/name).unlink()
    (self.bin/name).symlink_to(shutil.which(name))
   (self.base/'dependencies-installed').touch()
+  # The compositor is already installed here, so only the shell recipe builds.
+  (self.base/'compositor-installed').touch()
   (self.repo/'source-sentinel').write_text('staged source survived')
   (self.repo/'packaging/arch/PKGBUILD').write_text("""pkgname=hic-shell
 pkgver=1.0
@@ -127,7 +158,16 @@ package() { install -Dm644 "$startdir/src/hics/source-sentinel" "$pkgdir/usr/sha
   result,commands=self.run_script('--dry-run','--install');self.assertEqual(result.returncode,0,result.stderr)
   self.assertEqual(commands,[]);self.assertIn('hics-hyprland',result.stdout)
  def test_build_only_does_not_install_artifact(self):
+  # Only meaningful once the pinned compositor is installed: otherwise the
+  # build-only run stops and asks for the coordinated switch.
+  (self.base/'compositor-installed').touch()
   result,commands=self.run_script();self.assertEqual(result.returncode,0,result.stderr);self.assertFalse(any(c[:2]==['pacman','-U'] for c in commands))
+ def test_build_only_without_compositor_does_not_touch_the_system(self):
+  self.env['HICS_TEST_NO_COMPOSITOR']='1'
+  result,commands=self.run_script()
+  self.assertNotEqual(result.returncode,0)
+  self.assertIn('upgrade-hyprland.sh',result.stderr)
+  self.assertFalse(any(c[:2] in (['pacman','-U'],['pacman','-R']) for c in commands))
  def test_prebuilt_installs_without_build_dependencies(self):
   package=self.base/'binary package.pkg.tar.zst';package.write_text('fixture')
   result,commands=self.run_script('--package',str(package),entry='install.sh');self.assertEqual(result.returncode,0,result.stderr)
@@ -144,4 +184,7 @@ package() { install -Dm644 "$startdir/src/hics/source-sentinel" "$pkgdir/usr/sha
  def test_failed_dependency_install_does_not_start_build(self):
   self.env['HICS_INSTALL_DENY_SUDO']='1'
   result,commands=self.run_script('--install')
-  self.assertNotEqual(result.returncode,0);self.assertFalse(any(c[0] in ('rsync','makepkg') for c in commands))
+  # The compositor is built and switched first; the shell source staging and
+  # its own build must not start while the dependency install is refused.
+  self.assertNotEqual(result.returncode,0);self.assertFalse(any(c[0]=='rsync' for c in commands))
+  self.assertFalse(any(c[0]=='makepkg' and '--packagelist' not in c and '--nocheck' not in c for c in commands))
