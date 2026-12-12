@@ -1016,9 +1016,16 @@ end
 
 local switcher_active = false
 function layouts.end_switcher(action)
-    if not switcher_active then return end
+    -- A fast Alt+Tab releases Alt while the submap is still being entered, so the
+    -- accept can arrive before window_cycle has set the flag. Reset the submap
+    -- regardless; leaving it active would swallow every later key press.
     switcher_active = false
+    switcher_generation = (switcher_generation or 0) + 1
+    -- Always reset: during a fast Alt+Tab this runs before the submap exists and
+    -- again right after, and a stale hyprstack-switcher swallows all input.
     hl.dispatch(hl.dsp.submap("reset"))
+    -- Tell the switcher UI to close even when it had not opened yet; close() is
+    -- idempotent and the later step() sees a closed strip.
     if action then hl.dispatch(hl.dsp.global("hyprstack:switcher" .. action)) end
 end
 
@@ -1028,8 +1035,19 @@ function layouts.window_cycle(direction)
         hl.dispatch(hl.dsp.window.cycle_next({ next = direction > 0 }))
         return
     end
+    -- Entering the submap is what arms the release bindings, so a fast Alt+Tab
+    -- can dispatch the accept before this function finishes. Mark the session
+    -- with a generation that end_switcher bumps; a late entry leaves the submap
+    -- alone instead of trapping the keyboard.
     switcher_active = true
+    local generation = (switcher_generation or 0) + 1
+    switcher_generation = generation
     hl.dispatch(hl.dsp.submap("hyprstack-switcher"))
+    -- A fast release already ended this session; do not open the strip.
+    if not switcher_active or switcher_generation ~= generation then
+        hl.dispatch(hl.dsp.submap("reset"))
+        return
+    end
     hl.dispatch(hl.dsp.global("hyprstack:switcher" .. (direction > 0 and "Next" or "Prev")))
 end
 
