@@ -81,7 +81,11 @@ def main():
     a=p.parse_args();work=a.work.resolve();stage=a.stage.resolve()
     if not 1<=a.jobs<=16:p.error('Use 1..16 build jobs')
     version=subprocess.check_output(['qmake6','-query','QT_VERSION'],text=True).strip()
-    if version!=VERSION:raise SystemExit('Qt runtime patches require audited Qt '+VERSION+', found '+version)
+    # The runtime is built from the sources pinned above; the system Qt only
+    # provides the toolchain and headers for configuration. A distribution may
+    # already carry a newer patch release in the same series.
+    series='.'.join(VERSION.split('.')[:2])
+    if not version.startswith(series+'.'):raise SystemExit('Qt runtime patches require Qt '+series+'.x, found '+version)
     headers=Path(subprocess.check_output(['qmake6','-query','QT_INSTALL_HEADERS'],text=True).strip())
     patch_hashes={name:sha(ROOT/'distribution/patches'/name) for names in PATCHES.values() for name in names}
     fingerprint={'quickEffectsBuild':sha(ROOT/'distribution/qtquickeffects/CMakeLists.txt'),'builder':sha(__file__),'patches':patch_hashes,'qtVersion':version,
