@@ -63,8 +63,16 @@ for dir in platforms wayland-shell-integration wayland-decoration-client \
         continue
     fi
     mkdir -p "$plugins_dest/$dir"
-    find "$src" -maxdepth 1 \( -type f -o -type l \) \( -name '*.so' -o -name '*.so.*' \) \
-        -exec cp -a --no-preserve=ownership -t "$plugins_dest/$dir" {} +
+    # Skip plugins whose own libraries are missing on this system: kimageformats
+    # ships a jxr plugin without declaring jxrlib, and copying it makes the
+    # dependency check fail for a plugin the shell never uses.
+    while IFS= read -r -d '' plugin; do
+        if ldd "$plugin" 2>/dev/null | grep -q 'not found'; then
+            printf 'warn: skipping plugin with missing libraries: %s\n' "$plugin" >&2
+            continue
+        fi
+        cp -a --no-preserve=ownership "$plugin" "$plugins_dest/$dir/"
+    done < <(find "$src" -maxdepth 1 \( -type f -o -type l \) \( -name '*.so' -o -name '*.so.*' \) -print0)
 done
 
 # Apply source-built Qt fixes before the final dependency closure. Keep QML,
