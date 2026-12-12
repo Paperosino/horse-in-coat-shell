@@ -8,10 +8,14 @@ option(HICS_PATCH_QT_RUNTIME "Apply audited source fixes to the private Qt runti
 set(HICS_QT_RUNTIME_JOBS 2 CACHE STRING "Parallel jobs for the private Qt build")
 set(HICS_QT_PATCH_OVERLAY "")
 if(HICS_PATCH_QT_RUNTIME)
-    if(NOT Qt6_VERSION VERSION_EQUAL "6.12.0")
-        message(FATAL_ERROR "The patched binary runtime requires audited Qt 6.12.0. HICS_PATCH_QT_RUNTIME=OFF is for development with other Qt versions, not a patched release.")
+    # The bundled runtime is built from Qt's v6.12.0 sources pinned in
+    # distribution/build_qt_runtime_patches.py, so the system Qt only has to be
+    # ABI-compatible for configuration. Patch releases within 6.12 do not change
+    # that, and a distribution may already carry 6.12.1.
+    if(Qt6_VERSION VERSION_LESS "6.12.0" OR Qt6_VERSION VERSION_GREATER_EQUAL "6.13.0")
+        message(FATAL_ERROR "The patched binary runtime requires Qt 6.12.x (system has ${Qt6_VERSION}).")
     endif()
-    find_package(Qt6 6.12.0 EXACT REQUIRED COMPONENTS OpenGL WaylandClient Multimedia QuickEffects)
+    find_package(Qt6 6.12 REQUIRED COMPONENTS OpenGL WaylandClient Multimedia QuickEffects)
     set(qt_patch_inputs
         "${CMAKE_CURRENT_SOURCE_DIR}/distribution/build_qt_runtime_patches.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/distribution/patches/qtbase-6.12.0-portal-registration.patch"
