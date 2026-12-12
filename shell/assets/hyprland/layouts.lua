@@ -1024,6 +1024,15 @@ function layouts.end_switcher(action)
     -- Always reset: during a fast Alt+Tab this runs before the submap exists and
     -- again right after, and a stale hyprstack-switcher swallows all input.
     hl.dispatch(hl.dsp.submap("reset"))
+    -- Swallow a repeat or a late Tab from the same physical press, then allow
+    -- the next Alt+Tab again. hl.timer gives real milliseconds; os.clock() in
+    -- this Lua state measures CPU time and would drift.
+    switcher_reopening = true
+    if hl.timer then
+        hl.timer(function() switcher_reopening = false end, { timeout = 220, type = "oneshot" })
+    else
+        switcher_reopening = false
+    end
     -- Tell the switcher UI to close even when it had not opened yet; close() is
     -- idempotent and the later step() sees a closed strip.
     if action then hl.dispatch(hl.dsp.global("hyprstack:switcher" .. action)) end
@@ -1035,10 +1044,14 @@ function layouts.window_cycle(direction)
         hl.dispatch(hl.dsp.window.cycle_next({ next = direction > 0 }))
         return
     end
-    -- Entering the submap is what arms the release bindings, so a fast Alt+Tab
-    -- can dispatch the accept before this function finishes. Mark the session
-    -- with a generation that end_switcher bumps; a late entry leaves the submap
-    -- alone instead of trapping the keyboard.
+    -- Entering the submap is what arms the release bindings, so a fast release
+    -- can dispatch the accept before this function returns, and a Tab that is
+    -- still in flight can arrive after the reset. Remember when the switcher
+    -- last ended so a cycle that belongs to that same burst does not re-enter.
+    if switcher_reopening then
+        -- A Tab still in flight from the press that already finished: stay out.
+        return
+    end
     switcher_active = true
     local generation = (switcher_generation or 0) + 1
     switcher_generation = generation
