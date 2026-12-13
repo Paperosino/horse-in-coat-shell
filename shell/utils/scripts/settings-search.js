@@ -4272,9 +4272,44 @@ function nearWord(a, b) {
         (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
 }
 
-function find(query, translate) {
-    var raw = normalise(query);
+// Build once per active UI language. Never instantiate a settings page for search.
+function createIndex(translate) {
+    return catalogue.map(entry => {
+        const label = translate(entry.label, entry.context);
+        const path = entry.path.map(p => translate(p, "")).join(" › ");
+        const original = normalise(entry.label), local = normalise(label);
+        const heading = original + " " + local;
+        const scope = normalise(path + " " + entry.path.join(" "));
+        const keywords = entry.keywords ?? "";
+        const haystack = normalise(heading + " " + scope + " " + keywords + " " + translate(keywords, ""));
+        return {entry, label, path, original, local, heading, haystack, words:(heading + " " + scope).split(" ")};
+    });
+}
+
+function otherLayout(query) {
+    const latin = "qwertyuiop[]asdfghjkl;'zxcvbnm,./";
+    const cyrillic = "йцукенгшщзхъфывапролджэячсмитьбю.";
+    const reverse = /[а-яё]/i.test(query);
+    const from = reverse ? cyrillic : latin, to = reverse ? latin : cyrillic;
+    return Array.from(query.toLowerCase(), c => from.includes(c) ? to[from.indexOf(c)] : c).join("");
+}
+
+function find(query, translate, index) {
+    const raw = normalise(query);
     if (!raw) return [];
+    const rows = index ?? createIndex(translate);
+    const hits = ranked(raw, rows);
+    if (raw.length >= 3 && (!hits.length || hits[0].score >= 3)) {
+        const alternate = normalise(otherLayout(query));
+        if (alternate && alternate !== raw) {
+            const corrected = ranked(alternate, rows);
+            if (corrected.length && (!hits.length || corrected[0].score < hits[0].score)) return corrected;
+        }
+    }
+    return hits;
+}
+
+function ranked(raw, rows) {
     var tokens = raw.split(/\s+/).map(token => {
         // A more specific stem wins: "скринсейвер" must not match "скрин".
         var alias = aliases.reduce((best, candidate) => token.startsWith(candidate[0]) && (!best || candidate[0].length > best[0].length) ? candidate : best, null);
@@ -4291,22 +4326,22 @@ function find(query, translate) {
             return position >= 0;
         });
     }
-    for (var entry of catalogue) {
-        var label = translate(entry.label, entry.context);
-        var path = entry.path.map(p => translate(p, "")).join(" › ");
-        const original = normalise(entry.label), local = normalise(label);
-        var heading = original + " " + local;
-        var haystack = normalise(heading + " " + path + " " + entry.path.join(" ") + " "
-            + entry.keywords + " " + translate(entry.keywords, ""));
+    for (const {entry, label, path, original, local, heading, haystack, words} of rows) {
         const missed = tokens.filter(a => !matches(haystack, a));
         if (missed.length > 1) continue;
-        if (missed.length && !(heading + " " + normalise(path + " " + entry.path.join(" "))).split(" ").some(word => nearWord(missed[0][0], word))) continue;
+        if (missed.length && !words.some(word => nearWord(missed[0][0], word))) continue;
         var score = missed.length ? 4 : (original === raw || local === raw) ? 0 : (original.startsWith(raw) || local.startsWith(raw)) ? 1
             : tokens.every(a => matches(heading, a)) ? 2 : 3;
         result.push(Object.assign({}, entry, {label:label, description:path, score:score}));
     }
     result.sort((a, b) => a.score - b.score || a.page - b.page);
-    return result.slice(0, 60);
+    const seen = new Set();
+    return result.filter(hit => {
+        const key = JSON.stringify([hit.page, hit.subpages, hit.target || hit.match || hit.label]);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    }).slice(0, 60);
 }
 
 catalogue.push({"page": 32, "subpages": [], "path": ["Desktop profiles"], "label": "Desktop profiles", "context": "", "target": "", "match": "", "keywords": "profiles appearance import export preview оформление профиль импорт экспорт"});

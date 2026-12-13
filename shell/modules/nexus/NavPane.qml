@@ -27,10 +27,12 @@ ColumnLayout {
         searchField.cursorPosition = query.length;
     }
     function focusSearch(): void { searchField.forceActiveFocus(); }
-    readonly property var searchResults: {
+    readonly property var searchIndex: {
         const observedLanguage = Tr.language;
-        return Search.find(nState.searchQuery, (text, context) => context ? Tr.trCtx(text, context) : Tr.tr(text));
+        return Search.createIndex((text, context) => context ? Tr.trCtx(text, context) : Tr.tr(text));
     }
+    readonly property var searchResults: nState.searchQuery.trim().length
+        ? Search.find(nState.searchQuery, null, searchIndex) : []
 
     function choose(result: var): void {
         if (!result)
