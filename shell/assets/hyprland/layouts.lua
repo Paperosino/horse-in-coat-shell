@@ -43,7 +43,8 @@ workspace_config.monitor_bases = workspace_config.monitor_bases or {}
 local runtime = read(runtime_path)
 local records = runtime.windows or runtime
 local desktop_orders = runtime.desktopOrders or {}
-local spare = {}
+local manual = runtime.manualDesktops or {}
+local launching = {}
 local tiled_views = runtime.tiled_views or {}
 local canvas_snapshot = runtime.canvas_snapshot or {}
 local changing = false
@@ -236,13 +237,14 @@ function layouts.step(direction, monitor)
     if layouts.mode() == "canvas" then return end
     monitor = monitor_for(monitor)
     if not monitor or not monitor.active_workspace then return end
-    local ids, free, roots = layouts.desktop_state(monitor)
+    local ids, free, roots, _, filled = layouts.desktop_state(monitor)
     local current = layouts.workspace_id(monitor.active_workspace)
     for i, id in ipairs(ids) do
         if id == current then
-            local target = ids[i + direction] or (direction > 0 and free or nil)
+            local target = ids[i + direction] or (direction > 0 and filled and free or nil)
             if target then
                 if free and target == free then
+                    if per_monitor and free >= 1000000 then manual[tostring(free)] = monitor.name end
                     roots[#roots+1] = free
                     desktop_orders[monitor.name] = roots
                     save()
@@ -310,7 +312,7 @@ end
 
 local function save()
     write(config_dir .. "/layouts.json", preferences)
-    write(runtime_path, { windows = records, desktopOrders = desktop_orders, tiled_views = tiled_views, canvas_snapshot = canvas_snapshot, tiled_no_warps = tiled_no_warps,
+    write(runtime_path, { windows = records, desktopOrders = desktop_orders, manualDesktops = manual, tiled_views = tiled_views, canvas_snapshot = canvas_snapshot, tiled_no_warps = tiled_no_warps,
         tiled_resize_on_border = tiled_resize_on_border, tiled_border_grab = tiled_border_grab, tiled_focus = tiled_focus })
 end
 
@@ -361,6 +363,14 @@ function layouts.desktop_state(monitor, action)
             end
         end
     end
+    for id,request in pairs(launching) do
+        if occupied[id] then
+            request.timer:set_enabled(false)
+            launching[id] = nil
+        elseif request.monitor == name then
+            occupied[id], used[id] = true, true
+        else used[id] = true end
+    end
     local function include(id)
         local home = parent[id] or id
         if not families[home] then
@@ -371,23 +381,27 @@ function layouts.desktop_state(monitor, action)
     end
     for id in pairs(occupied) do include(id) end
     if not occupied[current] then include(current) end
-    if spare[name] and (used[spare[name]] or not occupied[current]) then spare[name] = nil end
-    if spare[name] then include(spare[name]) end
+    for key,owner in pairs(manual) do
+        local id = tonumber(key)
+        if owner == name and not occupied[id] and id ~= current and not used[id] then include(id) end
+        used[id] = true
+    end
     local rank = {}
     for i,id in ipairs(desktop_orders[name] or {}) do rank[id] = i end
     table.sort(roots, function(a,b)
         if rank[a] or rank[b] then return (rank[a] or math.huge) < (rank[b] or math.huge) end
         return a < b
     end)
-    local free
-    if occupied[current] and not spare[name] then
-        local base = layouts.workspace_base(monitor)
-        for id = base+1, base+workspace_count do
-            if not used[id] and not families[id] then free = id; break end
-        end
+    local base = layouts.workspace_base(monitor)
+    local free = base+1
+    while families[free] or used[free] do
+        free = free+1
+        -- Keep extra desktops outside all numeric shortcut banks.
+        if per_monitor and free == base+workspace_count+1 then free = 1000000 end
     end
-    if action and action.action == "add" and free then
-        spare[name], action.workspace = free, free
+    if action and action.action == "add" then
+        manual[tostring(free)], action.workspace = name, free
+        if current > 0 then manual[tostring(current)] = name end
         include(free)
         free = nil
         desktop_orders[name] = roots
@@ -413,12 +427,12 @@ function layouts.desktop_state(monitor, action)
     -- Keep fullscreen children attached. Never merge a home out from under them.
     local destinations = {}
     for i,id in ipairs(roots) do
-        if id > 0 and #families[id] == 0 then
+        if id > 0 and not launching[id] and #families[id] == 0 then
             local dst = roots[i-1] or roots[i+1]
             if dst and dst > 0 then destinations[tostring(id)] = dst end
         end
     end
-    return ids, free, roots, destinations
+    return ids, free, roots, destinations, occupied[current]
 end
 
 local function geometry(window)
@@ -1430,7 +1444,6 @@ function layouts.set_overview(active)
     local camera = hl.plugin.hyprbars and hl.plugin.hyprbars.workspace_camera
     if overview_active ~= (active == true) and camera then camera("pause", active == true) end
     overview_active = active == true
-    if not overview_active then spare = {} end
     if overview_watchdog then
         overview_watchdog:set_enabled(overview_active)
         return
@@ -1490,7 +1503,8 @@ function layouts.merge_desktop(monitor, source, destination)
             end
         end
         if complete then
-            if spare[name] == source or spare[name] == destination then spare[name] = nil end
+            manual[tostring(source)] = nil
+            manual[target] = name
             for i,id in ipairs(roots) do if id == source then table.remove(roots,i); break end end
             desktop_orders[name] = roots
         end
@@ -1525,7 +1539,8 @@ function layouts.overview_snapshot(name)
         input = input }
     local free, roots
     result.workspaces, free, roots, result.mergeTargets = layouts.desktop_state(monitor, overview_active and input or nil)
-    result.canAdd = free ~= nil
+    result.canAdd = true
+    result.dynamicDesktops = true
     for _, window in ipairs(hl.get_windows()) do
         local record = record_for(window)
         local hidden = record and record.minimized
@@ -1605,7 +1620,7 @@ function layouts.overview_drag_drop(source_address, target_address, target_works
     local ws_id = tonumber(target_workspace) or (target and target.workspace and target.workspace.id)
     if not ws_id or ws_id < 1 or ws_id ~= math.floor(ws_id) then return false end
     local base = layouts.workspace_base(monitor)
-    local valid_destination = ws_id > base and ws_id <= base + workspace_count
+    local valid_destination = manual[tostring(ws_id)] == name or (ws_id > base and ws_id <= base + workspace_count)
     for _, window in ipairs(hl.get_windows()) do
         if window.monitor == monitor and window.workspace and not window.workspace.special and window.workspace.id == ws_id then valid_destination = true end
     end
@@ -2081,7 +2096,7 @@ local function prepare_workspace_banks()
         local monitor = workspace.monitor
         if workspace.id and workspace.id > 0 and monitor then
             local base = layouts.workspace_base(monitor)
-            if workspace.id <= base or workspace.id > base + workspace_count then
+            if not manual[tostring(workspace.id)] and (workspace.id <= base or workspace.id > base + workspace_count) then
                 local owner
                 for name, start in pairs(workspace_config.monitor_bases) do
                     if workspace.id > start and workspace.id <= start + workspace_count then owner = name; break end
@@ -2097,7 +2112,7 @@ local function prepare_workspace_banks()
         local id = tonumber(view.workspace)
         local base = layouts.workspace_base(view.monitor)
         view.workspace = remap[view.workspace] or view.workspace
-        if id and (id <= base or id > base + workspace_count) then
+        if id and not manual[tostring(id)] and (id <= base or id > base + workspace_count) then
             view.workspace = tostring(base + (id - 1) % workspace_count + 1)
         end
     end

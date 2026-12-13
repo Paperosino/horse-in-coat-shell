@@ -60,6 +60,7 @@ function stacking(snapshot, width, height, workspace, inset) {
 // Trim only the empty ends. Empty workspaces inside the occupied range remain
 // part of the ribbon, including when more than one separates two occupied ones.
 function workspaceIds(snapshot) {
+    if (snapshot.dynamicDesktops) return snapshot.workspaces || [];
     var ids = snapshot.workspaces || [], windows = snapshot.windows || [];
     var occupied = ids.filter(function(id) { return windows.some(function(w) { return w.workspace === id; }); });
     if (!occupied.length) return ids.slice(0, Math.min(2, ids.length));
@@ -179,13 +180,18 @@ function navigate(snapshot, selected, workspace, direction, frames) {
 
 // Desktop cards share monitor-local coordinates with the compositor hit test.
 // Include empty desktops and preserve the order supplied by layouts.lua.
-function desktopStrip(snapshot, width, height) {
+function desktopStrip(snapshot, width, height, selected) {
     var ids = snapshot.workspaces || [], previews = {}, cards = [];
     if (!ids.length) return {cards: cards, previews: previews, bottom: 0};
     var reserve = snapshot.canAdd ? 52 : 0;
     var available = Math.max(1, width - 32 - reserve);
     var top = Math.min(height * .2, snapshot.topInset || 0) + 12;
     var columns = Math.min(ids.length, Math.max(1, Math.floor(available / 88)));
+    if (snapshot.dynamicDesktops && ids.length > columns) {
+        var focus = Math.max(0,ids.indexOf(selected || snapshot.workspace));
+        var start = Math.min(ids.length-columns,Math.max(0,focus-Math.floor(columns/2)));
+        ids=ids.slice(start,start+columns);
+    }
     var rows = Math.ceil(ids.length / columns);
     var gap = Math.min(10, height * .08 / rows);
     var aspect = Math.max(1.25, Math.min(2, width / height));

@@ -24,7 +24,7 @@ Singleton {
     property int generation: 0
     readonly property bool stacking: snapshot.mode === "stacking"
     readonly property var screen: Screens.screens.find(s => s.name === monitorName) ?? null
-    readonly property var strip: Layout.desktopStrip(snapshot, screen?.width ?? 1280, screen?.height ?? 720)
+    readonly property var strip: Layout.desktopStrip(snapshot, screen?.width ?? 1280, screen?.height ?? 720, selectedWorkspace)
     readonly property var layout: stacking
         ? Layout.stacking(snapshot, screen?.width ?? 1280, screen?.height ?? 720, selectedWorkspace, strip.bottom)
         : Layout.scrolling(snapshot, screen?.width ?? 1280, screen?.height ?? 720, selectedAddress, selectedWorkspace, strip.bottom)
