@@ -30,6 +30,10 @@ Controls.Popup {
     visible: requested && !!parent?.visible && !!Controls.Overlay.overlay
     onAboutToHide: if (requested) dismissed()
     onAboutToShow: scroll.contentY = 0
+    // A cancelled first frame must not paint Shapes after overlay detachment.
+    property bool finishedOpening: false
+    onOpened: finishedOpening = true
+    onClosed: finishedOpening = false
     anchors.centerIn: Controls.Overlay.overlay
     readonly property real unit: parent ? parent.Tokens.scale : 1
     readonly property bool tight: (Controls.Overlay.overlay?.width ?? 0) < 520 * unit || (Controls.Overlay.overlay?.height ?? 0) < 440 * unit
@@ -59,6 +63,7 @@ Controls.Popup {
         Tokens.screen: sheet.parent?.Tokens.screen ?? ""
         ColumnLayout {
             id: frame
+            visible: sheet.requested || sheet.finishedOpening
             anchors.fill: parent
             spacing: Tokens.spacing.medium
             RowLayout {
