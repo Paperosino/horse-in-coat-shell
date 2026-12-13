@@ -68,7 +68,7 @@ PageBase {
         Repeater {
             model: Assistant.messages
             delegate: StyledRect {
-                required property var modelData
+                id: messageRow; required property var modelData
                 Layout.fillWidth: true
                 implicitHeight: Math.max(32 * Tokens.scale, message.implicitHeight) + Tokens.padding.large * 2
                 radius: Tokens.rounding.large
@@ -78,12 +78,12 @@ PageBase {
                     anchors.fill: parent
                     anchors.margins: Tokens.padding.large
                     anchors.rightMargin: Tokens.padding.large + 32 * Tokens.scale
-                    text: modelData.content
+                    text: messageRow.modelData.content
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     font: Tokens.font.body.medium
                 }
-                IconButton { anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Tokens.padding.small; icon: "content_copy"; onClicked: Quickshell.clipboardText = modelData.content }
+                IconButton { anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Tokens.padding.small; icon: "content_copy"; onClicked: Quickshell.clipboardText = messageRow.modelData.content }
             }
         }
         StyledText { Layout.fillWidth: true; visible: Assistant.busy; text: Assistant.response || Tr.tr("Thinking…"); wrapMode: Text.Wrap; textFormat: Text.PlainText }

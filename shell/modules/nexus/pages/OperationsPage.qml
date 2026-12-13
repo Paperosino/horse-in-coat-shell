@@ -58,15 +58,15 @@ PageBase {
     title:root.operationNames[job.operation]??Tr.tr("Background operation")
     icon:job.phase==="failed"?"error":job.phase==="completed"?"task_alt":"pending_actions"
     badge:root.phaseName(job.phase)
-    InfoRow {first:true;last:true;label:Tr.tr("Status");value:job.error?Tr.tr(job.error):root.phaseName(job.phase)}
-    Rectangle {Layout.fillWidth:true;implicitHeight:6*Tokens.scale;radius:height/2;color:Colours.palette.m3surfaceContainerHighest;visible:!job.finished&&job.progress>=0;Rectangle {height:parent.height;width:parent.width*Math.max(0,Math.min(1,job.progress));radius:height/2;color:Colours.palette.m3primary}}
-    RowButton {visible:job.cancellable&&!job.finished;text:Tr.tr("Cancel operation");icon:"close";onClicked:DesktopJobs.cancel(job.id)}
-    RowButton {visible:job.finished>0;text:Tr.tr("View result");icon:"article";onClicked:DesktopJobs.details(job.id,value=>{operationCard.detailsShown=true;operationCard.resultData=value.result??{};operationCard.resultError=value.error??"";},operationCard)}
+    InfoRow {first:true;last:true;label:Tr.tr("Status");value:operationCard.job.error?Tr.tr(operationCard.job.error):root.phaseName(operationCard.job.phase)}
+    Rectangle {Layout.fillWidth:true;implicitHeight:6*Tokens.scale;radius:height/2;color:Colours.palette.m3surfaceContainerHighest;visible:!operationCard.job.finished&&operationCard.job.progress>=0;Rectangle {height:parent.height;width:parent.width*Math.max(0,Math.min(1,operationCard.job.progress));radius:height/2;color:Colours.palette.m3primary}}
+    RowButton {visible:operationCard.job.cancellable&&!operationCard.job.finished;text:Tr.tr("Cancel operation");icon:"close";onClicked:DesktopJobs.cancel(operationCard.job.id)}
+    RowButton {visible:operationCard.job.finished>0;text:Tr.tr("View result");icon:"article";onClicked:DesktopJobs.details(operationCard.job.id,value=>{operationCard.detailsShown=true;operationCard.resultData=value.result??{};operationCard.resultError=value.error??"";},operationCard)}
     FeatureError {error:operationCard.resultError}
-    InfoRow {visible:operationCard.detailsShown;label:Tr.tr("Result");value:operationCard.resultError?Tr.tr("Failed"):root.phaseName(job.phase)}
+    InfoRow {visible:operationCard.detailsShown;label:Tr.tr("Result");value:operationCard.resultError?Tr.tr("Failed"):root.phaseName(operationCard.job.phase)}
     Repeater {model:operationCard.detailsShown?[{key:"count",label:"Indexed files"},{key:"reused",label:"Unchanged files reused"},{key:"files",label:"Copied files"},{key:"bytes",label:"Transferred bytes"},{key:"limited",label:"Configured limit reached"}].filter(field=>operationCard.resultData[field.key]!==undefined):[];InfoRow {required property var modelData;label:Tr.tr(modelData.label);value:String(operationCard.resultData[modelData.key])}}
 
-    RowButton {visible:job.retryable&&job.finished>0;text:Tr.tr("Retry");icon:"refresh";onClicked:DesktopJobs.retry(job.id)}
+    RowButton {visible:operationCard.job.retryable&&operationCard.job.finished>0;text:Tr.tr("Retry");icon:"refresh";onClicked:DesktopJobs.retry(operationCard.job.id)}
    }
   }
  }

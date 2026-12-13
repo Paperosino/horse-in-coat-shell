@@ -14,12 +14,12 @@ ConnectedRect {
     property string placeholderText
     property int extraHeight
 
-    property alias model: list.model
-    property alias delegate: list.delegate
-    readonly property alias list: list
+    property alias model: listObject.model
+    property alias delegate: listObject.delegate
+    readonly property alias list: listObject
 
     Layout.fillWidth: true
-    implicitHeight: (showList && list.count > 0 ? list.contentHeight : placeholder.implicitHeight + Tokens.padding.extraLarge * 2) + extraHeight
+    implicitHeight: (showList && listObject.count > 0 ? listObject.contentHeight : placeholder.implicitHeight + Tokens.padding.extraLarge * 2) + extraHeight
     color: Colours.tPalette.m3surfaceContainer
     clip: true
 
@@ -33,7 +33,7 @@ ConnectedRect {
         anchors.centerIn: parent
         width: Math.max(0, root.width - Tokens.padding.extraLarge * 2)
         active: opacity > 0
-        opacity: root.showList && list.count > 0 ? 0 : 1
+        opacity: root.showList && listObject.count > 0 ? 0 : 1
 
         sourceComponent: ColumnLayout {
             spacing: Tokens.spacing.extraSmall
@@ -66,7 +66,7 @@ ConnectedRect {
     }
 
     ListView {
-        id: list
+        id: listObject
 
         anchors.left: parent.left
         anchors.right: parent.right

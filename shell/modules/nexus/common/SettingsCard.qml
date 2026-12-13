@@ -26,7 +26,7 @@ ConnectedRect {
     function notifyLayoutMotion(running: bool): void {
         if (running) {
             for (let item = root.parent; item; item = item.parent) {
-                if (typeof item.layoutAnimationChanged === "function") {
+                if ("layoutAnimationChanged" in item) {
                     motionPage = item;
                     break;
                 }
@@ -42,6 +42,7 @@ ConnectedRect {
             motionPage.layoutAnimationChanged(root, false, true);
     }
     default property alias contents: body.data
+    readonly property alias spacing: body.spacing
     function expandForSearch(): bool {
         if (!collapsible || expanded)
             return false;

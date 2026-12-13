@@ -47,7 +47,7 @@ PageBase {
   }
   Repeater {
    model:(root.report.checks??[]).filter(check=>root.scenario==="all"||root.scenario==="sound"&&["output","microphone"].includes(check.id)||root.scenario==="network"&&["network","internet"].includes(check.id)||root.scenario==="sharing"&&check.id.startsWith("portal"))
-   SettingsCard {required property var modelData;title:Tr.tr(modelData.name);icon:modelData.ok?"task_alt":"error";badge:modelData.ok?Tr.tr("Ready"):Tr.tr("Needs attention");InfoRow {label:Tr.tr("Next step");value:Tr.tr(modelData.action)}}
+   SettingsCard {id: checkCard; required property var modelData;title:Tr.tr(modelData.name);icon:modelData.ok?"task_alt":"error";badge:modelData.ok?Tr.tr("Ready"):Tr.tr("Needs attention");InfoRow {label:Tr.tr("Next step");value:Tr.tr(checkCard.modelData.action)}}
   }
   SettingsCard {
    title:Tr.tr("Try a repair");icon:"build"

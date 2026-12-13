@@ -13,11 +13,11 @@ ConnectedRect {
     property string label
     property string subtext
     property string value
-    property QtObject palette
+    property QtObject rolePalette
     property var choices: []
     property string choicePrefix: "focusBorderColor_"
     readonly property var displayChoices: {
-        if (!palette)
+        if (!rolePalette)
             return [];
         const unique = [], colours = {};
         // Keep an older selection available even when it isn't one of the
@@ -27,7 +27,7 @@ ConnectedRect {
             candidates.push({role: value, label: value.startsWith("#") ? "Custom colour" : Colours.labelForRole(value)});
         for (const choice of candidates) {
             const colour = choice.role.startsWith("#") ? choice.role.toLowerCase()
-                : Colours.colourForRole(choice.role, palette).toString();
+                : Colours.colourForRole(choice.role, rolePalette).toString();
             if (!colour)
                 continue;
             const key = colour.toLowerCase();

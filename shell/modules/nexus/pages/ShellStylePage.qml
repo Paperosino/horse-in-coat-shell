@@ -134,7 +134,7 @@ PageBase {
             label: Tr.tr("Window border colour")
             subtext: Tr.tr("Scrolling mode; choose a colour from the current scheme independently of the theme accent")
             value: Tiling.focusBorderColor
-            palette: Colours.current
+            rolePalette: Colours.current
             choices: Tiling.borderColorChoices.map(choice => ({
                         role: choice.role,
                         label: Tr.tr(choice.label)

@@ -21,7 +21,7 @@ PageBase {
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter // qmllint disable unresolved-type
     readonly property bool btEnabled: adapter?.enabled ?? false
 
-    readonly property FeatureBackend audioProfile: FeatureBackend {
+    readonly property var audioProfile: FeatureBackend {
         helper: "bluetooth_audio.py"
         property bool applied: false
         function change(action: string): void {
@@ -53,14 +53,14 @@ PageBase {
             ToggleRow {
                 first: true
                 last: true
-                enabled: !audioProfile.busy
+                enabled: !root.audioProfile.busy
                 objectName: "bluetoothCodecs"
                 text: Tr.tr("Prefer high quality codecs")
                 subtext: "LDAC · aptX HD · aptX · SBC XQ · AAC · SBC · mSBC — " + Tr.tr("Apply on next sign-in")
-                checked: audioProfile.applied
-                onToggled: audioProfile.change(checked ? "enable" : "disable")
+                checked: root.audioProfile.applied
+                onToggled: root.audioProfile.change(checked ? "enable" : "disable")
             }
-            FeatureError { error: audioProfile.error }
+            FeatureError { error: root.audioProfile.error }
         }
         SettingsCard {
             title:Tr.tr("Send & receive files")

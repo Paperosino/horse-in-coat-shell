@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import "navpane"
 import QtQuick
 import QtQuick.Layouts
@@ -27,7 +28,7 @@ ColumnLayout {
     }
     function focusSearch(): void { searchField.forceActiveFocus(); }
     readonly property var searchResults: {
-        Tr.language;
+        const observedLanguage = Tr.language;
         return Search.find(nState.searchQuery, (text, context) => context ? Tr.trCtx(text, context) : Tr.tr(text));
     }
 

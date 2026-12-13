@@ -1,9 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 import Hyprstack.Services
 import Hyprstack.I18n
 import qs.components
-Item {
+Scope {
     id: root
     required property string section
     property var state: ({})
@@ -24,7 +25,6 @@ Item {
         return Tr.tr(backend.error);
     }
     signal applied(string operation)
-    visible: false
     function accept(data: var): void { issue = data.code ?? ""; if (!data.error) state = data; }
     function reload(): void { backend.call(["status", section], null, accept); }
     function apply(operation: string, options: var): void {

@@ -46,7 +46,7 @@ PageBase {
    icon:root.pageIcon
    TextFieldRow {id:name;label:Tr.tr("Name");value:""}
    RowButton {text:Tr.tr(root.profilesOnly?"Save desktop profile":"Create checkpoint");icon:"add";disabled:DesktopConfiguration.busy||!!DesktopConfiguration.pending;onClicked:DesktopConfiguration.call(root.profilesOnly?"save-profile":"snapshot",{name:name.field.text||new Date().toLocaleString()})}
-   RowButton {visible:root.profilesOnly;text:Tr.tr("Import desktop profile");icon:"file_open";onClicked:{root.importing=true;root.selected="";file.open();}}
+   RowButton {visible:root.profilesOnly;text:Tr.tr("Import desktop profile");icon:"file_open";onClicked:{root.importing=true;root.selected="";root.file.open();}}
   }
   SettingsCard {
    visible:root.profilesOnly;title:Tr.tr("Starting points");icon:"auto_awesome"
@@ -71,8 +71,8 @@ PageBase {
        visible:!!root.selected||root.importing&&!!DesktopConfiguration.preview.files
        title:Tr.tr("Review what changes");description:DesktopConfiguration.preview.name??"";icon:"preview"
        Repeater {model:DesktopConfiguration.preview.sections??[];ToggleRow {required property var modelData;text:modelData.section;subtext:(modelData.keys??[]).join(", ");checked:root.sections.includes(modelData.section);onToggled:root.sections=checked?[...root.sections,modelData.section]:root.sections.filter(s=>s!==modelData.section)}}
-       RowButton {text:Tr.tr(root.importing?"Import reviewed profile":"Try selected sections");icon:"play_arrow";disabled:DesktopConfiguration.busy||!!DesktopConfiguration.pending||!root.sections.length;onClicked:DesktopConfiguration.call(root.importing?"import-profile":root.profilesOnly?"preview-profile":"restore-history",{id:root.selected,path:Paths.toLocalFile(file.selectedFile),sections:root.sections},d=>{if(d.importedId){root.importing=false;root.inspect(d.importedId);}})}
-       RowButton {visible:root.profilesOnly&&!!root.selected;text:Tr.tr("Export desktop profile");icon:"file_save";onClicked:{root.importing=false;file.open();}}
+       RowButton {text:Tr.tr(root.importing?"Import reviewed profile":"Try selected sections");icon:"play_arrow";disabled:DesktopConfiguration.busy||!!DesktopConfiguration.pending||!root.sections.length;onClicked:DesktopConfiguration.call(root.importing?"import-profile":root.profilesOnly?"preview-profile":"restore-history",{id:root.selected,path:Paths.toLocalFile(root.file.selectedFile),sections:root.sections},d=>{if(d.importedId){root.importing=false;root.inspect(d.importedId);}})}
+       RowButton {visible:root.profilesOnly&&!!root.selected;text:Tr.tr("Export desktop profile");icon:"file_save";onClicked:{root.importing=false;root.file.open();}}
        RowButton {visible:!!root.selected;text:Tr.tr("Delete selected item");icon:"delete";onClicked:{DesktopConfiguration.call(root.profilesOnly?"delete-profile":"delete-history",{id:root.selected});root.selected="";}}
       }
   }

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import Hyprstack.Config
 import Hyprstack.I18n
 import QtQuick

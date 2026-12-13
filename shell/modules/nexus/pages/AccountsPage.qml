@@ -9,13 +9,13 @@ import qs.modules.nexus.common
 PageBase {
  id:root
  title:Tr.tr("Users & sign-in");pageIcon:"manage_accounts"
- property var state:({})
+ property var snapshot:({})
  property var selected:null
  property string newName:""
  property string newRealName:""
  property bool newAdministrator:false
  property DesktopBackend backend:DesktopBackend {}
- function refresh():void {backend.call("accounts.status",{},value=>{if(!value.error){root.state=value;if(root.selected)root.selected=(value.users??[]).find(u=>u.path===root.selected.path)??null;}});}
+ function refresh():void {backend.call("accounts.status",{},value=>{if(!value.error){root.snapshot=value;if(root.selected)root.selected=(value.users??[]).find(u=>u.path===root.selected.path)??null;}});}
  function change(operation,args):void {backend.call(operation,args,value=>{if(!value.error)root.refresh();});}
  Component.onCompleted:refresh()
  ColumnLayout {
@@ -24,7 +24,7 @@ PageBase {
    title:Tr.tr("People on this computer");icon:"group"
    description:Tr.tr("Account changes use the system's AccountsService and polkit authorization.")
    RowButton {text:Tr.tr("Refresh");icon:"refresh";disabled:root.backend.busy;onClicked:root.refresh()}
-   Repeater {model:root.state.users??[]
+   Repeater {model:root.snapshot.users??[]
     RowButton {required property var modelData;text:modelData.realName||modelData.name;subtext:modelData.name+" · "+(modelData.administrator?Tr.tr("Administrator"):Tr.tr("Standard user"))+(modelData.current?" · "+Tr.tr("You"):"");icon:root.selected?.path===modelData.path?"check_circle":"person";onClicked:root.selected=modelData}
    }
   }
@@ -51,7 +51,7 @@ PageBase {
   SettingsCard {
    title:Tr.tr("Active sessions");icon:"devices";collapsible:true;expanded:false
    description:Tr.tr("Ending another session closes its applications. Save its work first.")
-   Repeater {model:root.state.sessions??[]
+   Repeater {model:root.snapshot.sessions??[]
     SettingsCard {id:session;required property var modelData;title:modelData.user+" · "+modelData.id;icon:"desktop_windows"
      RowButton {text:Tr.tr("Switch to this session");icon:"switch_account";disabled:session.modelData.current||root.backend.busy;onClicked:root.change("accounts.activate",{id:session.modelData.id})}
      ConfirmRow {confirmText:Tr.tr("Confirm ending this session");text:Tr.tr("End session");icon:"logout";disabled:session.modelData.current||root.backend.busy;onConfirmed:{root.change("accounts.terminate",{id:session.modelData.id,confirmed:true});}}
@@ -59,16 +59,16 @@ PageBase {
    }
   }
   SettingsCard {
-   title:Tr.tr("Fingerprint");icon:"fingerprint";description:root.state.fingerprintReader||Tr.tr("A compatible reader and fprintd are required.")
-   Repeater {model:root.state.fingers??[]
+   title:Tr.tr("Fingerprint");icon:"fingerprint";description:root.snapshot.fingerprintReader||Tr.tr("A compatible reader and fprintd are required.")
+   Repeater {model:root.snapshot.fingers??[]
     SettingsCard {id:enrolled;required property string modelData;title:Tr.tr(modelData);icon:"fingerprint"
      RowButton {text:Tr.tr("Verify fingerprint");icon:"verified_user";disabled:root.backend.busy;onClicked:root.backend.call("accounts.fingerprint-verify",{finger:enrolled.modelData})}
      ConfirmRow {confirmText:Tr.tr("Confirm removing fingerprint");text:Tr.tr("Remove fingerprint");icon:"delete";disabled:root.backend.busy;onConfirmed:{root.change("accounts.fingerprint-delete",{finger:enrolled.modelData,confirmed:true});}}
     }
    }
-   InfoRow {visible:!(root.state.fingers??[]).length;label:Tr.tr("Enrolled fingers");value:Tr.tr("None")}
+   InfoRow {visible:!(root.snapshot.fingers??[]).length;label:Tr.tr("Enrolled fingers");value:Tr.tr("None")}
    GenericSettingRow {id:finger;property string choice:"right-index-finger";spec:({label:"Finger",type:"choice",choices:["right-index-finger","right-thumb","left-index-finger","left-thumb","right-middle-finger","right-ring-finger","right-little-finger","left-middle-finger","left-ring-finger","left-little-finger"],value:choice});onEdited:value=>choice=value}
-   RowButton {text:Tr.tr("Enrol fingerprint");subtext:Tr.tr("Follow the reader instructions in the system enrolment tool, then refresh. This does not change your PAM login policy.");icon:"fingerprint";disabled:!root.state.fingerprintReader||root.backend.busy;onClicked:root.backend.call("accounts.fingerprint-enroll",{finger:finger.choice})}
+   RowButton {text:Tr.tr("Enrol fingerprint");subtext:Tr.tr("Follow the reader instructions in the system enrolment tool, then refresh. This does not change your PAM login policy.");icon:"fingerprint";disabled:!root.snapshot.fingerprintReader||root.backend.busy;onClicked:root.backend.call("accounts.fingerprint-enroll",{finger:finger.choice})}
   }
   FeatureError {error:root.backend.error}
  }

@@ -27,10 +27,10 @@ PageBase {
   Repeater {
    model:root.authorized?root.collections:[]
    SettingsCard {
-    required property var modelData
+    id: vaultCard; required property var modelData
     title:modelData.label;icon:modelData.locked?"lock":"lock_open"
     badge:modelData.locked?Tr.tr("Locked"):Tr.tr("Unlocked")
-    RowButton {first:true;last:true;text:modelData.locked?Tr.tr("Unlock vault"):Tr.tr("Lock vault");icon:modelData.locked?"lock_open":"lock";disabled:root.backend.busy;onClicked:root.backend.call(modelData.locked?"keyring.unlock":"keyring.lock",{path:modelData.path},()=>root.reload())}
+    RowButton {first:true;last:true;text:vaultCard.modelData.locked?Tr.tr("Unlock vault"):Tr.tr("Lock vault");icon:vaultCard.modelData.locked?"lock_open":"lock";disabled:root.backend.busy;onClicked:root.backend.call(vaultCard.modelData.locked?"keyring.unlock":"keyring.lock",{path:vaultCard.modelData.path},()=>root.reload())}
    }
   }
   SettingsCard {

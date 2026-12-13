@@ -14,13 +14,13 @@ StyledRect {
     Layout.fillWidth: true
     implicitHeight: Math.max((compact ? 64 : 96) * Tokens.scale, content.implicitHeight + (compact ? Tokens.padding.medium : Tokens.padding.large) * 2)
     radius: Tokens.rounding.large
-    color: layer.containsMouse ? Colours.palette.m3surfaceContainerHigh : Colours.tPalette.m3surfaceContainerLow
+    color: layerObject.containsMouse ? Colours.palette.m3surfaceContainerHigh : Colours.tPalette.m3surfaceContainerLow
     border.width: compact ? 0 : Tokens.scale
     border.color: Qt.alpha(Colours.palette.m3outlineVariant, GlobalConfig.appearance.highContrast ? 1 : 0.3)
     Behavior on color { CAnim {} }
-    transform: ButtonPress { input: layer; down: layer.motionPressed }
+    transform: ButtonPress { input: layerObject; down: layerObject.motionPressed }
     StateLayer {
-        id: layer
+        id: layerObject
         radius: root.radius
         keyboardFocusable: true
         Accessible.name: root.title

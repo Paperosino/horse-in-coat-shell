@@ -12,7 +12,7 @@ Item {
     id: root
 
     readonly property NexusState nState: NexusState {
-        id: nState
+        id: nStateObject
 
         onClose: root.close()
     }
@@ -27,15 +27,15 @@ Item {
 
     // Layer-shell reservations are logical pixels, just like QScreen geometry.
     // Do not impose a client minimum larger than the remaining work area.
-    readonly property var output: Hypr.monitors.values.find(m => m.name === nState.screen?.name)?.lastIpcObject
+    readonly property var output: Hypr.monitors.values.find(m => m.name === nStateObject.screen?.name)?.lastIpcObject
     readonly property var reserved: output?.reserved ?? [0, 0, 0, 0]
-    readonly property real availableWidth: Math.max(1, Math.floor((nState.screen?.width ?? 1280)
+    readonly property real availableWidth: Math.max(1, Math.floor((nStateObject.screen?.width ?? 1280)
         - (reserved[0] ?? 0) - (reserved[2] ?? 0) - Tokens.padding.extraLarge * 2))
-    readonly property real availableHeight: Math.max(1, Math.floor((nState.screen?.height ?? 720)
+    readonly property real availableHeight: Math.max(1, Math.floor((nStateObject.screen?.height ?? 720)
         - (reserved[1] ?? 0) - (reserved[3] ?? 0) - Tokens.padding.extraLarge * 2))
     implicitWidth: Math.min(availableWidth, Math.max(Tokens.sizes.nexus.minWidth, Math.round(implicitHeight * Tokens.sizes.nexus.ratio)))
     implicitHeight: Math.round(Math.min(840 * Tokens.scale, availableHeight,
-        Math.max(Tokens.sizes.nexus.minHeight, (nState.screen?.height ?? 720) * Tokens.sizes.nexus.heightMult * 0.95)))
+        Math.max(Tokens.sizes.nexus.minHeight, (nStateObject.screen?.height ?? 720) * Tokens.sizes.nexus.heightMult * 0.95)))
 
     Behavior on blobColour {
         CAnim {}
@@ -89,13 +89,13 @@ Item {
         id: windowBtn
 
         anchors.centerIn: windowBtnRect
-        icon: nState.isWindow ? "close" : "pip"
+        icon: nStateObject.isWindow ? "close" : "pip"
         type: IconButton.Text
         label.fill: 0
-        inactiveOnColour: hovered ? nState.isWindow ? Colours.palette.m3error : Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+        inactiveOnColour: hovered ? nStateObject.isWindow ? Colours.palette.m3error : Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
         stateLayer.opacity: 0
         onClicked: {
-            if (!nState.isWindow)
+            if (!nStateObject.isWindow)
                 WindowFactory.create();
             root.close();
         }
@@ -115,7 +115,7 @@ Item {
         anchors.left: parent.left
         anchors.margins: Tokens.padding.large
 
-        nState: nState
+        nState: nStateObject
         compact: root.compactNavigation
         collapsible: root.narrowNavigation
         onExpansionRequested: root.navigationExpanded = true
@@ -124,7 +124,7 @@ Item {
     }
 
     Connections {
-        target: nState
+        target: nStateObject
         function onCurrentPageIdxChanged(): void { root.navigationExpanded = false; }
         function onSectionIdChanged(): void { root.navigationExpanded = false; }
     }
@@ -135,8 +135,8 @@ Item {
     }
     Shortcut {
         sequence: "Alt+Left"
-        enabled: root.visible && nState.canGoBack
-        onActivated: nState.goBack()
+        enabled: root.visible && nStateObject.canGoBack
+        onActivated: nStateObject.goBack()
     }
 
     Pages {
@@ -149,6 +149,6 @@ Item {
         anchors.topMargin: root.height < 480 * Tokens.scale ? Tokens.padding.small : Tokens.padding.extraLarge
         anchors.bottomMargin: root.height < 480 * Tokens.scale ? Tokens.padding.small : Tokens.padding.extraLarge
 
-        nState: nState
+        nState: nStateObject
     }
 }

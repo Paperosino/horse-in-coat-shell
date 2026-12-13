@@ -142,7 +142,7 @@ PageBase {
                 label: Tr.tr("Active icon colour")
                 subtext: Tr.tr("Tinted icons and symbols; choose a colour from the current scheme")
                 value: WorkspaceIcons.activeSelection
-                palette: Colours.palette
+                rolePalette: Colours.palette
                 choices: WorkspaceIcons.colourChoices
                 choicePrefix: "workspaceActiveIconColour_"
                 onSelected: role => {
@@ -159,7 +159,7 @@ PageBase {
                 label: Tr.tr("Inactive icon colour")
                 subtext: Tr.tr("Tinted icons and symbols; choose a colour from the current scheme")
                 value: WorkspaceIcons.inactiveSelection
-                palette: Colours.palette
+                rolePalette: Colours.palette
                 choices: WorkspaceIcons.colourChoices
                 choicePrefix: "workspaceInactiveIconColour_"
                 onSelected: role => {

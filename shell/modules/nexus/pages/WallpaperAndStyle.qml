@@ -12,7 +12,7 @@ import qs.modules.nexus.common
 
 PageBase {
     id: root
-    readonly property FeatureBackend bridge: FeatureBackend {
+    readonly property var bridge: FeatureBackend {
         helper: "palette_bridge.py"
         property bool active: false
         function sync(action: string): void {

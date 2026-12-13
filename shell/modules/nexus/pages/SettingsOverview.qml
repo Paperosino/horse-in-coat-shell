@@ -103,11 +103,11 @@ PageBase {
         Repeater {
             model: root.home ? [] : root.section.groups
             SettingsCard {
-                required property var modelData
+                id: categoryRow; required property var modelData
                 title: (modelData.pages.some(page=>SettingsNews.has(page)) ? "★ " : "") + modelData.label
                 icon: root.section.icon
                 Repeater {
-                    model: PageRegistry.entries(modelData.pages)
+                    model: PageRegistry.entries(categoryRow.modelData.pages)
                     SettingsLink {
                         required property var modelData
                         objectName: "settings-link-" + modelData.id

@@ -472,7 +472,7 @@ PageBase {
             }
         }
         SettingsForm {
-            id: rotation
+            id: rotationObject
             objectName: "wallpaperRotation"
             title: Tr.tr("Wallpaper rotation")
             icon: "tune"
@@ -500,7 +500,7 @@ PageBase {
             RowButton {
                 text: Tr.tr("Save rotation")
                 icon: "save"
-                onClicked: LiveWallpapers.save(root.outputName, root.draft, () => { if (rotation) rotation.expanded = false; })
+                onClicked: LiveWallpapers.save(root.outputName, root.draft, () => { if (rotationObject) rotationObject.expanded = false; })
             }
         }
     }

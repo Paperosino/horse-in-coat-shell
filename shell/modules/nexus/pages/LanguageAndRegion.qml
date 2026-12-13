@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -49,9 +50,9 @@ PageBase {
         citySearchError = "";
         citySearchLoading = false;
         if (value.trim().length >= 2)
-            citySearchTimer.restart();
+            citySearchTimerObject.restart();
         else
-            citySearchTimer.stop();
+            citySearchTimerObject.stop();
     }
 
     function searchCities(): void {
@@ -78,7 +79,7 @@ PageBase {
     }
 
     function chooseCity(result: var): void {
-        citySearchTimer.stop();
+        citySearchTimerObject.stop();
         citySearchGeneration++;
         citySearchLoading = false;
         cityResults = [];
@@ -89,7 +90,7 @@ PageBase {
     }
 
     readonly property Timer citySearchTimer: Timer {
-        id: citySearchTimer
+        id: citySearchTimerObject
         interval: 400
         onTriggered: root.searchCities()
     }
@@ -236,7 +237,7 @@ PageBase {
                 onSelected: item => {
                     root.cityMode = item.value === "city";
                     if (!root.cityMode) {
-                        citySearchTimer.stop();
+                        citySearchTimerObject.stop();
                         root.citySearchGeneration++;
                         root.citySearchLoading = false;
                         root.cityResults = [];
@@ -265,7 +266,7 @@ PageBase {
                 placeholderText: Tr.tr("City name")
                 onValueEdited: value => root.updateCityQuery(value)
                 onEditingFinished: value => {
-                    citySearchTimer.stop();
+                    citySearchTimerObject.stop();
                     root.searchCities();
                 }
             }

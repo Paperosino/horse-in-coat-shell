@@ -108,11 +108,11 @@ ConnectedRect {
                     id: popup
 
                     x: {
-                        tWatcher.transform;
+                        const observedTransform = tWatcher.transform;
                         return triggerArea.mapToItem(area.parent, 0, 0).x;
                     }
                     y: {
-                        tWatcher.transform;
+                        const observedTransform = tWatcher.transform;
                         return triggerArea.mapToItem(area.parent, 0, 0).y;
                     }
                     padding: Tokens.padding.small

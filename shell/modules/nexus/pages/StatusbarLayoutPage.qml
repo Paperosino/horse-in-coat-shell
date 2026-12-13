@@ -13,6 +13,7 @@ import qs.modules.nexus.common
 
 PageBase {
     id: root
+    readonly property var hostWindow: QsWindow.window
     pageIcon: "view_week"
 
     title: Tr.tr("Panel height and widgets")
@@ -21,7 +22,7 @@ PageBase {
     property string editedScreen: ""
     property string selectedScreen: Screens.screens[0]?.name ?? ""
     readonly property var selectedPanel: ExtraPanels.panels.find(p=>p.id===panelId)??null
-    readonly property QtObject panelLayer: QtObject { Config.screen:root.panelId?"panel-"+root.panelId:(Screens.screens[0]?.name??"default");readonly property var bar:Config.bar }
+    readonly property var panelLayer: QtObject { Config.screen:root.panelId?"panel-"+root.panelId:(Screens.screens[0]?.name??"default");readonly property var bar:Config.bar }
     readonly property var editedBar: panelId ? panelLayer.bar : editedScreen ? GlobalConfig.forScreen(editedScreen).bar : GlobalConfig.bar
     readonly property Connections presetChanges: Connections {
         target: BarPresets
@@ -100,7 +101,7 @@ PageBase {
     property bool dragActive: false
     property point dragPosition: Qt.point(0,0)
     readonly property StyledRect dragProxy: StyledRect {
-        parent: root.QsWindow.window?.contentItem ?? root
+        parent: root.hostWindow?.contentItem ?? root
         z:10000
         visible:root.dragActive
         width:160*Tokens.scale;height:44*Tokens.scale;radius:Tokens.rounding.large
@@ -109,7 +110,7 @@ PageBase {
         x:cursor.x-width/2;y:cursor.y-height/2
         Drag.active:root.dragActive
         Drag.keys:["hics-panel-widget"]
-        Drag.source:dragProxy
+        Drag.source:root.dragProxy
         Drag.supportedActions:Qt.MoveAction
         Drag.hotSpot.x:width/2;Drag.hotSpot.y:height/2
         StyledText {anchors.centerIn:parent;text:root.draggedWidget?root.widgetMeta(root.draggedWidget.id).name:"";color:Colours.palette.m3onPrimaryContainer}
