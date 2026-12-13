@@ -14,6 +14,30 @@ Item {
     property string selected: ""
     property bool panelOpen: false
     readonly property bool editing: Plugins.desktopEditing
+    readonly property var layouts: GlobalConfig.background.widgetLayouts[screen.name] ?? ({})
+    readonly property var builtins: [":clock",":resources"]
+    function label(id:string):string {
+        return id===":clock" ? Tr.tr("Clock & Date") : Tr.tr("System resources");
+    }
+    function store(id:string,value:var,remember=true):void {
+        const next=Object.assign({},layouts);
+        if (remember) history=history.slice(-39).concat([{id,previous:next[id]??null}]);
+        if (value===null) delete next[id];
+        else next[id]=value;
+        GlobalConfig.background.widgetLayouts=Object.assign({},GlobalConfig.background.widgetLayouts,{[screen.name]:next});
+    }
+    function toggle(id:string):void {
+        if (layouts[id]) {
+            selected="";
+            panelOpen=false;
+            store(id,null);
+        } else {
+            store(id,{x:Math.max(0,Math.round(width-280*Tokens.scale)),y:Math.round((id===":clock"?128:280)*Tokens.scale)});
+            selected=id;
+            panelOpen=true;
+        }
+        forceActiveFocus();
+    }
     onEditingChanged: {
         selected = "";
         panelOpen = false;
@@ -24,6 +48,11 @@ Item {
     function undo(): void {
         if (!history.length || Plugins.busy) return;
         const step = history[history.length - 1];
+        if (builtins.includes(step.id)) {
+            store(step.id,step.previous,false);
+            history=history.slice(0,-1);
+            return;
+        }
         Plugins.saveDesktopLayout(step.id, screen.name, step.previous, result => {
             if (!result.error && history[history.length-1] === step) history = history.slice(0,-1);
         });
@@ -52,9 +81,20 @@ Item {
             StyledText {
                 id: layoutTitle
                 anchors.verticalCenter:parent.verticalCenter
-                width: Math.min(Math.ceil(titleMeasure.advanceWidth), Math.max(0,root.width-180*Tokens.scale))
+                width: Math.min(Math.ceil(titleMeasure.advanceWidth), Math.max(0,root.width-330*Tokens.scale))
                 elide: Text.ElideRight
                 text: Plugins.error || Tr.tr("Desktop widget layout")
+            }
+            Repeater {
+                model:root.builtins
+                IconButton {
+                    required property string modelData
+                    objectName:"toggle"+modelData
+                    icon:modelData===":clock" ? "schedule" : "memory"
+                    checked:!!root.layouts[modelData]
+                    Accessible.name:root.label(modelData)
+                    onClicked:root.toggle(modelData)
+                }
             }
             IconButton {
                 objectName: "undoWidget"
@@ -68,19 +108,20 @@ Item {
     }
     Repeater {
         id: widgets
-        model: ScriptModel { values: Plugins.enabled.filter(p => !!p.entryPoints.desktopWidget).map(p => p.id) }
+        model: ScriptModel { values: root.builtins.filter(id=>!!root.layouts[id]).concat(Plugins.enabled.filter(p => !!p.entryPoints.desktopWidget).map(p => p.id)) }
         delegate: StyledRect {
             id: frame
             objectName:"desktopWidget-"+modelData
             required property string modelData
-            readonly property var manifest: Plugins.byId(modelData)
-            readonly property var geometry: manifest?.desktopLayout?.[root.screen.name] ?? ({})
+            readonly property bool builtin:root.builtins.includes(modelData)
+            readonly property var manifest: builtin ? null : Plugins.byId(modelData)
+            readonly property var geometry: builtin ? (root.layouts[modelData] ?? ({})) : manifest?.desktopLayout?.[root.screen.name] ?? ({})
             readonly property bool locked: geometry.locked ?? false
             readonly property bool editing: Plugins.desktopEditing
             readonly property int grid: geometry.grid ?? 16
             readonly property bool selected: root.selected === modelData
-            readonly property real baseWidth: Math.max(64,(widget.item?.implicitWidth || 160)+2*Tokens.padding.medium)
-            readonly property real baseHeight: Math.max(48,(widget.item?.implicitHeight || 96)+2*Tokens.padding.medium)
+            readonly property real baseWidth: Math.max(64,((builtin ? card.item : widget.item)?.implicitWidth || 160)+2*Tokens.padding.medium)
+            readonly property real baseHeight: Math.max(48,((builtin ? card.item : widget.item)?.implicitHeight || 96)+2*Tokens.padding.medium)
             function resizeAxis(value, base, minimum, limit, free) {
                 const step = base / 20;
                 return Math.round(Math.max(minimum,Math.min(limit,free ? value : Math.round(value/step)*step)));
@@ -99,6 +140,10 @@ Item {
                 y = Math.max(0, Math.min(root.height - height, Number(geometry.y ?? manifest?.settings.desktopY ?? 32)));
             }
             function persist(changes: var): void {
+                if (builtin) {
+                    root.store(modelData,Object.assign({},geometry,changes));
+                    return;
+                }
                 const generation = root.session;
                 const id = modelData;
                 Plugins.saveDesktopLayout(id, root.screen.name, changes, result => {
@@ -122,7 +167,7 @@ Item {
             border.color: locked || !selected ? Colours.palette.m3outline : Colours.palette.m3primary
             clip: true
             Accessible.role: Accessible.Pane
-            Accessible.name: manifest?.name ?? modelData
+            Accessible.name: builtin ? root.label(modelData) : manifest?.name ?? modelData
             activeFocusOnTab: editing
             Keys.onPressed: event => {
                 if (!editing || locked) return;
@@ -142,8 +187,16 @@ Item {
                 }
                 event.accepted=true;
             }
+            Loader {
+                id:card
+                active:frame.builtin
+                anchors.fill:parent
+                anchors.margins:Tokens.padding.medium
+                sourceComponent:DesktopCard {resources:frame.modelData===":resources"}
+            }
             PluginSlot {
                 id: widget
+                api:frame.builtin ? null : Plugins.apiFor(pluginId)
                 anchors.fill: parent
                 anchors.margins: Tokens.padding.medium
                 pluginId: frame.modelData

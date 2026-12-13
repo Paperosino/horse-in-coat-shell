@@ -77,6 +77,7 @@ Variants {
         }
 
         Loader {
+            id: desktopGrid
             objectName: "desktopIconGrid"
             z: 2
             anchors.fill:parent
@@ -109,7 +110,12 @@ Variants {
             onTapped: point => desktopMenu.openAt(win.contentItem, point.position.x, point.position.y, false)
         }
 
-        PluginDesktop { z: Plugins.desktopEditing ? 3 : 0; anchors.fill: parent; screen: win.screen }
+        PluginDesktop {
+            z: Plugins.desktopEditing ? 3 : 0
+            anchors.fill: desktopGrid
+            visible: desktopGrid.visible && !Presentation.privateOn(win.screen)
+            screen: win.screen
+        }
 
         Loader {
             id: clockLoader

@@ -33,7 +33,7 @@ ShellRoot {
  Timer {interval:100;running:true;repeat:true;onTriggered:{
   const source=root.find(window.contentItem,"panelWidget-0-logo"),zone=root.find(window.contentItem,"panelZone-2");
   if(source&&zone&&!root.placed&&!page.contentLayoutSettled.running){page.flickable.contentY+=root.box(source).y-350;root.placed=true;}
-  out.setText(JSON.stringify({source:root.box(source),zone:root.box(zone),left:page.leftWidgets,right:page.rightWidgets,drag:page.dragActive,baseSize:root.widgetsMode?(()=>{const f=root.find(desktop,'desktopWidget-isolated-counter');return f?{w:f.baseWidth,h:f.baseHeight}:null})():null,undo:root.box(root.find(desktop,"undoWidget")),widget:root.widgetsMode?root.box(root.find(desktop,"desktopWidget-isolated-counter")):null}));
+  out.setText(JSON.stringify({source:root.box(source),zone:root.box(zone),left:page.leftWidgets,right:page.rightWidgets,drag:page.dragActive,baseSize:root.widgetsMode?(()=>{const f=root.find(desktop,'desktopWidget-isolated-counter');return f?{w:f.baseWidth,h:f.baseHeight}:null})():null,clock:root.box(root.find(desktop,"desktopWidget-:clock")),addClock:root.box(root.find(desktop,"toggle:clock")),addResources:root.box(root.find(desktop,"toggle:resources")),resources:root.box(root.find(desktop,"desktopWidget-:resources")),undo:root.box(root.find(desktop,"undoWidget")),widget:root.widgetsMode?root.box(root.find(desktop,"desktopWidget-isolated-counter")):null}));
  }}
 }'''.replace('STATE',json.dumps(str(state))).replace('CONTROL',json.dumps(str(base/'control'))))
  fixtures=ROOT/'tests/fixtures'
@@ -108,6 +108,27 @@ ShellRoot {
   click(button['x']+button['w']/2,button['y']+button['h']/2)
   expect_size(resized)
   print('PASS: desktop widget pointer movement, corner resizing and per-monitor persistence')
+  def press(name):
+   button=read()[name]
+   click(button['x']+button['w']/2,button['y']+button['h']/2)
+  def until(check):
+   for _ in range(40):
+    if check(read()):return
+    time.sleep(.1)
+   raise AssertionError((read(),(base/'shell.log').read_text()[-900:]))
+  press("addClock");until(lambda v:v.get("clock"))
+  press("addResources");until(lambda v:v.get("resources"))
+  clock=read()["clock"]
+  drag(clock["x"]+12,clock["y"]+32,-96,48)
+  until(lambda v:v.get("clock") and v["clock"]["x"]<clock["x"]-50)
+  press("undo");until(lambda v:v.get("clock")==clock)
+  press("addClock");until(lambda v:not v.get("clock"))
+  press("undo");until(lambda v:v.get("clock")==clock)
+  until(lambda v:":resources" in (base/'config/hics/shell.json').read_text())
+  assert ":clock" not in (base/'config/hics/plugins.json').read_text()
+  subprocess.run(["grim",str(base/"widgets.png")],env=env,check=True)
+  if os.getenv("HICS_WIDGET_PREVIEW"):shutil.copyfile(base/"widgets.png",os.environ["HICS_WIDGET_PREVIEW"])
+  print("PASS: native widgets, move, remove, undo, persistence")
   output=(base/'shell.log').read_text()
   assert not any(e in output for e in ('TypeError:','ReferenceError:','Binding loop')),output
   print('PASS: real pointer drag moves a panel widget between zones and persists its position')
