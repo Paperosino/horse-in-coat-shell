@@ -8,6 +8,7 @@ import Hyprstack.I18n
 import qs.components
 import qs.components.controls
 import qs.services
+import "../../../utils/scripts/panel-layout.js" as Layouts
 import qs.modules.nexus.common
 
 PageBase {
@@ -22,6 +23,10 @@ PageBase {
     readonly property var selectedPanel: ExtraPanels.panels.find(p=>p.id===panelId)??null
     readonly property QtObject panelLayer: QtObject { Config.screen:root.panelId?"panel-"+root.panelId:(Screens.screens[0]?.name??"default");readonly property var bar:Config.bar }
     readonly property var editedBar: panelId ? panelLayer.bar : editedScreen ? GlobalConfig.forScreen(editedScreen).bar : GlobalConfig.bar
+    readonly property Connections presetChanges: Connections {
+        target: BarPresets
+        function onApplied() { root.reloadZones(); }
+    }
     onEditedBarChanged: Qt.callLater(reloadZones)
     readonly property Connections panelChanges: Connections {target:ExtraPanels;function onPanelsChanged():void {if(root.panelId&&!root.selectedPanel)root.panelId="";}}
     property var leftWidgets: []
@@ -87,6 +92,7 @@ PageBase {
         for (const widget of allCatalogWidgets)
             if (!active.has(widget.id)) list.insert({id: widget.id, enabled: false});
         root.editedBar.showNotifications = active.has("notifications");
+        if (!panelId && !editedScreen && BarPresets.saved) BarPresets.save();
         reloadZones();
     }
 
@@ -281,6 +287,27 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.medium
+
+        SettingsCard {
+            visible: !root.panelId && !root.editedScreen
+            title: Tr.tr("Panel preset")
+            icon: "view_week"
+            description: Tr.tr("Selecting a preset changes widget positions and automatic hiding.")
+            FeatureError { error: BarPresets.error }
+            GenericSettingRow {
+                enabled: BarPresets.ready
+                spec: ({type:"choice",label:"Panel shape",choices:Layouts.surfaces.map((value,i)=>({
+                    value, label:["Full width","Islands","Pill","Notch","Central island"][i]}))})
+                value: BarPresets.surface
+                onEdited: name => BarPresets.choose(name)
+            }
+            RowButton {
+                visible: !!BarPresets.saved
+                text: Tr.tr("Restore saved panel layout")
+                icon: "restore"
+                onClicked: BarPresets.apply(BarPresets.saved)
+            }
+        }
 
         SettingsCard {
             title: Tr.tr("Panel height")

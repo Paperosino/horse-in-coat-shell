@@ -135,6 +135,7 @@ Item {
 
     Bar {
         id: content
+        surface: root.panelId ? "full" : BarPresets.surface
 
         // Render the compact panel at twice its final device resolution, then
         // downsample once. Directly shrinking thin symbol/Shape outlines loses

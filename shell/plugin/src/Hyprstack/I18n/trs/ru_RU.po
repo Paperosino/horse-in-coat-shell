@@ -13700,3 +13700,36 @@ msgstr "Джаз"
 
 msgid "Classical"
 msgstr "Классика"
+
+msgid "Panel preset"
+msgstr "Пресет панели"
+
+msgid "Panel shape"
+msgstr "Форма панели"
+
+msgid "Full width"
+msgstr "Во всю ширину"
+
+msgid "Islands"
+msgstr "Островки"
+
+msgid "Pill"
+msgstr "Капсула"
+
+msgid "Notch"
+msgstr "Вырез"
+
+msgid "Central island"
+msgstr "Центральный островок"
+
+msgid "Selecting a preset changes widget positions and automatic hiding."
+msgstr "Выбор пресета меняет расположение виджетов и режим скрытия панели."
+
+msgid "Cannot save panel preset"
+msgstr "Не удалось сохранить пресет панели"
+
+msgid "Cannot read bar-preset.json"
+msgstr "Не удалось прочитать bar-preset.json"
+
+msgid "Restore saved panel layout"
+msgstr "Восстановить сохранённую раскладку панели"

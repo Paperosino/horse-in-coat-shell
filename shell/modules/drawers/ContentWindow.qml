@@ -245,7 +245,7 @@ StyledWindow {
             radius: root.borderRounding
             borderLeft: root.borderThickness - anchors.margins - root.sdfBorderOffset
             borderRight: root.borderThickness - anchors.margins - root.sdfBorderOffset
-            borderTop: bar.topInset - anchors.margins - root.sdfBorderOffset
+            borderTop: (bar.content.surface==="full" ? bar.topInset : root.borderThickness) - anchors.margins - root.sdfBorderOffset
             borderBottom: bar.bottomInset - anchors.margins - root.sdfBorderOffset
         }
 

@@ -20,3 +20,49 @@ function workspaceIds(offset, count, activeId, occupiedIds, showUnoccupied, hide
     last = Math.max(1, Math.min(count, last));
     return Array.from({length: last}, (_, i) => offset + i + 1);
 }
+
+var surfaces = ["full","islands","pill","notch","island-top-center"];
+var regions = ["left","center","right"];
+var defaults = {
+    left:["logo","workspaces"], center:["activeWindow"],
+    right:["plugins","tray","layoutSwitcher","clock","statusIcons","notifications","power"]
+};
+var ids = defaults.left.concat(defaults.center, defaults.right);
+
+function normalize(input) {
+    const seen = new Set(), visibility = {}, slots = {};
+    for (const zone of regions) {
+        slots[zone] = [];
+        const list = input.regions?.[zone];
+        for (const id of Array.isArray(list) ? list : []) {
+            if (!ids.includes(id) || seen.has(id)) continue;
+            slots[zone].push(id);
+            seen.add(id);
+        }
+    }
+    for (const zone of regions) {
+        for (const id of defaults[zone]) {
+            if (!seen.has(id)) slots[zone].push(id);
+            visibility[id] = input.visibility?.[id] !== false;
+        }
+    }
+    return {surface:surfaces.includes(input.surface) ? input.surface : "full",
+            regions:slots, visibility,
+            autohide:["off","smart","always"].includes(input.autohide) ? input.autohide : "off"};
+}
+
+function capture(bar, surface) {
+    const slots = {left:[],center:[],right:[]};
+    const visibility = {notifications:bar.showNotifications};
+    let index=0;
+    for (const entry of bar.entries.values) {
+        if (entry.id === "spacer") {
+            if (entry.enabled && index<2) ++index;
+        } else if (ids.includes(entry.id)) {
+            slots[regions[index]].push(entry.id);
+            visibility[entry.id]=entry.enabled;
+        }
+    }
+    return normalize({surface,regions:slots,visibility,
+        autohide:bar.persistent ? "off" : bar.smartHide ? "smart" : "always"});
+}

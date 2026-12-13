@@ -15,6 +15,10 @@ import "../../utils/scripts/panel-layout.js" as PanelLayout
 Item {
     id: root
 
+    property string surface: "full"
+    readonly property bool compact: ["pill","notch","island-top-center"].includes(surface)
+    readonly property real inset: compact ? Math.max(0, (width-Math.max(layout.implicitWidth,
+        surface==="pill" ? width*0.76 : surface==="notch" ? width*0.58 : 0))/2) : 0
     property real iconRasterScale: 1
     required property ShellScreen screen
     required property ScreenState screenState
@@ -157,8 +161,37 @@ Item {
         }
     }
 
+    // Geometry follows actual delegates, including dynamically sized trays.
+    Repeater {
+        model: root.surface==="full" ? 0 : root.surface==="islands" ? 3 : 1
+        Rectangle {
+            required property int index
+            readonly property var bounds: {
+                if (root.compact) return [root.inset, root.width-root.inset];
+                let zone=0, start=root.width, end=0;
+                for (const item of root.rowEntries) {
+                    if (item.entryId==="spacer") { ++zone; continue; }
+                    if (zone!==index || item.width<=0) continue;
+                    start=Math.min(start,item.x-root.spacing);
+                    end=Math.max(end,item.x+item.width+root.spacing);
+                }
+                return [Math.max(0,start),Math.min(root.width,end)];
+            }
+            x: bounds[0]
+            width: Math.max(0,bounds[1]-x)
+            y: root.surface==="notch" ? 0 : Math.min(root.height*0.08, 3*Tokens.scale)
+            height: Math.max(0,root.height-y*2)
+            color: Colours.tPalette.m3surface
+            radius: root.surface==="islands" ? Tokens.rounding.medium : height/2
+            topLeftRadius: root.surface==="notch" ? 0 : radius
+            topRightRadius: topLeftRadius
+        }
+    }
+
     RowLayout {
         id: layout
+        anchors.leftMargin: root.inset
+        anchors.rightMargin: root.inset
         anchors.fill: parent
         spacing: root.spacing
 
@@ -168,7 +201,7 @@ Item {
             model: ScriptModel {
                 values: {
                     const raw = root.Config.bar.entries.values || [];
-                    const entries = raw.filter(e => e.enabled);
+                    const entries = raw.filter(e => e.enabled && (e.id==="spacer" || PanelLayout.ids.includes(e.id)));
                     if (!raw.some(e => e.id === "plugins") && Plugins.enabled.some(p => !!p.entryPoints.barWidget)) {
                         const tray = entries.findIndex(e => e.id === "tray");
                         entries.splice(tray < 0 ? entries.length : tray, 0, {id: "plugins", enabled: true});
