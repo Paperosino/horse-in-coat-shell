@@ -14162,3 +14162,15 @@ msgstr "Подведите указатель к краю экрана со ст
 
 msgid "Toggle with Super+F2. Shows registered shortcuts and common Ctrl combinations."
 msgstr "Super+F2 включает и выключает показ сочетаний оболочки и частых комбинаций с Ctrl."
+
+msgid "Cannot read previous sound and display settings"
+msgstr "Не удалось прочитать прежние настройки звука и экрана"
+
+msgid "Cannot read desktop-feedback.json"
+msgstr "Не удалось прочитать настройки звука и ночного света"
+
+msgid "Cannot save desktop-feedback.json"
+msgstr "Не удалось сохранить настройки звука и ночного света"
+
+msgid "Night light failed to start. Check hyprsunset."
+msgstr "Не удалось запустить ночной свет. Проверьте hyprsunset."

@@ -9,6 +9,8 @@ import QtQuick.Layouts
 import Quickshell
 import Hyprstack.Config
 import qs.components
+import qs.components.controls
+import Hyprstack.I18n
 import qs.services
 import "../../utils/scripts/panel-layout.js" as PanelLayout
 
@@ -202,6 +204,10 @@ Item {
                 values: {
                     const raw = root.Config.bar.entries.values || [];
                     const entries = raw.filter(e => e.enabled && (e.id==="spacer" || PanelLayout.ids.includes(e.id)));
+                    if (DesktopFeedback.night.enabled) {
+                        const tray = entries.findIndex(e => e.id === "tray");
+                        entries.splice(tray < 0 ? entries.length : tray,0,{id:"nightLight",enabled:true});
+                    }
                     if (!raw.some(e => e.id === "plugins") && Plugins.enabled.some(p => !!p.entryPoints.barWidget)) {
                         const tray = entries.findIndex(e => e.id === "tray");
                         entries.splice(tray < 0 ? entries.length : tray, 0, {id: "plugins", enabled: true});
@@ -266,6 +272,18 @@ Item {
                 DelegateChoice {
                     roleValue: "layoutSwitcher"
                     delegate: EntryWrapper { LayoutSwitcher { bar: root } }
+                }
+                DelegateChoice {
+                    roleValue: "nightLight"
+                    delegate: EntryWrapper {
+                        IconButton {
+                            icon: "nightlight"
+                            isToggle: true
+                            checked: !DesktopFeedback.night.paused
+                            Accessible.name: Tr.tr("Pause night light")
+                            onClicked: DesktopFeedback.update("night",{paused:!DesktopFeedback.night.paused})
+                        }
+                    }
                 }
                 DelegateChoice {
                     roleValue: "plugins"

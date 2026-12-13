@@ -23,6 +23,7 @@ import Quickshell
 import Quickshell.Io
 import Hyprstack
 import Hyprstack.Services
+import Hyprstack.I18n
 import qs.services
 
 ShellRoot {
@@ -50,6 +51,14 @@ ShellRoot {
 
     GSFLoader {}
     ServiceLoader {}
+    NightLight {
+        settings: DesktopFeedback.night.enabled ? DesktopFeedback.night : ({paused:true})
+        onFailedChanged: if (failed) Notifs.lastError = Tr.tr("Night light failed to start. Check hyprsunset.")
+    }
+    Loader {
+        active: DesktopFeedback.sounds.enabled
+        sourceComponent: InterfaceSounds { options: DesktopFeedback.sounds }
+    }
     PluginHost {}
     Displays.Confirmation {}
     Configuration.Confirmation {}

@@ -4325,8 +4325,10 @@ catalogue.push({"page": 38, "subpages": [], "path": ["First steps"], "label": "F
 
 // Targets are stable even when the UI language changes.
 catalogue.push(
-    {page:14, subpages:[], path:["Plugins"], label:"Night light", context:"", target:"plugin-night-light", match:"", keywords:"hyprsunset температура экрана ночной свет расписание"},
-    {page:14, subpages:[], path:["Plugins"], label:"Interface sounds", context:"", target:"plugin-ui-sounds", match:"", keywords:"звуки интерфейса события quiet hours тихие часы USB"},
+    {page:6, subpages:[], path:["Keyboard"], label:"Show shortcut hints", context:"", target:"shortcutHints", match:"", keywords:"нажатые сочетания клавиш Super F2 показ клавиш keycast"},
+    {page:8, subpages:[], path:["Dock"], label:"Automatically hide the dock", context:"", target:"dockAutoHide", match:"", keywords:"автоскрытие дока скрывать док auto hide"},
+    {page:1, subpages:[], path:["Display"], label:"Night light", context:"", target:"nightLight", match:"", keywords:"hyprsunset температура экрана ночной свет расписание"},
+    {page:5, subpages:[], path:["Audio"], label:"Interface sounds", context:"", target:"interfaceSounds", match:"", keywords:"звуки интерфейса события quiet hours тихие часы USB"},
     {page:11, subpages:[], path:["Power & lock"], label:"Battery warnings", context:"", target:"batteryWarnings", match:"", keywords:"заряд батареи аккумулятор предупреждения порог threshold"},
     {page:4, subpages:[], path:["Bluetooth"], label:"Prefer high quality codecs", context:"", target:"bluetoothCodecs", match:"", keywords:"кодеки WirePlumber LDAC aptX mSBC SBC"},
     {page:7, subpages:[2], path:["Panels","Taskbar"], label:"Show the bar on empty desktops", context:"", target:"taskbarBehaviour", match:"", keywords:"умное скрытие панели smart hide"},

@@ -5,8 +5,8 @@ import "Schedule.js" as Schedule
 
 Item {
     id: root
-    required property var pluginApi
-    readonly property int target: Schedule.temperature(pluginApi.settings, clock.hours)
+    required property var settings
+    readonly property int target: Schedule.temperature(settings, clock.hours)
     property int applied: 0
     property bool stopping: false
     property bool failed: false

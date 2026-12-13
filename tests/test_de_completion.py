@@ -81,7 +81,8 @@ class DesktopCompletion(unittest.TestCase):
    folder=m.USER/('bad-'+str(index));folder.mkdir()
    (folder/'manifest.json').write_text(json.dumps({'id':folder.name,'api':'hics-1',**fields}))
   state=m.scan();self.assertEqual(len(state['errors']),4)
-  self.assertTrue(any(p['id']=='quick-actions' for p in state['plugins']))
+  self.assertTrue(any(p['id']=='pomodoro' for p in state['plugins']))
+  self.assertFalse(any(p['id'] in ('quick-actions','night-light','ui-sounds') for p in state['plugins']))
  def test_nonregular_manifest_rejected_without_following_links(self):
   m=self.plugin_manager;folder=self.base/'bad-plugin';folder.mkdir();path=folder/'manifest.json'
   os.mkfifo(path)

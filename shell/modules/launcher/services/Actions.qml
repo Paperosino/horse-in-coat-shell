@@ -20,6 +20,10 @@ Searcher {
 
     readonly property var integratedActions: GlobalConfig.utilities.comfort.launcherActions ? [
         {name:Tr.tr("Open home folder"),desc:Tr.tr("Use your default file manager"),icon:"home",onClicked:list=>{DesktopJobs.request("integration.open",{target:"home"});list.screenState.launcher=false;}},
+        {name:Tr.tr("Take a screenshot"),desc:Tr.tr("Screen capture & sharing"),icon:"screenshot",onClicked:list=>{
+            list.screenState.launcher=false;
+            Quickshell.execDetached(["hics","screenshot","--region","slurp"]);
+        }},
         {name:Tr.tr("Open downloads"),desc:Tr.tr("Use your default file manager"),icon:"download",onClicked:list=>{DesktopJobs.request("integration.open",{target:"downloads"});list.screenState.launcher=false;}},
         {name:Tr.tr("Open trash"),desc:Tr.tr("Restore files in your file manager"),icon:"delete",onClicked:list=>{DesktopJobs.request("integration.open",{target:"trash"});list.screenState.launcher=false;}},
         {name:Tr.tr("File manager integration"),desc:Tr.tr("File managers and archive applications"),icon:"folder_open",onClicked:list=>{WindowFactory.openPage("file-integration");list.screenState.launcher=false;}},

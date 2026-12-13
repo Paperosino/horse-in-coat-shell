@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Bluetooth
 import Hyprstack.Components
 import Hyprstack.Services
@@ -26,7 +27,6 @@ StyledRect {
         const entries=root.allowed ? ControlLayout.parts.switches.map(id=>({id,enabled:true})) : Config.utilities.quickToggles.values;
         return entries.filter(item => {
             if (item.id==="ethernet" && !Nmcli.ethernetDevices.length) return false;
-            if (item.id==="nightLight" && !Plugins.byId("night-light")) return false;
             if (!item.enabled || (root.allowed && !root.allowed(item.id)))
                 return false;
 
@@ -109,16 +109,36 @@ StyledRect {
                     }
                 }
                 DelegateChoice {
+                    roleValue:"homeFolder"
+                    delegate:Toggle {
+                        icon:"home"
+                        isToggle:false
+                        Accessible.name:Tr.tr("Home folder")
+                        onClicked:{
+                            root.screenState.session=false;
+                            DesktopJobs.request("integration.open",{target:"home"});
+                        }
+                    }
+                }
+                DelegateChoice {
+                    roleValue:"screenshot"
+                    delegate:Toggle {
+                        icon:"screenshot"
+                        isToggle:false
+                        Accessible.name:Tr.tr("Take a screenshot")
+                        onClicked:{
+                            root.screenState.session=false;
+                            Quickshell.execDetached(["hics","screenshot","--region","slurp"]);
+                        }
+                    }
+                }
+                DelegateChoice {
                     roleValue:"nightLight"
                     delegate:Toggle {
-                        readonly property var api:Plugins.apiFor("night-light")
                         icon:"nightlight"
                         Accessible.name:Tr.tr("Night light")
-                        checked:!!api && !api.settings.paused
-                        onClicked: {
-                            if (api) api.setSetting("paused",!api.settings.paused);
-                            else Plugins.setEnabled("night-light",true);
-                        }
+                        checked:DesktopFeedback.night.enabled && !DesktopFeedback.night.paused
+                        onClicked: DesktopFeedback.update("night",{enabled:!checked,paused:false})
                     }
                 }
                 DelegateChoice {

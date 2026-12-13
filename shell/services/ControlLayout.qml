@@ -12,7 +12,7 @@ Singleton {
         media:["mediaArtwork","mediaTrack","mediaTransport"],
         vitals:["cpu","temperature","memory","disk","gpu","network","battery","graph"],
         actions:["lock","suspend","hibernate","logout","reboot","shutdown"],
-        switches:["wifi","bluetooth","ethernet","nightLight","keepAwake","mic","settings","gameMode","dnd","presentation","camera","vpn"]
+        switches:["wifi","bluetooth","ethernet","nightLight","keepAwake","mic","settings","gameMode","dnd","presentation","camera","vpn","homeFolder","screenshot"]
     })
     readonly property var locations:["right","top-left","top-center","top-right","center"]
     property var order: blocks.slice()

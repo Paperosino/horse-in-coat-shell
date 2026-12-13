@@ -22,6 +22,8 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.large
 
+        FeedbackSettings { sounds: true }
+
         EqualizerSection {}
 
         SettingsCard {

@@ -13,7 +13,7 @@ ColumnLayout {
     property string selected:"vitals"
     readonly property var labels: ({
         identity:"User and computer", pluginCards:"Plugin cards", ethernet:"Ethernet",
-        nightLight:"Night light", keepAwake:"Keep awake",mediaArtwork:"Cover art",
+        homeFolder:"Home folder", screenshot:"Take a screenshot", nightLight:"Night light", keepAwake:"Keep awake",mediaArtwork:"Cover art",
         mediaTrack:"Track title",mediaTransport:"Playback controls",
         vitals:"System resources", switches:"Quick toggles", volume:"Volume",
         mixer:"Audio mixer", brightness:"Brightness", media:"Media", actions:"Session",

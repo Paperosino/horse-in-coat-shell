@@ -8,8 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as directory:
     base = Path(directory)
-    for name in ("Main.qml", "Schedule.js"):
-        shutil.copy(ROOT / "shell/plugins/night-light" / name, base)
+    for name in ("NightLight.qml", "Schedule.js"):
+        shutil.copy(ROOT / "shell/modules" / name, base)
     renderer = base / "hyprsunset"
     renderer.write_text("""#!/usr/bin/env python3
 import os, signal, sys
@@ -26,12 +26,12 @@ signal.pause()
 import Quickshell
 ShellRoot {
     QtObject { id: api; property var settings: ({temperature:4300}) }
-    Main { id: plugin; pluginApi: api }
+    NightLight { id: renderer; settings: api.settings }
     Timer {
         interval: 650; running: true; repeat: true
         property int step: 0
         onTriggered: {
-            if (plugin.failed) Qt.exit(2);
+            if (renderer.failed) Qt.exit(2);
             if (step === 0) api.settings = {temperature:4200};
             if (step === 1) api.settings = {paused:true};
             if (step === 2) api.settings = {temperature:4400};

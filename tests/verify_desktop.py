@@ -101,6 +101,8 @@ def main():
                        env=dict(os.environ,HICS_TEST_DATA=str(root/"usr/share/hics")))
         subprocess.run([sys.executable,"tests/integration_settings_news.py"],cwd=ROOT,check=True,
                        env=dict(os.environ,HICS_TEST_DATA=str(root/"usr/share/hics")))
+        subprocess.run([sys.executable,"tests/integration_feedback.py"],cwd=ROOT,check=True,
+                       env=dict(os.environ,HICS_TEST_DATA=str(root/"usr/share/hics")))
         run(sys.executable, "tests/integration_packaged_session_057.py",root)
 
 

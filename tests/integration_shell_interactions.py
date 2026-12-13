@@ -67,7 +67,7 @@ try:
     b=launch(['kitty','--class','org.hics.ContextB','--title','Context B','-o','background=#2030b0','-o','confirm_os_window_close=0','sleep','180'])
     for p,x,y in ((a,120,180),(b,240,260)):
         ctl('repl','local w=hl.get_window('+json.dumps('address:'+window(p)['address'])+');hl.dispatch(hl.dsp.window.resize({window=w,x=500,y=340,relative=false}));hl.dispatch(hl.dsp.window.move({window=w,x='+str(x)+',y='+str(y)+',relative=false}))')
-    sound=shell/'plugins/ui-sounds/Main.qml'
+    sound=shell/'modules/InterfaceSounds.qml'
     sound.write_text(sound.read_text().replace('function play(event: string): void {', """property int keyTicks: 0
     property int buttonTicks: 0
     function play(event: string): void {
@@ -83,12 +83,12 @@ import qs.components
 import qs.services
 import qs.modules.drawers as Drawers
 import qs.modules.session as Session
-import "plugins/ui-sounds" as Sounds
+import "modules" as Sounds
 ShellRoot {
  id:root
  property bool checkAudio:false
  property bool feedback:false
- Sounds.Main {id:sounds;pluginApi:({settings:{globalKey:root.feedback,globalClick:root.feedback}})}
+ Sounds.InterfaceSounds {id:sounds;options:({globalKey:root.feedback,globalClick:root.feedback})}
  FrameAnimation {running:root.checkAudio;onTriggered:{const p=ShellState.componentsFor(win.screen).panels;const a=root.box(p.osdWrapper),b=root.box(p.popoutsWrapper);if(a.w>2&&b.h>2&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h){console.error("AUDIO_OVERLAP",JSON.stringify(a),JSON.stringify(b));Qt.exit(9);}}}
  Drawers.ContentWindow {id:win;targetScreen:Quickshell.screens[0]}
  Drawers.Exclusions {screen:Quickshell.screens[0];bar:win.bar}

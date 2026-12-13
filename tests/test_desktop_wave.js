@@ -8,7 +8,7 @@ function load(path) {
         .replace(/^\.pragma library/, ""), context);
     return context;
 }
-const night = load("plugins/night-light/Schedule.js");
+const night = load("modules/Schedule.js");
 const overnight = {scheduled:true, startHour:21, endHour:7, temperature:3900};
 for (const hour of [0, 6, 21, 23]) assert.equal(night.temperature(overnight,hour),3900);
 for (const hour of [7, 12, 20]) assert.equal(night.temperature(overnight,hour),0);
@@ -60,7 +60,7 @@ for (const complete of ["sqrt(2)", "7 % 3", "3!", "5 ft to cm"])
 const russian = text => ({"Plugins":"Расширения","Night light":"Ночной свет",
     "Taskbar":"Панель задач","Battery warnings":"Предупреждения батареи"}[text] || text);
 assert.equal(search.find("ночной свет",russian)[0].score,0);
-assert.equal(search.find("ночной свет",russian)[0].target,"plugin-night-light");
-assert.ok(search.find("расширнеия звуки",russian).some(row=>row.target==="plugin-ui-sounds"));
+assert.equal(search.find("ночной свет",russian)[0].target,"nightLight");
+assert.ok(search.find("звуки интерфейса",russian).some(row=>row.target==="interfaceSounds"));
 assert.ok(search.find("панлеь задач край",russian).some(row=>row.target==="taskbarBehaviour"));
 assert.equal(search.find("ldac",russian)[0].target,"bluetoothCodecs");

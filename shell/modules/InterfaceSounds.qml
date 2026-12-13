@@ -11,8 +11,7 @@ import Hyprstack.Services
 
 Item {
     id: root
-    required property var pluginApi
-    readonly property var options: pluginApi.settings
+    required property var options
     property var lastSound: ({})
     property var variants: ({})
     Binding { target: ShellState; property: "audibleButtons"; value: !!root.options.click && !root.options.globalClick }

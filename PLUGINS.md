@@ -21,8 +21,8 @@ QML-плагин выполняется с правами пользовател
 
 Пользовательские расширения: `$XDG_DATA_HOME/hics/plugins` (по умолчанию
 `~/.local/share/hics/plugins`). Настройки: `~/.config/hics/plugins.json`.
-Готовые примеры находятся в `shell/plugins`: pomodoro, system-monitor, web-search,
-quick-actions, night-light. Последнему требуется `hyprsunset`.
+Готовые примеры находятся в `shell/plugins`: pomodoro, system-monitor, web-search, isolated-counter.
+Ночной свет, звуки интерфейса и быстрые действия встроены в hics.
 
 ## Минимальный плагин
 

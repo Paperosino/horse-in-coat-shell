@@ -85,6 +85,8 @@ PageBase {
             color: Colours.palette.m3onSurfaceVariant
         }
 
+        FeedbackSettings { sounds: false }
+
         SettingsCard {
             title:Tr.tr("Display profiles")
             description:Tr.tr("Save a layout for home, a dock or your laptop. Matching screens restore their resolution, refresh rate, scale and positions automatically.")
