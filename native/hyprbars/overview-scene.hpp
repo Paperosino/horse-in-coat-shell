@@ -37,6 +37,7 @@ inline thread_local Render::CRenderContext* activePassContext = nullptr;
 #define HICS_ADD_PASS(r, element) (r)->addPassElement((element))
 #endif
 #include <hyprland/src/render/pass/BorderPassElement.hpp>
+#include <hyprland/src/render/pass/RectPassElement.hpp>
 #include <hyprland/src/render/pass/ClearPassElement.hpp>
 #include <hyprland/src/render/pass/RendererHintsPassElement.hpp>
 #include <hyprland/src/render/pass/SurfacePassElement.hpp>
@@ -48,6 +49,9 @@ inline thread_local Render::CRenderContext* activePassContext = nullptr;
 #endif
 #include <hyprland/src/desktop/view/LayerSurface.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
+#include <hyprland/src/desktop/state/ViewState.hpp>
+#include <hyprland/src/managers/TokenManager.hpp>
+#include <hyprland/src/desktop/state/ViewHitTester.hpp>
 #ifdef HICS_HYPRLAND_057
 #include <hyprland/src/workspace/HLWorkspace.hpp>
 #else
@@ -76,6 +80,7 @@ inline thread_local Render::CRenderContext* activePassContext = nullptr;
 #include <functional>
 #include <set>
 #include "overview-blur.hpp"
+#include "overview-liquid.hpp"
 #include "workspace-camera.hpp"
 
 namespace HyprstackOverview {
@@ -121,10 +126,12 @@ struct Window {
     std::string address, identity;
     int64_t workspace = 0;
     bool original = false;
-    CBox world, worldFrom, from, to;
+    CBox world, worldFrom, from, to, preview, flightFrom;
+    Clock::time_point flight{};
+    double delay = 0;
     Clock::time_point start, worldStart;
 };
-struct Row { int64_t workspace; CBox world; Vector2D origin; };
+struct Row { int64_t workspace; CBox world; Vector2D origin; int64_t merge = 0; CBox from{}; };
 struct ClosedWindow {
     std::string address;
     SP<Render::IFramebuffer> snapshot;
@@ -197,6 +204,13 @@ class Scene {
                 return;
             }
             if (!acceptsInput()) return;
+            if (m_launcher && drawerFocused()) return;
+            if (m_menuId) {
+                m_keys.insert(event.keycode);
+                info.cancelled = true;
+                if (event.keycode == 1) dismissMenu();
+                return;
+            }
             const auto keyboard = g_pSeatManager->m_keyboard.lock();
 #ifdef HICS_HYPRLAND_057
             const uint32_t mods = keyboard ? static_cast<uint32_t>(keyboard->getModifiers()) : 0u;
@@ -224,10 +238,22 @@ class Scene {
         });
         m_move = Event::bus()->m_events.input.mouse.move.listen([this](Vector2D point, Event::SCallbackInfo& info) {
             if (!acceptsInput()) return;
-            if (!m_dragActive && !contains(point)) return;
+            if (!m_cardPress && !m_dragActive && !contains(point)) return;
+            if (drawerAt(point)) return;
             // Pointer motion belongs to the overview, never to an underlying
             // titlebar or client. Cursor movement itself is unaffected.
             info.cancelled = true;
+            if (m_menuId) {
+                const auto monitor = m_monitor.lock();
+                const int row = monitor ? menuRow(point - monitor->m_position) : -1;
+                if (monitor && row != m_hover) { m_hover = row; g_pHyprRenderer->damageMonitor(monitor); }
+                return;
+            }
+            if (m_cardPress) {
+                m_cardDelta = point - m_cardStart;
+                if (const auto monitor = m_monitor.lock()) g_pHyprRenderer->damageMonitor(monitor);
+                return;
+            }
             if (m_dragActive && !m_dragAddress.empty()) {
                 m_dragCurrent = point;
                 if (!m_dragMoved && (point - m_dragStart).size() > 8) {
@@ -241,12 +267,17 @@ class Scene {
         });
         m_button = Event::bus()->m_events.input.mouse.button.listen([this](IPointer::SButtonEvent event, Event::SCallbackInfo& info) {
             const auto point = g_pInputManager->getMouseCoordsInternal();
-            if (!acceptsInput() || (!m_dragActive && !contains(point))) {
+            if (!acceptsInput() || (!m_cardPress && !m_dragActive && !contains(point))) {
                 if (m_dragActive) {
                     m_dragActive = m_dragMoved = false;
                     m_dragAddress.clear();
                     if (const auto monitor = m_monitor.lock()) g_pHyprRenderer->damageMonitor(monitor);
                 }
+                return;
+            }
+            if (event.state == WL_POINTER_BUTTON_STATE_RELEASED && m_drawerButtons.erase(event.button)) return;
+            if (event.state == WL_POINTER_BUTTON_STATE_PRESSED && drawerAt(point)) {
+                m_drawerButtons.insert(event.button);
                 return;
             }
             info.cancelled = true;
@@ -255,8 +286,23 @@ class Scene {
 
             if (event.state == WL_POINTER_BUTTON_STATE_RELEASED) {
                 m_buttons.erase(event.button);
+                if (event.button == 272 && m_cardPress) {
+                    const auto source = std::exchange(m_cardPress, 0);
+                    g_pHyprRenderer->damageMonitor(monitor);
+                    for (const auto& card : m_desktops) {
+                        if (!cardBounds(card).containsPoint(local)) continue;
+                        if (source != card.workspace)
+                            m_input = {{"action","reorder"}, {"source",source}, {"target",card.workspace}};
+                        else if ((point - m_cardStart).size() < 8)
+                            m_input = {{"action","accept"}, {"workspace",source}, {"address",""}};
+                        else return;
+                        dispatch("overviewPointer");
+                        break;
+                    }
+                    return;
+                }
                 if (event.button == 272 && m_dragActive) {
-                    const bool wasDrag = m_dragMoved;
+                    const bool wasDrag = m_dragMoved || (point - m_dragStart).size() > 8;
                     const auto draggedAddr = m_dragAddress;
                     const auto draggedWs = m_dragWorkspace;
                     const auto draggedIdentity = m_dragIdentity;
@@ -320,6 +366,21 @@ class Scene {
                                 }
                             }
                         }
+                        // The strip is above every overview row, including during a camera transition.
+                        for (const auto& card : m_desktops) {
+                            if (!cardBounds(card).containsPoint(local)) continue;
+                            targetWorkspace = card.workspace;
+                            if (targetWorkspace > 0 && targetWorkspace != draggedWs && !m_reduced) {
+                                m_dragAddressAtDrop = draggedAddr;
+                                m_landId = targetWorkspace;
+                                m_landFrom = draggedBox();
+                                m_landStart = Clock::now();
+                                m_timer->updateTimeout(std::chrono::milliseconds(1));
+                            }
+                            targetAddress.clear();
+                            targetIdentity.clear();
+                            break;
+                        }
                         m_input = {
                             {"action", "drag_drop"},
                             {"source", draggedAddr},
@@ -344,6 +405,29 @@ class Scene {
 
             if (event.state != WL_POINTER_BUTTON_STATE_PRESSED) return;
             m_buttons.insert(event.button);
+            if (m_menuId) {
+                const int row = menuRow(local);
+                if (event.button == 272 && row >= 0) {
+                    if (!row) m_input = {{"action","accept"},{"workspace",m_menuId},{"address",""}};
+                    else m_input = {{"action","remove"},{"source",m_menuId},{"target",m_mergeId}};
+                    dispatch("overviewPointer");
+                }
+                dismissMenu();
+                return;
+            }
+            if (event.button == 273 && !m_dragActive && !m_cardPress) {
+                for (const auto& card : m_desktops) if (cardBounds(card).containsPoint(local)) {
+                    m_menuId = card.workspace;
+                    m_mergeId = card.merge;
+                    const auto w = std::min(248.,monitor->m_size.x-16.);
+                    const auto h = m_mergeId ? 96. : 54.;
+                    m_menu = {std::clamp(local.x-w/2,8.,std::max(8.,monitor->m_size.x-w-8.)),
+                              std::min(cardBounds(card).y+cardBounds(card).h+6,monitor->m_size.y-h-8),w,h};
+                    m_hover = -1;
+                    g_pHyprRenderer->damageMonitor(monitor);
+                    return;
+                }
+            }
             if (event.button != 272) {
                 m_dragActive = m_dragMoved = false;
                 m_dragAddress.clear();
@@ -352,16 +436,38 @@ class Scene {
                 return;
             }
 
+            // The strip is in monitor-local coordinates, independent of the animated camera.
+            if (addBounds().w > 0 && addBounds().containsPoint(local)) {
+                m_input = {{"action","add"}};
+                dispatch("overviewPointer");
+                return;
+            }
+            for (const auto& card : m_desktops) {
+                if (!cardBounds(card).containsPoint(local)) continue;
+                m_cardPress = card.workspace;
+                m_cardStart = point;
+                m_cardDelta = {};
+                return;
+            }
+
             const auto& order = Desktop::windowState()->windows();
             for (auto it = order.rbegin(); it != order.rend(); ++it) {
                 const auto state = std::ranges::find_if(m_windows, [&](const auto& w) { return w.window == *it; });
                 if (state == m_windows.end() || !valid(*state) || !visualFrame(*state).containsPoint(local)) continue;
+                if (closeBounds(*state).containsPoint(local)) {
+                    if (m_pendingClose.size() < 64)
+                        m_pendingClose.push_back({{"address",state->address},{"identity",state->identity}});
+                    dispatch("overviewPointer");
+                    return;
+                }
                 m_dragActive = true;
                 m_dragMoved = false;
                 m_dragAddress = state->address;
                 m_dragWorkspace = state->workspace;
                 m_dragIdentity = state->identity;
                 m_dragFrame = frame(*state);
+                m_landId = 0;
+                m_shrink = m_shrinkTarget = 0;
                 m_dragStart = point;
                 m_dragCurrent = m_dragDrawn = point;
                 m_dragRendered = Clock::now();
@@ -376,7 +482,7 @@ class Scene {
             m_input = {{"action", "cancel"}}; dispatch("overviewPointer");
         });
         m_axis = Event::bus()->m_events.input.mouse.axis.listen([this](IPointer::SAxisEvent event, Event::SCallbackInfo& info) {
-            if (!acceptsInput() || !contains(g_pInputManager->getMouseCoordsInternal())) return;
+            if (!acceptsInput() || !contains(g_pInputManager->getMouseCoordsInternal()) || drawerAt(g_pInputManager->getMouseCoordsInternal())) return;
             info.cancelled = true;
             if (event.delta != 0) dispatch(event.delta > 0 ? "overviewJ" : "overviewK");
         });
@@ -403,16 +509,16 @@ class Scene {
             const auto monitor = m_monitor.lock();
             if (!m_running || !monitor) { reset(); return; }
             if (g_pSessionLockManager->isSessionLocked() ||
-                (!m_closing && std::chrono::duration<double>(Clock::now()-m_heartbeat).count() > 1.5) ||
+                (!m_closing && std::chrono::duration<double>(Clock::now()-m_heartbeat).count() > 3.0) ||
                 (m_closing && phase() >= 1)) { reset(); return; }
             // A settled overview needs no synthetic frames. Client/surface
             // damage still renders normally; the slow timer only checks the
             // shell heartbeat. Animations retain the monitor's full refresh.
             const auto now = Clock::now();
             const auto recent = [&](Clock::time_point t) { return std::chrono::duration<double>(now-t).count() < m_duration; };
-            bool moving = m_closing || recent(m_started) || recent(m_cameraStarted) ||
-                (m_dragActive && (m_dragCurrent-m_dragDrawn).size() > .01);
-            for (const auto& w : m_windows) moving |= recent(w.start) || recent(w.worldStart);
+            bool moving = (m_landId && recent(m_landStart)) || cardProgress()<1 || m_closing || recent(m_started) || recent(m_cameraStarted) ||
+                (m_dragActive && ((m_dragCurrent-m_dragDrawn).size() > .01 || std::abs(m_shrink-m_shrinkTarget) > .001));
+            for (const auto& w : m_windows) moving |= recent(w.start) || recent(w.worldStart) || recent(w.flight);
             for (const auto& w : m_closed) moving |= recent(w.start);
             if (moving || m_animationPending) { ++m_syntheticFrames; g_pHyprRenderer->damageMonitor(monitor); }
             m_animationPending = moving;
@@ -431,10 +537,19 @@ class Scene {
 #endif
         }
         m_running = m_closing = false;
+        m_cardPress = m_entering = m_menuId = m_landId = m_anchor = 0;
+        m_shrink = m_shrinkTarget = 0;
+        m_leaving = {};
+        m_cardStarted = {};
+        m_liquid.release();
+        m_labels[0].reset(); m_labels[1].reset();
+        m_pendingClose.clear();
+        m_drawerButtons.clear();
+        m_launcher=false;
         m_blur.releaseScratch();
         m_dragActive = m_dragMoved = false;
         m_dragAddress.clear();
-        m_windows.clear(); m_closed.clear(); m_rows.clear(); m_input = Json::object();
+        m_windows.clear(); m_closed.clear(); m_rows.clear(); m_desktops.clear(); m_input = Json::object();
         // Retain the private blur and its commit listeners across entries.
         // Inactive wallpaper commits invalidate it without waking the output.
         // Monitor/format/scale/transform changes are checked before reuse.
@@ -443,7 +558,11 @@ class Scene {
     }
     bool runningFor(PHLMONITOR monitor) const { return m_running && m_monitor == monitor && !g_pSessionLockManager->isSessionLocked(); }
     void heartbeat() { m_heartbeat = Clock::now(); }
-    Json takeInput() { auto input = m_input; m_input = Json::object(); return input; }
+    Json takeInput() {
+        auto input = std::exchange(m_input, Json::object());
+        if (!m_pendingClose.empty()) input["closeWindows"] = std::exchange(m_pendingClose, Json::array());
+        return input;
+    }
     static Json geometry() {
         Json result = Json::object();
         for (const auto& w : Desktop::windowState()->windows()) {
@@ -492,9 +611,52 @@ class Scene {
         if (!m_stacking && !(m_cameraTo == nextCamera)) {
             m_cameraFrom = currentCamera(); m_cameraTo = nextCamera; m_cameraStarted = Clock::now();
         }
+        m_launcher = data.value("launcherOpen",false);
+        m_reduced = data.value("reducedMotion", false);
+        m_text[0] = data.value("openLabel","Open workspace");
+        m_text[1] = data.value("removeLabel","Remove workspace");
+        auto previousCards = std::move(m_desktops);
+        m_desktops.clear();
+        m_add = data.contains("addButton") ? box(data.at("addButton")) : CBox{};
+        for (const auto& card : data.value("desktops", Json::array()))
+            m_desktops.push_back({card.at("workspace"),box(card),{},card.value("merge",int64_t{0})});
+        if (m_landId && progress(m_landStart)>=1) m_landId=0;
+        if (m_menuId && std::ranges::none_of(m_desktops,[&](const Row& c){ return c.workspace==m_menuId && c.merge==m_mergeId; }))
+            dismissMenu();
+        const bool changed = !std::ranges::equal(previousCards,m_desktops,[](const Row& a,const Row& b){
+            return a.workspace == b.workspace && sameBox(a.world,b.world);
+        });
+        if (changed) {
+            for (auto& old : previousCards) old.world = cardBounds(old);
+            m_entering = m_anchor = 0;
+            m_leaving = {};
+            m_cardStarted = {};
+            if (!fresh && !m_reduced && !previousCards.empty()) {
+                for (auto& card : m_desktops) {
+                    auto old = std::ranges::find(previousCards,card.workspace,&Row::workspace);
+                    if (old != previousCards.end()) card.from = old->world;
+                    else {
+                        m_anchor = previousCards.back().workspace;
+                        m_entering = card.workspace;
+                        card.from = bud(previousCards.back().world,card.world);
+                    }
+                }
+                for (const auto& old : previousCards) {
+                    if (!old.merge || std::ranges::find(m_desktops,old.workspace,&Row::workspace)!=m_desktops.end()) continue;
+                    if (std::ranges::find(m_desktops,old.merge,&Row::workspace)==m_desktops.end()) continue;
+                    m_leaving = old;
+                    m_anchor = old.merge;
+                    break;
+                }
+                m_cardStarted = Clock::now();
+            }
+        } else {
+            for (size_t i=0;i<m_desktops.size();++i) m_desktops[i].from = previousCards[i].from;
+        }
         m_rows.clear();
         for (const auto& row : data.value("worldRows", Json::array()))
             m_rows.push_back({row.at("workspace"), box(row), {row.value("originX", 0.0), row.value("originY", row.value("y", 0.0))}});
+        size_t departing = 0;
         std::vector<Window> next;
         for (const auto& entry : data.at("windows")) {
             PHLWINDOW window;
@@ -512,7 +674,21 @@ class Scene {
                 state.from = nativeBox(window, false); state.to = destination; state.start = Clock::now();
                 state.world = state.worldFrom = box(entry.at("world")); state.worldStart = Clock::now();
             }
-            state.workspace = entry.value("workspace", int64_t{0});
+            const auto nextId = entry.value("workspace", int64_t{0});
+            if (!m_reduced && state.workspace != nextId && previous != m_windows.end()) {
+                if (nextId == m_landId && identity == m_dragIdentity && address == m_dragAddressAtDrop) {
+                    state.flightFrom = m_landFrom;
+                    state.flight = Clock::now();
+                    state.delay = 0;
+                    m_landId = 0;
+                } else if (m_leaving.workspace && state.workspace == m_leaving.workspace && state.preview.w > 0) {
+                    state.flightFrom = state.preview;
+                    state.flight = m_cardStarted;
+                    state.delay = std::min(.26, .05 * departing++);
+                }
+            }
+            state.workspace = nextId;
+            state.preview = entry.contains("preview") ? box(entry.at("preview")) : CBox{};
             const auto nextWorld = box(entry.at("world"));
             if (!sameBox(state.world, nextWorld)) {
                 state.worldFrom = worldFrame(state); state.world = nextWorld; state.worldStart = Clock::now();
@@ -583,6 +759,10 @@ class Scene {
         result["backgroundBlur"] = "gaussian";
         result["backgroundRenders"] = m_backgroundRenders;
         result["syntheticFrames"] = m_syntheticFrames;
+        result["menu"] = m_menuId ? encode(m_menu) : Json(nullptr);
+        result["cardProgress"] = cardProgress();
+        result["liquidFrames"] = m_liquidFrames;
+        result["flights"] = std::ranges::count_if(m_windows,[this](const auto& w){ return progress(w.flight)<1; });
         result["backgroundError"] = m_blur.error();
         result["rows"] = Json::array();
         result["closingWindows"] = Json::array();
@@ -613,6 +793,10 @@ class Scene {
             const double dt = std::clamp(std::chrono::duration<double>(Clock::now()-m_dragRendered).count(), 0.0, .05);
             const double follow = m_dragSmoothing > 0 ? 1-std::exp(-dt/m_dragSmoothing) : 1;
             m_dragDrawn += (m_dragCurrent-m_dragDrawn)*follow;
+            m_shrinkTarget = 0;
+            for (const auto& card : m_desktops)
+                if (card.workspace > 0 && cardBounds(card).containsPoint(m_dragCurrent-monitor->m_position)) m_shrinkTarget = 1;
+            m_shrink += (m_shrinkTarget-m_shrink)*(m_reduced ? 1 : 1-std::exp(-dt/.055));
             m_dragRendered = Clock::now();
         }
         watchBackground(monitor);
@@ -669,12 +853,17 @@ class Scene {
                 }
             }
         }
+        std::vector<const Window*> previews;
+        previews.reserve(m_windows.size());
         for (const auto& real : Desktop::windowState()->windows()) {
             while (closedIndex < m_closed.size() && m_closed[closedIndex].zIndex <= zIndex)
                 closedPass(renderer, m_closed[closedIndex++], renderCamera, monitor);
             ++zIndex;
             const auto state = std::ranges::find_if(m_windows, [&](const auto& w) { return w.window == real; });
             if (state == m_windows.end() || !valid(*state)) continue;
+            if (pendingLanding(*state) || (!m_closing && progress(state->flight)<.55)) continue;
+            if (state->preview.w > 0 && state->preview.h > 0 && !(m_dragActive && m_dragMoved && state->address==m_dragAddress))
+                previews.push_back(&*state);
             if (m_dragActive && m_dragMoved && state->address == m_dragAddress) {
                 draggedState = &(*state);
                 continue;
@@ -685,7 +874,8 @@ class Scene {
             const auto wsOffset = real->m_workspace && !hics::window::pinned(real) ? real->m_workspace->m_renderOffset->value() : Vector2D{};
             hints(renderer, scale, destination.pos() - (source.pos()+wsOffset)*scale, monitor);
             const float opacity = m_closing && !state->original ? 1-phase() : m_stacking && !state->original ? phase() : 1;
-            windowPass(renderer, real, monitor, now, opacity);
+            const auto reveal = progress(state->flight);
+            windowPass(renderer, real, monitor, now, opacity * std::clamp((reveal-.55)/.45,0.,1.));
             hints(renderer, 1, {}, monitor);
             if (state->address == targetAddress && acceptsInput())
                 targetOutline(renderer, *state, renderCamera, monitor);
@@ -693,7 +883,7 @@ class Scene {
                 outline(renderer, *state, renderCamera, monitor);
         }
         while (closedIndex < m_closed.size()) closedPass(renderer, m_closed[closedIndex++], renderCamera, monitor);
-        if (draggedState && acceptsInput()) {
+        if (draggedState && acceptsInput() && m_shrink < .001) {
             const auto real = draggedState->window.lock();
             if (real) {
                 auto destination = m_dragFrame, source = nativeBox(real, false);
@@ -707,12 +897,194 @@ class Scene {
                 outline(renderer, *draggedState, renderCamera, monitor);
             }
         }
-        layers(ZWLR_LAYER_SHELL_V1_LAYER_TOP); layers(ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY);
+        layers(ZWLR_LAYER_SHELL_V1_LAYER_TOP);
+        if (!m_desktops.empty()) {
+            const float alpha = m_closing ? 1 - phase() : phase();
+            const auto tile = [&](CBox area, CHyprColor color, double rounding) {
+                CRectPassElement::SRectData rect;
+                rect.box = area.scale(monitor->m_scale);
+                color.a *= alpha;
+                rect.color = color;
+                rect.round = std::round(rounding * monitor->m_scale);
+                HICS_ADD_PASS(renderer, makeUnique<CRectPassElement>(rect));
+            };
+            const auto button = [&](CBox b, bool close) {
+                const Vector2D center{b.x+b.w/2,b.y+b.h/2};
+                tile(b, CHyprColor(.12,.13,.17,.94), b.w/2);
+                const auto ink = CHyprColor(.98,.98,1.,1.);
+                const double r = b.w*.22;
+                for (double angle : {0., 1.57079632679}) {
+                    CBox line{center.x-r,center.y-1,2*r,2};
+                    line.rot = angle + (close ? .78539816339 : 0.);
+                    tile(line, ink, 1);
+                }
+            };
+            if (!m_dragActive && !m_cardPress)
+                for (const auto& state : m_windows) if (!pendingLanding(state) && progress(state.flight)>.9 && valid(state)) {
+                    const auto b = closeBounds(state);
+                    if (b.w > 5 && b.x+b.w > 0 && b.y+b.h > 0 && b.x < monitor->m_size.x && b.y < monitor->m_size.y)
+                        button(b,true);
+                }
+            if (const auto plus=addBounds(); plus.w>4) button(plus,false);
+            const auto texture = [&](const auto& resource,CBox area,double radius=0.,double opacity=1.) {
+                if (!resource || !resource->m_current.texture || area.w<1 || area.h<1) return;
+                CTexPassElement::SRenderData tex;
+                tex.tex = resource->m_current.texture;
+                tex.box = area.scale(monitor->m_scale);
+                tex.round = std::round(radius*monitor->m_scale);
+                tex.a = alpha*opacity;
+                HICS_ADD_PASS(renderer, makeUnique<CTexPassElement>(tex));
+            };
+            const double t = cardProgress();
+            CBox fading;
+            bool joined=false;
+            if (t<1 && m_anchor && !m_cardPress) {
+                const auto anchor=std::ranges::find(m_desktops,m_anchor,&Row::workspace);
+                const auto arriving=std::ranges::find(m_desktops,m_entering,&Row::workspace);
+                if (anchor!=m_desktops.end() && (m_leaving.workspace || arriving!=m_desktops.end())) {
+                    const auto a=cardBounds(*anchor);
+                    const auto u=m_leaving.workspace ? 1-t : t;
+                    const auto goal=m_leaving.workspace ? m_leaving.world : arriving->world;
+                    const auto b=lobe(a,goal,u);
+                    if (m_leaving.workspace) fading=b;
+                    const double span=std::max(goal.w,anchor->world.w);
+                    const double height=std::max(goal.h,anchor->world.h);
+                    const auto center=(a.pos()+a.size()*.5+b.pos()+b.size()*.5)*.5;
+                    const CBox bounds{center.x-span*1.42,center.y-height*.76,span*2.84,height*1.52};
+                    if (std::abs(a.y-goal.y)<height*.5 && m_liquid.prepare()) {
+                        joined=true;
+                        const auto pass=[this,a,b,bounds,u,alpha,scale=monitor->m_scale](
+#ifdef HICS_HYPRLAND_057
+                            Render::CRenderContext& ctx
+#endif
+                        ){
+                            std::vector<UP<IPassElement>> output;
+                            SP<Render::ITexture> wallpaper;
+                            for (const auto& weak:m_backgroundSources)
+                                if (auto surface=weak.lock(); surface && surface->m_current.texture && surface->m_current.texture->m_type!=Render::TEXTURE_EXTERNAL)
+                                    wallpaper=surface->m_current.texture;
+                            if (!wallpaper && m_background) wallpaper=m_background->getTexture();
+                            CTexPassElement::SRenderData tex;
+                            tex.tex=m_liquid.render(
+#ifdef HICS_HYPRLAND_057
+                                ctx,ctx.m_data.currentFB,
+#else
+                                g_pHyprRenderer->m_renderData.currentFB,
+#endif
+                                wallpaper,bounds,scale,a,b,u,m_colour,m_anchor==m_workspace,m_entering==m_workspace);
+                            if (tex.tex) {
+                                ++m_liquidFrames;
+                                tex.box=bounds.copy().scale(scale);
+                                tex.a=alpha;
+                                output.push_back(makeUnique<CTexPassElement>(tex));
+                            } else {
+                                for (auto box:{a,b}) {
+                                    CRectPassElement::SRectData rect;
+                                    rect.box=box.scale(scale); rect.color=m_colour; rect.round=10*scale;
+                                    output.push_back(makeUnique<CRectPassElement>(rect));
+                                }
+                            }
+                            return output;
+                        };
+                        HICS_ADD_PASS(renderer,makeUnique<BackgroundPass>(pass));
+                    }
+                }
+            } else m_liquid.release();
+            const auto drawCard = [&](const Row& desktop,CBox area,double round) {
+                const bool selected = desktop.workspace == m_workspace || (m_dragActive && m_shrinkTarget && area.containsPoint(m_dragCurrent-monitor->m_position));
+                const bool liquid=joined && (desktop.workspace==m_anchor || desktop.workspace==m_entering || desktop.workspace==m_leaving.workspace);
+                if (!liquid) {
+                    tile(area,selected ? m_colour : CHyprColor(.52,.54,.60,.85),round);
+                    auto inside=area.copy().expand(selected ? -3 : -1);
+                    tile(inside,CHyprColor(.10,.11,.15,1.),round-1);
+                    for (const auto& weak : m_backgroundSources) texture(weak.lock(),inside,round-1);
+                }
+                for (const auto* state : previews) {
+                    if (state->workspace!=desktop.workspace || progress(state->flight)<1 || !valid(*state)) continue;
+                    const auto surface=state->window.lock()->wlSurface();
+                    if (surface) {
+                        const auto extra=liquid && desktop.workspace!=m_anchor ? std::sin(t*3.14159265)*area.h*.11 : 0.;
+                        texture(surface->resource(),mappedPreview(state->preview,desktop.world,area.copy().expand(-extra)),extra);
+                    }
+                }
+            };
+            if (fading.w>0) drawCard(m_leaving,fading,10+smooth(t)*std::max(0.,fading.h/2-10));
+            const auto paint=[&](const Row& card){
+                const auto area=cardBounds(card);
+                drawCard(card,area,10+(card.workspace==m_entering ? (1-smooth(t))*std::max(0.,area.h/2-10) : 0));
+            };
+            for (const auto& card : m_desktops) if (card.workspace!=m_cardPress) paint(card);
+            if (m_cardPress) for (const auto& card : m_desktops) if (card.workspace==m_cardPress) paint(card);
+            for (const auto& state : m_windows) {
+                const bool dragging = &state==draggedState && m_shrink>=.001;
+                const bool pending = pendingLanding(state);
+                const double p=progress(state.flight);
+                if ((!dragging && !pending && p>=1) || !valid(state)) continue;
+                const auto surface=state.window.lock()->wlSurface();
+                if (!surface) continue;
+                if (dragging || pending) {
+                    texture(surface->resource(),dragging ? draggedBox() : m_landFrom,5);
+                    continue;
+                }
+                auto card=std::ranges::find(m_desktops,state.workspace,&Row::workspace);
+                if (card==m_desktops.end()) continue;
+                const auto area=cardBounds(*card);
+                const bool hidden=state.preview.w<=0;
+                auto dest=hidden ? area.copy().expand(-8) : mappedPreview(state.preview,card->world,area);
+                const double u=smooth((p-state.delay)/(1-state.delay));
+                auto b=mix(state.flightFrom,dest,u);
+                const auto lift=std::sin(3.14159265*u);
+                const auto squeeze=lift*std::min(b.w,b.h)*.09;
+                b.expand(-squeeze);
+                b.y-=lift*std::min(20.,area.h*.22);
+                const auto radius=4*(1-u);
+                texture(surface->resource(),b,radius,hidden ? 1-u : 1.);
+            }
+            if (m_menuId) {
+                tile(m_menu.copy().expand(2),m_colour,19);
+                tile(m_menu,CHyprColor(.11,.12,.16,1.),17);
+                for (int i=0;i<(m_mergeId ? 2 : 1);++i) {
+                    CBox line{m_menu.x+6,m_menu.y+6+i*42,m_menu.w-12,42};
+                    if (i==m_hover) tile(line,CHyprColor(.30,.31,.38,1.),12);
+                    if (!m_labels[i]) m_labels[i]=renderer->renderText(m_text[i],i ? CHyprColor(1.,.67,.65,1.) : CHyprColor(.96,.96,1.,1.),
+                        std::round(15*monitor->m_scale),false,"",int((line.w-24)*monitor->m_scale));
+                    if (!m_labels[i]) continue;
+                    CTexPassElement::SRenderData tex;
+                    tex.tex=m_labels[i];
+                    tex.box={Vector2D{line.x+12,line.y+21}*monitor->m_scale-Vector2D{0.,tex.tex->m_size.y/2},tex.tex->m_size};
+                    tex.a=alpha;
+                    HICS_ADD_PASS(renderer,makeUnique<CTexPassElement>(tex));
+                }
+            }
+        }
+        layers(ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY);
     }
 
   private:
     static bool valid(const Window& state) { return state.window && Desktop::View::validMapped(state.window) && std::format("{:x}", hics::window::stableID(state.window)) == state.identity; }
     static bool sameBox(CBox a, CBox b) { return std::abs(a.x-b.x)<.5 && std::abs(a.y-b.y)<.5 && std::abs(a.w-b.w)<.5 && std::abs(a.h-b.h)<.5; }
+    bool m_launcher=false;
+    std::set<uint32_t> m_drawerButtons;
+    bool drawerFocused() const {
+        const auto monitor=m_monitor.lock();
+        const auto focused=g_pSeatManager->m_state.keyboardFocus.lock();
+        if (!monitor || !focused) return false;
+        for (const auto& ref : monitor->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY]) {
+            const auto layer=ref.lock();
+            if (layer && layer->m_namespace=="hyprstack-drawers" && layer->wlSurface() && layer->wlSurface()->resource()==focused) return true;
+        }
+        return false;
+    }
+    bool drawerAt(Vector2D point) const {
+        if (m_cardPress || m_dragActive || m_menuId) return false;
+        const auto monitor=m_monitor.lock();
+        if (!monitor) return false;
+        PHLLS layer;
+        Vector2D local;
+        // Use the Wayland mask, including the raised portion of a magnified icon.
+        return Desktop::viewState()->hitTest().layerSurfaceAt(point,&monitor->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY],&local,&layer)
+            && layer && layer->m_namespace=="hyprstack-drawers";
+    }
     bool acceptsInput() const { return m_running && !m_closing && !g_pSessionLockManager->isSessionLocked(); }
     bool contains(Vector2D point) const { const auto m=m_monitor.lock(); return m && CBox{m->m_position, m->m_size}.containsPoint(point); }
     static void dispatch(const std::string& action) {
@@ -957,7 +1329,100 @@ class Scene {
     std::string m_selected;
     std::vector<Window> m_windows;
     std::vector<ClosedWindow> m_closed;
-    std::vector<Row> m_rows;
+    CBox m_add;
+    Json m_pendingClose = Json::array();
+    int64_t m_cardPress = 0, m_entering = 0;
+    Vector2D m_cardStart, m_cardDelta;
+    Clock::time_point m_cardStarted{},m_landStart{};
+    int64_t m_menuId=0,m_mergeId=0,m_anchor=0,m_landId=0;
+    int m_hover=-1;
+    Row m_leaving{};
+    CBox m_menu,m_landFrom;
+    bool m_reduced=false;
+    double m_shrink=0,m_shrinkTarget=0;
+    std::string m_dragAddressAtDrop,m_text[2];
+    SP<Render::ITexture> m_labels[2];
+    int menuRow(Vector2D point) const {
+        if (!m_menu.copy().expand(-6).containsPoint(point)) return -1;
+        return point.y<m_menu.y+48 ? 0 : (m_mergeId ? 1 : -1);
+    }
+    void dismissMenu() {
+        m_menuId=0;
+        if (auto monitor=m_monitor.lock()) g_pHyprRenderer->damageMonitor(monitor);
+    }
+    double progress(Clock::time_point start) const {
+        return std::clamp(std::chrono::duration<double>(Clock::now()-start).count()/m_duration,0.,1.);
+    }
+    static double smooth(double t) {
+        t=std::clamp(t,0.,1.);
+        return t*t*(3-2*t);
+    }
+    static CBox bud(CBox parent,CBox other) {
+        const double r=parent.h*.16;
+        auto center=parent.pos()+parent.size()*.5;
+        center.x+=(other.x>=parent.x ? 1 : -1)*(parent.w*.5-r);
+        return {center.x-r,center.y-r,2*r,2*r};
+    }
+    static CBox mappedPreview(CBox b,CBox source,CBox dest) {
+        const double sx=dest.w/source.w, sy=dest.h/source.h;
+        return {dest.x+(b.x-source.x)*sx,dest.y+(b.y-source.y)*sy,b.w*sx,b.h*sy};
+    }
+    CBox draggedBox() const {
+        auto b=m_dragFrame.copy().translate(m_dragDrawn-m_dragStart);
+        if (m_desktops.empty()) return b;
+        const auto& card=m_desktops.front().world;
+        const auto size=b.size()*std::min({1.,card.w*.75/b.w,card.h*.75/b.h});
+        const auto monitor=m_monitor.lock();
+        if (!monitor) return b;
+        return mix(b,CBox{m_dragDrawn-monitor->m_position-size*.5,size},m_shrink);
+    }
+    LiquidCards m_liquid;
+    uint64_t m_liquidFrames=0;
+    double cardProgress() const {
+        const auto duration=m_anchor ? std::clamp(m_duration*1.6,.36,.82) : m_duration;
+        return std::clamp(std::chrono::duration<double>(Clock::now()-m_cardStarted).count()/duration,0.,1.);
+    }
+    static CBox lobe(CBox a,CBox goal,double u) {
+        const auto seed=bud(a,goal);
+        const auto dir=goal.x>=a.x ? 1. : -1.;
+        // Lead with the centre of mass. Volume follows after the neck snaps.
+        const auto move=smooth(u/.82);
+        const auto grow=smooth((u-.08)/.92);
+        const double recoil=std::sin(3.14159265*smooth((u-.62)/.38));
+        auto center=seed.pos()+seed.size()*.5;
+        center+=(goal.pos()+goal.size()*.5-center)*move;
+        center.x+=dir*goal.h*.085*recoil;
+        const auto size=Vector2D{std::lerp(seed.w,goal.w,grow)-goal.w*.04*recoil,
+            std::lerp(seed.h,goal.h,smooth(u/.82))+goal.h*.045*recoil};
+        return {center-size*.5,size};
+    }
+    CBox cardBounds(const Row& card) const {
+        auto area=card.world;
+        const double t=cardProgress();
+        if (t<1 && card.from.w>0) {
+            area=mix(card.from,area,smooth(t));
+            if (card.workspace==m_entering && m_anchor) {
+                auto parent=std::ranges::find(m_desktops,m_anchor,&Row::workspace);
+                if (parent!=m_desktops.end()) area=lobe(cardBounds(*parent),card.world,t);
+            }
+        }
+        if (card.workspace==m_cardPress) area.translate(m_cardDelta);
+        return area;
+    }
+    CBox addBounds() const {
+        if (!m_leaving.workspace || m_add.w<=0) return m_add;
+        const auto scale=smooth((cardProgress()-.65)/.35);
+        return {m_add.pos()+m_add.size()*(.5*(1-scale)),m_add.size()*scale};
+    }
+    bool pendingLanding(const Window& state) const {
+        return m_landId && state.address==m_dragAddressAtDrop && state.identity==m_dragIdentity && progress(m_landStart)<1;
+    }
+    CBox closeBounds(const Window& state) const {
+        const auto area = visualFrame(state);
+        const auto size = std::min({28., area.w, area.h});
+        return {area.x + area.w - size, area.y, size, size};
+    }
+    std::vector<Row> m_rows, m_desktops;
     Camera m_home,m_cameraFrom,m_cameraTo;
     CHyprColor m_colour;
     std::string m_wallpaper;
@@ -1111,6 +1576,19 @@ static int luaScene(lua_State* L) {
         else if (action=="close") scene->close(lua_toboolean(L,2));
         else if (action=="reset") scene->reset();
         else if (action=="heartbeat") scene->heartbeat();
+#ifdef HICS_HYPRLAND_057
+        else if (action=="launchToken") {
+            const auto id=luaL_checkinteger(L,2);
+            if (id<1 || id>INT32_MAX || !g_pTokenManager || g_pSessionLockManager->isSessionLocked())
+                return luaL_error(L,"Invalid overview launch target");
+            // Hyprland consumes this token at first map, even after overview
+            // exit and after the shorter generic exec rule has expired.
+            const auto token=g_pTokenManager->registerNewToken(
+                Desktop::View::SInitialWorkspaceToken{{},Workspace::SWorkspaceNumberedID{id},std::to_string(id)},std::chrono::minutes(10));
+            lua_pushlstring(L,token.data(),token.size());
+            return 1;
+        }
+#endif
         else if (action=="status" || action=="input" || action=="geometry") {
             auto data=action=="status" ? scene->status() : action=="geometry" ? Scene::geometry() : scene->takeInput();
             if (action=="status") {

@@ -160,8 +160,14 @@ for i = 1, 10 do
 end
 
 -- Go to workspace -1/+1
-bind_variable("kbPrevWs", hl.dsp.focus({ workspace = "-1" }), repeating_unless_mouse)
-bind_variable("kbNextWs", hl.dsp.focus({ workspace = "+1" }), repeating_unless_mouse)
+bind_variable("kbPrevWs", function()
+    if hyprstack_layouts then return hyprstack_layouts.step(-1) end
+    hl.dispatch(hl.dsp.focus({ workspace = "-1" }))
+end, repeating_unless_mouse)
+bind_variable("kbNextWs", function()
+    if hyprstack_layouts then return hyprstack_layouts.step(1) end
+    hl.dispatch(hl.dsp.focus({ workspace = "+1" }))
+end, repeating_unless_mouse)
 
 -- Go to workspace group -1/+1
 bind_variable("kbPrevWsGroup", hl.dsp.focus({ workspace = "-10" }), repeating_unless_mouse)

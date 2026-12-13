@@ -9,7 +9,6 @@ import Hyprstack.Components
 import Hyprstack.Config
 import qs.components
 import qs.services
-import "../../../../utils/scripts/panel-layout.js" as PanelLayout
 
 StyledClippingRect {
     id: root
@@ -19,16 +18,27 @@ StyledClippingRect {
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property bool onSpecial: monitor?.lastIpcObject.specialWorkspace?.name !== ""
-    readonly property int activeWsId: monitor?.activeWorkspace?.id ?? 1
+    readonly property int activeWsId: Hypr.workspaceId(monitor?.activeWorkspace)
     readonly property int activeWsIdx: workspaceIndex(activeWsId)
-    readonly property int shown: Hypr.perMonitorWorkspaces ? Hypr.workspaceCount : Math.max(1, Config.bar.workspaces.shown)
-
     readonly property var wsIds: {
-        const allMonitors = !Hypr.perMonitorWorkspaces && !Config.bar.workspaces.perMonitor;
-        const ignoredTags = GlobalConfig.bar.workspaces.ignoredTags;
-        const occupied = Hypr.workspaces.values.filter(w => w.id > 0 && (allMonitors || w.monitor === root.monitor)
-            && w.toplevels.values.some(t => !Hypr.isToplevelIgnored(t, ignoredTags))).map(w => w.id);
-        return PanelLayout.workspaceIds(groupOffset, shown, activeWsId, occupied, Config.bar.workspaces.showUnoccupied, Config.bar.workspaces.hideEmpty);
+        const all = !Hypr.perMonitorWorkspaces && !Config.bar.workspaces.perMonitor;
+        const order = Hypr.desktopOrders[monitor?.name] ?? [];
+        const parents = {};
+        for (const w of Hypr.workspaces.values)
+            if (/^hics-fullscreen-\d+-/.test(w.name)) parents[Hypr.workspaceId(w)] = Number(w.name.split("-")[2]);
+        const ids = new Set();
+        for (const t of Hypr.toplevels.values) {
+            const hidden = Hypr.windowState(t).minimized;
+            if (!t.workspace || t.lastIpcObject?.pinned || Hypr.isToplevelIgnored(t, GlobalConfig.bar.workspaces.ignoredTags)) continue;
+            if (!all && (hidden ? hidden.monitor !== monitor?.name : t.workspace.monitor !== monitor)) continue;
+            if (hidden || !t.workspace.name.startsWith("special:")) ids.add(Hypr.homeId(t));
+        }
+        const rank = id => order.includes(id) ? order.indexOf(id) : Infinity;
+        return Array.from(ids).sort((a,b) => {
+            const left = parents[a] ?? a, right = parents[b] ?? b;
+            if (left !== right) return rank(left) - rank(right) || left - right;
+            return a === b ? 0 : a === left ? -1 : b === right ? 1 : a-b;
+        });
     }
 
     readonly property var workspaces: {
@@ -36,22 +46,10 @@ StyledClippingRect {
         return wsIds.map(id => workspaces.itemAtIndex(workspaceIndex(id)));
     }
 
-    readonly property int groupOffset: {
-        if (Hypr.perMonitorWorkspaces)
-            return Hypr.workspaceBase(root.monitor);
-        return Math.floor((activeWsId - 1) / shown) * shown;
-    }
-
     property real blur: onSpecial ? 1 : 0
 
     function workspaceIndex(id: int): int {
-        if (!Config.bar.workspaces.showUnoccupied || Config.bar.workspaces.hideEmpty)
-            return wsIds.indexOf(id);
-
-        let index = id - 1;
-        while (index < 0)
-            index += shown;
-        return index % shown;
+        return wsIds.indexOf(id);
     }
 
     implicitWidth: Tokens.sizes.bar.innerWidth
@@ -125,29 +123,10 @@ StyledClippingRect {
 
         Loader {
             asynchronous: true
-            active: false // Empty workspaces inside the displayed range remain visible.
-
-            anchors.fill: parent
-            anchors.margins: Tokens.padding.extraSmall
-
-            sourceComponent: GapMarkers {
-                workspaces: root.workspaces
-                wsSpacing: workspaces.spacing
-            }
-
-            Behavior on opacity {
-                Anim {
-                    type: Anim.DefaultEffects
-                }
-            }
-        }
-
-        Loader {
-            asynchronous: true
             anchors.left: workspaces.left
             anchors.right: workspaces.right
             z: -1
-            active: Config.bar.workspaces.activeIndicator
+            active: root.activeWsIdx >= 0 && Config.bar.workspaces.activeIndicator
 
             sourceComponent: ActiveIndicator {
                 activeWs: {

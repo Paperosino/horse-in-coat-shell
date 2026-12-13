@@ -39,7 +39,7 @@ Item {
     readonly property bool onOtherMonitor: {
         if (Hypr.perMonitorWorkspaces || Config.bar.workspaces.perMonitor)
             return false;
-        const mon = Hypr.workspaces.values.find(w => w.id === ws)?.monitor;
+        const mon = Hypr.workspaces.values.find(w => Hypr.workspaceId(w) === ws)?.monitor;
         return !!(mon && mon !== monitor);
     }
     readonly property color fgColour: {
@@ -132,8 +132,8 @@ Item {
                 if (label)
                     return label;
 
-                const ws = Hypr.workspaces.values.find(w => w.id === root.ws);
-                const wsName = !ws || ws.name == root.ws ? Hypr.workspaceNumber(root.ws, root.monitor) : Hypr.trimWsName(ws.name)[0];
+                const ws = Hypr.workspaces.values.find(w => Hypr.workspaceId(w) === root.ws);
+                const wsName = ws?.name.startsWith("hics-fullscreen-") ? "⛶" : !ws || ws.name == root.ws ? Hypr.workspaceNumber(root.ws, root.monitor) : Hypr.trimWsName(ws.name)[0];
 
                 const capitalisation = Config.bar.workspaces.capitalisation;
                 if (capitalisation === BarWorkspaceCapitalisation.Upper)
@@ -299,7 +299,7 @@ Item {
 
         property string name
         readonly property string icon: Icons.matchIconRuleList(Hypr.trimWsName(name), root.iconRules)
-        readonly property HyprlandWorkspace wsObj: Hypr.workspaces.values.find(w => w.id === root.ws) ?? null
+        readonly property HyprlandWorkspace wsObj: Hypr.workspaces.values.find(w => Hypr.workspaceId(w) === root.ws) ?? null
 
         readonly property Connections conn: Connections {
             function onNameChanged(): void {

@@ -49,6 +49,7 @@ Singleton {
     property string layoutMode: "scrolling"
     readonly property bool stacking: layoutMode === "stacking"
     property real stackingProgress: stacking ? 1 : 0
+    property var desktopOrders: ({})
     property var windowStates: ({})
     property bool perMonitorWorkspaces: false
     property int workspaceCount: 10
@@ -120,6 +121,15 @@ Singleton {
         Hyprland.dispatch(request);
     }
 
+    function workspaceId(ws: var): int {
+        if (!ws) return 1;
+        if (!ws.name?.startsWith("hics-fullscreen-")) return ws.id;
+        let value = 0;
+        for (let i = 0; i < ws.name.length; ++i)
+            value = (value * 31 + ws.name.charCodeAt(i)) % 2147483647;
+        return -1 - value;
+    }
+
     function workspaceBase(monitor: HyprlandMonitor): int {
         if (!perMonitorWorkspaces || !monitor)
             return 0;
@@ -127,12 +137,18 @@ Singleton {
     }
 
     function workspaceNumber(id: int, monitor: HyprlandMonitor): int {
+        if (id >= 1000000) {
+            const position = desktopOrders[monitor?.name]?.indexOf(id) ?? -1;
+            return position >= 0 ? position + 1 : workspaceCount + 1 + (id - 1000000);
+        }
         return perMonitorWorkspaces ? id - workspaceBase(monitor) : id;
     }
 
     function focusWorkspace(ws: var, monitor: HyprlandMonitor): void {
         const output = monitor ?? focusedMonitor;
-        if (usingLua && perMonitorWorkspaces && Number(ws) > 0) {
+        if (usingLua && (Number(ws) < 0 || Number(ws) >= 1000000)) {
+            extras.message(`eval hyprstack_layouts.focus_id(${Number(ws)}, hl.get_monitor(${JSON.stringify(output.name)}))`);
+        } else if (usingLua && perMonitorWorkspaces && Number(ws) > 0) {
             extras.message(`eval hyprstack_layouts.focus(${workspaceNumber(Number(ws), output)}, ${JSON.stringify(output.name)})`);
         } else {
             dispatch(usingLua ? `hl.dsp.focus({ workspace = "${ws}" })` : `workspace ${ws}`);
@@ -140,7 +156,7 @@ Singleton {
     }
 
     function stepWorkspace(direction: int, monitor: HyprlandMonitor): void {
-        if (usingLua && perMonitorWorkspaces) {
+        if (usingLua) {
             extras.message(`eval hyprstack_layouts.step(${direction}, ${JSON.stringify(monitor.name)})`);
         } else if (direction > 0 || monitor.activeWorkspace?.id > 1) {
             focusWorkspace(`r${direction > 0 ? "+" : "-"}1`, monitor);
@@ -204,8 +220,12 @@ Singleton {
         return name.startsWith("special:") ? name.slice("special:".length) : name;
     }
 
+    function homeId(t: HyprlandToplevel): int {
+        return Number(windowState(t).minimized?.workspace) || workspaceId(t.workspace);
+    }
+
     function toplevelsForWs(ws: int, ignoredTags = []): list<HyprlandToplevel> {
-        return toplevels.values.filter(t => t.workspace && t.workspace.id === ws && !isToplevelIgnored(t, ignoredTags));
+        return toplevels.values.filter(t => t.workspace && homeId(t) === ws && !isToplevelIgnored(t, ignoredTags));
     }
 
     function isToplevelIgnored(toplevel: HyprlandToplevel, ignoredTags = []): bool {
@@ -298,7 +318,11 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: root.windowStates = JSON.parse(text()).windows ?? {}
+        onLoaded: {
+            const state = JSON.parse(text());
+            root.desktopOrders = state.desktopOrders ?? {};
+            root.windowStates = state.windows ?? {};
+        }
     }
 
     FileView {

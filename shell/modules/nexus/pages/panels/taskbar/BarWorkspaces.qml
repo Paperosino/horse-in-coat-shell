@@ -55,19 +55,8 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.large
 
-        StepperRow {
-            first: true
-            // TRANSLATORS: the number of workspaces shown on the bar
-            label: Tr.trCtx("Shown", "bar workspaces")
-            subtext: Tr.tr("Number of workspaces displayed")
-            value: Config.bar.workspaces.shown
-            from: 1
-            to: 20
-            stepSize: 1
-            onMoved: v => GlobalConfig.bar.workspaces.shown = v
-        }
-
         ToggleRow {
+            first: true
             text: Tr.trCtx("Active indicator", "bar workspaces")
             checked: Config.bar.workspaces.activeIndicator
             onToggled: GlobalConfig.bar.workspaces.activeIndicator = checked
@@ -83,20 +72,6 @@ PageBase {
             text: Tr.trCtx("Occupied background", "bar workspaces")
             checked: Config.bar.workspaces.occupiedBg
             onToggled: GlobalConfig.bar.workspaces.occupiedBg = checked
-        }
-
-        ToggleRow {
-            text: Tr.trCtx("Show unoccupied", "bar workspaces")
-            subtext: Tr.tr("When disabled, hide only empty workspaces after the last occupied or active workspace")
-            checked: Config.bar.workspaces.showUnoccupied
-            onToggled: GlobalConfig.bar.workspaces.showUnoccupied = checked
-        }
-
-        ToggleRow {
-            text: Tr.tr("Hide all empty workspace indicators")
-            subtext: Tr.tr("Keep occupied workspaces and the current workspace, including gaps between them")
-            checked: Config.bar.workspaces.hideEmpty
-            onToggled: GlobalConfig.bar.workspaces.hideEmpty = checked
         }
 
         ToggleRow {

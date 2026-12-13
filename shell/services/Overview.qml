@@ -6,6 +6,8 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.components.misc
 import qs.services
+import Hyprstack.Config
+import Hyprstack.I18n
 import "OverviewLayout.js" as Layout
 
 Singleton {
@@ -22,9 +24,10 @@ Singleton {
     property int generation: 0
     readonly property bool stacking: snapshot.mode === "stacking"
     readonly property var screen: Screens.screens.find(s => s.name === monitorName) ?? null
+    readonly property var strip: Layout.desktopStrip(snapshot, screen?.width ?? 1280, screen?.height ?? 720)
     readonly property var layout: stacking
-        ? Layout.stacking(snapshot, screen?.width ?? 1280, screen?.height ?? 720, selectedWorkspace)
-        : Layout.scrolling(snapshot, screen?.width ?? 1280, screen?.height ?? 720, selectedAddress, selectedWorkspace)
+        ? Layout.stacking(snapshot, screen?.width ?? 1280, screen?.height ?? 720, selectedWorkspace, strip.bottom)
+        : Layout.scrolling(snapshot, screen?.width ?? 1280, screen?.height ?? 720, selectedAddress, selectedWorkspace, strip.bottom)
     readonly property var frames: layout.frames
     readonly property var rows: layout.rows
     readonly property var selected: snapshot.windows?.find(w => w.address === selectedAddress) ?? null
@@ -40,8 +43,9 @@ Singleton {
             return;
         monitorName = monitor.name;
         selectedAddress = Hypr.activeToplevel?.lastIpcObject.address ?? "";
-        selectedWorkspace = originalWorkspace = monitor.activeWorkspace?.id ?? 1;
+        selectedWorkspace = originalWorkspace = Hypr.workspaceId(monitor.activeWorkspace);
         generation++;
+        failedQueries = 0;
         snapshot = {mode: Hypr.layoutMode, windows: [], workspaces: [], width: screen?.width ?? 1280, height: screen?.height ?? 720};
         nativeStarted = false;
         error = "";
@@ -53,6 +57,7 @@ Singleton {
 
     property bool refreshPending: false
     property bool queryRunning:false
+    property int failedQueries: 0
 
     function refresh(): void {
         if (!active)
@@ -67,7 +72,13 @@ Singleton {
         Hypr.extras.request(`j/repl return hyprstack_layouts.overview_snapshot(${Hypr.luaJsonText(monitorName)})`, (success,text) => {
             queryRunning = false;
             if (!active || requestedGeneration !== generation) { if (active) refresh(); return; }
-            if (!success) {error=text;close(false);return;}
+            if (!success || !text.trim()) {
+                error = text;
+                if (++failedQueries < 3) refreshDelay.restart();
+                else close(false);
+                return;
+            }
+            failedQueries = 0;
             acceptSnapshot(text);
         });
     }
@@ -81,8 +92,11 @@ Singleton {
         const scene = {dragMs: LayoutModes.config.overviewDragMs ?? 35, motionMs: LayoutModes.config.overviewMotionMs ?? 320, monitor: monitorName, mode: snapshot.mode, selected: selectedAddress,
             workspace: selectedWorkspace, originalWorkspace: originalWorkspace,
             camera: layout.camera ?? {zoom: 1, x: 0, y: 0}, originCamera: layout.originCamera ?? {zoom: 1, x: 0, y: 0},
+            openLabel: Tr.tr("Open workspace"), removeLabel: Tr.tr("Remove workspace"),
+            desktops: strip.cards, addButton: strip.addButton, reducedMotion: GlobalConfig.appearance.reducedMotion,
             worldRows: layout.worldRows ?? [], colour: [colour.r, colour.g, colour.b], wallpaper: Wallpapers.current,
             windows: snapshot.windows.map(w => Object.assign({}, w, {
+                preview: strip.previews[w.address],
                 frame: frames.find(f => f.address === w.address),
                 world: world.find(f => f.address === w.address)
             }))};
@@ -164,6 +178,8 @@ Singleton {
                     // Lua represents empty arrays as objects.
                     state.windows = Array.isArray(state.windows) ? state.windows : [];
                     state.workspaces = Array.isArray(state.workspaces) ? state.workspaces : [];
+                    if (!root.nativeStarted)
+                        root.selectedWorkspace = root.originalWorkspace = state.workspace;
                     const previous = root.snapshot.windows ?? [];
                     const previousIndex = previous.findIndex(w => w.address === root.selectedAddress);
                     root.snapshot = state;
@@ -182,6 +198,16 @@ Singleton {
                             root.selectedWorkspace = state.input.workspace ?? root.selectedWorkspace;
                             root.applyScene();
                             root.close(true);
+                        } else if (state.input.action === "add" || state.input.action === "reorder") {
+                            if (state.input.action === "add" && state.input.workspace)
+                                root.selectWorkspace(state.input.workspace);
+                            else root.applyScene();
+                        } else if (state.input.action === "remove") {
+                            if (state.input.applied) {
+                                if (root.originalWorkspace === state.input.source)
+                                    root.originalWorkspace = state.input.target;
+                                root.selectWorkspace(state.input.target);
+                            } else root.applyScene();
                         } else if (state.input.action === "drag_drop") {
                             if (state.input.applied) {
                                 root.selectedAddress = state.input.source ?? root.selectedAddress;

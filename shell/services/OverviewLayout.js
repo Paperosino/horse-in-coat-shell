@@ -42,12 +42,14 @@ function grid(windows, width, height) {
 
 // Float-mode workspaces keep their own grids, including an empty neighbour
 // that can receive a drop. They share the same vertical ribbon interaction.
-function stacking(snapshot, width, height, workspace) {
+function stacking(snapshot, width, height, workspace, inset) {
+    inset = inset || 0;
+    height = Math.max(1, height - inset);
     var ids = snapshot.workspaces || [workspace];
     var selected = Math.max(0, ids.indexOf(workspace));
     var stride = height * 0.72, frames = [], rows = [];
     ids.forEach(function(id, index) {
-        var y = (height - stride) / 2 + (index - selected) * stride;
+        var y = inset + (height - stride) / 2 + (index - selected) * stride;
         var local = grid((snapshot.windows || []).filter(w => w.workspace === id), width, stride);
         local.forEach(function(frame) { frames.push(Object.assign({}, frame, {y: frame.y + y})); });
         rows.push({workspace:id, x:16, y:y+8, width:width-32, height:stride-16, originX:0, originY:y});
@@ -74,7 +76,7 @@ function workspaceIds(snapshot) {
     return ids.slice(firstIdx, lastIdx + 1);
 }
 
-function scrolling(snapshot, width, height, selected, workspace) {
+function scrolling(snapshot, width, height, selected, workspace, inset) {
     var zoom = 0.4;
     // Keep the workspace ribbon perpendicular to the application's tape.
     // Portrait applications can extend vertically beyond the viewport without
@@ -88,7 +90,7 @@ function scrolling(snapshot, width, height, selected, workspace) {
     var centerY = focus ? focus.y + focus.height / 2 : snapshot.height / 2;
     var camera = {zoom: zoom,
         x: width / 2 - (portrait ? current * stride + snapshot.width / 2 : centerX) * zoom,
-        y: height / 2 - (portrait ? centerY : current * stride + snapshot.height / 2) * zoom};
+        y: (height + (inset || 0)) / 2 - (portrait ? centerY : current * stride + snapshot.height / 2) * zoom};
     var worldFrames = [], worldRows = [];
     ids.forEach(function(id, index) {
         var windows = (snapshot.windows || []).filter(function(w) { return w.workspace === id; });
@@ -173,4 +175,47 @@ function navigate(snapshot, selected, workspace, direction, frames) {
             && !chosen.floating && !local[nextWindow].floating && local[nextWindow].column === chosen.column)
         nextWindow += step;
     return {address: nextWindow >= 0 && nextWindow < local.length ? local[nextWindow].address : selected, workspace: workspace};
+}
+
+// Desktop cards share monitor-local coordinates with the compositor hit test.
+// Include empty desktops and preserve the order supplied by layouts.lua.
+function desktopStrip(snapshot, width, height) {
+    var ids = snapshot.workspaces || [], previews = {}, cards = [];
+    if (!ids.length) return {cards: cards, previews: previews, bottom: 0};
+    var reserve = snapshot.canAdd ? 52 : 0;
+    var available = Math.max(1, width - 32 - reserve);
+    var top = Math.min(height * .2, snapshot.topInset || 0) + 12;
+    var columns = Math.min(ids.length, Math.max(1, Math.floor(available / 88)));
+    var rows = Math.ceil(ids.length / columns);
+    var gap = Math.min(10, height * .08 / rows);
+    var aspect = Math.max(1.25, Math.min(2, width / height));
+    var h = Math.min(108, (available - gap * (columns - 1)) / columns / aspect,
+        height * (rows === 1 ? .115 : .24) / rows);
+    var w = h * aspect;
+    var groups = {};
+    (snapshot.windows || []).forEach(function(win) {
+        if (!win.minimized) (groups[win.workspace] || (groups[win.workspace] = [])).push(win);
+    });
+    ids.forEach(function(id, index) {
+        var row = Math.floor(index / columns), count = Math.min(columns, ids.length - row * columns);
+        var x = (width - reserve - count * (w + gap) + gap) / 2 + index % columns * (w + gap);
+        var y = top + row * (h + gap);
+        cards.push({workspace:id, merge:(snapshot.mergeTargets || {})[id] || 0, x:x, y:y, width:w, height:h});
+        var windows = groups[id] || [];
+        var left = 0, right = width, up = 0, bottom = height;
+        windows.forEach(function(win) {
+            left = Math.min(left, win.x); right = Math.max(right, win.x + win.width);
+            up = Math.min(up, win.y); bottom = Math.max(bottom, win.y + win.height);
+        });
+        var inset = Math.min(6, h * .15);
+        var scale = Math.min((w - 2 * inset) / (right - left), (h - 2 * inset) / (bottom - up));
+        windows.forEach(function(win) {
+            previews[win.address] = {x:x + w / 2 + (win.x - (right + left) / 2) * scale,
+                y:y + h / 2 + (win.y - (bottom + up) / 2) * scale,
+                width:win.width * scale, height:win.height * scale};
+        });
+    });
+    var last = cards[cards.length - 1], size = Math.min(42, h);
+    var addButton = snapshot.canAdd ? {x:last.x + w + 10, y:last.y + (h-size)/2, width:size, height:size} : undefined;
+    return {cards: cards, addButton:addButton, previews: previews, bottom: top + rows * (h + gap)};
 }
