@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import "RetryPolicy.js" as Retry
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -28,6 +29,18 @@ Scope {
     property int state
     property string buffer
 
+    property int serviceFailures: 0
+    readonly property bool coolingDown: passwordDelay.running
+    property bool prompted: false
+    property bool accepting: false
+    Timer { id: passwordDelay }
+
+    function submit(): void {
+        if (!accepting || !lock.secure || passwd.active || coolingDown || state === Pam.MaxTries) return;
+        prompted = false;
+        passwd.start();
+    }
+
     signal flashMsg
 
     function handleKey(event: KeyEvent): void {
@@ -46,7 +59,7 @@ Scope {
             howdy.abort();
 
         if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
-            passwd.start();
+            submit();
         } else if (event.key === Qt.Key_Backspace) {
             if (event.modifiers & Qt.ControlModifier) {
                 buffer = "";
@@ -89,17 +102,27 @@ Scope {
             if (!responseRequired)
                 return;
 
+            if (!root.accepting || !root.lock.secure) { abort(); return; }
+            root.prompted = true;
+            root.serviceFailures = 0;
             respond(root.buffer);
             root.buffer = "";
         }
 
         onCompleted: res => {
+            if (!root.accepting || !root.lock.secure) return;
             if (res === PamResult.Success)
                 return root.lock.unlock();
 
             root.clearTransientState();
 
-            if (res === PamResult.Error)
+            if (!root.prompted && (res === PamResult.Error || res === PamResult.Failed)) {
+                // This UI starts PAM on Enter. Never replay a previous password.
+                root.buffer = "";
+                root.serviceFailures++;
+                passwordDelay.interval = Retry.delay(root.serviceFailures);
+                passwordDelay.restart();
+            } else if (res === PamResult.Error)
                 root.state = Pam.Error;
             else if (res === PamResult.MaxTries)
                 root.state = Pam.MaxTries;
@@ -152,18 +175,28 @@ Scope {
 
     Connections {
         function onSecureChanged(): void {
+            root.accepting = root.lock.secure;
+            passwordDelay.stop();
+            root.serviceFailures = 0;
+            root.buffer = "";
             if (root.lock.secure) {
                 fprint.checkAvailable();
                 howdy.checkAvailable();
                 fprint.reset();
                 howdy.reset();
-                root.buffer = "";
                 root.state = Pam.None;
                 root.lockMessage = "";
+            } else {
+                fprint.abort();
+                howdy.abort();
+                passwd.abort();
             }
         }
 
         function onUnlock(): void {
+            root.accepting = false;
+            root.buffer = "";
+            passwordDelay.stop();
             fprint.abort();
             howdy.abort();
             passwd.abort();
@@ -196,9 +229,12 @@ Scope {
 
         property bool available
         property int tries
+        property int startupFailures: 0
+        property double startedAt: 0
+        readonly property bool unavailable: startupFailures >= 3
         property int errorTries
         property int state
-        readonly property bool canAttempt: available && enabled && root.lock.secure && tries < maxTries
+        readonly property bool canAttempt: available && enabled && root.accepting && root.lock.secure && tries < maxTries && !errorRetry.running
 
         readonly property alias active: pam.active
         readonly property alias message: pam.message
@@ -210,14 +246,21 @@ Scope {
         }
 
         function start(): void {
+            if (!canAttempt || pam.active) return;
+            startedAt = Date.now();
             pam.start();
         }
 
         function abort(): void {
+            errorRetry.stop();
+            stateReset.stop();
             pam.abort();
         }
 
         function reset(): void {
+            errorRetry.stop();
+            stateReset.stop();
+            startupFailures = 0;
             tries = 0;
             errorTries = 0;
             state = Pam.None;
@@ -227,27 +270,37 @@ Scope {
             id: pam
 
             onCompleted: res => {
-                if (!ctx.available)
+                if (!root.accepting || !root.lock.secure || !ctx.available || !ctx.enabled)
                     return;
 
                 if (res === PamResult.Success)
                     return root.lock.unlock();
 
+                if (ctx.retryOnFail && res === PamResult.Error
+                        && Date.now() - ctx.startedAt < 1500) {
+                    ctx.startupFailures++;
+                    ctx.state = Pam.None;
+                    errorRetry.interval = Retry.fingerprintDelay(ctx.startupFailures);
+                    errorRetry.restart();
+                    return;
+                }
+                ctx.startupFailures = 0;
                 root.clearTransientState();
 
                 if (res === PamResult.Error) {
                     ctx.state = Pam.Error;
                     ctx.errorTries++;
                     if (ctx.errorTries < 5) {
-                        abort();
+                        errorRetry.interval = 800;
                         errorRetry.restart();
                     }
-                } else if (res === PamResult.MaxTries || res === PamResult.Failed) {
+                } else if (res === PamResult.MaxTries) {
+                    ctx.state = Pam.MaxTries;
+                } else if (res === PamResult.Failed) {
                     ctx.tries++;
                     if (ctx.tries < ctx.maxTries) {
                         ctx.state = Pam.Failed;
-                        if (ctx.retryOnFail)
-                            start();
+                        if (ctx.retryOnFail) Qt.callLater(ctx.start);
                     } else {
                         ctx.state = Pam.MaxTries;
                         abort();
@@ -263,7 +316,7 @@ Scope {
             id: errorRetry
 
             interval: 800
-            onTriggered: pam.start()
+            onTriggered: ctx.start()
         }
 
         Timer {

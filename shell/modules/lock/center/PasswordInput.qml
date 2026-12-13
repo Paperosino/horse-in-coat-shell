@@ -184,7 +184,7 @@ StyledRect {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: root.lock.pam.buffer ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: root.lock.pam.buffer && root.lock.pam.passwd.start()
+                    onClicked: root.lock.pam.buffer && root.lock.pam.submit()
                 }
             }
 

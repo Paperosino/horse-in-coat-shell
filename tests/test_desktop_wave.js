@@ -40,3 +40,7 @@ assert.ok(!search.find("скринсейвер",x=>x).some(row=>row.label==="Clo
 assert.equal(search.nearWord("звку","звук"),true);
 assert.equal(search.nearWord("abc","abd"),false);
 console.log("PASS schedule, calculator, links, snippets and settings search");
+
+const retries = load("modules/lock/RetryPolicy.js");
+assert.deepEqual([1,2,3,4,5,6,7].map(retries.fingerprintDelay),[800,800,5000,10000,20000,30000,30000]);
+assert.deepEqual([1,2,3,4,5].map(retries.delay),[5000,10000,20000,30000,30000]);

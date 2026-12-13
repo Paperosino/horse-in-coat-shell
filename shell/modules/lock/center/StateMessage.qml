@@ -69,6 +69,8 @@ Item {
     }
 
     readonly property string stateMsg: {
+        if (pam.coolingDown) return Tr.tr("Authentication service unavailable. Please try again shortly.");
+        if (pam.fprint.unavailable) return Tr.tr("Fingerprint reader temporarily unavailable");
         if (Hypr.kbLayout !== Hypr.defaultKbLayout) {
             if (Hypr.capsLock && Hypr.numLock)
                 // TRANSLATORS: %1 = the active keyboard layout name, e.g. "English (US)"
