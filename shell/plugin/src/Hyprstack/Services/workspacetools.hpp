@@ -69,6 +69,7 @@ class ShortcutEditor : public QObject {
   Q_PROPERTY(QString error READ error NOTIFY changed)
 public:
   explicit ShortcutEditor(QObject *parent = nullptr);
+  ~ShortcutEditor() override;
   QVariantList actions() const { return m_actions; }
   QVariantMap settings() const { return m_settings; }
   QString error() const { return m_error; }
@@ -90,6 +91,8 @@ private:
   void persist(const QVariantMap &settings);
   QVariantMap m_settings;
   bool m_attemptedReload = false;
+  bool m_refreshing = false, m_refreshPending = false;
+  QFuture<QVariantMap> m_catalogueTask;
   QVariantList m_actions;
   QString m_error;
 };

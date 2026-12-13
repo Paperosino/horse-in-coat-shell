@@ -584,30 +584,22 @@ void ClipboardHistory::importLegacy() {
   }));
 }
 
-ShortcutEditor::ShortcutEditor(QObject *parent) : QObject(parent) {
-  QTimer::singleShot(0, this, &ShortcutEditor::refresh);
-}
-void ShortcutEditor::refresh() {
+static QVariantMap loadShortcuts(bool allowReload) {
   try {
-    m_error.clear();
-    m_settings = W::settings("shortcuts");
-    m_actions.clear();
+    const auto settings = W::settings("shortcuts");
+    QVariantList actions;
     const auto signature = qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE");
     if (!QRegularExpression("^[A-Za-z0-9_.-]+$").match(signature).hasMatch()) {
-      emit changed();
-      return;
+      return {{"settings",settings}};
     }
     const auto catalogue = W::readMap(
         QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) +
         "/hics-shortcuts-" + signature + ".json");
-    if (catalogue.isEmpty() && !m_attemptedReload) {
-      m_attemptedReload = true;
+    if (catalogue.isEmpty() && allowReload) {
       W::command("hyprctl", {"reload"});
-      QTimer::singleShot(300, this, &ShortcutEditor::refresh);
-      emit changed();
-      return;
+      return {{"retry",true}};
     }
-    const auto overrides = m_settings.value("overrides").toMap();
+    const auto overrides = settings.value("overrides").toMap();
     const auto liveDocument =
         QJsonDocument::fromJson(W::command("hyprctl", {"-j", "binds"}));
     QSet<QString> liveActions;
@@ -631,23 +623,65 @@ void ShortcutEditor::refresh() {
           if (o.contains(field))
             action[field] = o.value(field);
       }
-      m_actions << action;
+      actions << action;
     }
-    for (const auto &value : m_settings.value("custom").toList()) {
+    for (const auto &value : settings.value("custom").toList()) {
       auto action = value.toMap();
       action["custom"] = true;
       action["modified"] = true;
-      m_actions << action;
+      actions << action;
     }
-    std::sort(m_actions.begin(), m_actions.end(),
+    std::sort(actions.begin(), actions.end(),
               [](const QVariant &a, const QVariant &b) {
                 return a.toMap().value("description").toString() <
                        b.toMap().value("description").toString();
               });
+    return {{"settings",settings},{"actions",actions}};
   } catch (const std::exception &e) {
-    m_error = QString::fromUtf8(e.what());
+    return {{"error",QString::fromUtf8(e.what())}};
   }
-  emit changed();
+}
+
+ShortcutEditor::ShortcutEditor(QObject *parent) : QObject(parent) {}
+ShortcutEditor::~ShortcutEditor() {
+  m_catalogueTask.waitForFinished();
+}
+void ShortcutEditor::refresh() {
+  if (m_refreshing) {
+    m_refreshPending = true;
+    return;
+  }
+  m_refreshing = true;
+  auto *watcher = new QFutureWatcher<QVariantMap>(this);
+  connect(watcher, &QFutureWatcher<QVariantMap>::finished, this, [this, watcher] {
+    const auto data = watcher->result();
+    watcher->deleteLater();
+    m_refreshing = false;
+    if (data.value("retry").toBool()) {
+      m_attemptedReload = true;
+      m_refreshPending = false;
+      QTimer::singleShot(300, this, &ShortcutEditor::refresh);
+      return;
+    }
+    if (m_refreshPending) {
+      m_refreshPending = false;
+      refresh();
+      return;
+    }
+    const auto error = data.value("error").toString();
+    if (error.isEmpty()) {
+      const auto settings = data.value("settings").toMap();
+      const auto actions = data.value("actions").toList();
+      if (m_settings == settings && m_actions == actions && m_error.isEmpty())
+        return;
+      m_settings = settings;
+      m_actions = actions;
+    }
+    m_error = error;
+    emit changed();
+  });
+  m_catalogueTask = QtConcurrent::run(loadShortcuts, !m_attemptedReload);
+  watcher->setFuture(m_catalogueTask);
 }
 QVariantList ShortcutEditor::conflicts(const QString &id, const QString &chord,
                                        const QString &submap) const {
@@ -835,6 +869,7 @@ void ShortcutEditor::configure(const QVariantMap &values) {
       persist(values);
     else
       W::setSettings("shortcuts", values);
+    m_settings.insert(values);
     refresh();
   } catch (const std::exception &e) {
     m_error = QString::fromUtf8(e.what());

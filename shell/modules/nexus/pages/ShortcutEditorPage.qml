@@ -25,14 +25,16 @@ PageBase {
     property bool advanced:false
     property bool confirmReset:false
     readonly property bool hasEditor:!!editing.id||editing.custom===true
-    readonly property var filtered:backend.actions.filter(a=>!query.trim()||[a.description,...(a.keys??[]),a.submap].join(" ").toLowerCase().includes(query.toLowerCase()))
+    readonly property string needle:query.trim().toLowerCase()
+    readonly property var filtered:!needle ? backend.actions : backend.actions.filter(a=>
+        [a.description,actionTitle(a.description),...(a.keys??[]),a.submap].join(" ").toLowerCase().includes(needle))
     readonly property var conflicts:hasEditor&&chord?backend.conflicts(editing.id??"",chord,editing.submap??""):[]
     function actionTitle(description):string {const text=description??"";const colon=text.indexOf(": ");return colon<0?Tr.tr(text):Tr.tr(text.slice(0,colon))+": "+Bindings.translateDescription(text.slice(colon+2),v=>Tr.tr(v))}
     function begin(action):void {editing=JSON.parse(JSON.stringify(action));chord=(editing.keys??[])[0]??"";recording=false}
     function set(key,value):void {editing=Object.assign({},editing,{[key]:value})}
     function flag(key,value):void {set("flags",Object.assign({},editing.flags??({}),{[key]:value}))}
     function save():void {backend.save(Object.assign({},editing,{keys:chord.split("\n").map(s=>s.trim()).filter(Boolean)}));if(!backend.error){editing=({});recording=false}}
-    Component.onCompleted:backend.refresh()
+    Component.onCompleted:if (!backend.actions.length) backend.refresh()
     readonly property FileDialog importer:FileDialog {title:Tr.tr("Import keyboard shortcuts");nameFilters:["JSON (*.json)"];onAccepted:root.backend.importFile(selectedFile)}
     readonly property FileDialog exporter:FileDialog {title:Tr.tr("Export keyboard shortcuts");fileMode:FileDialog.SaveFile;defaultSuffix:"json";onAccepted:root.backend.exportFile(selectedFile)}
     ColumnLayout {
@@ -117,15 +119,50 @@ PageBase {
         SettingsCard {
             title:Tr.tr("Actions and combinations");description:Tr.tr("Choose an action to edit its shortcut. Modified actions are marked.");icon:"category"
             StyledTextField {Layout.fillWidth:true;placeholderText:Tr.tr("Search keyboard shortcuts");onTextChanged:root.query=text}
-            Repeater {
-                model:root.filtered
-                RowButton {
-                    required property var modelData
-                    text:root.actionTitle(modelData.description)
-                    subtext:(modelData.disabled?Tr.tr("Disabled"):(modelData.keys??[]).join("  /  "))+(modelData.submap?" · "+modelData.submap:"")
-                    icon:modelData.custom?"terminal":modelData.modified?"edit_note":"keyboard"
-                    trailingIcon:"chevron_right"
-                    onClicked:root.begin(modelData)
+            Item {
+                id: extent
+                Layout.fillWidth:true
+                FontMetrics { id:titleMetrics; font:Tokens.font.body.medium }
+                FontMetrics { id:keyMetrics; font:Tokens.font.body.small }
+                readonly property int lines:width < 460*Tokens.scale ? 2 : 1
+                readonly property int stride:Math.ceil(Math.max(54*Tokens.scale,
+                    lines*(titleMetrics.height+keyMetrics.height)+Tokens.padding.medium*2+5*Tokens.scale))
+                implicitHeight:root.filtered.length*stride
+                // PageBase owns scrolling. Move a recycled viewport through the
+                // full-size spacer so the footer and scrollbar stay continuous.
+                ListView {
+                    id:rows
+                    objectName:"shortcutRows"
+                    width:parent.width
+                    height:Math.min(extent.height,root.flickable.height)
+                    readonly property real offset:Math.min(extent.height-height,Math.max(0,
+                        root.flickable.contentY-extent.mapToItem(root.flickable.contentItem,0,0).y))
+                    y:offset
+                    contentY:offset
+                    clip:true
+                    interactive:false
+                    keyNavigationEnabled:false
+                    currentIndex:-1
+                    reuseItems:true
+                    cacheBuffer:extent.stride*2
+                    model:root.filtered.length
+                    delegate:RowButton {
+                        required property int index
+                        readonly property var action:root.filtered[index] ?? ({})
+                        width:rows.width
+                        height:extent.stride-2*Tokens.scale
+                        first:index===0
+                        last:index===rows.count-1
+                        text:root.actionTitle(action.description)
+                        label.maximumLineCount:extent.lines
+                        label.elide:Text.ElideRight
+                        subLabel.maximumLineCount:extent.lines
+                        subLabel.elide:Text.ElideRight
+                        subtext:(action.disabled?Tr.tr("Disabled"):(action.keys??[]).join("  /  "))+(action.submap?" · "+action.submap:"")
+                        icon:action.custom?"terminal":action.modified?"edit_note":"keyboard"
+                        trailingIcon:"chevron_right"
+                        onClicked:if(action.id)root.begin(action)
+                    }
                 }
             }
             StyledText {visible:!root.filtered.length;text:Tr.tr("No matching shortcuts");color:Colours.palette.m3onSurfaceVariant}
