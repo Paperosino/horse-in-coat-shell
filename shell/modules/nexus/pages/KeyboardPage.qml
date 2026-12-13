@@ -111,6 +111,13 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.large
 
+        RowButton {
+            objectName: "shortcutHints"
+            text: Tr.tr("Show shortcut hints")
+            subtext: Tr.tr("Toggle with Super+F2. Shows registered shortcuts and common Ctrl combinations.")
+            icon: "keyboard"
+            onClicked: Hypr.extras.message("eval if hics_shortcuts and hics_shortcuts.toggleHints then hics_shortcuts.toggleHints() end")
+        }
         SettingsCard {
             title:Tr.tr("A keyboard layout for each application");icon:"keyboard"
             description:Tr.tr("Remember layout choices per application during this session. Changing the configured layout list clears incompatible choices; at most 128 applications are kept.")

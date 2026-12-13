@@ -20,11 +20,13 @@ Scope {
         hintTimer.stop();
     }
     property string hint: ""
-    Timer { id: hintTimer; interval: 1200 }
+    Timer { id: hintTimer; interval: 1800 }
     LazyLoader {
         active: hintTimer.running && !root.authenticationActive
         StyledWindow {
             name: "shortcut-hint"
+            anchors.bottom: true
+            margins.bottom: Math.max(80*Tokens.scale, (screen?.height ?? 800)*0.15)
             screen: Quickshell.screens.find(s => s.name === Hypr.focusedMonitor?.name) ?? Quickshell.screens[0]
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.exclusionMode: ExclusionMode.Ignore
@@ -66,11 +68,12 @@ Scope {
     Connections {
         target: Hyprland
         function onRawEvent(event: HyprlandEvent): void {
-            if (!root.authenticationActive && event.name === "custom" && event.data.startsWith("hics-hint:")) {
+            if (!root.authenticationActive && !ShellState.privateInput && event.name === "custom" && event.data.startsWith("hics-hint:")) {
                 const chord = event.data.slice(10, 106);
                 root.hint = chord === "on" || chord === "off"
                     ? Tr.tr("Show shortcut hints") + " · " + (chord === "on" ? Tr.tr("On") : Tr.tr("Off")) : chord;
-                hintTimer.restart();
+                if (hintTimer.running) hintTimer.restart();
+                else hintTimer.start();
             }
             if (event.name === "activewindow" && /gcr-prompter|gcr-system-prompter|keyring[.]SystemPrompter|polkit-.*authentication/i.test(event.data))
                 root.opened = false;

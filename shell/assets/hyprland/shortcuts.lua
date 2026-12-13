@@ -33,11 +33,13 @@ function M.install()
         cast = not cast
         hl.dispatch(hl.dsp.event("hics-hint:" .. (cast and "on" or "off")))
     end
-    -- Only registered Super shortcuts can be displayed. There is no stream of
+    -- Only registered modifier shortcuts can be displayed. There is no stream of
     -- typed keys, application text, custom command arguments or password input.
     local function register(keys, callback, options)
+        local first = keys:upper():match("^%s*([A-Z]+)%s*%+")
+        local modified = first == "SUPER" or first == "CTRL" or first == "ALT" or first == "CONTROL"
         if options.locked or options.mouse or options.release
-            or options.repeating or not keys:upper():match("^SUPER%s*%+") or keys:find("SUPER_L")
+            or options.repeating or not modified or keys:find("SUPER_L")
             or options.description == "Shell: Toggle shortcut hints" then
             return bind(keys,callback,options)
         end
@@ -93,9 +95,17 @@ function M.install()
             if not action.disabled and action.command and action.command~="" then
                 local options={description=action.description}
                 for _,flag in ipairs(flags) do options[flag]=(action.flags or {})[flag] end
-                local install=function() for _,key in ipairs(action.keys or {}) do hl.unbind(key);bind(key,hl.dsp.exec_cmd(action.command),options) end end
+                local install=function() for _,key in ipairs(action.keys or {}) do hl.unbind(key);register(key,hl.dsp.exec_cmd(action.command),options) end end
                 if action.submap and action.submap~="" then submap(action.submap,install) else install() end
             end
+        end
+        -- Common application shortcuts are usually not compositor bindings.
+        -- Only mirror these fixed chords. Do not observe raw keyboard input.
+        for _,key in ipairs({"C","V","X","Z","Y","A","S","F","P","T","W","N","O","L","Tab"}) do
+            local chord = "CTRL + " .. key
+            bind(chord, function()
+                if cast then hl.dispatch(hl.dsp.event("hics-hint:" .. chord)) end
+            end, {non_consuming=true,transparent=true})
         end
         local actions={};for _,entry in pairs(catalogue) do table.insert(actions,entry) end
         local runtime=os.getenv("XDG_RUNTIME_DIR");local signature=os.getenv("HYPRLAND_INSTANCE_SIGNATURE")

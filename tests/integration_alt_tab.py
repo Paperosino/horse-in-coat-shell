@@ -18,8 +18,12 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         raise AssertionError(label() if callable(label) else label)
     try:
         shell = base/'shell'; shutil.copytree(ROOT/'shell', shell, ignore=shutil.ignore_patterns('plugin','extras','__pycache__'))
+        path=shell/"modules/launcher/Wrapper.qml"
+        path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property bool searchFocused: content.item?.searchFocused ?? false",1))
+        path=shell/"modules/launcher/Content.qml"
+        path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property bool searchFocused: search.activeFocus",1))
         path = shell/'shell.qml'; source = path.read_text().replace('ShortcutHelp { authenticationActive:', 'ShortcutHelp { id: hints; authenticationActive:').replace('SwitcherModule.WindowSwitcher {}', '''SwitcherModule.WindowSwitcher {}
-    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
+    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
         function resetLauncher(): string {
             ShortcutEditor.refresh();
             const action = ShortcutEditor.actions.find(a => a.description === "Shell: Open launcher");
@@ -70,7 +74,7 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         for flag,suffix in [('client-header','.h'),('private-code','.c')]: subprocess.run(['wayland-scanner',flag,str(fixture/'virtual-keyboard.xml'),str(base/('virtual-keyboard'+suffix))],check=True)
         code=(fixture/'virtual-keyboard-stream.c').read_text().replace('if(sscanf(command,"key %u %u",&key,&state)==2)zwp_virtual_keyboard_v1_key(keyboard,++time,key,state);', '''if(sscanf(command,"key %u %u",&key,&state)==2) {
    zwp_virtual_keyboard_v1_key(keyboard,++time,key,state);
-   if(key==56 || key==100 || key==125) zwp_virtual_keyboard_v1_modifiers(keyboard,state?(1u<<xkb_keymap_mod_get_index(map,key==125 && !getenv("HICS_TEST_REMAP_ALT") ? XKB_MOD_NAME_LOGO : XKB_MOD_NAME_ALT)):0,0,0,0);
+   if(key==29 || key==56 || key==100 || key==125) zwp_virtual_keyboard_v1_modifiers(keyboard,state?(1u<<xkb_keymap_mod_get_index(map,key==29 ? XKB_MOD_NAME_CTRL : key==125 && !getenv("HICS_TEST_REMAP_ALT") ? XKB_MOD_NAME_LOGO : XKB_MOD_NAME_ALT)):0,0,0,0);
   } else if(sscanf(command,"tap %u",&key)==1) {
    zwp_virtual_keyboard_v1_key(keyboard,++time,key,1);
    zwp_virtual_keyboard_v1_modifiers(keyboard,1u<<xkb_keymap_mod_get_index(map,XKB_MOD_NAME_ALT),0,0,0);
@@ -95,8 +99,10 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         def launcher_key(key):
             send(125,1);send(key,1);send(key,0);send(125,0)
             wait(lambda:(s:=state()) and s['launcher'],lambda:'Launcher did not open: '+str(state()))
+            wait(lambda: state()["launcherReady"], "Launcher did not become visible",4)
+            wait(lambda: state()["focus"],lambda:"No focus "+str(state())+(base/"shell.log").read_text()[-1300:],4)
             send(1,1);send(1,0)
-            wait(lambda:(s:=state()) and not s['launcher'],'Launcher did not close')
+            wait(lambda:(s:=state()) and not s['launcher'],lambda:"Launcher did not close: "+str(state())+(base/"shell.log").read_text()[-1500:],3)
         send(125,1)
         wait(lambda:(s:=state()) and s["help"],lambda:"No held Super help: "+str(state()))
         wait(lambda:"hyprstack-shortcut-help" in ctl("layers"),"Help surface did not map")
@@ -106,6 +112,20 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         wait(lambda:"hyprstack-shortcut-help" not in ctl("layers"),"Help remained visible")
         send(125,1);send(60,1);send(60,0);send(125,0)
         wait(lambda:(s:=state()) and s["hint"],lambda:"Shortcut hints did not start: "+str(state())+str(ctl("configerrors")),4)
+        wait(lambda:"hyprstack-shortcut-hint" in ctl("layers"),"Shortcut hint surface did not map",1)
+        def rendered_hint():
+            from PIL import Image
+            layers=json.loads(ctl("-j","layers"))
+            box=next((w for m in layers.values() for group in m["levels"].values() for w in group if w["namespace"]=="hyprstack-shortcut-hint"),None)
+            if not box or box["w"]<60 or box["h"]<12:return False
+            subprocess.run(["grim",str(base/"hint.png")],env=env,check=True)
+            with Image.open(base/"hint.png") as im:
+                region=im.crop((box["x"]+12,box["y"]+6,box["x"]+box["w"]-12,box["y"]+box["h"]-6)).convert("L")
+                low,high=region.getextrema()
+                return high-low>90
+        wait(rendered_hint,"Shortcut hint did not render contrasting pixels",1.5)
+        send(29,1);send(33,1);send(33,0);send(29,0)
+        wait(lambda:"CTRL + F" in state()["hint"],"No Ctrl+F hint",2)
         launcher_key(57)
         wait(lambda:"SPACE" in state()["hint"].upper(),lambda:"No hint: "+str(state())+str([b for b in json.loads(ctl("-j","binds")) if b["key"].upper()=="SPACE"]),3)
         print("PASS: held Super and shortcut hints",flush=True)

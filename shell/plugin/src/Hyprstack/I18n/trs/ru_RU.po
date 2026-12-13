@@ -14159,3 +14159,6 @@ msgstr "Автоматически скрывать док"
 
 msgid "Move the pointer to the dock edge to reveal it"
 msgstr "Подведите указатель к краю экрана со стороны дока, чтобы показать его"
+
+msgid "Toggle with Super+F2. Shows registered shortcuts and common Ctrl combinations."
+msgstr "Super+F2 включает и выключает показ сочетаний оболочки и частых комбинаций с Ctrl."
