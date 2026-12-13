@@ -1,4 +1,5 @@
 import QtQuick
+import "../Query.js" as Query
 import QtQuick.Layouts
 import Quickshell
 import Hyprstack
@@ -12,10 +13,12 @@ Item {
     id: root
 
     required property var list
-    readonly property string math: list.displayText.replace(GlobalConfig.launcher.actionPrefix+"calc ","").replace(/^=/,"").trim().slice(0,512)
+    readonly property string input: list.displayText.replace(GlobalConfig.launcher.actionPrefix+"calc ","").replace(/^=/,"").trim()
+    readonly property string math: input.length <= 512 ? Query.normalizeMath(input) : ""
+    readonly property bool validResult: !!Qalculator.rawResult
 
     function onClicked(): void {
-        if (!math || delay.running || Qalculator.busy || !Qalculator.rawResult) return;
+        if (!math || delay.running || Qalculator.busy || !validResult) return;
         CUtils.execDetached(["wl-copy", "--", Qalculator.rawResult]);
         root.list.screenState.launcher = false;
     }
@@ -23,7 +26,7 @@ Item {
     onMathChanged: delay.restart()
     Timer {
         id: delay
-        interval: 90
+        interval: 60
         onTriggered: if (root.list.active) Qalculator.evalAsync(root.math)
     }
 
@@ -57,7 +60,7 @@ Item {
             id: result
 
             color: {
-                if (text.includes("error: ") || text.includes("warning: "))
+                if (root.math && !delay.running && !Qalculator.busy && !root.validResult)
                     return Colours.palette.m3error;
                 if (!root.math)
                     return Colours.palette.m3onSurfaceVariant;
@@ -65,7 +68,8 @@ Item {
             }
 
             text: root.math.length > 0 ? (!delay.running && !Qalculator.busy && Qalculator.result ? Tr.trMarked(Qalculator.result) : Tr.tr("Calculating...")) : Tr.tr("Type an expression to calculate")
-            elide: Text.ElideLeft
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
 
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter

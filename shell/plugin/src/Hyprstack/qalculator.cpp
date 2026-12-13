@@ -79,12 +79,10 @@ QPair<QString, QString> Qalculator::evaluate(const QString& expr) {
 
     QStringList messages;
     bool hasError = false;
-    bool hasWarning = false;
     while (CALCULATOR->message()) {
         const auto* msg = CALCULATOR->message();
         if (!msg->message().empty()) {
             hasError = hasError || msg->type() == MESSAGE_ERROR;
-            hasWarning = hasWarning || msg->type() == MESSAGE_WARNING;
             messages << QString::fromStdString(msg->message());
         }
         CALCULATOR->nextMessage();
@@ -92,13 +90,13 @@ QPair<QString, QString> Qalculator::evaluate(const QString& expr) {
 
     if (!messages.isEmpty()) {
         const auto joined = messages.join(u"; "_s);
-        if (hasError)
-            // TRANSLATORS: %1 = a message from Qalculate, we don't translate it
-            return { mark(u"error: %1"_s, { joined }), joined };
-        if (hasWarning)
-            // TRANSLATORS: %1 = a message from Qalculate, we don't translate it
-            return { mark(u"warning: %1"_s, { joined }), joined };
-        return { joined, joined };
+        if (hasError || result.empty())
+            return {mark(u"error: %1"_s, {joined}), {}};
+
+        // Keep the numerical answer when the local exchange rates are old.
+        // Show the advisory alongside it but never copy it to the clipboard.
+        const auto value = QString::fromStdString(result);
+        return {mark(u"%1 — warning: %2"_s, {value, joined}), value};
     }
 
     return { u"%1 = %2"_s.arg(parsed).arg(result), QString::fromStdString(result) };
