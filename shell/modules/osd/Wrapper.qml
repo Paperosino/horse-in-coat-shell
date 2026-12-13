@@ -23,9 +23,13 @@ Item {
     property bool muted
     property real sourceVolume
     property bool sourceMuted
-    property real brightness
+    readonly property real brightness: monitor?.brightness ?? 1
+
+    Timer { id: startup; interval: 700; running: true }
+    onHoveredChanged: if (!hovered && screenState.osd && !timer.running) timer.restart()
 
     function show(): void {
+        if (startup.running || !Config.osd.enabled) return;
         screenState.osd = true;
         timer.restart();
     }
@@ -35,7 +39,6 @@ Item {
         muted = Audio.muted;
         sourceVolume = Audio.sourceVolume;
         sourceMuted = Audio.sourceMuted;
-        brightness = root.monitor?.brightness ?? 0;
     }
 
     visible: offsetScale < 1
@@ -50,32 +53,31 @@ Item {
 
     Connections {
         function onMutedChanged(): void {
-            root.show();
             root.muted = Audio.muted;
+            root.show();
         }
 
         function onVolumeChanged(): void {
-            root.show();
             root.volume = Audio.volume;
+            root.show();
         }
 
         function onSourceMutedChanged(): void {
-            root.show();
             root.sourceMuted = Audio.sourceMuted;
+            root.show();
         }
 
         function onSourceVolumeChanged(): void {
-            root.show();
             root.sourceVolume = Audio.sourceVolume;
+            root.show();
         }
 
         target: Audio
     }
 
     Connections {
-        function onBrightnessChanged(): void {
+        function onAdjusted(): void {
             root.show();
-            root.brightness = root.monitor?.brightness ?? 0;
         }
 
         target: root.monitor

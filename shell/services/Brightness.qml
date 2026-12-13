@@ -6,18 +6,19 @@ import Hyprstack.Services
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
+import "BrightnessProtocol.js" as Protocol
 import Hyprstack.Config
 import qs.components.misc
 
 Singleton {
     id: root
 
-    property list<var> ddcMonitors: []
-    readonly property var ddcMonitorMap: {
-        const map = {};
-        for (const m of ddcMonitors)
-            map[m.connector] = m;
-        return map;
+    property var buses: ({})
+    property bool detecting: false
+    readonly property bool ddcAvailable: PlatformResources.hasExecutable("ddcutil")
+    function internal(name: string): bool {
+        return /^(eDP|LVDS|DSI)-/.test(name);
     }
     readonly property list<Monitor> monitors: variants.instances // qmllint disable incompatible-type
     property bool appleDisplayPresent: false
@@ -61,24 +62,55 @@ Singleton {
             monitor.setBrightness(monitor.brightness - GlobalConfig.services.brightnessIncrement);
     }
 
-    property string displaySignature:""
-    function refreshDisplayBuses():void {
-        const signature=JSON.stringify(Quickshell.screens.map(s=>[s.name,s.model,s.serialNumber]));
-        if(signature===displaySignature)return;
-        displaySignature=signature;
-        const external=Quickshell.screens.some(s=>!s.name.startsWith("eDP-")&&!s.name.startsWith("LVDS-"));
-        ddcMonitors=external&&PlatformResources.hasExecutable("ddcutil")?PlatformResources.displayBuses():[];
-        const studio=Quickshell.screens.some(s=>(s.model??"").replace(/ /g,"").startsWith("StudioDisplay"));
-        if(studio&&PlatformResources.hasExecutable("asdbctl")&&!appleProbe.running)appleProbe.running=true;
-        else if(!studio)appleDisplayPresent=false;
+    property string displaySignature: ""
+    function refreshDisplayBuses(): void {
+        const signature = JSON.stringify(Quickshell.screens.map(s => [s.name,s.model,s.serialNumber]));
+        if (signature === displaySignature) return;
+        displaySignature = signature;
+        const external = Quickshell.screens.filter(s => !internal(s.name));
+        const map = {};
+        if (external.length && ddcAvailable) {
+            for (const row of PlatformResources.displayBuses())
+                map[row.connector] = row.busNum;
+        }
+        detecting = ddcAvailable && external.some(s => !map[s.name]);
+        buses = map;
+        if (detecting && !probe.running) probe.start();
+        const studio = external.some(s => (s.model ?? "").replace(/ /g,"").startsWith("StudioDisplay"));
+        if (studio && PlatformResources.hasExecutable("asdbctl") && !appleProbe.running) appleProbe.running = true;
+        else if (!studio) appleDisplayPresent = false;
     }
-    onMonitorsChanged:Qt.callLater(refreshDisplayBuses)
-    Component.onCompleted:refreshDisplayBuses()
-    Variants {id:variants;model:Quickshell.screens;Monitor{}}
+    onMonitorsChanged: Qt.callLater(refreshDisplayBuses)
+    Component.onCompleted: refreshDisplayBuses()
+    Variants { id: variants; model: Quickshell.screens; Monitor {} }
     Process {
-        id:appleProbe
-        command:["asdbctl","get"]
-        stdout:StdioCollector {onStreamFinished:root.appleDisplayPresent=text.trim().length>0}
+        id: probe
+        property string signature
+        command: ["timeout","-k","1","6","ddcutil","detect","--brief"]
+        environment: ({LC_ALL:"C"})
+        stdout: StdioCollector { id: detected }
+        function start(): void {
+            signature = root.displaySignature;
+            running = true;
+        }
+        onExited: (code,status) => {
+            if (signature !== root.displaySignature) {
+                if (root.detecting) Qt.callLater(start);
+                return;
+            }
+            const map = Object.assign({}, root.buses);
+            if (code === 0 && status === 0)
+                for (const row of Protocol.detected(detected.text))
+                    if (!map[row.connector]) map[row.connector] = row.busNum;
+            root.buses = map;
+            root.detecting = false;
+        }
+    }
+    Process {
+        id: appleProbe
+        command: ["timeout","-k","1","4","asdbctl","get"]
+        stdout: StdioCollector { id: appleResult }
+        onExited: (code,status) => root.appleDisplayPresent = code === 0 && !!Protocol.level(appleResult.text,true)
     }
 
     // qmllint disable unresolved-type
@@ -154,78 +186,118 @@ Singleton {
         id: monitor
 
         required property ShellScreen modelData
-        readonly property var ddcInfo: root.ddcMonitorMap[modelData?.name??""] ?? null
-        readonly property bool isDdc: ddcInfo !== null
-        readonly property string busNum: ddcInfo?.busNum ?? ""
-        readonly property bool isAppleDisplay: root.appleDisplayPresent && (modelData?.model??"").replace(/ /g,"").startsWith("StudioDisplay")
-        property real brightness
-        property real queuedBrightness: NaN
+        readonly property string connector: modelData?.name ?? ""
+        readonly property string bus: root.buses[connector] ?? ""
+        readonly property bool apple: root.appleDisplayPresent && (modelData?.model ?? "").replace(/ /g,"").startsWith("StudioDisplay")
+        readonly property string backend: !connector ? "wait" : apple ? "apple" : root.internal(connector)
+            ? "panel" : bus ? "ddc:" + bus : root.detecting ? "wait" : "software"
+        property real brightness: 1
+        property bool software: false
+        property bool ready: false
+        property bool pending: false
+        property int maximum: 100
+        property string device: ""
+        signal adjusted()
 
-        readonly property Process initProc: Process {
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    if (monitor.isAppleDisplay) {
-                        const val = parseInt(text.trim());
-                        monitor.brightness = val / 101;
-                    } else {
-                        const [, , , cur, max] = text.split(" ");
-                        monitor.brightness = parseInt(cur) / parseInt(max);
+        readonly property LazyLoader dimmer: LazyLoader {
+            active: monitor.software && monitor.brightness < 1 && !!monitor.modelData
+            PanelWindow {
+                screen: monitor.modelData
+                WlrLayershell.namespace: "hics-dimmer"
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                anchors { top: true; bottom: true; left: true; right: true }
+                mask: Region {}
+                // Keep the controls readable even at the lowest setting.
+                color: Qt.rgba(0, 0, 0, 0.85 * (1 - monitor.brightness))
+            }
+        }
+
+        function fallback(): void {
+            pending = false;
+            ready = true;
+            software = true;
+        }
+        function initialize(): void {
+            if (io.running || backend === "wait") return;
+            if (backend === "software") {
+                fallback();
+            } else if (backend === "panel") {
+                // Never drive a laptop's internal backlight for an external output.
+                const info = PlatformResources.backlight();
+                if (!info.device || !Number.isFinite(info.value) || !PlatformResources.hasExecutable("brightnessctl")) {
+                    fallback();
+                    return;
+                }
+                device = info.device;
+                if (!pending) brightness = info.value;
+                ready = true;
+                flush();
+            } else {
+                io.run(true, apple ? ["asdbctl", "get"] : ["ddcutil", "-b", bus, "getvcp", "10", "--brief"]);
+            }
+        }
+        onBackendChanged: {
+            ready = false;
+            software = false;
+            Qt.callLater(initialize);
+        }
+        Component.onCompleted: Qt.callLater(initialize)
+
+        readonly property Process io: Process {
+            property bool reading
+            property string owner
+            environment: ({LC_ALL:"C"})
+            stdout: StdioCollector { id: reply }
+            function run(read: bool, args: var): void {
+                owner = monitor.backend;
+                reading = read;
+                command = ["timeout", "-k", "1", "4", ...args];
+                running = true;
+            }
+            onExited: (code,status) => {
+                if (owner !== monitor.backend) {
+                    Qt.callLater(monitor.initialize);
+                    return;
+                }
+                if (status !== 0 || code !== 0) {
+                    monitor.fallback();
+                    return;
+                }
+                if (reading) {
+                    const level = Protocol.level(reply.text, monitor.apple);
+                    if (!level) {
+                        monitor.fallback();
+                        return;
                     }
+                    monitor.maximum = level.maximum;
+                    if (!monitor.pending) monitor.brightness = level.value;
+                    monitor.ready = true;
                 }
+                Qt.callLater(monitor.flush);
             }
         }
-
-        readonly property Timer timer: Timer {
-            interval: 500
-            onTriggered: {
-                if (!isNaN(monitor.queuedBrightness)) {
-                    monitor.setBrightness(monitor.queuedBrightness);
-                    monitor.queuedBrightness = NaN;
-                }
-            }
+        readonly property Timer throttle: Timer {
+            interval: monitor.bus ? 500 : 70
+            onTriggered: monitor.flush()
         }
-
+        function flush(): void {
+            if (!ready || !pending || software || io.running || throttle.running) return;
+            pending = false;
+            const rounded = Math.round(brightness * maximum);
+            if (apple) io.run(false, ["asdbctl", "set", String(rounded)]);
+            else if (bus) io.run(false, ["ddcutil", "-b", bus, "setvcp", "10", String(rounded)]);
+            else io.run(false, ["brightnessctl", "-d", device, "s", rounded + "%"]);
+            throttle.restart();
+        }
         function setBrightness(value: real): void {
-            if (!isFinite(value))
-                return;
-            value = Math.max(0, Math.min(1, value));
-            const rounded = Math.round(value * 100);
-            if (Math.round(brightness * 100) === rounded)
-                return;
-
-            if (isDdc && timer.running) {
-                queuedBrightness = value;
-                return;
-            }
-
-            brightness = value;
-
-            if (isAppleDisplay)
-                CUtils.execDetached(["asdbctl", "set", rounded]);
-            else if (isDdc)
-                CUtils.execDetached(["ddcutil", "-b", busNum, "setvcp", "10", rounded]);
-            else
-                CUtils.execDetached(["brightnessctl", "s", `${rounded}%`]);
-
-            if (isDdc)
-                timer.restart();
+            if (!Number.isFinite(value)) return;
+            brightness = Math.max(0, Math.min(1, value));
+            adjusted();
+            if (software) return;
+            pending = true;
+            flush();
         }
-
-        function initBrightness(): void {
-            if (isAppleDisplay)
-                initProc.command = ["asdbctl", "get"];
-            else if (isDdc)
-                initProc.command = ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"];
-            else {
-                const native=PlatformResources.backlight();
-                monitor.brightness=native.value??NaN;
-                return;
-            }
-
-            initProc.running = true;
-        }
-
-        onBusNumChanged: initBrightness()
-        Component.onCompleted: initBrightness()
     }
 }
