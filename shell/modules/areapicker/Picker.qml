@@ -20,6 +20,14 @@ MouseArea {
 
     property bool onClient
     property bool saving: false
+    readonly property bool frameReady:loader.freeze ? screencopy.status===Image.Ready : !saving
+    property string framePath:""
+    function releaseFrame() {
+        if (!framePath) return;
+        CUtils.deleteFile(Qt.resolvedUrl(framePath));
+        framePath="";
+    }
+    Component.onDestruction:releaseFrame()
     readonly property bool circle:loader.mode==="circle"
     property bool choosing:false
     property var points:[]
@@ -126,8 +134,13 @@ MouseArea {
         Hypr.extras.refreshOptions();
 
         // Break binding if frozen
-        if (loader.freeze)
+        if (loader.freeze) {
             clients = clients;
+            // A mapped no_screen_share layer would black out its own source.
+            framePath=Quickshell.env("XDG_RUNTIME_DIR")+"/hics-freeze-"+Quickshell.processId+"-"+Quickshell.screens.indexOf(screen)+"-"+Date.now()+".png";
+            capture.command=["grim","-l","1","-o",screen.name,framePath];
+            capture.running=true;
+        }
 
         opacity = 1;
 
@@ -172,9 +185,12 @@ MouseArea {
         if (root.loader.freeze) {
             save();
         } else {
-            overlay.visible = border.visible = false;
-            screencopy.visible = false;
-            screencopy.active = true;
+            if (sw<1 || sh<1) return;
+            const box=(screen.x+Math.ceil(rsx))+","+(screen.y+Math.ceil(rsy))+" "+Math.floor(sw)+"x"+Math.floor(sh);
+            capture.output=Quickshell.env("XDG_RUNTIME_DIR")+"/hics-picker-"+Quickshell.processId+"-"+Date.now()+".png";
+            capture.command=["grim","-g",box,capture.output];
+            saving=true;
+            Qt.callLater(()=>{if (root && !root.loader.closing) capture.running=true;});
         }
     }
 
@@ -254,25 +270,28 @@ MouseArea {
         }
     }
 
-    Loader {
-        id: screencopy
-
-        asynchronous: true
-        anchors.fill: parent
-
-        active: root.loader.freeze
-
-        sourceComponent: ScreencopyView {
-            captureSource: root.screen
-            paintCursor: !root.loader.ocr
-
-            onHasContentChanged: {
-                if (hasContent && !root.loader.freeze) {
-                    overlay.visible = border.visible = true;
-                    root.save();
-                }
+    Process {
+        id:capture
+        property string output:""
+        onExited:(code,status)=>{
+            if (code || status) {
+                Notifs.lastError=Tr.tr("Unable to save screenshot");
+                root.loader.activeAsync=false;
+            } else if (root.loader.freeze) {
+                screencopy.source=Qt.resolvedUrl(root.framePath);
+            } else {
+                root.loader.completeCapture(output);
+                root.loader.activeAsync=false;
             }
         }
+    }
+    Image {
+        id:screencopy
+        anchors.fill:parent
+        asynchronous:true
+        cache:false
+        fillMode:Image.Stretch
+        onStatusChanged:if (status===Image.Ready || status===Image.Error) root.releaseFrame()
     }
 
     Canvas {

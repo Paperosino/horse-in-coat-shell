@@ -18,7 +18,8 @@ with tempfile.TemporaryDirectory(prefix="ocr-fixture-") as tmp:
  opener.chmod(0o755)
  env['PATH']=str(d)+':'+env['PATH']
  cfg=d/'test.lua'
- cfg.write_text('hl.monitor({output="WAYLAND-1",mode="1280x720@60",position="0x0",scale=1})\n')
+ rule=next(line for line in (root/"shell/assets/hyprland/layouts.lua").read_text().splitlines() if "hyprstack-area-picker" in line and "no_screen_share" in line)
+ cfg.write_text(rule+"\nhl.config({animations={enabled=false}})\n"+'hl.monitor({output="WAYLAND-1",mode="1280x720@60",position="0x0",scale=1})\n')
  shell=d/'shell'
  shutil.copytree('/usr/share/hics/shell',shell,symlinks=True)
  for file in ['assets/ocr.py','modules/areapicker/AreaPicker.qml','modules/areapicker/Picker.qml','services/Overview.qml','services/OverviewLayout.js','services/Hypr.qml','modules/bar/components/workspaces/Workspaces.qml','modules/bar/components/workspaces/Workspace.qml']:
@@ -27,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix="ocr-fixture-") as tmp:
  source=picker.read_text().replace('TextButton {text:Tr.tr("Search text")','TextButton {id:searchButton;text:Tr.tr("Search text")')
  picker.write_text(source.replace("    focus: true", """    IpcHandler {
         target:"fixture"
-        function captured():bool {return !!screencopy.item?.hasContent && root.opacity>0.95}
+        function captured():bool {return root.frameReady && root.opacity>0.95}
         function marked():bool {return root.pressed && root.sw>100 && root.sh>100}
         function button():string {
             if (!root.choosing || !searchButton.visible) return "";
@@ -118,6 +119,16 @@ ShellRoot {
   sp.run(["python3",shell/"assets/ocr.py",image,"lens"],env=env,timeout=10,check=True)
   assert (d/"opened").read_text()=="https://lens.google.com/" and not image.exists()
   assert sp.check_output(["wl-paste","-n","--type","image/png"],env=env,timeout=3)==(d/"qr.png").read_bytes()
+  select("openClip","move 248 260\nbutton 272 1\nmove 1050 450\nbutton 272 0\n")
+  from PIL import Image
+  import io
+  def captured_region():
+   data=sp.run(["wl-paste","-n","--type","image/png"],capture_output=True,env=env,timeout=2).stdout
+   if not data or data==(d/"qr.png").read_bytes():return False
+   selection=Image.open(io.BytesIO(data)).convert("L")
+   return selection.width>300 and selection.getextrema()[1]>220
+  wait(captured_region)
+  assert not list(d.glob("hics-freeze-*.png"))
   print("PASS: QR copy, confirmed freehand text search and Lens clipboard with mock browser")
  finally:
   for p in reversed(procs):

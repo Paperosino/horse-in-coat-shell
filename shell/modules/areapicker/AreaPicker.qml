@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import QtQuick
 import Hyprstack
 import Quickshell
 import Quickshell.Io
@@ -129,6 +130,15 @@ Scope {
 
                 screen: modelData
                 name: "area-picker"
+                visible: picker.frameReady
+                Timer {
+                    interval:5000
+                    running:!picker.frameReady && !root.closing
+                    onTriggered:{
+                        Notifs.lastError=Tr.tr("Screen capture timed out");
+                        root.activeAsync=false;
+                    }
+                }
                 WlrLayershell.exclusionMode: ExclusionMode.Ignore
                 WlrLayershell.layer: WlrLayer.Overlay
                 WlrLayershell.keyboardFocus: root.closing ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
@@ -144,6 +154,7 @@ Scope {
                 }
 
                 Picker {
+                    id:picker
                     loader: root
                     screen: win.modelData
                 }
