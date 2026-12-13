@@ -14075,3 +14075,12 @@ msgstr "Подтвердить закрытие окна"
 
 msgid "No items"
 msgstr "Список пуст"
+
+msgid "Windows changed. Refresh the list."
+msgstr "Состав окон изменился. Обновите список."
+
+msgid "CPU per core. Press twice to close all windows of this process."
+msgstr "Загрузка ЦП в долях одного ядра. Два нажатия закрывают все окна процесса."
+
+msgid "Close windows (%1)?"
+msgstr "Закрыть окна (%1)?"

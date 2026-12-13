@@ -154,8 +154,9 @@ Loader {
                 backend.call([root.kind],tasks ? ids : null,result=>{
                     rows=(result.items ?? []).map(row=>{
                         if (!tasks) return row;
-                        const client=clients.find(c=>c.pid===row.pid);
-                        return {name:(client.class || client.title)+" · "+row.cpu+"%",id:client.stableId,pid:row.pid,address:client.address};
+                        const group=clients.filter(c=>c.pid===row.pid);
+                        const client=group[0];
+                        return {name:(client.class || client.title)+" · "+row.cpu+"%",id:client.stableId,pid:row.pid,windows:group.map(c=>[c.stableId,c.address])};
                     });
                 });
             }
@@ -164,25 +165,30 @@ Loader {
                 const key=String(row.id);
                 if (pending!==key) {pending=key;cancel.restart();return;}
                 pending="";
-                const target=Hypr.toplevels.values.find(t=>{
+                const targets=Hypr.toplevels.values.filter(t=>t.lastIpcObject?.pid===row.pid);
+                const unchanged=targets.length===row.windows.length && targets.every(t=>{
                     const c=t.lastIpcObject;
-                    return c?.stableId===row.id && c.address===row.address && c.pid===row.pid;
+                    return row.windows.some(([id,address])=>c.stableId===id && c.address===address);
                 });
-                if (target) Hypr.windowAction("close",target);
+                if (!unchanged) {
+                    backend.error=Tr.tr("Windows changed. Refresh the list.");
+                    return;
+                }
+                for (const target of targets) Hypr.windowAction("close",target);
                 refresh();
             }
             Timer {id:cancel;interval:4000;onTriggered:list.pending=""}
             Component.onCompleted:refresh()
             RowButton {text:list.backend.busy ? Tr.tr("Loading…") : Tr.tr("Refresh");icon:"refresh";disabled:list.backend.busy;onClicked:list.refresh()}
             FeatureError {error:list.backend.error}
-            StyledText {visible:list.tasks;Layout.fillWidth:true;wrapMode:Text.Wrap;text:Tr.tr("CPU per core. Confirm twice to request a window close.");font:Tokens.font.body.small}
+            StyledText {visible:list.tasks;Layout.fillWidth:true;wrapMode:Text.Wrap;text:Tr.tr("CPU per core. Press twice to close all windows of this process.");font:Tokens.font.body.small}
             StyledText {visible:!list.rows.length && !list.backend.busy;text:Tr.tr("No items")}
             Repeater {
                 model:list.rows
                 RowButton {
                     required property var modelData
                     readonly property bool confirm:list.tasks && list.pending===String(modelData.id)
-                    text:confirm ? Tr.tr("Confirm closing window") : modelData.name
+                    text:confirm ? Tr.tr("Close windows (%1)?").arg(modelData.windows.length) : modelData.name
                     subtext:confirm ? modelData.name : ""
                     icon:list.tasks ? "close" : "open_in_new"
                     disabled:list.backend.busy
