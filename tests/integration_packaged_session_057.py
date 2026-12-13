@@ -37,7 +37,34 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
   else:raise RuntimeError('shell not ready')
   print('READY',flush=True)
   ctl=lambda *args:subprocess.check_output(['hyprctl','-i',inst['instance'],*args],env=env,text=True,timeout=10).strip()
-  print('CONFIG_ERRORS',repr(ctl('configerrors')),flush=True)
+  errors=ctl('configerrors')
+  assert errors in ('','ok'),errors
+  print('CONFIG_ERRORS',repr(errors),flush=True)
+  for key in ("mouse_move_enables_dpms","key_press_enables_dpms","allow_session_lock_restore"):
+   option=json.loads(ctl('-j','getoption','misc:'+key))
+   assert option['bool'] and option['set'],option
+  # Exercise the same dispatcher as the lock screen, only in the private seat.
+  assert ctl('repl','hl.config({input={kb_layout="us,ru"}})')=='ok'
+  def layouts():
+   return {k['name']:k['active_keymap'] for k in json.loads(ctl('-j','devices'))['keyboards'] if k['layout']=='us,ru'}
+  before=layouts()
+  assert before and ctl("switchxkblayout","all","next")=='ok'
+  after=layouts()
+  assert before.keys()==after.keys() and all(before[k]!=after[k] for k in before),(before,after)
+  assert ctl("switchxkblayout","all","next")=='ok' and layouts()==before
+  print('PASS: wake options and keyboard layout round trip')
+  with (b/'sunset.log').open('w') as log:
+   renderer=subprocess.Popen(['hyprsunset','--temperature','4300'],env=env,stdout=log,stderr=subprocess.STDOUT)
+   processes.append(renderer)
+   for _ in range(40):
+    if renderer.poll() is not None:raise RuntimeError('hyprsunset stopped before applying temperature')
+    reply=subprocess.run(['hyprctl','-i',inst['instance'],'hyprsunset','temperature'],env=env,
+                         capture_output=True,text=True,timeout=2)
+    if reply.returncode==0 and reply.stdout.strip()=='4300':break
+    time.sleep(.1)
+   else:raise RuntimeError('night light did not reach 4300 K')
+   renderer.terminate();renderer.wait(timeout=4)
+  print('PASS: real hyprsunset temperature in isolated session')
   print('PLUGINS',ctl('plugin','list'),flush=True)
   print('SHELL_PID',shell.pid,'EXE',os.readlink('/proc/'+str(shell.pid)+'/exe'),flush=True)
   for plugin in ('hics-motion.so','libspatialoverview.so'):
