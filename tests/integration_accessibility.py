@@ -9,12 +9,20 @@ with tempfile.TemporaryDirectory(prefix='hics-a11y-') as d:
  (base/'shell/shell.qml').write_text('''import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import qs.components
 import qs.components.controls
 import qs.modules.nexus.common
 ShellRoot {
  FloatingWindow {title:"hics accessibility fixture";visible:true;implicitWidth:600;implicitHeight:400
   ColumnLayout {anchors.fill:parent;anchors.margins:20
+   TextInput {id:protectedField;echoMode:TextInput.Password;Layout.preferredWidth:160;Accessible.name:"Private fixture"}
+   TextInput {id:plainField;Layout.preferredWidth:160;Accessible.name:"Public fixture"}
+   IpcHandler {
+    target:"focusFixture"
+    function protect():void {protectedField.forceActiveFocus()}
+    function resume():void {plainField.forceActiveFocus()}
+   }
    TextFieldRow {label:"Reader name";value:"Alice"}
    StepperRow {label:"Reader count";from:0;to:10;value:3}
    ToggleRow {text:"Enable reader alerts";checked:false}
@@ -78,11 +86,31 @@ try:
   if 'ACCESSIBLE_ACTION_OK' in log.read_text():break
   time.sleep(.1)
  assert 'ACCESSIBLE_ACTION_OK' in log.read_text(),log.read_text()
+ monitorLog=Path(sys.argv[2]+".privacy")
+ with monitorLog.open("w") as sink:
+  helper=subprocess.Popen([sys.argv[3]],stdout=sink)
+  try:
+   def focus(method,expected):
+    subprocess.run(["/usr/share/hics/qs/bin/hics-qs","ipc","--pid",str(process.pid),"call","focusFixture",method],check=True,timeout=4)
+    for _ in range(30):
+     if monitorLog.read_text().splitlines()[-1:]==[expected]:return
+     time.sleep(.05)
+    raise AssertionError((method,helper.poll(),monitorLog.read_text()))
+   for _ in range(40):
+    if helper.poll() is not None:raise AssertionError("privacy observer exited")
+    if "ready" in monitorLog.read_text():break
+    time.sleep(.05)
+   focus("protect","private")
+   focus("resume","public")
+   assert set(monitorLog.read_text().splitlines())=={"public","private","ready"}
+   print("PASS: role-only privacy signal for protected and ordinary Qt inputs")
+  finally:
+   helper.terminate();helper.wait(timeout=4)
  assert reader.poll() is None,Path(sys.argv[2]+".orca").read_text()
  print('PASS: Orca remains running; AT-SPI names, editable fields, spinbox, toggle and button action')
 finally:process.terminate();process.wait(timeout=5);reader.terminate();reader.wait(timeout=5);reader_log.close();registry.terminate();registry.wait(timeout=5);f.close()
 ''')
-  run=subprocess.run(['dbus-run-session','--','python3',str(runner),str(base/'shell'),str(base/'shell.log')],env=env,capture_output=True,text=True,timeout=35)
+  run=subprocess.run(['dbus-run-session','--','python3',str(runner),str(base/'shell'),str(base/'shell.log'),str(ROOT/'build/native/desktop/hics-shortcut-privacy')],env=env,capture_output=True,text=True,timeout=35)
   assert run.returncode==0,run.stdout+run.stderr
   print(run.stdout.strip())
  finally:

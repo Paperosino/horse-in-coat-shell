@@ -13,3 +13,8 @@ add_executable(hics-equalizer equalizer.cpp)
 target_compile_features(hics-equalizer PRIVATE cxx_std_20)
 target_link_libraries(hics-equalizer PRIVATE PkgConfig::EqPipewire)
 install(TARGETS hics-equalizer RUNTIME DESTINATION bin)
+
+pkg_check_modules(ShortcutPrivacy REQUIRED IMPORTED_TARGET atspi-2 gobject-2.0)
+add_executable(hics-shortcut-privacy shortcut-privacy.cpp)
+target_link_libraries(hics-shortcut-privacy PRIVATE PkgConfig::ShortcutPrivacy)
+install(TARGETS hics-shortcut-privacy RUNTIME DESTINATION bin)

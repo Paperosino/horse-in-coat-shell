@@ -77,6 +77,9 @@ function M.install()
     end
     local catalogue={}
     local cast = false
+    function M.syncHints()
+        hl.dispatch(hl.dsp.event("hics-hint-sync:" .. (cast and "on" or "off")))
+    end
     function M.toggleHints()
         cast = not cast
         hl.dispatch(hl.dsp.event("hics-hint:" .. (cast and "on" or "off")))

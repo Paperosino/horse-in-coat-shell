@@ -14330,3 +14330,12 @@ msgstr "Ищите мел, запись экрана и снимки в меню
 
 msgid "Switch between hics, Windows and macOS keyboard shortcuts"
 msgstr "Переключайте профили сочетаний клавиш hics, Windows и macOS"
+
+msgid "Toggle shortcut hints"
+msgstr "Включить или выключить показ сочетаний"
+
+msgid "Shortcut text size (%)"
+msgstr "Размер текста сочетаний (%)"
+
+msgid "Show shortcut hints on all monitors"
+msgstr "Показывать сочетания на всех мониторах"

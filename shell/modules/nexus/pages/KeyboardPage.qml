@@ -111,12 +111,27 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.large
 
-        RowButton {
+        SettingsCard {
             objectName: "shortcutHints"
-            text: Tr.tr("Show shortcut hints")
-            subtext: Tr.tr("Toggle with Super+F2. Shows registered shortcuts and common Ctrl combinations.")
-            icon: "keyboard"
-            onClicked: Hypr.extras.message("eval if hics_shortcuts and hics_shortcuts.toggleHints then hics_shortcuts.toggleHints() end")
+            title:Tr.tr("Show shortcut hints")
+            icon:"keyboard"
+            description:Tr.tr("Toggle with Super+F2. Shows registered shortcuts and common Ctrl combinations.")
+            ToggleRow {
+                text:Tr.tr("Toggle shortcut hints")
+                checked:ShellState.hintsEnabled
+                onToggled:{if(ShellState.hintsEnabled!==checked) Hypr.extras.message("eval if hics_shortcuts and hics_shortcuts.toggleHints then hics_shortcuts.toggleHints() end")}
+            }
+            StepperRow {
+                label:Tr.tr("Shortcut text size (%)")
+                from:75;to:200;stepSize:25
+                value:GlobalConfig.utilities.comfort.hintTextPercent
+                onMoved:value=>GlobalConfig.utilities.comfort.hintTextPercent=value
+            }
+            ToggleRow {
+                text:Tr.tr("Show shortcut hints on all monitors")
+                checked:GlobalConfig.utilities.comfort.hintAllOutputs
+                onToggled: GlobalConfig.utilities.comfort.hintAllOutputs=checked
+            }
         }
         SettingsCard {
             title:Tr.tr("A keyboard layout for each application");icon:"keyboard"
@@ -326,7 +341,7 @@ PageBase {
                 text: Tr.tr("Turn on Num Lock at startup")
                 subtext: Tr.tr("Applies when a keyboard is connected")
                 checked: KeyboardConf.numlock
-                onToggled: checked => KeyboardConf.setNumlock(checked)
+                onToggled: KeyboardConf.setNumlock(checked)
             }
 
             StepperRow {

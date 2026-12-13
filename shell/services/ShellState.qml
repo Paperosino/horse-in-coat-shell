@@ -9,6 +9,7 @@ import qs.services
 Singleton {
     property ShellRoot shellRoot
     property bool privateInput: false
+    property bool hintsEnabled: false
     property bool audibleButtons: false
     signal buttonReleased()
     property bool greetingPending: Quickshell.env("HICS_FIRST_START") === "1"

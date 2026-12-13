@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Io
 import Quickshell.Hyprland
 import qs.components
 import qs.components.containers
@@ -21,13 +22,45 @@ Scope {
     }
     property string hint: ""
     Timer { id: hintTimer; interval: 1800 }
-    LazyLoader {
-        active: hintTimer.running && !root.authenticationActive
+    readonly property var prefs: GlobalConfig.utilities.comfort
+    readonly property bool casting: ShellState.hintsEnabled
+    function syncHints():void {
+        Hypr.extras.message("eval if hics_shortcuts and hics_shortcuts.syncHints then hics_shortcuts.syncHints() end")
+    }
+    Component.onCompleted:Qt.callLater(syncHints)
+    property bool passwordField: false
+    property bool authWindow: false
+    readonly property bool hideHints: authenticationActive || ShellState.privateInput || authWindow || passwordField
+    onHideHintsChanged: if (hideHints) {
+        hintTimer.stop();
+        hint="";
+    }
+    Process {
+        running: root.casting
+        command: ["hics-shortcut-privacy"]
+        stdout: SplitParser {
+            onRead: line => {
+                if (root.casting && (line==="private" || line==="public"))
+                    root.passwordField=line==="private";
+            }
+        }
+    }
+    Connections {
+        target: Hypr
+        function onConfigReloaded():void {
+            ShellState.hintsEnabled=false;
+            Qt.callLater(root.syncHints);
+            hintTimer.stop();
+        }
+    }
+    readonly property var hintScreen: Quickshell.screens.find(s=>s.name===Hypr.focusedMonitor?.name) ?? Quickshell.screens[0]
+    Variants {
+        model: hintTimer.running && !root.hideHints && root.hintScreen
+            ? (root.prefs.hintAllOutputs ? Quickshell.screens : [root.hintScreen]) : []
         StyledWindow {
+            required property var modelData
             name: "shortcut-hint"
-            anchors.bottom: true
-            margins.bottom: Math.max(80*Tokens.scale, (screen?.height ?? 800)*0.15)
-            screen: Quickshell.screens.find(s => s.name === Hypr.focusedMonitor?.name) ?? Quickshell.screens[0]
+            screen: modelData
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -45,7 +78,9 @@ Scope {
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
                     color: Colours.palette.m3onPrimaryContainer
-                    font: Tokens.font.title.large
+                    font.family: Tokens.font.title.large.family
+                    font.weight: Tokens.font.title.large.weight
+                    font.pixelSize: Math.round(Tokens.font.title.large.pixelSize*Math.max(75,Math.min(200,root.prefs.hintTextPercent))/100)
                     text: root.hint
                 }
             }
@@ -68,15 +103,23 @@ Scope {
     Connections {
         target: Hyprland
         function onRawEvent(event: HyprlandEvent): void {
-            if (!root.authenticationActive && !ShellState.privateInput && event.name === "custom" && event.data.startsWith("hics-hint:")) {
+            if (event.name==="custom" && event.data.startsWith("hics-hint-sync:")) {
+                ShellState.hintsEnabled=event.data==="hics-hint-sync:on";
+                return;
+            }
+            if (event.name === "custom" && event.data.startsWith("hics-hint:")) {
                 const chord = event.data.slice(10, 106);
+                if (chord==="on" || chord==="off") ShellState.hintsEnabled=chord==="on";
+                if (root.hideHints) return;
                 root.hint = chord === "on" || chord === "off"
                     ? Tr.tr("Show shortcut hints") + " · " + (chord === "on" ? Tr.tr("On") : Tr.tr("Off")) : chord;
                 if (hintTimer.running) hintTimer.restart();
                 else hintTimer.start();
             }
-            if (event.name === "activewindow" && /gcr-prompter|gcr-system-prompter|keyring[.]SystemPrompter|polkit-.*authentication/i.test(event.data))
-                root.opened = false;
+            if (event.name === "activewindow") {
+                root.authWindow=/gcr-prompter|gcr-system-prompter|keyring[.]SystemPrompter|polkit-.*authentication/i.test(event.data);
+                if (root.authWindow) root.opened=false;
+            }
         }
     }
     LazyLoader {

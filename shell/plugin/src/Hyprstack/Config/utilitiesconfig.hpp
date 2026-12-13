@@ -90,6 +90,8 @@ class UtilitiesComfort : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, cursorLocator, true)
     CONFIG_PROPERTY(int, cursorLocatorSeconds, 2)
     CONFIG_PROPERTY(bool, launcherActions, true)
+    CONFIG_PROPERTY(bool, hintAllOutputs, false)
+    CONFIG_PROPERTY(int, hintTextPercent, 100)
     CONFIG_PROPERTY(QStringList, settingsPins, DEFAULT_ARG(QStringList{u"display"_s, u"audio"_s, u"network"_s, u"appearance"_s}))
 };
 
