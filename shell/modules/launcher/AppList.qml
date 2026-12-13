@@ -67,6 +67,37 @@ StyledListView {
             });
         }
     }
+    property int scriptGeneration: 0
+    property var scriptRows: null
+    property string scriptMessage: ""
+    FeatureBackend { id: scriptBackend; helper: "launcher_script.py" }
+
+    function runScript(entry: var, selected: var, data: string): void {
+        if (!active || scriptBackend.busy) return;
+        const argv = Array.isArray(entry.exec) ? entry.exec : Query.argv(String(entry.exec ?? ""));
+        const generation = ++scriptGeneration;
+        scriptMessage = entry.name + "…";
+        scriptRows = [];
+        scriptBackend.call([], {argv, selected:selected?.value, info:selected?.info, data}, result => {
+            if (!active || generation !== scriptGeneration) return;
+            scriptMessage = result.error || result.message || Tr.tr("No results");
+            if (result.error) return;
+            if (!result.rows?.length && !result.message) {
+                screenState.launcher = false;
+                return;
+            }
+            scriptRows = (result.rows ?? []).map(row => ({
+                name:row.label, desc:result.prompt || entry.name, icon:"terminal",
+                onClicked:() => root.runScript(entry, row, result.data ?? "")
+            }));
+        });
+    }
+
+    function resetScript(): void {
+        ++scriptGeneration;
+        scriptRows = null;
+        scriptMessage = "";
+    }
     property string displayText
 
     readonly property string requestedState: stateForText(search.text)
@@ -82,7 +113,7 @@ StyledListView {
         if (text.startsWith("=") || (LauncherPrefs.autoCalc && Query.math(text))) return "calc";
         const prefix = GlobalConfig.launcher.actionPrefix;
         if (text.startsWith(prefix)) {
-            for (const action of ["calc", "scheme", "variant", "files", "symbols", "snip", "link"])
+            for (const action of ["calc", "scheme", "variant", "files", "symbols", "script", "snip", "link"])
                 if (text.startsWith(`${prefix}${action} `))
                     return action;
 
@@ -94,6 +125,13 @@ StyledListView {
 
     function resultsForText(text: string): var {
         switch (stateForText(text)) {
+        case "script": {
+            if (scriptRows !== null) return scriptRows;
+            const query = text.slice(GlobalConfig.launcher.actionPrefix.length+7).trim().toLowerCase();
+            return LauncherPrefs.scripts.entries.filter(entry => entry.keyword.toLowerCase().startsWith(query))
+                .map(entry => ({name:entry.name,desc:entry.keyword,icon:"terminal",
+                    onClicked:() => root.runScript(entry, null, "")}));
+        }
         case "snip":
         case "link": {
             const link = stateForText(text) === "link";
@@ -175,12 +213,14 @@ StyledListView {
     }
 
     onActiveChanged: {
+        resetScript();
         if (active) displayText = search.text;
         else { ++fileRequest; fileSearchDelay.stop(); fileResults=[]; }
     }
     Component.onCompleted: displayText = search.text
 
     states: [
+        State {name:"script";PropertyChanges {root.delegate:actionItem}},
         State {name:"snip";PropertyChanges {root.delegate:actionItem}},
         State {name:"link";PropertyChanges {root.delegate:actionItem}},
         State {name:"run";PropertyChanges {root.delegate:actionItem}},
@@ -384,6 +424,7 @@ StyledListView {
 
     Connections {
         function onTextChanged() {
+            root.resetScript();
             ++root.fileRequest;
             root.retrySearch=false;
             root.fileResults=[];

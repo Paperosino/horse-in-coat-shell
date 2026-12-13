@@ -34,6 +34,7 @@ Singleton {
             }
         }
     }
+    readonly property Entries scripts: Entries { path: Paths.config + "/launcher-scripts.json" }
     readonly property Entries snippets: Entries { path: Paths.config + "/launcher-snippets.json" }
     readonly property Entries quicklinks: Entries { path: Paths.config + "/launcher-quicklinks.json" }
 

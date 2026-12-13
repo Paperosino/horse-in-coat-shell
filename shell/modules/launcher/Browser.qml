@@ -249,6 +249,7 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         color: Colours.palette.m3onSurfaceVariant
-        text: results.displayState==="files" ? results.fileMessage : root.favorites && root.applications ? Tr.tr("Right-click an application to add it to favourites") : Tr.tr("No results")
+        textFormat: Text.PlainText
+        text: results.displayState==="script" ? results.scriptMessage || Tr.tr("No results") : results.displayState==="files" ? results.fileMessage : root.favorites && root.applications ? Tr.tr("Right-click an application to add it to favourites") : Tr.tr("No results")
     }
 }
