@@ -6,6 +6,7 @@ import qs.components
 
 Item {
     id: root
+    readonly property var container: parent
 
     required property ScreenState screenState
     required property bool sidebarVisible
@@ -37,8 +38,8 @@ Item {
         ControlCenter {
             screenState:root.screenState
             running:root.shouldBeActive
-            maxWidth:Math.max(1,root.parent.parent.width-2*root.parent.gap)
-            maxHeight:Math.max(1,root.parent.parent.height-2*root.parent.gap)
+            maxWidth:Math.max(1,root.parent.parent.width-2*(root.container?.gap ?? 0))
+            maxHeight:Math.max(1,root.parent.parent.height-2*(root.container?.gap ?? 0))
         }
     }
     Component {

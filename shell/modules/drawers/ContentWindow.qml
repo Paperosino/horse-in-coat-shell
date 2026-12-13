@@ -15,7 +15,7 @@ import qs.modules.bar
 StyledWindow {
     id: root
 
-    readonly property alias bar: bar
+    readonly property alias bar: barObject
     readonly property alias surfaceManager: surfaces
     readonly property alias interactionWrapper: interactions
 
@@ -65,7 +65,7 @@ StyledWindow {
     readonly property int dragMaskPadding: {
         if (Hypr.stacking || !Tiling.desktopFrame)
             return 0;
-        if (focusGrab.active || panels.popouts.isDetached)
+        if (focusGrab.active || panelsObject.popouts.isDetached)
             return 0;
 
         if (monitor?.lastIpcObject.specialWorkspace?.name || monitor?.activeWorkspace?.toplevels.values.length > 0)
@@ -81,9 +81,9 @@ StyledWindow {
     SurfaceManager {
         id: surfaces
         drawers: root.screenState
-        dock: panels.dock
-        popup: panels.popouts
-        contextMenu: bar.settingsMenu
+        dock: panelsObject.dock
+        popup: panelsObject.popouts
+        contextMenu: barObject.settingsMenu
         titleMenu: titlebarMenu
     }
     onHasFullscreenChanged: if (hasFullscreen) surfaces.closeAll()
@@ -95,13 +95,13 @@ StyledWindow {
     WlrLayershell.layer: inOverview || screenState.session || GameMode.enabled || (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (hasSpecialWorkspace && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
     // The standalone launcher needs keyboard focus as soon as it opens.
     // A compositor grab would compete with the exclusive layer on first map.
-    readonly property bool launcherFocus: panels.launcher.shouldBeActive || (inOverview && screenState.launcher)
-    WlrLayershell.keyboardFocus: launcherFocus ? WlrKeyboardFocus.Exclusive : titlebarMenu.visible || screenState.sidebar || screenState.dashboard || screenState.launcher || screenState.session || screenState.clipboard || panels.dock.listOpen || panels.dock.menuOpen
+    readonly property bool launcherFocus: panelsObject.launcher.shouldBeActive || (inOverview && screenState.launcher)
+    WlrLayershell.keyboardFocus: launcherFocus ? WlrKeyboardFocus.Exclusive : titlebarMenu.visible || screenState.sidebar || screenState.dashboard || screenState.launcher || screenState.session || screenState.clipboard || panelsObject.dock.listOpen || panelsObject.dock.menuOpen
         ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     // Open popups receive the dismissing click even over client
     // windows. The normal shaped input region resumes as soon as it closes.
-    mask: launcherFocus || titlebarMenu.visible || screenState.session || screenState.clipboard || panels.dock.menuOpen || panels.dock.listOpen ? null
+    mask: launcherFocus || titlebarMenu.visible || screenState.session || screenState.clipboard || panelsObject.dock.menuOpen || panelsObject.dock.listOpen ? null
         : hasFullscreen && !inOverview && !((contentItem.Config.general.showOverFullscreen || GameMode.quietOn(targetScreen)) && focusGrab.active)
             ? emptyRegion : regions
 
@@ -119,8 +119,8 @@ StyledWindow {
         MouseArea {
             anchors.fill:parent
             onPressed:event=>{
-                const p=panels.session.mapFromItem(parent,event.x,event.y);
-                if(p.x<0||p.y<0||p.x>panels.session.width||p.y>panels.session.height)root.screenState.session=false;
+                const p=panelsObject.session.mapFromItem(parent,event.x,event.y);
+                if(p.x<0||p.y<0||p.x>panelsObject.session.width||p.y>panelsObject.session.height)root.screenState.session=false;
                 else event.accepted=false;
             }
         }
@@ -137,24 +137,24 @@ StyledWindow {
     Region {
         id: emptyRegion
 
-        x: panels.x + panels.notifications.x
-        y: panels.y + panels.notifications.y
-        width: panels.notifications.width
-        height: panels.notifications.height
+        x: panelsObject.x + panelsObject.notifications.x
+        y: panelsObject.y + panelsObject.notifications.y
+        width: panelsObject.notifications.width
+        height: panelsObject.notifications.height
 
         Region {
             x: root.width - width
-            y: panels.y + panels.osdWrapper.y
-            width: panels.osdWrapper.width * (1 - panels.osd.offsetScale) + root.borderThickness
-            height: panels.osd.height
+            y: panelsObject.y + panelsObject.osdWrapper.y
+            width: panelsObject.osdWrapper.width * (1 - panelsObject.osd.offsetScale) + root.borderThickness
+            height: panelsObject.osd.height
         }
     }
 
     Regions {
         id: regions
 
-        bar: bar
-        panels: panels
+        bar: barObject
+        panels: panelsObject
         win: root
     }
 
@@ -162,12 +162,12 @@ StyledWindow {
         parent: root.contentItem
         acceptedButtons: Qt.AllButtons
         onPressedChanged: if (pressed) {
-            if (panels.launcher.shouldBeActive) {
-                const p=panels.launcher.mapFromItem(root.contentItem,point.position.x,point.position.y);
-                if (!panels.launcher.contains(p)) root.screenState.launcher=false;
+            if (panelsObject.launcher.shouldBeActive) {
+                const p=panelsObject.launcher.mapFromItem(root.contentItem,point.position.x,point.position.y);
+                if (!panelsObject.launcher.contains(p)) root.screenState.launcher=false;
             }
-            panels.dock.dismissOutside(root.contentItem, point.position.x, point.position.y);
-            panels.clipboard.dismissOutside(root.contentItem, point.position.x, point.position.y);
+            panelsObject.dock.dismissOutside(root.contentItem, point.position.x, point.position.y);
+            panelsObject.clipboard.dismissOutside(root.contentItem, point.position.x, point.position.y);
         }
     }
 
@@ -181,7 +181,7 @@ StyledWindow {
         acceptedButtons: Qt.AllButtons
         onPressed: event => {
             event.accepted = false;
-            panels.clipboard.dismissOutside(root.contentItem, event.x, event.y);
+            panelsObject.clipboard.dismissOutside(root.contentItem, event.x, event.y);
         }
     }
 
@@ -191,30 +191,30 @@ StyledWindow {
         active: {
             // Overview already owns input. A second compositor grab can be
             // cleared as soon as the drawer receives its keyboard focus.
-            if (root.launcherFocus || (root.inOverview && (panels.dock.listOpen || panels.dock.menuOpen))) return false;
+            if (root.launcherFocus || (root.inOverview && (panelsObject.dock.listOpen || panelsObject.dock.menuOpen))) return false;
             if (!root.backingWindowVisible) return false;
-            if (titlebarMenu.visible || panels.dock.listOpen || panels.dock.menuOpen) return true;
+            if (titlebarMenu.visible || panelsObject.dock.listOpen || panelsObject.dock.menuOpen) return true;
             const s = root.screenState;
             const conf = root.contentItem.Config;
             if ((s.launcher && conf.launcher.enabled) || (s.session && conf.session.enabled) || (s.sidebar && conf.sidebar.enabled) || s.clipboard)
                 return true;
             if ((Hypr.stacking || !conf.dashboard.showOnHover) && s.dashboard && conf.dashboard.enabled)
                 return true;
-            if (panels.popouts.currentName.startsWith("traymenu") && (panels.popouts.current as StackView)?.depth > 1)
+            if (panelsObject.popouts.currentName.startsWith("traymenu") && (panelsObject.popouts.current as StackView)?.depth > 1)
                 return true;
             return false;
         }
         windows: [root]
         onCleared: {
-            if (surfaces.owner!=="context" && !panels.popouts.isDetached)
+            if (surfaces.owner!=="context" && !panelsObject.popouts.isDetached)
                 surfaces.closeAll();
-            bar.closeTray();
+            barObject.closeTray();
         }
     }
 
     StyledRect {
         anchors.fill: parent
-        opacity: (root.screenState.session && Config.session.enabled) || panels.popouts.detachedMode !== "" ? 0.5 : 0
+        opacity: (root.screenState.session && Config.session.enabled) || panelsObject.popouts.detachedMode !== "" ? 0.5 : 0
         color: Colours.palette.m3scrim
 
         Behavior on opacity {
@@ -246,18 +246,18 @@ StyledWindow {
             radius: root.borderRounding
             borderLeft: root.borderThickness - anchors.margins - root.sdfBorderOffset
             borderRight: root.borderThickness - anchors.margins - root.sdfBorderOffset
-            borderTop: (bar.content.surface==="full" ? bar.topInset : root.borderThickness) - anchors.margins - root.sdfBorderOffset
-            borderBottom: bar.bottomInset - anchors.margins - root.sdfBorderOffset
+            borderTop: (barObject.content.surface==="full" ? barObject.topInset : root.borderThickness) - anchors.margins - root.sdfBorderOffset
+            borderBottom: barObject.bottomInset - anchors.margins - root.sdfBorderOffset
         }
 
         BlobRect {
             deformScale: 0
-            readonly property var dock: panels.dock
+            readonly property var dock: panelsObject.dock
             readonly property bool joined: dock.unifiedSurface
             visible: dock.visible
             group: visible ? blobGroup : null
-            x: panels.x + dock.x
-            y: panels.y + dock.y + (joined && dock.atBottom ? dock.openSurface.y : 0)
+            x: panelsObject.x + dock.x
+            y: panelsObject.y + dock.y + (joined && dock.atBottom ? dock.openSurface.y : 0)
             implicitWidth: dock.width
             implicitHeight: dock.height + (joined ? dock.openSurface.height : 0)
             radius: Tokens.rounding.extraLarge
@@ -267,37 +267,37 @@ StyledWindow {
             model: 7
             BlobRect {
                 required property int index
-                readonly property var dock: panels.dock
+                readonly property var dock: panelsObject.dock
                 readonly property var lobe: dock.membraneShapes[index] ?? null
                 visible: dock.visible && lobe !== null
                 group: visible ? blobGroup : null
                 deformScale: 0
-                x: panels.x+dock.x+(lobe?.x ?? 0)
-                y: panels.y+dock.y+(lobe?.y ?? 0)
+                x: panelsObject.x+dock.x+(lobe?.x ?? 0)
+                y: panelsObject.y+dock.y+(lobe?.y ?? 0)
                 implicitWidth: lobe?.w ?? 0
                 implicitHeight: lobe?.h ?? 0
                 radius: Math.min(width/2,height/2,Tokens.rounding.large+6*Tokens.scale)
             }
         }
         BlobRect {
-            readonly property var dock:panels.dock
+            readonly property var dock:panelsObject.dock
             readonly property real bumpRadius:dock.iconSize/2*(1+dock.absorptionAmount*0.22)
             visible:dock.visible && dock.absorptionAmount>0.001 && !GlobalConfig.appearance.reducedMotion
             group:visible ? blobGroup : null
             deformScale:0
-            x:panels.x+dock.x+dock.absorptionCenter.x-bumpRadius
-            y:panels.y+dock.y+dock.absorptionCenter.y-bumpRadius
+            x:panelsObject.x+dock.x+dock.absorptionCenter.x-bumpRadius
+            y:panelsObject.y+dock.y+dock.absorptionCenter.y-bumpRadius
             implicitWidth:bumpRadius*2;implicitHeight:implicitWidth;radius:bumpRadius
         }
 
-        DockPopupBg { surface: panels.dock.listSurface }
-        DockPopupBg { surface: panels.dock.menuSurface }
+        DockPopupBg { surface: panelsObject.dock.listSurface }
+        DockPopupBg { surface: panelsObject.dock.menuSurface }
         BlobRect {
-            readonly property var surface: panels.dock.previewSurface
+            readonly property var surface: panelsObject.dock.previewSurface
             visible: surface.visible
             group: visible ? blobGroup : null
-            x: panels.x + panels.dock.x + surface.x + surface.revealX
-            y: panels.y + panels.dock.y + surface.y
+            x: panelsObject.x + panelsObject.dock.x + surface.x + surface.revealX
+            y: panelsObject.y + panelsObject.dock.y + surface.y
             implicitWidth: surface.revealWidth
             implicitHeight: surface.height
             radius: Tokens.rounding.extraLarge
@@ -308,7 +308,7 @@ StyledWindow {
             id: dashBg
             objectName: "dashboardBackground"
 
-            panel: panels.dashboard
+            panel: panelsObject.dashboard
             deformAmount: 0.1
         }
 
@@ -316,58 +316,58 @@ StyledWindow {
             id: clipboardBg
             objectName: "clipboardBackground"
 
-            panel: panels.clipboard
+            panel: panelsObject.clipboard
             deformAmount: 0.1
         }
 
         PanelBg {
             id: launcherBg
 
-            panel: panels.launcher
+            panel: panelsObject.launcher
             deformAmount: 0.1
         }
 
         PanelBg {
             id: sessionBg
 
-            panel: panels.sessionWrapper
+            panel: panelsObject.sessionWrapper
             deformAmount: 0.2
-            x: panels.x + panels.sessionWrapper.x + panels.session.x
-            implicitWidth: panels.session.width
+            x: panelsObject.x + panelsObject.sessionWrapper.x + panelsObject.session.x
+            implicitWidth: panelsObject.session.width
         }
 
         PanelBg {
             id: sidebarBg
 
-            panel: panels.sidebar
+            panel: panelsObject.sidebar
             deformAmount: 0.03
             implicitHeight: panel.height * (1 / rawDeformMatrix.m22) + 2
-            exclude: panels.sidebar.offsetScale > 0.08 ? [] : [utilsBg]
-            bottomLeftRadius: Math.max(0, Math.min(1, panels.sidebar.offsetScale / 0.3)) * radius
+            exclude: panelsObject.sidebar.offsetScale > 0.08 ? [] : [utilsBg]
+            bottomLeftRadius: Math.max(0, Math.min(1, panelsObject.sidebar.offsetScale / 0.3)) * radius
         }
 
         PanelBg {
             id: osdBg
 
-            panel: panels.osdWrapper
+            panel: panelsObject.osdWrapper
             deformAmount: 0.25
-            x: panels.x + panels.osdWrapper.x + panels.osd.x
-            implicitWidth: panels.osd.width
+            x: panelsObject.x + panelsObject.osdWrapper.x + panelsObject.osd.x
+            implicitWidth: panelsObject.osd.width
         }
 
         PanelBg {
             id: notifsBg
 
-            panel: panels.notifications
+            panel: panelsObject.notifications
         }
 
         PanelBg {
             id: utilsBg
 
-            panel: panels.utilities
-            deformAmount: panels.sidebar.visible ? 0.1 : 0.15
-            exclude: panels.sidebar.offsetScale > 0.08 ? [] : [sidebarBg]
-            topLeftRadius: Math.max(0, Math.min(1, panels.sidebar.offsetScale / 0.3)) * radius
+            panel: panelsObject.utilities
+            deformAmount: panelsObject.sidebar.visible ? 0.1 : 0.15
+            exclude: panelsObject.sidebar.offsetScale > 0.08 ? [] : [sidebarBg]
+            topLeftRadius: Math.max(0, Math.min(1, panelsObject.sidebar.offsetScale / 0.3)) * radius
         }
 
         PanelBg {
@@ -375,14 +375,14 @@ StyledWindow {
             objectName: "popoutBackground"
 
             // Keep the animated popout background joined to the horizontal bar.
-            property real extraDepth: panels.popouts.isDetached ? 0 : 0.2
+            property real extraDepth: panelsObject.popouts.isDetached ? 0 : 0.2
 
-            panel: panels.popoutsWrapper
-            deformAmount: panels.popouts.isDetached ? 0.05 : panels.popouts.hasCurrent ? 0.15 : 0.1
-            x: panels.x + panels.popoutsWrapper.x + panels.popouts.x
-            y: panels.y + panels.popoutsWrapper.y + panels.popouts.y - (bar.atBottom ? 0 : panels.popouts.height * extraDepth)
-            implicitWidth: panels.popouts.width
-            implicitHeight: panels.popouts.height * (1 + extraDepth)
+            panel: panelsObject.popoutsWrapper
+            deformAmount: panelsObject.popouts.isDetached ? 0.05 : panelsObject.popouts.hasCurrent ? 0.15 : 0.1
+            x: panelsObject.x + panelsObject.popoutsWrapper.x + panelsObject.popouts.x
+            y: panelsObject.y + panelsObject.popoutsWrapper.y + panelsObject.popouts.y - (barObject.atBottom ? 0 : panelsObject.popouts.height * extraDepth)
+            implicitWidth: panelsObject.popouts.width
+            implicitHeight: panelsObject.popouts.height * (1 + extraDepth)
 
             Behavior on extraDepth {
                 Anim {}
@@ -393,8 +393,8 @@ StyledWindow {
     TilingEdgeHint {
         screen: root.screen
         win: root
-        panels: panels
-        bar: bar
+        panels: panelsObject
+        bar: barObject
         group: blobGroup
     }
 
@@ -402,19 +402,19 @@ StyledWindow {
         id: interactions
 
         screen: root.screen
-        popouts: panels.popouts
+        popouts: panelsObject.popouts
         screenState: root.screenState
-        panels: panels
-        bar: bar
+        panels: panelsObject
+        bar: barObject
         borderThickness: root.borderLayoutThickness
         fullscreen: root.hasFullscreen
 
         Panels {
-            id: panels
+            id: panelsObject
 
             screen: root.screen
             screenState: root.screenState
-            bar: bar
+            bar: barObject
             borderThickness: root.borderThickness
 
             utilities.horizontalStretch: (sidebarBg.rawDeformMatrix.m11 - 1) / 2 + 1
@@ -450,11 +450,11 @@ StyledWindow {
         }
 
         BarWrapper {
-            id: bar
+            id: barObject
 
             screen: root.screen
             screenState: root.screenState
-            popouts: panels.popouts
+            popouts: panelsObject.popouts
 
             fullscreen: root.hasFullscreen
         }
@@ -475,25 +475,25 @@ StyledWindow {
     ShellState.ComponentRef {
         screen: root.screen
         slot: "bar"
-        component: bar
+        component: barObject
     }
 
     ShellState.ComponentRef {
         screen: root.screen
         slot: "panels"
-        component: panels
+        component: panelsObject
     }
 
     component DockPopupBg: BlobRect {
         deformScale: 0
         required property Item surface
-        visible: panels.dock.visible && !panels.dock.unifiedSurface && surface.visible && surface.width > 0 && surface.height > 0
+        visible: panelsObject.dock.visible && !panelsObject.dock.unifiedSurface && surface.visible && surface.width > 0 && surface.height > 0
         group: visible ? blobGroup : null
-        readonly property real joinDepth: Math.min(Tokens.rounding.extraLarge, (panels.dock.vertical ? panels.dock.width : panels.dock.height) / 2)
-        x: panels.x + panels.dock.x + surface.x - (DockConf.position === "left" ? joinDepth : 0)
-        y: panels.y + panels.dock.y + surface.y - (DockConf.position === "top" ? joinDepth : 0)
-        implicitWidth: surface.width + (panels.dock.vertical ? joinDepth : 0)
-        implicitHeight: surface.height + (panels.dock.vertical ? 0 : joinDepth)
+        readonly property real joinDepth: Math.min(Tokens.rounding.extraLarge, (panelsObject.dock.vertical ? panelsObject.dock.width : panelsObject.dock.height) / 2)
+        x: panelsObject.x + panelsObject.dock.x + surface.x - (DockConf.position === "left" ? joinDepth : 0)
+        y: panelsObject.y + panelsObject.dock.y + surface.y - (DockConf.position === "top" ? joinDepth : 0)
+        implicitWidth: surface.width + (panelsObject.dock.vertical ? joinDepth : 0)
+        implicitHeight: surface.height + (panelsObject.dock.vertical ? 0 : joinDepth)
         radius: Tokens.rounding.extraLarge
     }
 
@@ -503,8 +503,8 @@ StyledWindow {
 
         visible: panel.visible && panel.width > 0 && panel.height > 0
         group: visible ? blobGroup : null
-        x: panels.x + panel.x
-        y: panels.y + panel.y
+        x: panelsObject.x + panel.x
+        y: panelsObject.y + panel.y
         implicitWidth: panel.width
         implicitHeight: panel.height
         radius: Tokens.rounding.extraLarge

@@ -23,6 +23,7 @@ Variants {
         // providers between backing QQuickWindows on hide/show.
         Loader {
             id: contentLoader
+            readonly property var loadedScope: item
             active: !GameMode.quietOn(scope.modelData) || scope.requested
             sourceComponent: Scope {
                 property alias window: content
@@ -39,7 +40,7 @@ Variants {
                 ExtraPanel {
                     spec:extra.spec
                     screen:scope.modelData
-                    edgeOffset:(spec.edge==="top"?(contentLoader.item?.window.bar.topInset??0):(contentLoader.item?.window.bar.bottomInset??0))+ExtraPanels.before(spec.id)
+                    edgeOffset:(spec.edge==="top"?(contentLoader.loadedScope?.window.bar.topInset??0):(contentLoader.loadedScope?.window.bar.bottomInset??0))+ExtraPanels.before(spec.id)
                 }
                 StyledWindow {
                     visible:!GameMode.quietOn(scope.modelData)

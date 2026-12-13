@@ -16,7 +16,7 @@ Item {
     required property ScreenState screenState
     required property BarPopouts.Wrapper popouts
     required property bool fullscreen
-    readonly property alias content: content
+    readonly property alias content: contentObject
     readonly property alias settingsMenu: contextMenu
 
     readonly property bool disabled: Strings.testRegexList(Config.bar.excludedScreens, screen.name)
@@ -55,11 +55,11 @@ Item {
 
     function openContext(x: real): void {
         popouts.close();
-        contextMenu.show(x, atBottom, content.contextIdAt(x / panelScale));
+        contextMenu.show(x, atBottom, contentObject.contextIdAt(x / panelScale));
     }
 
     function closeTray(): void {
-        content.closeTray();
+        contentObject.closeTray();
     }
 
     function checkPopout(x: real, y: real): void {
@@ -67,7 +67,7 @@ Item {
         if (popoutHoverPaused && x === pausedHoverPosition.x && y === pausedHoverPosition.y)
             return;
         popoutHoverPaused = false;
-        content.checkPopout(x / panelScale);
+        contentObject.checkPopout(x / panelScale);
     }
 
     function resumePopoutHover(): void {
@@ -75,7 +75,7 @@ Item {
     }
 
     function handleWheel(x: real, angleDelta: point): void {
-        content.handleWheel(x / panelScale, angleDelta);
+        contentObject.handleWheel(x / panelScale, angleDelta);
     }
 
     clip: true
@@ -134,7 +134,7 @@ Item {
     }
 
     Bar {
-        id: content
+        id: contentObject
         surface: root.panelId ? "full" : BarPresets.surface
 
         // Render the compact panel at twice its final device resolution, then

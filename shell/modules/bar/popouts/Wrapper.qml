@@ -16,13 +16,13 @@ Item {
     required property ShellScreen screen
     required property real offsetScale
 
-    readonly property alias content: content
+    readonly property alias content: contentObject
     readonly property alias winfo: winfo
     readonly property alias nexus: nexus
 
-    readonly property real nonAnimWidth: children.find(c => c.shouldBeActive)?.implicitWidth ?? content.implicitWidth
-    readonly property real nonAnimHeight: children.find(c => c.shouldBeActive)?.implicitHeight ?? content.implicitHeight
-    readonly property Item current: (content.item as Content)?.current ?? null
+    readonly property real nonAnimWidth: children.find(c => c.shouldBeActive)?.implicitWidth ?? contentObject.implicitWidth
+    readonly property real nonAnimHeight: children.find(c => c.shouldBeActive)?.implicitHeight ?? contentObject.implicitHeight
+    readonly property Item current: (contentObject.item as Content)?.current ?? null
     readonly property bool isDetached: detachedMode.length > 0
 
     property alias currentName: popoutState.currentName
@@ -68,8 +68,8 @@ Item {
     focus: hasCurrent
     Keys.onEscapePressed: {
         // Forward escape to password popout if active, otherwise close
-        if (currentName === "wirelesspassword" && content.item) {
-            const passwordPopout = (content.item as Content)?.children.find(c => c.name === "wirelesspassword");
+        if (currentName === "wirelesspassword" && contentObject.item) {
+            const passwordPopout = (contentObject.item as Content)?.children.find(c => c.name === "wirelesspassword");
             if (passwordPopout && passwordPopout.item) {
                 passwordPopout.item.closeDialog();
                 return;
@@ -108,7 +108,7 @@ Item {
     }
 
     Comp {
-        id: content
+        id: contentObject
 
         shouldBeActive: !root.detachedMode && (root.hasCurrent || (root.currentName === "tasks" && root.offsetScale < 1))
         spatialOnly: root.currentName === "tasks"

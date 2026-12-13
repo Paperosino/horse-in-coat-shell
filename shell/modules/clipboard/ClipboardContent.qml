@@ -60,9 +60,9 @@ Item {
     }
 
     Connections {
-        target: screenState
+        target: root.screenState
         function onClipboardChanged(): void {
-            if (screenState.clipboard) {
+            if (root.screenState.clipboard) {
                 root.editingEntry = null;
                 root.previewingEntry = null;
                 Clipboard.query = "";

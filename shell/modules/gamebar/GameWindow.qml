@@ -48,7 +48,7 @@ StyledWindow {
         const grid=controller.prefs.snapGrid*contentItem.Tokens.scale;
         const targets=[0,(limit-extent)/2,limit-extent];
         for (let i=0;i<panels.count;i++) {
-            const other=panels.itemAt(i);
+            const other=panels.itemAt(i) as Loader;
             if (i===index || !other?.active) continue;
             const start=other[axis], size=axis==="x" ? other.width : other.height;
             targets.push(start-extent,start,start+size,start+size-extent);
@@ -114,7 +114,7 @@ StyledWindow {
                         HoverHandler {onHoveredChanged:root.hint=hovered ? Tr.tr(parent.modelData[2]) : ""}
                         Accessible.name:Tr.tr(modelData[2])
                         isToggle:true
-                        checked:panels.count>index && !!panels.itemAt(index)?.active
+                        checked:panels.count>index && !!(panels.itemAt(index) as Loader)?.active
                         onClicked:root.toggle(index)
                     }
                 }
@@ -151,7 +151,7 @@ StyledWindow {
                 visible:active
                 z:root.raised===index ? 10 : 1
                 width:Math.min(root.width,360*Tokens.scale)
-                height:Math.min(item?.implicitHeight ?? 0,Math.max(1,root.height-strip.y-strip.height-16))
+                height:Math.min((item as Item)?.implicitHeight ?? 0,Math.max(1,root.height-strip.y-strip.height-16))
                 x:Math.max(0,Math.min(root.width-width,(saved?.x ?? (12+(index%columns)*(width+12)))+dx))
                 y:Math.max(0,Math.min(root.height-height,(saved?.y ?? topEdge+rowIndex*230*Tokens.scale)+dy))
                 Behavior on x {enabled:root.dragging<0 && !GlobalConfig.appearance.reducedMotion; SpringAnimation {spring:root.controller.prefs.spring;damping:root.controller.prefs.damping}}

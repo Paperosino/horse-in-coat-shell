@@ -18,10 +18,10 @@ Item {
 
     readonly property int padding: Tokens.padding.large
     readonly property int rounding: Tokens.rounding.extraLarge
-    function focusSearch(): void { search.forceActiveFocus(); }
+    function focusSearch(): void { searchObject.forceActiveFocus(); }
 
     implicitWidth: listWrapper.width + padding * 2
-    implicitHeight: search.height + listWrapper.height + padding + search.anchors.bottomMargin
+    implicitHeight: searchObject.height + listWrapper.height + padding + searchObject.anchors.bottomMargin
 
     Item {
         id: listWrapper
@@ -30,7 +30,7 @@ Item {
         implicitHeight: list.height + root.padding
 
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: search.top
+        anchors.bottom: searchObject.top
         anchors.bottomMargin: root.padding
 
         ContentList {
@@ -39,15 +39,15 @@ Item {
             content: root
             screenState: root.screenState
             panels: root.panels
-            maxHeight: root.maxHeight - search.implicitHeight - root.padding * 3
-            search: search
+            maxHeight: root.maxHeight - searchObject.implicitHeight - root.padding * 3
+            search: searchObject
             padding: root.padding
             rounding: root.rounding
         }
     }
 
     SearchBar {
-        id: search
+        id: searchObject
 
         objectName: "launcherSearch"
 
@@ -108,12 +108,12 @@ Item {
         Connections {
             function onLauncherChanged(): void {
                 if (!root.screenState.launcher)
-                    search.text = "";
+                    searchObject.text = "";
             }
 
             function onSessionChanged(): void {
                 if (!root.screenState.session)
-                    search.forceActiveFocus();
+                    searchObject.forceActiveFocus();
             }
 
             target: root.screenState

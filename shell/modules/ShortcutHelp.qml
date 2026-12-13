@@ -146,10 +146,9 @@ Scope {
                 Loader {
                     anchors.fill: parent
                     anchors.margins: Tokens.padding.large
-                    property ShellScreen targetScreen: panel.screen
+                    id: helpLoader
                     source: Qt.resolvedUrl("nexus/ShortcutHelpPage.qml")
-                    onLoaded: item.targetScreen = targetScreen
-                    onTargetScreenChanged: if (item) item.targetScreen = targetScreen
+                    Binding { target: helpLoader.item; property: "targetScreen"; value: panel.screen; when: !!helpLoader.item }
                 }
                 IconButton {
                     anchors.top: parent.top

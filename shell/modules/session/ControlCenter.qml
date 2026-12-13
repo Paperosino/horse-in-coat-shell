@@ -232,8 +232,8 @@ FocusScope {
                     slot:"panel"
                     visible:status===Loader.Ready
                     onLoaded: {
-                        if ("screen" in item) item.screen=root.screenState.modelData;
-                        if ("screenName" in item) item.screenName=root.screenState.modelData.name;
+                        if ("screen" in loadedWidget) loadedWidget.screen=root.screenState.modelData;
+                        if ("screenName" in loadedWidget) loadedWidget.screenName=root.screenState.modelData.name;
                     }
                 }
             }
@@ -250,7 +250,7 @@ FocusScope {
                     Layout.fillWidth:true
                     Loader {
                         active:ControlLayout.shown("mediaArtwork")
-                        visible:active && item?.status===Image.Ready
+                        visible:active && (item as Image)?.status===Image.Ready
                         sourceComponent:Image {
                             source:Players.getArtUrl(Players.active)
                             asynchronous:true

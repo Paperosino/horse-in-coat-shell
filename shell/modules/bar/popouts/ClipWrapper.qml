@@ -13,9 +13,9 @@ Item {
     required property real borderThickness
     required property bool atBottom
 
-    readonly property alias content: content
+    readonly property alias content: contentObject
     readonly property bool hovered: hover.hovered
-    readonly property bool heldOpen: content.isDetached || content.hasCurrent
+    readonly property bool heldOpen: contentObject.isDetached || contentObject.hasCurrent
     property real offsetScale: heldOpen ? 0 : 1
     property real heldWidth: 0
     property real heldHeight: 0
@@ -23,11 +23,11 @@ Item {
     property bool detached: false
     function measure() {
         if (!heldOpen) return;
-        detached=content.isDetached;
-        heldWidth=content.nonAnimWidth;
-        heldHeight=content.nonAnimHeight;
+        detached=contentObject.isDetached;
+        heldWidth=contentObject.nonAnimWidth;
+        heldHeight=contentObject.nonAnimHeight;
         heldX=detached ? (parent.width-heldWidth)/2 :
-            Math.max(0, Math.min(content.currentCenter-borderThickness-heldWidth/2,parent.width-heldWidth));
+            Math.max(0, Math.min(contentObject.currentCenter-borderThickness-heldWidth/2,parent.width-heldWidth));
     }
     onHeldOpenChanged: measure()
     onBorderThicknessChanged: measure()
@@ -37,7 +37,7 @@ Item {
         function onWidthChanged() { root.measure(); }
     }
     Connections {
-        target: content
+        target: contentObject
         function onNonAnimWidthChanged() { root.measure(); }
         function onNonAnimHeightChanged() { root.measure(); }
         function onCurrentCenterChanged() { root.measure(); }
@@ -49,8 +49,8 @@ Item {
 
     HoverHandler { id: hover }
 
-    implicitWidth: heldOpen ? content.implicitWidth : heldWidth
-    implicitHeight: Math.max(0, (heldOpen ? content.implicitHeight : heldHeight) * (1 - offsetScale))
+    implicitWidth: heldOpen ? contentObject.implicitWidth : heldWidth
+    implicitHeight: Math.max(0, (heldOpen ? contentObject.implicitHeight : heldHeight) * (1 - offsetScale))
     x: heldX
     y: detached ? (parent.height - height) / 2 : atBottom ? parent.height - height : 0
 
@@ -59,15 +59,15 @@ Item {
     }
 
     Behavior on x {
-        enabled: root.offsetScale === 0 && !content.isDetached
+        enabled: root.offsetScale === 0 && !contentObject.isDetached
         Anim {
-            duration: GlobalConfig.appearance.reducedMotion ? 0 : content.animLength
-            easing: content.animCurve
+            duration: GlobalConfig.appearance.reducedMotion ? 0 : contentObject.animLength
+            easing: contentObject.animCurve
         }
     }
 
     Wrapper {
-        id: content
+        id: contentObject
 
         screen: root.screen
         offsetScale: root.offsetScale

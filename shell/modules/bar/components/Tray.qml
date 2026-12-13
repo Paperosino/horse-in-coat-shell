@@ -10,9 +10,9 @@ import qs.services
 StyledRect {
     id: root
 
-    readonly property alias layout: layout
-    readonly property alias items: items
-    readonly property alias expandIcon: expandIcon
+    readonly property alias layout: layoutObject
+    readonly property alias items: itemsObject
+    readonly property alias expandIcon: expandIconObject
 
     readonly property int padding: Config.bar.tray.background ? Tokens.padding.medium : Tokens.padding.extraSmall
     readonly property int spacing: Config.bar.tray.background ? Tokens.spacing.medium : Tokens.spacing.extraSmall
@@ -30,14 +30,14 @@ StyledRect {
     }
 
     readonly property real nonAnimWidth: {
-        if (items.count === 0)
+        if (itemsObject.count === 0)
             return 0;
         if (!Config.bar.tray.compact)
-            return layout.implicitWidth + padding * 2;
+            return layoutObject.implicitWidth + padding * 2;
         const pad = (Config.bar.tray.background ? Tokens.padding.extraSmall : 0) + padding;
         if (expanded)
-            return expandIcon.implicitWidth + layout.implicitWidth + spacing + pad;
-        return Math.max(Config.bar.tray.background ? height : 0, expandIcon.implicitWidth + pad);
+            return expandIconObject.implicitWidth + layoutObject.implicitWidth + spacing + pad;
+        return Math.max(Config.bar.tray.background ? height : 0, expandIconObject.implicitWidth + pad);
     }
 
     clip: true
@@ -54,7 +54,7 @@ StyledRect {
     }
 
     Row {
-        id: layout
+        id: layoutObject
 
         anchors.verticalCenter: parent.verticalCenter
         anchors.left: parent.left
@@ -84,7 +84,7 @@ StyledRect {
         }
 
         Repeater {
-            id: items
+            id: itemsObject
 
             model: ScriptModel {
                 values: SystemTray.items.values.filter(i => i.status !== Status.Passive && !GlobalConfig.bar.tray.hiddenIcons.includes(i.id) && !root.redundant(i))
@@ -101,7 +101,7 @@ StyledRect {
     }
 
     Loader {
-        id: expandIcon
+        id: expandIconObject
 
         asynchronous: true
 
@@ -109,7 +109,7 @@ StyledRect {
         anchors.right: parent.right
         anchors.rightMargin: root.padding
 
-        active: Config.bar.tray.compact && items.count > 0
+        active: Config.bar.tray.compact && itemsObject.count > 0
 
         sourceComponent: Item {
             implicitWidth: expandIconInner.implicitWidth

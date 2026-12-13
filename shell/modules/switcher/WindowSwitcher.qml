@@ -126,7 +126,7 @@ Scope {
                                         }
                                         Column {
                                             anchors.centerIn: parent
-                                            visible: card.minimized && !previewLoader.item?.hasContent
+                                            visible: card.minimized && !(previewLoader.item as ScreencopyView)?.hasContent
                                             spacing: 8 * Tokens.scale
                                             MaterialIcon { anchors.horizontalCenter: parent.horizontalCenter; text: "minimize" }
                                             StyledText { text: Tr.tr("Minimized") }

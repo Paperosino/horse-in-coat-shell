@@ -102,7 +102,7 @@ ColumnLayout {
                 }
 
                 color: isCurrent ? Colours.tPalette.m3surfaceContainerHighest : Colours.palette.m3tertiaryContainer
-                onColor: isCurrent ? Colours.palette.m3onSurface : Colours.palette.m3onTertiaryContainer
+                foregroundColor: isCurrent ? Colours.palette.m3onSurface : Colours.palette.m3onTertiaryContainer
                 text: wsId
                 disabled: isCurrent
             }
@@ -119,7 +119,7 @@ ColumnLayout {
 
         Button {
             color: Colours.palette.m3secondaryContainer
-            onColor: Colours.palette.m3onSecondaryContainer
+            foregroundColor: Colours.palette.m3onSecondaryContainer
             text: root.client?.lastIpcObject.floating ? Tr.tr("Tile") : Tr.tr("Float")
             onClicked: {
                 if (Hypr.usingLua) Hypr.windowAction("toggle-floating", root.client);
@@ -136,7 +136,7 @@ ColumnLayout {
 
             sourceComponent: Button {
                 color: Colours.palette.m3secondaryContainer
-                onColor: Colours.palette.m3onSecondaryContainer
+                foregroundColor: Colours.palette.m3onSecondaryContainer
                 text: root.client?.lastIpcObject.pinned ? Tr.tr("Unpin") : Tr.tr("Pin")
                 onClicked: Hypr.dispatch(Hypr.usingLua ? `hl.dsp.window.pin({ window = "address:0x${root.client?.address}" })` : `pin address:0x${root.client?.address}`)
             }
@@ -144,14 +144,14 @@ ColumnLayout {
 
         Button {
             color: Colours.palette.m3errorContainer
-            onColor: Colours.palette.m3onErrorContainer
+            foregroundColor: Colours.palette.m3onErrorContainer
             text: Tr.tr("Kill")
             onClicked: Hypr.dispatch(Hypr.usingLua ? `hl.dsp.window.kill({ window = "address:0x${root.client?.address}" })` : `killwindow address:0x${root.client?.address}`)
         }
     }
 
     component Button: StyledRect {
-        property color onColor: Colours.palette.m3onSurface
+        property color foregroundColor: Colours.palette.m3onSurface
         property alias disabled: stateLayer.disabled
         property alias text: label.text
 
@@ -166,7 +166,7 @@ ColumnLayout {
         StateLayer {
             id: stateLayer
 
-            color: parent.onColor
+            color: parent.foregroundColor
             onClicked: parent.clicked()
         }
 
@@ -176,7 +176,7 @@ ColumnLayout {
             anchors.centerIn: parent
 
             animate: true
-            color: parent.onColor
+            color: parent.foregroundColor
             font: Tokens.font.body.medium
         }
     }

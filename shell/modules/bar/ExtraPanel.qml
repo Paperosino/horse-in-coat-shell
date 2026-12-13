@@ -25,8 +25,8 @@ StyledWindow {
     mask:popup.content.hasCurrent?null:inputRegion
     Region {id:inputRegion;Region {item:bar} Region {item:trigger}}
     ScreenState {
-        id:state;modelData:root.screen
-        function forward(key:string):void {if(!state[key])return;ShellState.forScreen(root.screen)[key]=true;state[key]=false;}
+        id:stateObject;modelData:root.screen
+        function forward(key:string):void {if(!stateObject[key])return;ShellState.forScreen(root.screen)[key]=true;stateObject[key]=false;}
         onLauncherChanged:forward("launcher")
         onDashboardChanged:forward("dashboard")
         onSessionChanged:forward("session")
@@ -52,7 +52,7 @@ StyledWindow {
     BarWrapper {
         id:bar
         panelId:root.spec.id
-        screen:root.screen;screenState:state;popouts:popup.content;fullscreen:root.fullscreen
+        screen:root.screen;screenState:stateObject;popouts:popup.content;fullscreen:root.fullscreen
         atBottom:root.atBottom
         desktopFrame:false
         thicknessOverride:root.spec.thickness*Tokens.scale
@@ -64,7 +64,7 @@ StyledWindow {
         id:trigger
         x:0;y:root.atBottom?root.height-root.edgeOffset-3*Tokens.scale:root.edgeOffset
         width:root.width;height:root.fullscreen?0:3*Tokens.scale
-        HoverHandler {onHoveredChanged:{if(hovered){state.bar=true;hideDelay.stop();}else hideDelay.restart();}}
+        HoverHandler {onHoveredChanged:{if(hovered){stateObject.bar=true;hideDelay.stop();}else hideDelay.restart();}}
     }
     HoverHandler {
         id:barHover;parent:bar
@@ -73,7 +73,7 @@ StyledWindow {
         onPointChanged:if(hovered)bar.checkPopout(point.position.x,point.position.y)
     }
     WheelHandler {parent:bar;onWheel:event=>bar.handleWheel(event.x,event.angleDelta)}
-    Timer {id:hideDelay;interval:root.spec.hideDelay;onTriggered:if(!barHover.hovered&&!popup.hovered){state.bar=false;bar.isHovered=false;popup.content.close();}}
+    Timer {id:hideDelay;interval:root.spec.hideDelay;onTriggered:if(!barHover.hovered&&!popup.hovered){stateObject.bar=false;bar.isHovered=false;popup.content.close();}}
     Connections {target:popup;function onHoveredChanged():void {if(popup.hovered)hideDelay.stop();else hideDelay.restart();}}
     TapHandler {
         onTapped:point=>{

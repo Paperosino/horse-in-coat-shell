@@ -42,7 +42,7 @@ StyledClippingRect {
     }
 
     readonly property var workspaces: {
-        workspaces.itemsDirty;
+        const observedItemsdirty = workspaces.itemsDirty;
         return wsIds.map(id => workspaces.itemAtIndex(workspaceIndex(id)));
     }
 
@@ -130,7 +130,7 @@ StyledClippingRect {
 
             sourceComponent: ActiveIndicator {
                 activeWs: {
-                    workspaces.itemsDirty;
+                    const observedItemsdirty = workspaces.itemsDirty;
                     return workspaces.itemAtIndex(root.activeWsIdx) as Workspace;
                 }
                 mask: workspaces

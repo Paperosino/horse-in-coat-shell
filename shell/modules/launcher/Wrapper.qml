@@ -24,7 +24,7 @@ Item {
         if (contentPrepared || preparingGraphics || content.status !== Loader.Ready)
             return;
         preparingGraphics = true;
-        if (!content.item.grabToImage(() => {
+        if (!(content.item as Item).grabToImage(() => {
             root.preparingGraphics = false;
             root.contentPrepared = content.status === Loader.Ready;
         })) {
@@ -62,7 +62,7 @@ Item {
     opacity: 1 - offsetScale
 
     Component.onCompleted: Qt.callLater(() => Apps) // Load apps on init
-    onVisibleChanged: if (visible && shouldBeActive) Qt.callLater(() => content.item?.focusSearch())
+    onVisibleChanged: if (visible && shouldBeActive) Qt.callLater(() => (content.item as Content)?.focusSearch())
 
     Behavior on offsetScale {
         Anim {}

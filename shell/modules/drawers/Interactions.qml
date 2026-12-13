@@ -138,7 +138,7 @@ CustomMouseArea {
     // enter/leave events must not repeatedly close and recreate the drawers.
     HoverHandler {
         id: surfaceHover
-        onHoveredChanged: if (!hovered) { utilitiesCornerTimer.stop(); popoutLeaveTimer.restart(); bar.resumePopoutHover(); }
+        onHoveredChanged: if (!hovered) { utilitiesCornerTimer.stop(); popoutLeaveTimer.restart(); root.bar.resumePopoutHover(); }
         onPointChanged: if (hovered) root.updatePointer(point.position.x, point.position.y)
     }
 

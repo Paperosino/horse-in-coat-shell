@@ -57,7 +57,7 @@ Item {
     readonly property real sideWidth: entryItems.filter(c => !["logo", "spacer", "workspaces", "activeWindow"].includes(c.entryId))
         .reduce((width, item) => width + item.width + spacing, hPadding)
 
-    function entryAt(x: real): Item {
+    function entryAt(x: real): var {
         for (const item of entryItems) {
             if (item.entryId === "spacer") continue;
             const position = item.mapToItem(root, 0, 0);

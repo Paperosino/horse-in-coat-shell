@@ -40,7 +40,7 @@ StackView {
     }
 
     component SubMenu: Column {
-        id: menu
+        id: menuObject
 
         required property QsMenuHandle handle
         readonly property bool hasChildren: menuOpener.children.values.some(e => !e.isSeparator)
@@ -71,31 +71,31 @@ StackView {
         QsMenuOpener {
             id: menuOpener
 
-            menu: menu.handle
+            menu: menuObject.handle
         }
 
         Repeater {
             model: menuOpener.children
 
             StyledRect {
-                id: item
+                id: itemObject
 
                 required property QsMenuEntry modelData
 
                 implicitWidth: Tokens.sizes.bar.trayMenuWidth
-                implicitHeight: modelData.isSeparator ? 1 : children.implicitHeight
+                implicitHeight: modelData.isSeparator ? 1 : childrenObject.implicitHeight
 
                 radius: Tokens.rounding.full
                 color: modelData.isSeparator ? Colours.palette.m3outlineVariant : "transparent"
 
                 Loader {
-                    id: children
+                    id: childrenObject
 
                     asynchronous: true
                     anchors.left: parent.left
                     anchors.right: parent.right
 
-                    active: !item.modelData.isSeparator
+                    active: !itemObject.modelData.isSeparator
 
                     sourceComponent: Item {
                         implicitHeight: label.implicitHeight
@@ -107,18 +107,18 @@ StackView {
                             anchors.leftMargin: -Tokens.padding.small
                             anchors.rightMargin: -Tokens.padding.small
 
-                            radius: item.radius
-                            disabled: !item.modelData.enabled
+                            radius: itemObject.radius
+                            disabled: !itemObject.modelData.enabled
 
                             onClicked: {
-                                const entry = item.modelData;
+                                const entry = itemObject.modelData;
                                 if (entry.hasChildren)
                                     root.push(subMenuComp.createObject(null, {
                                         handle: entry,
                                         isSubMenu: true
                                     }));
                                 else {
-                                    item.modelData.triggered();
+                                    itemObject.modelData.triggered();
                                     root.popouts.hasCurrent = false;
                                 }
                             }
@@ -130,13 +130,13 @@ StackView {
                             asynchronous: true
                             anchors.left: parent.left
 
-                            active: item.modelData.icon !== ""
+                            active: itemObject.modelData.icon !== ""
 
                             sourceComponent: IconImage {
                                 asynchronous: true
                                 implicitSize: label.implicitHeight
 
-                                source: item.modelData.icon
+                                source: itemObject.modelData.icon
                             }
                         }
 
@@ -147,13 +147,13 @@ StackView {
                             anchors.leftMargin: icon.active ? Tokens.spacing.medium : 0
 
                             text: labelMetrics.elidedText
-                            color: item.modelData.enabled ? Colours.palette.m3onSurface : Colours.palette.m3outline
+                            color: itemObject.modelData.enabled ? Colours.palette.m3onSurface : Colours.palette.m3outline
                         }
 
                         TextMetrics {
                             id: labelMetrics
 
-                            text: item.modelData.text
+                            text: itemObject.modelData.text
                             font: label.font
 
                             elide: Text.ElideRight
@@ -167,11 +167,11 @@ StackView {
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.right: parent.right
 
-                            active: item.modelData.hasChildren
+                            active: itemObject.modelData.hasChildren
 
                             sourceComponent: MaterialIcon {
                                 text: "chevron_right"
-                                color: item.modelData.enabled ? Colours.palette.m3onSurface : Colours.palette.m3outline
+                                color: itemObject.modelData.enabled ? Colours.palette.m3onSurface : Colours.palette.m3outline
                             }
                         }
                     }
@@ -181,7 +181,7 @@ StackView {
 
         Loader {
             asynchronous: true
-            active: menu.isSubMenu
+            active: menuObject.isSubMenu
 
             sourceComponent: Item {
                 implicitWidth: back.implicitWidth

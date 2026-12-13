@@ -239,8 +239,8 @@ Column {
         required property string icon
         required property int profile
 
-        implicitWidth: icon.implicitHeight + Tokens.padding.small
-        implicitHeight: icon.implicitHeight + Tokens.padding.small
+        implicitWidth: iconObject.implicitHeight + Tokens.padding.small
+        implicitHeight: iconObject.implicitHeight + Tokens.padding.small
 
         transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
         StateLayer {
@@ -251,7 +251,7 @@ Column {
         }
 
         MaterialIcon {
-            id: icon
+            id: iconObject
 
             anchors.centerIn: parent
 

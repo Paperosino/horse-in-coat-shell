@@ -49,7 +49,7 @@ Item {
     readonly property real nonAnimWidth: view.implicitWidth + viewWrapper.anchors.margins * 2
     readonly property real nonAnimHeight: tabs.implicitHeight + tabs.anchors.topMargin + view.implicitHeight + viewWrapper.anchors.margins * 2
     readonly property bool readyToOpen: dashboardTabs.length === 0
-        || (view.currentItem?.status === Loader.Ready && view.implicitWidth > 0 && view.implicitHeight > 0)
+        || ((view.currentItem as Loader)?.status === Loader.Ready && view.implicitWidth > 0 && view.implicitHeight > 0)
 
     implicitWidth: nonAnimWidth
     implicitHeight: nonAnimHeight
@@ -84,8 +84,8 @@ Item {
 
             readonly property int currentIndex: root.screenState.dashboardTab
             readonly property Item currentItem: {
-                repeater.count; // Trigger update on count change
-                repeater.revision; // Delegates can finish after count changes.
+                const observedCount = repeater.count; // Trigger update on count change
+                const observedRevision = repeater.revision; // Delegates can finish after count changes.
                 return repeater.itemAt(currentIndex);
             }
 

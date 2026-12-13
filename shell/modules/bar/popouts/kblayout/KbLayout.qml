@@ -90,12 +90,12 @@ ColumnLayout {
 
             width: list.width
             height: Math.max(36, rowText.implicitHeight + Tokens.padding.small)
-            ToolTip.visible: isDisabled && layer.containsMouse
+            ToolTip.visible: isDisabled && layerObject.containsMouse
             ToolTip.text: Tr.tr("XKB limitation: maximum 4 layouts allowed")
 
-            transform: ButtonPress { input: layer; down: layer.motionPressed }
+            transform: ButtonPress { input: layerObject; down: layerObject.motionPressed }
             StateLayer {
-                id: layer
+                id: layerObject
 
                 onClicked: {
                     if (!kbDelegate.isDisabled)
@@ -113,9 +113,9 @@ ColumnLayout {
             StyledText {
                 id: rowText
 
-                anchors.verticalCenter: layer.verticalCenter
-                anchors.left: layer.left
-                anchors.right: layer.right
+                anchors.verticalCenter: layerObject.verticalCenter
+                anchors.left: layerObject.left
+                anchors.right: layerObject.right
                 anchors.leftMargin: Tokens.padding.extraSmall
                 anchors.rightMargin: Tokens.padding.extraSmall
                 text: kbDelegate.label

@@ -26,29 +26,29 @@ Item {
 
     readonly property alias dock: dock
     readonly property alias osd: osd
-    readonly property alias osdWrapper: osdWrapper
-    readonly property alias notifications: notifications
+    readonly property alias osdWrapper: osdWrapperObject
+    readonly property alias notifications: notificationsObject
     readonly property alias session: session
-    readonly property alias sessionWrapper: sessionWrapper
+    readonly property alias sessionWrapper: sessionWrapperObject
     readonly property alias launcher: launcher
     readonly property alias dashboard: dashboard
     readonly property alias clipboard: clipboard
-    readonly property alias popouts: popoutsWrapper.content
-    readonly property alias popoutsWrapper: popoutsWrapper
+    readonly property alias popouts: popoutsWrapperObject.content
+    readonly property alias popoutsWrapper: popoutsWrapperObject
     readonly property alias utilities: utilities
     readonly property alias toasts: toasts
-    readonly property alias sidebar: sidebar
-    readonly property bool notificationPopoutOverlap: popoutsWrapper.visible && !popouts.isDetached
-        && popoutsWrapper.x < width && popoutsWrapper.x + popoutsWrapper.width > width - notifications.width
+    readonly property alias sidebar: sidebarObject
+    readonly property bool notificationPopoutOverlap: popoutsWrapperObject.visible && !popouts.isDetached
+        && popoutsWrapperObject.x < width && popoutsWrapperObject.x + popoutsWrapperObject.width > width - notificationsObject.width
     readonly property real notificationPopupOffset: !bar.atBottom && notificationPopoutOverlap
-        ? Math.max(0, popoutsWrapper.y + popoutsWrapper.height) : 0
+        ? Math.max(0, popoutsWrapperObject.y + popoutsWrapperObject.height) : 0
     readonly property real sidebarTop: bar.atBottom ? 0
-        : Math.max(0, notifications.y + notifications.height + 5)
+        : Math.max(0, notificationsObject.y + notificationsObject.height + 5)
     readonly property rect osdPlacement: {
-        const w = osdWrapper.width, h = osdWrapper.height;
-        const x = width - w - sessionWrapper.width;
+        const w = osdWrapperObject.width, h = osdWrapperObject.height;
+        const x = width - w - sessionWrapperObject.width;
         const y = Math.max(0, (height-h)/2);
-        const popup = popoutsWrapper;
+        const popup = popoutsWrapperObject;
         // Keep the gap within the shared circular SDF blend radius.
         const gap = Math.min(8, Config.border.smoothing * 0.35) * Tokens.scale;
         if (!popup.visible || popouts.isDetached || popup.x+popup.width <= x || popup.x >= x+w
@@ -66,12 +66,12 @@ Item {
     anchors.bottomMargin: bar.bottomInset + ExtraPanels.inset(screen.name,"bottom")
 
     Item {
-        id: osdWrapper
+        id: osdWrapperObject
 
         y: root.osdPlacement.y
         anchors.right: parent.right
-        anchors.rightMargin: sessionWrapper.anchors.rightMargin + session.width * (1 - session.offsetScale) + root.osdPlacement.x
-        clip: sidebar.visible || session.visible
+        anchors.rightMargin: sessionWrapperObject.anchors.rightMargin + session.width * (1 - session.offsetScale) + root.osdPlacement.x
+        clip: sidebarObject.visible || session.visible
 
         implicitWidth: osd.implicitWidth * (1 - osd.offsetScale)
         implicitHeight: osd.implicitHeight
@@ -81,7 +81,7 @@ Item {
 
             screen: root.screen
             screenState: root.screenState
-            sidebarOrSessionVisible: sidebar.visible || session.visible
+            sidebarOrSessionVisible: sidebarObject.visible || session.visible
 
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
@@ -89,16 +89,16 @@ Item {
     }
 
     Notifications.Wrapper {
-        id: notifications
+        id: notificationsObject
 
         screenState: root.screenState
-        sidebarPanel: sidebar
-        osdPanel: osdWrapper
-        sessionPanel: sessionWrapper
+        sidebarPanel: sidebarObject
+        osdPanel: osdWrapperObject
+        sessionPanel: sessionWrapperObject
         utilitiesPanel: utilities
         originY: y
         availableHeight: Math.max(0, root.height - Math.max(0, y)
-            - (root.bar.atBottom && root.notificationPopoutOverlap ? popoutsWrapper.height : 0))
+            - (root.bar.atBottom && root.notificationPopoutOverlap ? popoutsWrapperObject.height : 0))
 
         anchors.top: parent.top
         anchors.topMargin: root.notificationPopupOffset - 5
@@ -106,15 +106,15 @@ Item {
     }
 
     Item {
-        id: sessionWrapper
+        id: sessionWrapperObject
 
         readonly property string position:root.screenState.controlCenter ? ControlLayout.position : "right"
         readonly property real gap:root.screenState.controlCenter ? Math.min(ControlLayout.gap*Tokens.scale,root.width/5,root.height/5) : 0
         x:position==="top-left" ? gap : position==="center" || position==="top-center"
             ? (root.width-width)/2 : root.width-width-gap-anchors.rightMargin
         y:position.startsWith("top-") ? gap : (root.height-height)/2
-        anchors.rightMargin: sidebar.width * (1 - sidebar.offsetScale)
-        clip: sidebar.visible
+        anchors.rightMargin: sidebarObject.width * (1 - sidebarObject.offsetScale)
+        clip: sidebarObject.visible
 
         implicitWidth: session.implicitWidth * (1 - session.offsetScale)
         implicitHeight: session.implicitHeight
@@ -123,7 +123,7 @@ Item {
             id: session
 
             screenState: root.screenState
-            sidebarVisible: sidebar.visible
+            sidebarVisible: sidebarObject.visible
 
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
@@ -164,8 +164,8 @@ Item {
         }
         panelVisible: inOverview || (!root.bar.fullscreen && !root.bar.disabled && (hiddenFraction < 1 || screenState.launcher))
         readonly property real dashboardDepth: dashboard.visible ? Math.max(0, Math.min(dashboard.height, dashboard.atBottom ? root.height - dashboard.y : dashboard.y + dashboard.height)) : 0
-        readonly property real rightDepth: Math.max(sidebar.visible ? sidebar.width * (1 - sidebar.offsetScale) : 0,
-            session.visible ? sessionWrapper.width : 0, osd.visible ? osdWrapper.width : 0)
+        readonly property real rightDepth: Math.max(sidebarObject.visible ? sidebarObject.width * (1 - sidebarObject.offsetScale) : 0,
+            session.visible ? sessionWrapperObject.width : 0, osd.visible ? osdWrapperObject.width : 0)
         readonly property real bottomLift: DockConf.position === "bottom" && dashboard.atBottom ? dashboardDepth : 0
         readonly property real topLift: DockConf.position === "top" && !dashboard.atBottom ? dashboardDepth : 0
         property real horizontalAnchor: DockConf.position === "left" ? 0 : DockConf.position === "right" ? 1 : 0.5
@@ -196,7 +196,7 @@ Item {
         id: dashboard
 
         screenState: root.screenState
-        readonly property var manager: root.QsWindow.window?.surfaceManager
+        readonly property var manager: (root.QsWindow.window as ContentWindow)?.surfaceManager
         readonly property point origin: manager?.dashboardAnchor ?? Qt.point(-1,-1)
         atBottom: origin.y<0 ? !root.bar.atBottom : origin.y>root.height/2
         x: origin.x<0 ? (root.width-width)/2 : Math.max(0,Math.min(root.width-width,origin.x-root.x-width/2))
@@ -214,7 +214,7 @@ Item {
     }
 
     BarPopouts.ClipWrapper {
-        id: popoutsWrapper
+        id: popoutsWrapperObject
 
         screen: root.screen
         borderThickness: root.borderThickness
@@ -225,12 +225,12 @@ Item {
         id: utilities
 
         screenState: root.screenState
-        sidebar: sidebar
-        popouts: popoutsWrapper.content
-        atBottom: screenState.sidebar || sidebar.visible || !root.bar.atBottom
+        sidebar: sidebarObject
+        popouts: popoutsWrapperObject.content
+        atBottom: screenState.sidebar || sidebarObject.visible || !root.bar.atBottom
 
         y: atBottom ? parent.height - height
-            + (root.bar.atBottom && sidebar.visible ? sidebar.slideDistance : height + 5) * offsetScale
+            + (root.bar.atBottom && sidebarObject.visible ? sidebarObject.slideDistance : height + 5) * offsetScale
             : -(height + 5) * offsetScale
         anchors.right: parent.right
     }
@@ -238,37 +238,37 @@ Item {
     Toasts.Toasts {
         id: toasts
 
-        anchors.bottom: sidebar.visible || !utilities.atBottom ? parent.bottom : utilities.top
-        anchors.right: sidebar.left
+        anchors.bottom: sidebarObject.visible || !utilities.atBottom ? parent.bottom : utilities.top
+        anchors.right: sidebarObject.left
         anchors.margins: Tokens.padding.medium
     }
 
     Sidebar.Wrapper {
-        id: sidebar
+        id: sidebarObject
 
         screenState: root.screenState
         atBottom: root.bar.atBottom
         slideDistance: root.height - root.sidebarTop + 5
-        readyToOpen: sidebar.contentPrepared && (!Config.utilities.enabled || utilities.contentPrepared)
+        readyToOpen: sidebarObject.contentPrepared && (!Config.utilities.enabled || utilities.contentPrepared)
 
-        anchors.top: notifications.bottom
+        anchors.top: notificationsObject.bottom
         anchors.bottom: utilities.atBottom ? utilities.top : parent.bottom
         anchors.right: parent.right
         anchors.topMargin: 5
 
         states: State {
             name: "bottom"
-            when: sidebar.atBottom
+            when: sidebarObject.atBottom
 
             AnchorChanges {
-                target: sidebar
+                target: sidebarObject
                 anchors.top: undefined
                 anchors.bottom: undefined
             }
 
             PropertyChanges {
-                sidebar.y: root.sidebarTop + sidebar.slideDistance * sidebar.offsetScale
-                sidebar.height: Math.max(0, root.height - root.sidebarTop - utilities.height)
+                sidebarObject.y: root.sidebarTop + sidebarObject.slideDistance * sidebarObject.offsetScale
+                sidebarObject.height: Math.max(0, root.height - root.sidebarTop - utilities.height)
             }
         }
     }

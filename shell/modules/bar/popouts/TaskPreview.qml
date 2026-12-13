@@ -11,12 +11,13 @@ import qs.services
 
 Item {
     id: root
+    readonly property var hostWindow: QsWindow.window
 
     required property PopoutState popouts
-    readonly property Item task: popouts.taskButton
+    readonly property var task: popouts.taskButton
     readonly property var windows: task?.windows ?? []
 
-    implicitWidth: Math.min((QsWindow.window?.screen.width ?? 1000) - Tokens.padding.large * 2,
+    implicitWidth: Math.min((root.hostWindow?.screen.width ?? 1000) - Tokens.padding.large * 2,
         previews.implicitWidth)
     implicitHeight: previews.implicitHeight
 

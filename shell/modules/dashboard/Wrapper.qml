@@ -61,7 +61,7 @@ Item {
         // Build text, shapes and shader pipelines offscreen while the drawer
         // is closed. Start its slide only after the first render is ready.
         preparingGraphics = true;
-        if (!content.item.grabToImage(() => {
+        if (!(content.item as Item).grabToImage(() => {
             root.preparingGraphics = false;
             root.contentPrepared = content.status === Loader.Ready;
         })) {
