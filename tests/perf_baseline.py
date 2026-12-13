@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Bounded Linux desktop measurements without attaching to the shell."""
+"""Bounded Linux desktop measurements with optional syscall totals."""
 import argparse
 import json
 import os
 from pathlib import Path
 import time
 import subprocess
+import signal
 
 PROC = Path("/proc")
 
@@ -117,6 +118,54 @@ def measure(pid, seconds, spawns, hardware=False):
                 observedNewDirectChildren=len(seen) - original if spawns else None)
 
 
+def exec_count(summary):
+    total = 0
+    for line in summary.splitlines():
+        parts = line.split()
+        if not parts or parts[-1] not in ("execve", "execveat"):
+            continue
+        total += int(parts[0]) - (int(parts[1]) if len(parts) == 3 else 0)
+    return total
+
+
+def measure_execs(pid, seconds):
+    # Count only. Never emit program arguments, file names or environment.
+    if pid <= 1 or (PROC/str(pid)).stat().st_uid != os.getuid():
+        raise ValueError("Select a process owned by the current user")
+    with subprocess.Popen(["strace","-qq","-f","-c","-U","calls,errors,name",
+                           "-e","trace=execve,execveat","-p",str(pid)],
+                          stderr=subprocess.PIPE,text=True,start_new_session=True,
+                          env=dict(os.environ,LC_ALL="C")) as tracer:
+        try:
+            deadline = time.monotonic()+3
+            while tracer.poll() is None:
+                if time.monotonic() > deadline:
+                    raise ValueError("Timed out waiting for aggregate tracing")
+                status = (PROC/str(pid)/"status").read_text().splitlines()
+                if any(line.startswith("TracerPid:") and int(line.split()[1]) == tracer.pid for line in status):
+                    break
+                time.sleep(.02)
+            if tracer.poll() is not None:
+                raise ValueError("Aggregate tracing unavailable or denied")
+            started = time.monotonic()
+            time.sleep(seconds)
+            if tracer.poll() is not None:
+                raise ValueError("Tracing stopped before the sample ended")
+        finally:
+            if tracer.poll() is None:
+                tracer.send_signal(signal.SIGINT)
+            try:
+                _, summary = tracer.communicate(timeout=3)
+            except subprocess.TimeoutExpired:
+                tracer.kill()
+                tracer.communicate()
+                raise ValueError("Timed out collecting syscall totals")
+        if tracer.returncode not in (0, -signal.SIGINT) or "strace:" in summary:
+            raise ValueError("Incomplete aggregate trace")
+        return dict(pid=pid, durationSeconds=round(time.monotonic()-started,3),
+                    successfulExecs=exec_count(summary))
+
+
 def shell_pid():
     matches = []
     for path in PROC.iterdir():
@@ -138,10 +187,15 @@ if __name__ == "__main__":
     parser.add_argument("--seconds", type=int, default=10)
     parser.add_argument("--spawns", action="store_true", help="Count observed direct children at 200 ms intervals, a lower bound")
     parser.add_argument("--hardware", action="store_true", help="Include whole-device GPU samples and readable RAPL package counters")
+    parser.add_argument("--exec-count", action="store_true", help="Separate intrusive strace count for the process and new descendants")
     args = parser.parse_args()
+    if args.exec_count and (args.hardware or args.spawns):
+        parser.error("Measure exec counts separately from resource use")
     if not 1 <= args.seconds <= 300:
         parser.error("Choose 1 to 300 seconds")
     try:
-        print(json.dumps(measure(args.pid or shell_pid(), args.seconds, args.spawns, args.hardware), indent=2))
+        pid = args.pid if args.pid is not None else shell_pid()
+        result = measure_execs(pid,args.seconds) if args.exec_count else measure(pid,args.seconds,args.spawns,args.hardware)
+        print(json.dumps(result, indent=2))
     except (OSError, ValueError) as error:
         parser.error(str(error))

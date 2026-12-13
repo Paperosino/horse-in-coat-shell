@@ -20,3 +20,8 @@ class EnergyCounters(unittest.TestCase):
             self.assertEqual(package_watts(first, package_energy(root), 2), {"intel-rapl:0": 2})
             self.assertIsNone(package_watts(first, {}, 2))
             self.assertIsNone(package_watts(first, {"intel-rapl:0": (1, 99)}, 2))
+
+    def test_successful_execs_exclude_failed_attempts(self):
+        from tests.perf_baseline import exec_count
+        self.assertEqual(exec_count("5 2 execve\n1 execveat\n6 2 total"),4)
+        self.assertEqual(exec_count(""),0)
