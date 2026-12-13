@@ -21,7 +21,9 @@ class DragInertia {
         const double blend = 1 - std::exp(-dt / .045);
         m_velocityX += (std::clamp((x - m_x) / dt, -2400.0, 2400.0) - m_velocityX) * blend;
         m_velocityY += (std::clamp((y - m_y) / dt, -2400.0, 2400.0) - m_velocityY) * blend;
-        advance(dt, std::clamp(-m_velocityY / 2400.0, -.07, .07), std::clamp(m_velocityX / 2400.0, -.07, .07));
+        // Preserve direction and bound the combined angle even on diagonals.
+        const double scale = .07 / std::max(1800.0, std::hypot(m_velocityX, m_velocityY));
+        advance(dt, -m_velocityY * scale, m_velocityX * scale);
         m_x = x; m_y = y; m_last = time;
     }
     void settle(double dt) {

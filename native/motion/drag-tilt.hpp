@@ -16,6 +16,7 @@
 class CStackDragTilt final : public Render::IWindowTransformer {
   public:
     CStackDragTilt(PHLWINDOW window, Vector2D position, bool (*enabled)()) : m_window(window), m_enabled(enabled) {
+        m_position = position;
         m_last = Time::steadyNow();
         m_physics.reset(position.x, position.y, seconds(m_last));
         m_timer = makeShared<CEventLoopTimer>(std::chrono::milliseconds(1), [this](SP<CEventLoopTimer> timer, void*) {
@@ -32,7 +33,10 @@ class CStackDragTilt final : public Render::IWindowTransformer {
             }
             const auto target = g_layoutManager->dragController()->target();
             const bool dragging = target && target->window() == window && g_layoutManager->dragController()->mode() == MBIND_MOVE;
-            if (!dragging) m_physics.settle(std::chrono::duration<double>(now-m_last).count());
+            // Sample once per frame, including stationary frames while held.
+            // Raw pointer events only update the most recent position.
+            if (dragging) m_physics.move(m_position.x, m_position.y, seconds(now));
+            else m_physics.settle(std::chrono::duration<double>(now-m_last).count());
             m_last = now;
             if (auto monitor=window->m_monitor.lock()) {
 #ifdef HICS_HYPRLAND_057
@@ -44,7 +48,7 @@ class CStackDragTilt final : public Render::IWindowTransformer {
 #endif
                 timer->updateTimeout(std::chrono::milliseconds(std::max(1,static_cast<int>(1000.0/monitor->m_refreshRate))));
             }
-            if (!dragging && m_physics.settled()) {
+            if (m_physics.settled() && (!dragging || now - m_lastInput > std::chrono::milliseconds(100))) {
                 const PHLWINDOWREF weak=window; auto self=this;
                 m_cleanup=g_pEventLoopManager->doLater([weak,self]{if(auto w=weak.lock();w && find(w)==self)clear(w);});
             }
@@ -55,7 +59,15 @@ class CStackDragTilt final : public Render::IWindowTransformer {
         if(m_cleanup && g_pEventLoopManager)g_pEventLoopManager->removeDoLater(m_cleanup);
         if(m_timer && g_pEventLoopManager)g_pEventLoopManager->removeTimer(m_timer);
     }
-    void move(Vector2D position) { m_physics.move(position.x,position.y,seconds(Time::steadyNow())); }
+    void move(Vector2D position) {
+        m_position = position;
+        m_lastInput = Time::steadyNow();
+        if (m_cleanup) {
+            g_pEventLoopManager->removeDoLater(m_cleanup);
+            m_cleanup = 0;
+            m_timer->updateTimeout(std::chrono::milliseconds(1));
+        }
+    }
     double tiltX() const {return m_physics.tiltX();}
     double tiltY() const {return m_physics.tiltY();}
     int paints() const {return m_paints;}
@@ -146,6 +158,7 @@ class CStackDragTilt final : public Render::IWindowTransformer {
     int m_paints=0;
     uint64_t m_cleanup=0;
     bool (*m_enabled)();
-    Time::steady_tp m_last, m_lastPolicy = Time::steadyNow();
+    Vector2D m_position;
+    Time::steady_tp m_lastInput = Time::steadyNow(), m_last, m_lastPolicy = Time::steadyNow();
     SP<CEventLoopTimer> m_timer;
 };

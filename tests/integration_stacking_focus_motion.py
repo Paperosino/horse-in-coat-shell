@@ -136,10 +136,14 @@ with tempfile.TemporaryDirectory(prefix='hics-focus-motion-') as directory:
                 if matches>max(15,(ww-70)//8):rows.append(yy)
             assert rows and abs(rows[0]-wy)<25 and abs(rows[-1]-(wy+wh-1))<25, ('vertical drag cropped or stretched the client',direction,actual,(min(rows),max(rows)) if rows else None)
         print('PASS: vertical drag keeps the full client image aligned in both directions',flush=True)
-        point('button',272,0)
         def dragstate():
             raw=ctl('repl','local s=hl.plugin.hics_motion.focus_animation('+json.dumps(w['address'])+','+json.dumps(identity)+',"drag-state");return require("utils.json").encode(s or {})')
             value=json.loads(raw);return json.loads(value) if isinstance(value,str) else value
+        wait(lambda:not dragstate(),'stationary held drag did not return to neutral',3)
+        for i in range(1,7):
+            point('move',startx+90-i*10,starty+70);time.sleep(.03)
+        assert abs(dragstate().get('y',0))>.0001,'drag did not resume after a held pause'
+        point('button',272,0)
         wait(lambda:not dragstate(),'drag spring did not settle and clean up',3)
         (base/'config/hics/shell.json').write_text('{"appearance":{"reducedMotion":true}}')
         w=window(1);x,y=w['at']; startx=int(x+130);starty=int(y-15)
