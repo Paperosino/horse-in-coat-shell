@@ -143,7 +143,7 @@ def check():
     if installed() != record["to"]:
         PENDING.unlink()
         return
-    if previous and record["failures"] < 2:
+    if previous:
         try:
             result = outcome(record, previous)
         except subprocess.SubprocessError:
@@ -153,7 +153,7 @@ def check():
             sync()
             return
         if result == "failed":
-            record["failures"] += 1
+            record["failures"] = min(2, record["failures"] + 1)
     record["checkedBoot"] = current
     save(PENDING, record)
     if record["failures"] < 2:

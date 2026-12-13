@@ -109,3 +109,21 @@ class UpdateGuard(unittest.TestCase):
         self.step("two")
         self.assertFalse(self.pending.exists())
         self.pacman.assert_not_called()
+
+    def test_recovery_after_postponed_rollback_cancels_retry(self):
+        self.failures()
+        self.plan+="\nother 2"
+        with self.assertRaises(ValueError):
+            self.step("four","hics-health 1.0-2 failed")
+        self.plan="hic-shell 1.0-1"
+        self.step("five","hics-health 1.0-2 ready")
+        self.pacman.assert_not_called()
+        self.assertFalse(self.pending.exists())
+
+    def test_seed_refuses_wrong_version(self):
+        with patch("sys.stdin") as stream:
+            raw=b"0.9-1"
+            stream.buffer=io.BytesIO(raw)
+            with self.assertRaises(ValueError):
+                self.guard["remember"](hashlib.sha256(raw).hexdigest(),"1.0-1",1000,seed=True)
+        self.assertEqual(self.archive.read_text(),"1.0-2")
