@@ -13733,3 +13733,30 @@ msgstr "Не удалось прочитать bar-preset.json"
 
 msgid "Restore saved panel layout"
 msgstr "Восстановить сохранённую раскладку панели"
+
+msgid "Control center"
+msgstr "Панель управления"
+
+msgid "Session: Toggle control center"
+msgstr "Сеанс: Панель управления"
+
+msgid "Audio mixer"
+msgstr "Микшер звука"
+
+msgid "Hold for 0.8 seconds to confirm. Space and Enter also work."
+msgstr "Для подтверждения удерживайте кнопку 0,8 с. Можно использовать пробел или Enter."
+
+msgid "Log out"
+msgstr "Выйти"
+
+msgid "Power off"
+msgstr "Выключить"
+
+msgid "Disk"
+msgstr "Диск"
+
+msgid "Mute"
+msgstr "Выключить звук"
+
+msgid "Hibernate"
+msgstr "Гибернация"

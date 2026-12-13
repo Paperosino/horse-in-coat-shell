@@ -25,6 +25,26 @@ Item {
         Anim {}
     }
 
+    Connections {
+        target:root.screenState
+        function onSessionChanged() {
+            if (!root.screenState.session && !root.visible) root.screenState.controlCenter=false;
+        }
+    }
+    onVisibleChanged: if (!visible && !screenState.session) screenState.controlCenter=false
+    Component {
+        id: center
+        ControlCenter {
+            screenState:root.screenState
+            running:root.shouldBeActive
+            maxWidth:Math.max(1,root.parent.parent.width-12*Tokens.scale)
+            maxHeight:Math.max(1,root.parent.parent.height-24*Tokens.scale)
+        }
+    }
+    Component {
+        id: legacy
+        Content { screenState:root.screenState }
+    }
     Loader {
         id: content
 
@@ -33,8 +53,6 @@ Item {
 
         active: root.shouldBeActive || root.visible
 
-        sourceComponent: Content {
-            screenState: root.screenState
-        }
+        sourceComponent: root.screenState.controlCenter ? center : legacy
     }
 }

@@ -6,6 +6,11 @@ PersistentProperties {
     // Drawer visibilities
     property bool bar
     property bool osd
+    property bool controlCenter
+    function toggleControlCenter() {
+        if (session && controlCenter) session=false;
+        else {controlCenter=true; session=true;}
+    }
     property bool session
     property bool launcher
     property bool dashboard

@@ -27,6 +27,10 @@ Item {
         }
     }
 
+    TapHandler {
+        acceptedButtons:Qt.MiddleButton
+        onTapped:root.screenState.toggleControlCenter()
+    }
     MaterialIcon {
         id: icon
 

@@ -55,6 +55,17 @@ Scope {
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type
+        name: "controlCenter"
+        description: "Toggle control center"
+        onPressed: {
+            if (!Onboarding.running && !root.hasFullscreen)
+                ShellState.forActive()?.toggleControlCenter();
+        }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
         name: "session"
         description: "Toggle session menu"
         onPressed: {

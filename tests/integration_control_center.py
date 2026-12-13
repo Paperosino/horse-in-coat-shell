@@ -1,0 +1,76 @@
+"""Exercise control center in a temporary profile."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = Path(os.environ.get("HICS_TEST_DATA", "/usr/share/hics"))
+with tempfile.TemporaryDirectory() as directory:
+    base = Path(directory)
+    (base/"hics").mkdir()
+    shell = base/"shell"
+    shutil.copytree(ROOT/"shell",shell,ignore=shutil.ignore_patterns("plugin","extras","__pycache__"))
+    (shell/"shell.qml").write_text("""import QtQuick
+import Quickshell
+import qs.components
+import qs.modules.session as Session
+import Hyprstack.Services
+ShellRoot {
+    Item {
+        Session.HoldAction {
+            id:probe
+            label:"Probe"; icon:"lock"; holding:false
+            property int confirmations:0
+            onConfirmed:++confirmations
+        }
+        ScreenState {id:state; modelData:Quickshell.screens[0]}
+        Session.ControlCenter {
+            id:panel
+            maxWidth:360; maxHeight:420
+            screenState:state
+            running:state.session
+        }
+    }
+    Timer {
+        interval:250; running:true; repeat:true
+        property int phase:0
+        onTriggered: {
+            if (phase===0) {
+                state.toggleControlCenter();
+                probe.holding=true;
+                phase=1;
+            } else if (phase===1) {
+                probe.holding=false;
+                phase=2;
+            } else if (phase===2) {
+                if (!Number.isFinite(ControlVitals.values.cpu)) return;
+                if (probe.confirmations) throw Error("premature confirmation");
+                probe.holding=true;
+                if (!Number.isFinite(ControlVitals.values.memory) || panel.implicitHeight>420 || panel.implicitWidth>360)
+                    throw Error("metrics or geometry");
+                panel.maxWidth=720;
+                state.toggleControlCenter();
+                phase=3;
+            } else if (++phase>=8) {
+                if (probe.confirmations!==1) throw Error("confirmation count");
+                if (Object.keys(ControlVitals.values).length || state.session) throw Error("stop");
+                console.log("CENTER_OK"); Qt.quit();
+            }
+        }
+    }
+    Timer {interval:5000;running:true;onTriggered:Qt.exit(1)}
+}""")
+    env = dict(os.environ,HOME=directory,XDG_CONFIG_HOME=directory,XDG_STATE_HOME=directory,
+               XDG_CACHE_HOME=directory,XDG_RUNTIME_DIR=directory,QT_QPA_PLATFORM="wayland",
+               HYPRSTACK_DATA_DIR=str(DATA),HYPRSTACK_SHELL_DIR=str(shell),
+               QML_IMPORT_PATH=str(DATA/"qml"),QML2_IMPORT_PATH=str(DATA/"qml"),
+               LD_LIBRARY_PATH=str(DATA/"qs/lib"))
+    env["WAYLAND_DISPLAY"]=str(Path(os.environ["XDG_RUNTIME_DIR"])/os.environ["WAYLAND_DISPLAY"])
+    env.pop("HYPRLAND_INSTANCE_SIGNATURE",None)
+    result = subprocess.run([DATA/"qs/bin/hics-qs","-p",shell],env=env,capture_output=True,text=True,timeout=8)
+    output=result.stdout+result.stderr
+    assert not any(error in output for error in ("TypeError:", "ReferenceError:", "Binding loop detected")),output[-3000:]
+    assert result.returncode==0 and "CENTER_OK" in output,output[-3000:]
+    print("PASS: control center, vitals, hold, cancel and release")

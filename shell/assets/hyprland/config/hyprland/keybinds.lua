@@ -9,6 +9,7 @@ local fn   = require("utils.functions")
 
 local descriptions = {
     kbLauncher = "Shell: Open launcher",
+    kbControlCenter = "Session: Toggle control center",
     kbSession = "Session: Open session menu",
     kbShowSidebar = "Shell: Open notification centre",
     kbClearNotifs = "Shell: Clear notifications",
@@ -131,6 +132,7 @@ bind_variable("kbLauncher",
 )
 
 -- Misc
+bind_variable("kbControlCenter", hl.dsp.global("hyprstack:controlCenter"))
 bind_variable("kbSession", hl.dsp.global("hyprstack:session"))
 bind_variable("kbShowSidebar", hl.dsp.global("hyprstack:sidebar"))
 bind_variable("kbClearNotifs", hl.dsp.global("hyprstack:clearNotifs"), locked)
