@@ -7,6 +7,8 @@ import Quickshell.Wayland
 import Hyprstack
 import Hyprstack.I18n
 import qs.components
+import qs.components.controls
+import Hyprstack.Config
 import qs.components.effects
 import qs.services
 
@@ -18,6 +20,15 @@ MouseArea {
 
     property bool onClient
     property bool saving: false
+    readonly property bool circle:loader.mode==="circle"
+    property bool choosing:false
+    property var points:[]
+    function choose(mode) {
+        if (!choosing || saving) return;
+        choosing=false;
+        loader.mode=mode;
+        save();
+    }
 
     property real realBorderWidth: onClient ? (Hypr.options["general:border_size"] ?? 1) : 2
     property real realRounding: onClient ? (Hypr.options["decoration:rounding"] ?? 0) : 0
@@ -56,6 +67,7 @@ MouseArea {
     }
 
     function checkClientRects(x: real, y: real): void {
+        if (circle) return;
         for (const client of clients) {
             if (!client)
                 continue;
@@ -137,6 +149,13 @@ MouseArea {
     }
 
     onPressed: event => {
+        if (circle) {
+            choosing=false;
+            points=[Qt.point(event.x,event.y)];
+            sx=ex=event.x;
+            sy=ey=event.y;
+            outline.requestPaint();
+        }
         ssx = event.x;
         ssy = event.y;
     }
@@ -145,6 +164,11 @@ MouseArea {
         if (closeAnim.running || saving || loader.closing)
             return;
 
+        if (circle) {
+            choosing=sw>=4 && sh>=4;
+            if (!choosing) points=[];
+            return;
+        }
         if (root.loader.freeze) {
             save();
         } else {
@@ -160,6 +184,14 @@ MouseArea {
 
         if (pressed) {
             onClient = false;
+            if (circle) {
+                const px=Math.max(0,Math.min(width,x)), py=Math.max(0,Math.min(height,y));
+                sx=Math.min(sx,px);sy=Math.min(sy,py);
+                ex=Math.max(ex,px);ey=Math.max(ey,py);
+                if (points.length<2048) points.push(Qt.point(px,py));
+                outline.requestPaint();
+                return;
+            }
             sx = ssx;
             sy = ssy;
             ex = x;
@@ -170,6 +202,7 @@ MouseArea {
     }
 
     focus: true
+    Keys.onReturnPressed: if (choosing) choose("ocr")
     Keys.onEscapePressed: closeAnim.start()
 
     SequentialAnimation {
@@ -242,6 +275,54 @@ MouseArea {
         }
     }
 
+    Canvas {
+        id:outline
+        anchors.fill:parent
+        visible:root.circle && root.pressed
+        z:2
+        onPaint:{
+            const ctx=getContext("2d");
+            ctx.clearRect(0,0,width,height);
+            ctx.strokeStyle=Colours.palette.m3primary;
+            ctx.lineWidth=4*Tokens.scale;
+            ctx.lineJoin="round";
+            ctx.beginPath();
+            root.points.forEach((p,i)=>i ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y));
+            ctx.stroke();
+        }
+    }
+    StyledRect {
+        z:3
+        visible:root.circle && !root.pressed
+        color:Colours.palette.m3surfaceContainer
+        radius:Tokens.rounding.large
+        width:Math.min(root.width-16,600*Tokens.scale)
+        height:choices.implicitHeight+2*Tokens.padding.large
+        x:Math.max(8,Math.min(root.width-width-8,root.rsx+(root.sw-width)/2))
+        y:!root.choosing ? 16 : Math.max(0,Math.min(root.height-height,
+            root.rsy+root.sh+height+16<root.height ? root.rsy+root.sh+8 : root.rsy-height-8))
+        Column {
+            id:choices
+            anchors.centerIn:parent
+            width:parent.width-2*Tokens.padding.large
+            spacing:Tokens.spacing.small
+            StyledText {
+                width:parent.width
+                wrapMode:Text.Wrap
+                text:root.choosing ? Tr.tr("Text search sends recognized text to Google. For image search, paste the copy into Lens.") :
+                    Tr.tr("Circle an area or drag diagonally. Escape cancels.")
+            }
+            Flow {
+                width:parent.width
+                visible:root.choosing
+                spacing:Tokens.spacing.small
+                TextButton {text:Tr.tr("Search text");onClicked:root.choose("search")}
+                TextButton {text:Tr.tr("Copy for Lens");onClicked:root.choose("lens")}
+                TextButton {text:Tr.tr("Copy text");onClicked:root.choose("ocr")}
+                TextButton {text:Tr.tr("Read QR");onClicked:root.choose("qr")}
+            }
+        }
+    }
     StyledRect {
         id: overlay
 
@@ -299,25 +380,25 @@ MouseArea {
     }
 
     Behavior on rsx {
-        enabled: !root.pressed
+        enabled: !root.pressed && !root.circle
 
         Anim {}
     }
 
     Behavior on rsy {
-        enabled: !root.pressed
+        enabled: !root.pressed && !root.circle
 
         Anim {}
     }
 
     Behavior on sw {
-        enabled: !root.pressed
+        enabled: !root.pressed && !root.circle
 
         Anim {}
     }
 
     Behavior on sh {
-        enabled: !root.pressed
+        enabled: !root.pressed && !root.circle
 
         Anim {}
     }

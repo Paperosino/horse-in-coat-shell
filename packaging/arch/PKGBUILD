@@ -13,7 +13,7 @@ license=(GPL-3.0-only BSD-2-Clause BSD-3-Clause Apache-2.0 MIT CC-BY-SA-3.0-US
     MPL-1.1 Interbase-1.0 PostgreSQL GPL-2.0-only GPL-2.0-or-later LGPL-2.1-or-later Unlicense)
 depends=(hyprsunset sound-theme-freedesktop gnome-keyring 'ffmpeg' 'hics-hyprland=0.57.2' libqalculate lm_sensors pixman libdrm libinput systemd systemd-libs lua
     hyprland-guiutils wayland libxkbcommon pango cairo libcups cups accountsservice fprintd fwupd colord gamemode flatpak apparmor restic seahorse fcitx5 fcitx5-configtool fcitx5-gtk fcitx5-qt squeekboard poppler icu python python-pillow kitty firefox fuzzel
-    btop pavucontrol wl-clipboard pciutils zint tesseract tesseract-data-eng tesseract-data-rus cliphist grim slurp wf-recorder
+    btop pavucontrol wl-clipboard pciutils zint zbar tesseract tesseract-data-eng tesseract-data-rus cliphist grim slurp wf-recorder
     glib2 dconf gvfs libnotify brightnessctl networkmanager libnm libsecret pipewire pipewire-pulse libpulse wireplumber rtkit upower
     polkit hyprlock hyprpicker xdg-utils xdg-user-dirs libxml2
     adwaita-icon-theme noto-fonts-emoji dbus udisks2 qt5ct qt6ct libxcursor libx11 xorg-xauth xorg-xrdb

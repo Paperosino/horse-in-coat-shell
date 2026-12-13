@@ -13,13 +13,14 @@ import qs.utils
 Scope {
     id: pickerScope
 
-    function openPicker(frozen: bool, clipboardOnly: bool, recognize: bool): void {
+    function openPicker(frozen: bool, clipboardOnly: bool, recognize: bool, mode="ocr"): void {
         if (recognize && recognition.running) {
             Notifs.lastError = Tr.tr("Text recognition is already running");
             return;
         }
         if (root.active || clipboardCopy.running)
             return;
+        root.mode=mode;
         root.ocr = recognize;
         root.freeze = frozen;
         root.closing = false;
@@ -56,13 +57,20 @@ Scope {
 
     Process {
         id: recognition
+        property string mode
         onExited: (code, status) => {
             if (code === 0 && status === 0) {
+                if (mode==="search") return;
                 CUtils.execDetached(["notify-send", "-a", "hics", "-i", "edit-copy",
-                    Tr.tr("Text copied to clipboard")]);
+                    mode==="lens" ? Tr.tr("Image copied. Paste it in Google Lens with Ctrl+V.") :
+                    mode==="qr" ? Tr.tr("QR code copied to clipboard") : Tr.tr("Text copied to clipboard")]);
                 return;
             }
-            Notifs.lastError = code === 3 ? Tr.tr("No text found in the selection")
+            Notifs.lastError = code===9 ? Tr.tr("Unable to open the browser")
+                : code===8 ? Tr.tr("This QR code contains binary data")
+                : mode==="qr" && code===3 ? Tr.tr("No QR code found in the selection")
+                : mode==="qr" && code===2 ? Tr.tr("Unable to read QR code")
+                : code === 3 ? Tr.tr("No text found in the selection")
                 : code === 4 ? Tr.tr("Select a smaller area for text recognition")
                 : code === 5 ? Tr.tr("Unable to copy recognized text")
                 : code === 6 ? Tr.tr("Text recognition timed out")
@@ -77,9 +85,20 @@ Scope {
         onPressed: pickerScope.openPicker(true, true, true)
     }
 
+    CustomShortcut {
+        name:"screenQr"
+        description:"Copy a QR code from the screen"
+        onPressed:pickerScope.openPicker(true,true,true,"qr")
+    }
+    CustomShortcut {
+        name:"screenSearch"
+        description:"Circle to Search"
+        onPressed:pickerScope.openPicker(true,true,true,"circle")
+    }
     LazyLoader {
         id: root
 
+        property string mode
         property bool ocr
         property bool freeze
         property bool closing
@@ -87,7 +106,8 @@ Scope {
 
         function completeCapture(path: string): void {
             if (ocr) {
-                recognition.command = ["python3", Paths.toLocalFile(Qt.resolvedUrl("../../assets/ocr.py")), path];
+                recognition.mode=mode;
+                recognition.command = ["python3", Paths.toLocalFile(Qt.resolvedUrl("../../assets/ocr.py")), path,mode];
                 recognition.running = true;
                 return;
             }
@@ -130,6 +150,8 @@ Scope {
     }
 
     IpcHandler {
+        function qr(): void { pickerScope.openPicker(true,true,true,"qr") }
+        function search(): void { pickerScope.openPicker(true,true,true,"circle") }
         function ocr(): void { pickerScope.openPicker(true, true, true) }
 
         function open(): void {

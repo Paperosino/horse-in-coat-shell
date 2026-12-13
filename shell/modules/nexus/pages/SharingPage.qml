@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Io
 import Hyprstack.Config
 import Hyprstack.I18n
 import Hyprstack.Services
@@ -11,6 +12,16 @@ PageBase {
     id: root
     pageIcon: "screen_share"
     title: Tr.tr("Screen capture & sharing")
+    property string captureError:""
+    readonly property Process capture:Process {
+        onExited:(code,status)=>{if (code || status) root.captureError=Tr.tr("Could not open screen selection");}
+    }
+    function pick(action) {
+        if (capture.running) return;
+        captureError="";
+        capture.command=["hics","shell","picker",action];
+        capture.running=true;
+    }
     property var portalInfo: ({})
     property DesktopBackend portalBackend: DesktopBackend {}
     function refreshPortals(): void { portalBackend.call("apps.portal-status", {}, value => portalInfo = value); }
@@ -20,6 +31,16 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsCard {
+            objectName:"screenRecognition"
+            title:Tr.tr("Screen recognition")
+            icon:"document_scanner"
+            description:Tr.tr("Text and QR recognition run locally. Search requires a separate choice after selection.")
+            RowButton { text:Tr.tr("Circle to Search");icon:"image_search";disabled:root.capture.running;onClicked:root.pick("search") }
+            RowButton { text:Tr.tr("Copy text from screen");icon:"text_snippet";disabled:root.capture.running;onClicked:root.pick("ocr") }
+            RowButton { text:Tr.tr("Copy QR code from screen");icon:"qr_code_scanner";disabled:root.capture.running;onClicked:root.pick("qr") }
+            FeatureError {error:root.captureError}
+        }
         SettingsCard {
             title: Tr.tr("Desktop portals"); icon: "hub"; collapsible: true; expanded: true
             description: Tr.tr("Shared system dialogs and permissions for files, links, capture, printing, secrets and background applications. Availability below means the interface is exported; a specific request can still depend on its backend and hardware.")

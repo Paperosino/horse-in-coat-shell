@@ -2590,6 +2590,10 @@ hl.bind("SUPER + G", layouts.toggle_gaps, { description = "Windows: Toggle windo
 hl.unbind("SUPER + SUPER_L")
 -- Register with the shortcut editor even on upgrades that keep a user's
 -- older keybinds.lua and variables.lua. The editor owns overrides and reset.
+hl.bind(require("variables").kbScreenQr or "SUPER + SHIFT + Q",
+    hl.dsp.global("hyprstack:screenQr"), { description = "Capture: Copy QR code" })
+hl.bind(require("variables").kbScreenSearch or "SUPER + SHIFT + G",
+    hl.dsp.global("hyprstack:screenSearch"), { description = "Capture: Circle to Search" })
 hl.bind(require("variables").kbScreenOcr or "SUPER + SHIFT + T",
     hl.dsp.global("hyprstack:screenOcr"), { description = "Capture: Copy text from screen" })
 hl.unbind("SUPER + D")

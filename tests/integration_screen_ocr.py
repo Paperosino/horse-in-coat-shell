@@ -12,12 +12,30 @@ with tempfile.TemporaryDirectory(prefix="ocr-fixture-") as tmp:
  d=Path(tmp)
  env=dict(os.environ,HOME=tmp,XDG_RUNTIME_DIR=tmp,XDG_CONFIG_HOME=tmp,XDG_DATA_HOME=tmp,XDG_CACHE_HOME=tmp,XDG_STATE_HOME=tmp,AQ_BACKEND='wayland',WAYLAND_DISPLAY=os.path.join(os.environ['XDG_RUNTIME_DIR'],os.environ['WAYLAND_DISPLAY']),HYPRSTACK_DATA_DIR='/usr/share/hics')
  env.pop('HYPRLAND_INSTANCE_SIGNATURE',None)
+ sp.run(['zint','-b','58','--scale=2','--quietzones','-d','https://example.invalid/qr','-o',d/'qr.png'],check=True)
+ opener=d/'xdg-open'
+ opener.write_text('#!/bin/sh\nprintf "%s" "$1" > "$HOME/opened"\n')
+ opener.chmod(0o755)
+ env['PATH']=str(d)+':'+env['PATH']
  cfg=d/'test.lua'
  cfg.write_text('hl.monitor({output="WAYLAND-1",mode="1280x720@60",position="0x0",scale=1})\n')
  shell=d/'shell'
  shutil.copytree('/usr/share/hics/shell',shell,symlinks=True)
  for file in ['assets/ocr.py','modules/areapicker/AreaPicker.qml','modules/areapicker/Picker.qml','services/Overview.qml','services/OverviewLayout.js','services/Hypr.qml','modules/bar/components/workspaces/Workspaces.qml','modules/bar/components/workspaces/Workspace.qml']:
   shutil.copy(root/'shell'/file,shell/file)
+ picker=shell/'modules/areapicker/Picker.qml'
+ source=picker.read_text().replace('TextButton {text:Tr.tr("Search text")','TextButton {id:searchButton;text:Tr.tr("Search text")')
+ picker.write_text(source.replace("    focus: true", """    IpcHandler {
+        target:"fixture"
+        function captured():bool {return !!screencopy.item?.hasContent && root.opacity>0.95}
+        function marked():bool {return root.pressed && root.sw>100 && root.sh>100}
+        function button():string {
+            if (!root.choosing || !searchButton.visible) return "";
+            const p=searchButton.mapToItem(root,searchButton.width/2,searchButton.height/2);
+            return Math.round(p.x*1280/root.width)+" "+Math.round(p.y*720/root.height);
+        }
+    }
+    focus: true"""))
  (shell/'shell.qml').rename(shell/'Desktop.qml')
  (shell/'shell.qml').write_text('''import QtQuick
 import Quickshell
@@ -34,6 +52,7 @@ ShellRoot {
         anchors { top:true;bottom:true;left:true;right:true }
         WlrLayershell.layer: WlrLayer.Background
         color:"white"
+        Image { x:36;y:36;source:"file://"+Quickshell.env("HOME")+"/qr.png" }
         Text { anchors.centerIn:parent; font.pixelSize:48;color:"black";text:"Привет Linux 123" }
     }
 }''')
@@ -61,13 +80,45 @@ ShellRoot {
   def ready():
    raw=sp.check_output(['hyprctl','-j','layers'],env=env,text=True)
    return 'area-picker' in raw
-  wait(ready)
+  def fixture(method):
+   return sp.run([qs,'ipc','-p',shell,'call','fixture',method],env=qenv,capture_output=True,text=True,timeout=2).stdout.strip()
+  wait(lambda:ready() and fixture("captured")=="true")
   sp.run([d/'pointer'],env=env,input='move 248 260\nbutton 272 1\nmove 1050 450\nbutton 272 0\n',text=True,check=True,timeout=3)
   def paste():
    return sp.run(['wl-paste','-n'],env=env,timeout=2,capture_output=True,text=True).stdout.strip()
   text=wait(paste)
   print('OCR:',text)
   assert text=='Привет Linux 123' and not list(d.glob('hics-ocr-*.png'))
+  def select(action,points):
+   wait(lambda:not ready())
+   sp.run([qs,'ipc','-p',shell,'call','picker',action],env=qenv,check=True,timeout=3)
+   wait(lambda:ready() and fixture("captured")=="true")
+   with sp.Popen([d/'pointer'],env=env,stdin=sp.PIPE,stdout=sp.PIPE,text=True) as pointer:
+    assert pointer.stdout.readline().strip()=='ready'
+    for i,command in enumerate(points.splitlines()):
+     pointer.stdin.write(command+'\n')
+     pointer.stdin.flush()
+     assert pointer.stdout.readline().strip()=='ok'
+     if action=="search" and i==3:wait(lambda:fixture("marked")=="true")
+    pointer.stdin.close()
+    pointer.wait(timeout=3)
+  select("qr","move 20 20\nbutton 272 1\nmove 234 223\nbutton 272 0\n")
+  wait(lambda:paste()=="https://example.invalid/qr")
+  assert not (d/"opened").exists()
+  select("search","move 248 260\nbutton 272 1\nmove 1050 260\nmove 1050 450\nmove 248 450\nmove 248 260\nbutton 272 0\n")
+  pos=wait(lambda:sp.run([qs,"ipc","-p",shell,"call","fixture","button"],env=qenv,capture_output=True,text=True,timeout=2).stdout.strip())
+  sp.run([d/'pointer'],env=env,input=f"move {pos}\nbutton 272 1\nbutton 272 0\n",text=True,check=True,timeout=3)
+  from urllib.parse import unquote
+  wait(lambda:(d/"opened").exists())
+  assert unquote((d/"opened").read_text())=="https://www.google.com/search?q=Привет Linux 123"
+  wait(lambda:not list(d.glob('hics-ocr-*.png')))
+  (d/"opened").unlink()
+  image=d/"hics-ocr-lens.png"
+  shutil.copy(d/"qr.png",image)
+  sp.run(["python3",shell/"assets/ocr.py",image,"lens"],env=env,timeout=10,check=True)
+  assert (d/"opened").read_text()=="https://lens.google.com/" and not image.exists()
+  assert sp.check_output(["wl-paste","-n","--type","image/png"],env=env,timeout=3)==(d/"qr.png").read_bytes()
+  print("PASS: QR copy, confirmed freehand text search and Lens clipboard with mock browser")
  finally:
   for p in reversed(procs):
    p.terminate()
