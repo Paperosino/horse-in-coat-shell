@@ -3,6 +3,8 @@
 import argparse
 from collections import Counter
 import json
+import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -47,6 +49,35 @@ def qml_checks():
         raise SystemExit(1)
 
 
+def verify_delivery(root):
+    recipe = (ROOT/"packaging/arch/PKGBUILD").read_text()
+    release = "-".join(re.search("^"+key+"=(.+)$",recipe,re.M)[1] for key in ("pkgver","pkgrel"))
+    data = root/"usr/share/hics"
+    if (data/"shell/assets/package-version").read_text().strip() != release:
+        raise SystemExit("Stale shell health marker")
+    files = {
+        "distribution/bin/hics-update-guard":"usr/bin/hics-update-guard",
+        "distribution/bin/hics-svc-reconcile":"usr/bin/hics-svc-reconcile",
+        "distribution/hics-services.tsv":"usr/share/hics/hics-services.tsv",
+        "distribution/systemd/system/hics-update-guard.service":"usr/lib/systemd/system/hics-update-guard.service",
+    }
+    for source in (ROOT/"distribution/initcpio").rglob("*"):
+        if source.is_file():
+            files[source.relative_to(ROOT)] = Path("usr/lib")/source.relative_to(ROOT/"distribution")
+    for source,destination in files.items():
+        if (ROOT/source).read_bytes() != (root/destination).read_bytes():
+            raise SystemExit(f"Stale package payload: {destination}")
+    for line in (data/"hics-services.tsv").read_text().splitlines():
+        _,scope,_,unit,_ = line.split("\t")
+        folder = "system" if scope == "system" else "user"
+        if not (root/"usr/lib/systemd"/folder/unit).is_file():
+            raise SystemExit(f"Missing activation unit: {unit}")
+    link = root/"usr/lib/systemd/system/graphical.target.wants/hics-update-guard.service"
+    if not link.is_symlink() or link.readlink() != Path("../hics-update-guard.service"):
+        raise SystemExit("Missing boot guard dependency")
+    print("PASS: release, systemd, guard and initcpio payload",flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package-root", type=Path)
@@ -64,8 +95,11 @@ def main():
         "shell_recovery", "config_materialize", "config_owner", "doctor_cli", "session_activation",
         "session_bootstrap", "desktop_wave2", "launcher_paths")])
     if args.package_root:
-        run(sys.executable, "tests/integration_packaged_session_057.py",
-            args.package_root.resolve(strict=True))
+        root = args.package_root.resolve(strict=True)
+        verify_delivery(root)
+        subprocess.run([sys.executable,"tests/integration_workbench.py"],cwd=ROOT,check=True,
+                       env=dict(os.environ,HICS_TEST_DATA=str(root/"usr/share/hics")))
+        run(sys.executable, "tests/integration_packaged_session_057.py",root)
 
 
 if __name__ == "__main__":
