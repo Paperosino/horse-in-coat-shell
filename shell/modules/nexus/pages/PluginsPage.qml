@@ -58,12 +58,6 @@ PageBase {
             }
         }
         SettingsCard {
-            title: Tr.tr("Desktop widget layout")
-            description: Tr.tr("Drag widgets, resize from the corner, snap to a grid or lock their placement. Layout is saved separately for each monitor. Arrow keys move; Ctrl + arrows resize.")
-            icon: "dashboard_customize"
-            ToggleRow { text: Tr.tr("Edit desktop widgets"); checked:Plugins.desktopEditing; onToggled:Plugins.desktopEditing=checked }
-        }
-        SettingsCard {
             visible:!!Plugins.selectedId && (Plugins.faults[Plugins.selectedId]??[]).length>0
             title:Tr.tr("Extension error log")
             icon:"bug_report"

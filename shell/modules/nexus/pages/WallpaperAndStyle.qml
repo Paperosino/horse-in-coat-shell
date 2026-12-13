@@ -73,6 +73,28 @@ PageBase {
             }
         }
         SettingsCard {
+            id: widgetSettings
+            objectName: "desktopWidgets"
+            readonly property var output: root.nState.screen ?? Quickshell.screens[0]
+            enabled: !!output
+            title: Tr.tr("Desktop widget layout")
+            description: Tr.tr("Drag widgets, resize from the corner, snap to a grid or lock their placement. Layout is saved separately for each monitor. Arrow keys move; Ctrl + arrows resize.")
+            icon: "dashboard_customize"
+            Repeater {
+                model:DesktopWidgets.ids
+                ToggleRow {
+                    required property string modelData
+                    text:modelData===":clock"?Tr.tr("Clock & Date"):Tr.tr("System resources")
+                    checked:!!DesktopWidgets.layout(widgetSettings.output?.name??"")[modelData]
+                    onToggled:value=>{
+                        const screen=widgetSettings.output;
+                        if (screen) DesktopWidgets.store(screen.name,modelData,value?DesktopWidgets.initial(modelData,screen.width,Tokens.scale):null);
+                    }
+                }
+            }
+            ToggleRow { text: Tr.tr("Edit desktop widgets"); checked:DesktopWidgets.editing; onToggled:DesktopWidgets.editing=checked }
+        }
+        SettingsCard {
             title:Tr.tr("Desktop icons")
             icon:"desktop_windows"
             description:Tr.tr("Files from your desktop folder, shared with Nautilus, Dolphin and other file managers. File associations remain system-wide.")

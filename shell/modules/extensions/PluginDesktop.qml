@@ -13,18 +13,15 @@ Item {
     property int session: 0
     property string selected: ""
     property bool panelOpen: false
-    readonly property bool editing: Plugins.desktopEditing
-    readonly property var layouts: GlobalConfig.background.widgetLayouts[screen.name] ?? ({})
-    readonly property var builtins: [":clock",":resources"]
+    readonly property bool editing: DesktopWidgets.editing
+    readonly property var layouts: DesktopWidgets.layout(screen.name)
+    readonly property var builtins: DesktopWidgets.ids
     function label(id:string):string {
         return id===":clock" ? Tr.tr("Clock & Date") : Tr.tr("System resources");
     }
     function store(id:string,value:var,remember=true):void {
-        const next=Object.assign({},layouts);
-        if (remember) history=history.slice(-39).concat([{id,previous:next[id]??null}]);
-        if (value===null) delete next[id];
-        else next[id]=value;
-        GlobalConfig.background.widgetLayouts=Object.assign({},GlobalConfig.background.widgetLayouts,{[screen.name]:next});
+        if (remember) history=history.slice(-39).concat([{id,previous:layouts[id]??null}]);
+        DesktopWidgets.store(screen.name,id,value);
     }
     function toggle(id:string):void {
         if (layouts[id]) {
@@ -32,7 +29,7 @@ Item {
             panelOpen=false;
             store(id,null);
         } else {
-            store(id,{x:Math.max(0,Math.round(width-280*Tokens.scale)),y:Math.round((id===":clock"?128:280)*Tokens.scale)});
+            store(id,DesktopWidgets.initial(id,width,Tokens.scale));
             selected=id;
             panelOpen=true;
         }
@@ -63,7 +60,7 @@ Item {
         else if (event.key === Qt.Key_Escape) {
             if (panelOpen) panelOpen = false;
             else if (selected) selected = "";
-            else Plugins.desktopEditing = false;
+            else DesktopWidgets.editing = false;
         } else return;
         event.accepted = true;
     }
@@ -71,7 +68,7 @@ Item {
     onWidthChanged: relayout()
     onHeightChanged: relayout()
     StyledRect {
-        visible:Plugins.desktopEditing;z:1000
+        visible:DesktopWidgets.editing;z:1000
         anchors.top:parent.top;anchors.horizontalCenter:parent.horizontalCenter;anchors.topMargin:Tokens.spacing.large
         width:tools.implicitWidth+Tokens.padding.large*2;height:tools.implicitHeight+Tokens.padding.medium*2
         radius:Tokens.rounding.full;color:Colours.tPalette.m3surfaceContainerHigh
@@ -103,7 +100,7 @@ Item {
                 Accessible.name: Tr.tr("Undo")
                 onClicked: root.undo()
             }
-            IconButton {icon:"check";Accessible.name:Tr.tr("Finish editing");onClicked:Plugins.desktopEditing=false}
+            IconButton {icon:"check";Accessible.name:Tr.tr("Finish editing");onClicked:DesktopWidgets.editing=false}
         }
     }
     Repeater {
@@ -117,7 +114,7 @@ Item {
             readonly property var manifest: builtin ? null : Plugins.byId(modelData)
             readonly property var geometry: builtin ? (root.layouts[modelData] ?? ({})) : manifest?.desktopLayout?.[root.screen.name] ?? ({})
             readonly property bool locked: geometry.locked ?? false
-            readonly property bool editing: Plugins.desktopEditing
+            readonly property bool editing: DesktopWidgets.editing
             readonly property int grid: geometry.grid ?? 16
             readonly property bool selected: root.selected === modelData
             readonly property real baseWidth: Math.max(64,((builtin ? card.item : widget.item)?.implicitWidth || 160)+2*Tokens.padding.medium)

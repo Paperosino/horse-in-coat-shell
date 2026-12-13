@@ -20,7 +20,7 @@ ShellRoot {
  NexusState {id:state}
  property bool widgetsMode:false
  Extensions.PluginHost {}
- FileView {path:CONTROL;watchChanges:true;printErrors:false;onFileChanged:reload();onLoaded:if(text()==="widgets"){root.widgetsMode=true;Plugins.desktopEditing=true;}}
+ FileView {path:CONTROL;watchChanges:true;printErrors:false;onFileChanged:reload();onLoaded:if(text()==="widgets"){root.widgetsMode=true;DesktopWidgets.editing=true;}}
 
  FloatingWindow {id:window;title:"hics panel editor fixture";visible:true;implicitWidth:1100;implicitHeight:900
   StatusbarLayoutPage {id:page;visible:!root.widgetsMode;anchors.fill:parent;nState:state}

@@ -64,3 +64,5 @@ assert.equal(search.find("ночной свет",russian)[0].target,"nightLight"
 assert.ok(search.find("звуки интерфейса",russian).some(row=>row.target==="interfaceSounds"));
 assert.ok(search.find("панлеь задач край",russian).some(row=>row.target==="taskbarBehaviour"));
 assert.equal(search.find("ldac",russian)[0].target,"bluetoothCodecs");
+
+assert.ok(search.find("виджеты рабочего стола",russian).some(row=>row.target==="desktopWidgets" && row.page===0));

@@ -9,7 +9,6 @@ import qs.modules.nexus
 
 Singleton {
     id: root
-    property bool desktopEditing: false
     property bool recoveryMode: false
     property string recoveryReason: ""
     property var faults: ({})

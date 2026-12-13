@@ -100,7 +100,7 @@ Variants {
         SettingsContextMenu {
             id: desktopMenu
             actions: [{label:"Desktop settings",icon:"wallpaper",page:"appearance"},
-                {label:"Edit desktop widgets",icon:"widgets",action:()=>Plugins.desktopEditing=true},
+                {label:"Edit desktop widgets",icon:"widgets",action:()=>DesktopWidgets.editing=true},
                 {label:"Display settings",icon:"monitor",page:"display"},
                 {label:"Panel settings",icon:"view_week",page:"statusbar-layout"}]
         }
@@ -111,7 +111,7 @@ Variants {
         }
 
         PluginDesktop {
-            z: Plugins.desktopEditing ? 3 : 0
+            z: DesktopWidgets.editing ? 3 : 0
             anchors.fill: desktopGrid
             visible: desktopGrid.visible && !Presentation.privateOn(win.screen)
             screen: win.screen
