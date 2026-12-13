@@ -828,7 +828,10 @@ void ShortcutEditor::resetAll() {
 void ShortcutEditor::configure(const QVariantMap &values) {
   try {
     m_error.clear();
-    W::setSettings("shortcuts", values);
+    if (values.contains("profile"))
+      persist(values);
+    else
+      W::setSettings("shortcuts", values);
     refresh();
   } catch (const std::exception &e) {
     m_error = QString::fromUtf8(e.what());

@@ -114,7 +114,7 @@ QVariantMap defaults(const QString &group) {
             {"monitorPolicy", "fallback"}};
   return {{"overrides", QVariantMap{}},
           {"custom", QVariantList{}},
-          {"physicalKeys", false}};
+          {"profile", "hics"}, {"physicalKeys", false}};
 }
 QVariantMap settings(const QString &group) {
   auto result = defaults(group);
@@ -135,6 +135,8 @@ void setSettings(const QString &group, const QVariantMap &value) {
       fail("Unknown workspace setting: " + i.key());
     result[i.key()] = i.value();
   }
+  if (group == "shortcuts" && !QStringList{"hics", "windows", "macos"}.contains(result.value("profile").toString()))
+    fail("Unknown shortcut profile");
   auto bound = [&](const char *key, int low, int high) {
     if (result.contains(key))
       result[key] = std::clamp(result[key].toInt(), low, high);

@@ -1220,7 +1220,8 @@ function layouts.window_cycle(direction)
     -- The global shortcut requests a follow-up when Tab is released. Hyprland
     -- then invokes this Lua callback again; if Alt was released first, that
     -- follow-up must not reopen the submap after the selection was accepted.
-    if not hl.is_key_down("Alt_L") and not hl.is_key_down("Alt_R") then
+    local command=hics_shortcuts and hics_shortcuts.profile=="macos" and (hl.is_key_down("Super_L") or hl.is_key_down("Super_R"))
+    if not command and not hl.is_key_down("Alt_L") and not hl.is_key_down("Alt_R") then
         -- A remapped Alt can miss the physical-key fallback below. In that
         -- case the Tab release is the final chance to accept and clear the UI.
         if switcher_active then layouts.end_switcher("Accept") end
@@ -2521,6 +2522,10 @@ hl.define_submap("hyprstack-switcher", function()
         { repeating = true, description = "Windows: Next window" })
     hl.bind("ALT + SHIFT + Tab", function() layouts.window_cycle(-1) end,
         { repeating = true, description = "Windows: Previous window" })
+    if hics_shortcuts and hics_shortcuts.profile=="macos" then
+        hl.bind("SUPER + Tab",function() layouts.window_cycle(1) end,{repeating=true,description="Windows: Next window"})
+        hl.bind("SUPER + SHIFT + Tab",function() layouts.window_cycle(-1) end,{repeating=true,description="Windows: Previous window"})
+    end
     hl.bind("Right", function() layouts.window_cycle(1) end,
         { repeating = true, ignore_mods = true, description = "Windows: Next window" })
     hl.bind("Left", function() layouts.window_cycle(-1) end,
@@ -3130,5 +3135,68 @@ elseif hl.plugin.hyprbars and hl.plugin.hyprbars.overview_hooks then
 end
 
 -- Run after mode-dependent bindings have replaced their defaults.
+do
+    local profile=hics_shortcuts and hics_shortcuts.profile
+    local function shortcut(key,label,callback)
+        hl.bind(key,callback,{profileAction=true,description=label})
+    end
+    local function group(action)
+        local active=hl.get_active_window()
+        if not active or protected_shell_window(active) then return end
+        local matches={}
+        for _,w in ipairs(hl.get_windows()) do
+            if w.mapped and not protected_shell_window(w) and
+                (w==active or (active.class~="" and w.class==active.class)) then
+                table.insert(matches,w)
+            end
+        end
+        if action=="next" then
+            table.sort(matches,function(a,b) return a.address<b.address end)
+            for i,w in ipairs(matches) do
+                if w==active and #matches>1 then layouts.action("dock-activate",matches[i%#matches+1].address);return end
+            end
+        else
+            for _,w in ipairs(matches) do layouts.action(action,w.address) end
+        end
+    end
+    if profile=="windows" then
+        shortcut("SUPER + I","Shell: Open settings",hl.dsp.global("hyprstack:nexus"))
+        shortcut("SUPER + R","Shell: Open launcher",hl.dsp.global("hyprstack:launcher"))
+        shortcut("SUPER + M","Windows: Minimize window",function() layouts.action("minimize") end)
+        local hidden={}
+        shortcut("SUPER + D","Windows: Show desktop",function()
+            local monitor=hl.get_active_monitor()
+            if not monitor or layouts.mode()~="stacking" then return end
+            local ws=monitor.active_workspace
+            local id=key(ws)
+            if hidden[id] then
+                for address,identity in pairs(hidden[id]) do
+                    local w=hl.get_window("address:"..address)
+                    if w and w.stable_id==identity and record_for(w) and record_for(w).minimized then layouts.restore_window(w,false) end
+                end
+                hidden[id]=nil
+            else
+                hidden[id]={}
+                for _,w in ipairs(hl.get_windows()) do
+                    if w.workspace==ws and eligible(w) and not protected_shell_window(w) then
+                        hidden[id][w.address]=w.stable_id
+                        layouts.action("minimize",w.address)
+                    end
+                end
+            end
+        end)
+    elseif profile=="macos" then
+        shortcut("SUPER + Q","Windows: Close application windows",function() group("close") end)
+        shortcut("SUPER + H","Windows: Hide application",function() group("minimize") end)
+        shortcut("SUPER + M","Windows: Minimize window",function() layouts.action("minimize") end)
+        shortcut("SUPER + grave","Windows: Next application window",function() group("next") end)
+        shortcut("SUPER + Tab","Windows: Next window",function() layouts.window_cycle(1) end)
+        shortcut("SUPER + SHIFT + Tab","Windows: Previous window",function() layouts.window_cycle(-1) end)
+        for _,mod in ipairs({"Super_L","Super_R","code:133","code:134"}) do
+            hl.bind(mod,function() if switcher_active then layouts.end_switcher("Accept") end end,
+                {release=true,non_consuming=true,transparent=true,ignore_mods=true,description="Windows: Activate selected window"})
+        end
+    end
+end
 if hics_shortcuts and hics_shortcuts.finish then hics_shortcuts.finish() end
 return layouts

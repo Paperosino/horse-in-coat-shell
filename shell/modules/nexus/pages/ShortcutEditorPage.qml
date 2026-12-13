@@ -39,6 +39,20 @@ PageBase {
         width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
         SettingsCard {
             title:Tr.tr("Make the keyboard yours");description:Tr.tr("Record a combination, check conflicts and customise actions without editing configuration files.");icon:"keyboard_keys";badge:String(root.backend.actions.length)
+            Flow {
+                Layout.fillWidth:true
+                spacing:Tokens.spacing.small
+                Repeater {
+                    model:["hics","Windows","macOS"]
+                    RowButton {
+                        required property string modelData
+                        readonly property bool selected:(root.backend.settings.profile??"hics")===modelData.toLowerCase()
+                        text:modelData
+                        icon:selected?"check":"keyboard"
+                        onClicked:if(!selected) root.backend.configure({profile:modelData.toLowerCase()})
+                    }
+                }
+            }
             RowLayout {
                 Layout.fillWidth:true
                 RowButton {text:Tr.tr("Add shortcut");icon:"add";onClicked:root.begin({custom:true,description:"",command:"",keys:[],flags:{},submap:""})}

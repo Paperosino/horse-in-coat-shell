@@ -27,6 +27,52 @@ function M.install()
         bind("Escape",function() M.recording(false) end,{description="Cancel shortcut recording",non_consuming=true})
     end)
     local current=""
+    M.profile=settings.profile or "hics"
+    -- Layer the profile below user overrides. Disabled actions stay disabled,
+    -- and new defaults cannot claim a chord reserved by the user.
+    local occupied={}
+    local function canonical(chord)
+        local parts={}
+        for part in chord:upper():gmatch("[^+%s]+") do table.insert(parts,part=="CONTROL" and "CTRL" or part) end
+        table.sort(parts)
+        return table.concat(parts,"+")
+    end
+    local function reserve(action,map)
+        if not action.disabled then
+            for _,key in ipairs(action.keys or {}) do occupied[map.."\n"..canonical(key)]=true end
+        end
+    end
+    for id,a in pairs(settings.overrides or {}) do reserve(a,id:match("\n(.*)$") or "") end
+    for _,a in ipairs(settings.custom or {}) do reserve(a,a.submap or "") end
+    local mappings={
+        windows={
+            ["SUPER+D"]="SUPER + Space", ["SUPER+Q"]="ALT + F4", ["SUPER+O"]="SUPER + Tab",
+            ["CTRL+SUPER+L"]="SUPER + L", ["SUPER+L"]=false, ["SUPER+M"]="SUPER + ALT + M",
+            ["SUPER+R"]="SUPER + F4", ["SUPER+N"]="SUPER + A",
+        },
+        macos={
+            ["SUPER+D"]="SUPER + Space", ["SUPER+Q"]="SUPER + W", ["SUPER+W"]="SUPER + B",
+            ["SUPER+M"]="SUPER + ALT + M", ["SUPER+H"]=false,
+            ["SUPER+SHIFT+S"]="SUPER + SHIFT + 4", ["SUPER+SHIFT+4"]="SUPER + SHIFT + S",
+            ["PRINT"]="SUPER + SHIFT + 3", ["SUPER+SHIFT+3"]="Print",
+            ["SUPER+RETURN"]="SUPER + T", ["SUPER+O"]="SUPER + F3",
+        }
+    }
+    local map=mappings[M.profile] or {}
+    local function remap(key)
+        local name=key:upper():gsub("%s","")
+        if map[name]~=nil then return map[name] end
+        return key
+    end
+    local unbind=hl.unbind
+    if mappings[M.profile] then
+        hl.unbind=function(key,...)
+            local mapped=key
+            if current=="" and type(key)=="string" then mapped=remap(key) end
+            if not mapped then return end
+            return unbind(mapped,...)
+        end
+    end
     local catalogue={}
     local cast = false
     function M.toggleHints()
@@ -66,18 +112,24 @@ function M.install()
         if id=="Shell: Open launcher\n" and keys:upper():gsub("%s","")=="SUPER+SUPER_L" then
             return bind(keys,callback,options)
         end
+        if current=="" and not options.profileAction then keys=remap(keys) end
+        options.profileAction=nil
+        if not keys then return end
         local entry=catalogue[id] or {id=id,description=description,submap=current,keys={},flags={}}
         if not catalogue[id] then catalogue[id]=entry end
         if not (function() for _,k in ipairs(entry.keys) do if k==keys then return true end end return false end)() then table.insert(entry.keys,keys) end
         for _,flag in ipairs(flags) do if options[flag]~=nil then entry.flags[flag]=options[flag] end end
         local override=(settings.overrides or {})[id]
-        if not override then return register(keys,callback,options) end
+        if not override then
+            if occupied[current.."\n"..canonical(keys)] and mappings[M.profile] then return end
+            return register(keys,callback,options)
+        end
         if override.disabled then return end
         local applied={};for k,v in pairs(options) do applied[k]=v end
         for _,flag in ipairs(flags) do if (override.flags or {})[flag]~=nil then applied[flag]=override.flags[flag] end end
         local result
         for _,key in ipairs(override.keys or {}) do
-            hl.unbind(key)
+            unbind(key)
             result=register(key,callback,applied)
         end
         return result
@@ -137,7 +189,7 @@ function M.install()
             if not action.disabled and action.command and action.command~="" then
                 local options={description=action.description}
                 for _,flag in ipairs(flags) do options[flag]=(action.flags or {})[flag] end
-                local install=function() for _,key in ipairs(action.keys or {}) do hl.unbind(key);register(key,hl.dsp.exec_cmd(action.command),options) end end
+                local install=function() for _,key in ipairs(action.keys or {}) do unbind(key);register(key,hl.dsp.exec_cmd(action.command),options) end end
                 if action.submap and action.submap~="" then submap(action.submap,install) else install() end
             end
         end
