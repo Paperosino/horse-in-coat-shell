@@ -36,7 +36,12 @@ Singleton {
     function restore(id: string): void { backend.call(["restore", id], null, accept); }
     function install(path: string): void { backend.call(["install", path], null, accept); }
     function remove(id: string): void { backend.call(["remove", id], null, d => { accept(d); }); }
-    function saveDesktopLayout(id: string, screen: string, geometry: var): void { backend.call(["desktop-layout", id], {screen: screen, geometry: geometry}, accept); }
+    function saveDesktopLayout(id: string, screen: string, geometry: var, completed = null): void {
+        backend.call(["desktop-layout", id], {screen, geometry}, result => {
+            accept(result);
+            if (completed) completed(result);
+        });
+    }
     function saveSettings(id: string, value: var): void { backend.call(["settings", id], value, accept); }
     function registerWorker(id: string, worker: var): void {workers=Object.assign({},workers,{[id]:worker});}
     function unregisterWorker(id: string): void {const next=Object.assign({},workers);delete next[id];workers=next;const states=Object.assign({},isolatedStates);delete states[id];isolatedStates=states;}
@@ -59,5 +64,5 @@ Singleton {
         function disable(id: string): void { root.setEnabled(id, false); }
     }
     FileView { path: `${Paths.config}/plugins.json`; printErrors: false; watchChanges: true; onFileChanged: root.reload() }
-    FeatureBackend { id: backend; helper: "plugin_manager.py"; coalescePatches: ["settings", "desktop-layout"] }
+    FeatureBackend { id: backend; helper: "plugin_manager.py"; coalescePatches: ["settings"] }
 }

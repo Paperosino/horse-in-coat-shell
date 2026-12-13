@@ -242,12 +242,13 @@ def desktop_layout(identifier, payload):
     prefs=load_preferences(PREFS)
     layouts=prefs.setdefault('desktopLayout',{}).setdefault(identifier,{})
     updated=dict(layouts.get(screen,{}))
+    previous={k:updated.get(k, False if k=="locked" else True if k=="snap" else None) for k in geometry}
     for key,value in geometry.items():
         if value is None:updated.pop(key,None)
         else:updated[key]=value
     layouts[screen]=updated
     atomic_json(PREFS,prefs)
-    return scan()
+    return dict(scan(), previousGeometry=previous)
 
 def github_folder(source, destination):
     u=urllib.parse.urlparse(source)

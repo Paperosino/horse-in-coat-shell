@@ -33,7 +33,7 @@ ShellRoot {
  Timer {interval:100;running:true;repeat:true;onTriggered:{
   const source=root.find(window.contentItem,"panelWidget-0-logo"),zone=root.find(window.contentItem,"panelZone-2");
   if(source&&zone&&!root.placed&&!page.contentLayoutSettled.running){page.flickable.contentY+=root.box(source).y-350;root.placed=true;}
-  out.setText(JSON.stringify({source:root.box(source),zone:root.box(zone),left:page.leftWidgets,right:page.rightWidgets,drag:page.dragActive,widget:root.widgetsMode?root.box(root.find(desktop,"desktopWidget-isolated-counter")):null}));
+  out.setText(JSON.stringify({source:root.box(source),zone:root.box(zone),left:page.leftWidgets,right:page.rightWidgets,drag:page.dragActive,baseSize:root.widgetsMode?(()=>{const f=root.find(desktop,'desktopWidget-isolated-counter');return f?{w:f.baseWidth,h:f.baseHeight}:null})():null,undo:root.box(root.find(desktop,"undoWidget")),widget:root.widgetsMode?root.box(root.find(desktop,"desktopWidget-isolated-counter")):null}));
  }}
 }'''.replace('STATE',json.dumps(str(state))).replace('CONTROL',json.dumps(str(base/'control'))))
  fixtures=ROOT/'tests/fixtures'
@@ -93,6 +93,20 @@ ShellRoot {
   resized=read()['widget'];assert resized['w']>=moved['w']+32 and resized['h']>=moved['h']+16,(moved,resized)
   prefs=json.loads((base/'config/hics/plugins.json').read_text());geometry=prefs['desktopLayout']['isolated-counter'];assert len(geometry)==1
   assert list(geometry.values())[0]['width']==resized['w']
+  def click(x,y):
+   send('move',x,y);send('button',272,1);send('button',272,0)
+  x,y=resized['x']+resized['w']-8,resized['y']+resized['h']-8
+  click(x,y);click(x,y)
+  def expect_size(target):
+   for _ in range(35):
+    current=read()['widget']
+    if all(abs(current[key]-target[key])<1 for key in ('w','h')):return
+    time.sleep(.1)
+   raise AssertionError((current,target))
+  expect_size(read()['baseSize'])
+  button=read()['undo']
+  click(button['x']+button['w']/2,button['y']+button['h']/2)
+  expect_size(resized)
   print('PASS: desktop widget pointer movement, corner resizing and per-monitor persistence')
   output=(base/'shell.log').read_text()
   assert not any(e in output for e in ('TypeError:','ReferenceError:','Binding loop')),output

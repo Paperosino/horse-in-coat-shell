@@ -92,6 +92,7 @@ Variants {
         SettingsContextMenu {
             id: desktopMenu
             actions: [{label:"Desktop settings",icon:"wallpaper",page:"appearance"},
+                {label:"Edit desktop widgets",icon:"widgets",action:()=>Plugins.desktopEditing=true},
                 {label:"Display settings",icon:"monitor",page:"display"},
                 {label:"Panel settings",icon:"view_week",page:"statusbar-layout"}]
         }
@@ -101,7 +102,7 @@ Variants {
             onTapped: point => desktopMenu.openAt(win.contentItem, point.position.x, point.position.y, false)
         }
 
-        PluginDesktop { anchors.fill: parent; screen: win.screen }
+        PluginDesktop { z: Plugins.desktopEditing ? 3 : 0; anchors.fill: parent; screen: win.screen }
 
         Loader {
             id: clockLoader

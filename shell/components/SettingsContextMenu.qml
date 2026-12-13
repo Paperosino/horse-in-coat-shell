@@ -61,7 +61,8 @@ PopupWindow {
                     icon: modelData.icon ?? "settings"
                     onClicked: {
                         root.visible = false;
-                        if (modelData.page === "statusbar-layout") WindowFactory.openPanelSettings(root.panelId);
+                        if (modelData.action) modelData.action();
+                        else if (modelData.page === "statusbar-layout") WindowFactory.openPanelSettings(root.panelId);
                         else WindowFactory.openPage(modelData.page);
                     }
                 }

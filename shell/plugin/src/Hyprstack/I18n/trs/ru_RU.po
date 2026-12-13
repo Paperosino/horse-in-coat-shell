@@ -14105,3 +14105,6 @@ msgstr "Отключить доступ к палитре"
 
 msgid "Share palette with local apps"
 msgstr "Открыть палитру для локальных приложений"
+
+msgid "Undo"
+msgstr "Отменить действие"
