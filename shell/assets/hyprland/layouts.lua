@@ -432,7 +432,7 @@ function layouts.desktop_state(monitor, action)
             if dst and dst > 0 then destinations[tostring(id)] = dst end
         end
     end
-    return ids, free, roots, destinations, occupied[current]
+    return ids, free, roots, destinations, occupied[current], occupied
 end
 
 local function geometry(window)
@@ -1570,7 +1570,17 @@ function layouts.overview_snapshot(name)
     if input and input.action == "remove" then
         input.applied = layouts.merge_desktop(monitor,input.source,input.target)
     elseif input and input.action == "drag_drop" then
-        input.applied = layouts.overview_drag_drop(input.source, input.target, input.workspace, name, input.sourceIdentity, input.targetIdentity)
+        local origin
+        input.applied, origin = layouts.overview_drag_drop(input.source, input.target, input.workspace, name, input.sourceIdentity, input.targetIdentity)
+        -- Keep an emptied desktop available even when the overview is browsing
+        -- a different desktop from the compositor's active one.
+        if input.applied and origin and origin > 0 and origin ~= input.workspace and not manual[tostring(origin)] then
+            local _, _, _, _, _, filled = layouts.desktop_state(monitor)
+            if not filled[origin] then
+                manual[tostring(origin)] = name
+                save()
+            end
+        end
     end
     layouts.overview_scene("heartbeat")
     local visible_geometry = json.decode(layouts.overview_scene("geometry"))
@@ -1669,13 +1679,15 @@ function layouts.overview_drag_drop(source_address, target_address, target_works
     end
     if not valid_destination then return false end
     if target and (not target.workspace or target.workspace.id ~= ws_id) then return false end
+    local origin = source_record and source_record.minimized and tonumber(source_record.minimized.workspace)
+        or (source.workspace and layouts.workspace_id(source.workspace))
     if source_record and source_record.minimized then
         -- Move the return address only. The compositor keeps the private surface hidden.
         source_record.minimized.workspace = tostring(ws_id)
         source_record.workspace = tostring(ws_id)
         source_record.origin = {workspace = tostring(ws_id), monitor = name}
         save()
-        return true
+        return true, origin
     end
     change(function()
         local same_workspace = source.workspace and source.workspace.id == ws_id
@@ -1704,7 +1716,7 @@ function layouts.overview_drag_drop(source_address, target_address, target_works
             end
         end
     end)
-    return true
+    return true, origin
 end
 
 function layouts.toggle()

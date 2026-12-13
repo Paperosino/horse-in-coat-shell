@@ -189,9 +189,9 @@ Singleton {
                     const ids = root.stacking ? state.workspaces : Layout.workspaceIds(state);
                     if (ids.length && !ids.includes(root.selectedWorkspace))
                         root.selectedWorkspace = ids.reduce((best, id) => Math.abs(id - root.selectedWorkspace) < Math.abs(best - root.selectedWorkspace) ? id : best, ids[0]);
-                    if (!state.windows.some(w => w.address === root.selectedAddress)) {
+                    if (!state.windows.some(w => w.address === root.selectedAddress && w.workspace === root.selectedWorkspace)) {
                         const neighbours = previous.slice(previousIndex + 1).concat(previous.slice(0, Math.max(0, previousIndex)).reverse());
-                        const next = neighbours.find(w => w.workspace === root.selectedWorkspace && state.windows.some(live => live.address === w.address));
+                        const next = neighbours.find(w => w.workspace === root.selectedWorkspace && state.windows.some(live => live.address === w.address && live.workspace === root.selectedWorkspace && live.identity === w.identity));
                         root.selectedAddress = next?.address ?? state.windows.find(w => w.workspace === root.selectedWorkspace)?.address ?? "";
                     }
                     root.error = "";
@@ -212,10 +212,8 @@ Singleton {
                                 root.selectWorkspace(state.input.target);
                             } else root.applyScene();
                         } else if (state.input.action === "drag_drop") {
-                            if (state.input.applied) {
-                                root.selectedAddress = state.input.source ?? root.selectedAddress;
-                                root.selectedWorkspace = state.input.workspace ?? root.selectedWorkspace;
-                            }
+                            // A drop changes the window's location, never the overview camera.
+                            // Selection has already been reconciled against the source desktop.
                             root.applyScene();
                         } else root.close(false);
                     } else root.applyScene();
