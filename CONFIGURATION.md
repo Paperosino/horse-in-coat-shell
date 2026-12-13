@@ -1,4 +1,4 @@
-[На главную](README.md) · [Установка](INSTALL.md)
+[На главную](README.md) · [Установка](INSTALL.md) · [Путеводитель по 40 функциям](HICS-GUIDE-RU.md)
 
 # Настройки hics
 
