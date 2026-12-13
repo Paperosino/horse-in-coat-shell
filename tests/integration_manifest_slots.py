@@ -37,6 +37,7 @@ QtObject {
     shutil.copytree(ROOT/"shell",shell,ignore=shutil.ignore_patterns("plugin","plugins","extras","__pycache__"))
     (shell/"shell.qml").write_text("""import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.modules.extensions
 import qs.modules.launcher
 import qs.components.controls
@@ -44,6 +45,7 @@ import qs.services
 ShellRoot {
     id: root
     property bool closed:false
+    Process { id:change; command:["sed","-i","s/title:text/title:text+'!'/","FIXTURE_PATH"];onExited:code=>{if(code!==0)throw Error("edit");Plugins.reloadCode()} }
     PluginHost {}
     FloatingWindow {
         id: host
@@ -68,8 +70,8 @@ ShellRoot {
                 field.text="beta"; phase=1;
             } else if (phase===1 && search.extensionRows[0]?.name==="beta") {
                 if (search.extensionRows[0].desc!=="false") throw Error("global");
-                Plugins.reloadCode();phase=2;
-            } else if (phase===2 && !Plugins.busy && search.extensionRows.length && Plugins.providers[0]?.activated==="") {
+                change.running=true;phase=2;
+            } else if (phase===2 && !Plugins.busy && search.extensionRows.length && Plugins.providers[0]?.activated==="" && search.extensionRows[0]?.name==="beta!") {
                 Plugins.setEnabled("fixture",false);phase=3;
             } else if (phase===3 && !Plugins.busy && !Plugins.providers.length && !menu.item && !search.extensionRows.length) {
                 console.log("SLOTS_OK");Qt.quit();
@@ -77,7 +79,7 @@ ShellRoot {
         }
     }
     Timer {interval:6000;running:true;onTriggered:{console.error("SLOTS_TIMEOUT",Plugins.error,JSON.stringify(Plugins.runtimeErrors),Plugins.providers.length,search.extensionRows.length);Qt.exit(1)}}
-}""")
+}""".replace("FIXTURE_PATH",str(plug/"Provider.qml")))
     env=dict(os.environ,HOME=directory,XDG_CONFIG_HOME=directory,XDG_STATE_HOME=directory,XDG_DATA_HOME=directory,
         XDG_CACHE_HOME=directory,XDG_RUNTIME_DIR=directory,QT_QPA_PLATFORM="wayland",
         HYPRSTACK_DATA_DIR=str(DATA),HYPRSTACK_SHELL_DIR=str(shell),QML_IMPORT_PATH=str(DATA/"qml"),
