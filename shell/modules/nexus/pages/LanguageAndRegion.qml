@@ -174,13 +174,14 @@ PageBase {
                 subtext: Tr.tr("The language used in the shell UI")
                 active: GlobalConfig.general.language ? menuItems.find(i => i.modelData === Tr.language) ?? autoLang : autoLang
                 onSelected: item => {
-                    Tr.language = item.modelData ?? ""; // qmllint disable missing-property
+                    Tr.language = item.value ?? "";
                 }
 
                 menuItems: [autoLang, ...langItems.instances]
 
                 MenuItem {
                     id: autoLang
+                    value: ""
 
                     text: Tr.tr("System language")
                 }
@@ -192,6 +193,7 @@ PageBase {
 
                     MenuItem {
                         required property string modelData
+                        value: modelData
 
                         text: {
                             if (modelData === "ru_RU")
