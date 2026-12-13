@@ -18,6 +18,11 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         raise AssertionError(label() if callable(label) else label)
     try:
         shell = base/'shell'; shutil.copytree(ROOT/'shell', shell, ignore=shutil.ignore_patterns('plugin','extras','__pycache__'))
+        path=shell/"modules/areapicker/AreaPicker.qml"
+        path.write_text(path.read_text().replace('clipboardCopy.imagePath = path;', 'console.log("PICKER_RESULT",path);return;'))
+        path=shell/"modules/areapicker/RopeFrame.qml"
+        grab='if(settling && visible)root.grabToImage(image=>{image.saveToFile('+json.dumps(str(base/"rope.png"))+');console.log("ROPE_SETTLED")});settling=false;'
+        path.write_text(path.read_text().replace('settling=false;',grab))
         path=shell/"modules/launcher/Wrapper.qml"
         path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property bool searchFocused: content.item?.searchFocused ?? false",1))
         path=shell/"modules/launcher/Content.qml"
@@ -82,7 +87,7 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             qs=subprocess.Popen([QS,"-p",str(shell)],env=qsenv,stdout=qlog,stderr=subprocess.STDOUT)
             processes.append(qs)
             wait(lambda:(s:=state()) and s["ready"],"not ready")
-            wait(lambda:(s:=state()) and s["active"]==addresses[-1] and s["ready"],lambda:"Focus lost on shell restart: "+(base/"shell.log").read_text()[-1500:])
+            wait(lambda:(s:=state()) and s["active"]==addresses[-1] and s["ready"],lambda:"Focus lost on shell restart: "+str(state())+ctl("activewindow")[:130]+(base/"shell.log").read_text()[-1500:])
             assert json.loads(ctl("-j","activewindow"))["address"]==addresses[-1]
             print("PASS: shell restart with simulated seat loss" if clear else "PASS: shell restart retains active client",flush=True)
         fixture=ROOT/'tests/fixtures';
@@ -139,6 +144,27 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         send(125,1);send(56,1);send(44,1);send(44,0);send(56,0);send(125,0)
         wait(lambda:'hics-chalk' not in ctl("layers"),"undo did not release overlay",3)
         print("PASS: draw, wheel, early modifier release and undo",flush=True)
+        for mode,start,end in [("openClip",(690,565),(220,320)),("openFreezeClip",(220,320),(690,565))]:
+            baseline=screenshot().crop((220,320,690,565))
+            before=(base/"shell.log").stat().st_size
+            def pickerLog():return (base/"shell.log").read_text()[before:]
+            subprocess.run([QS,"ipc","--pid",str(qs.pid),"call","picker",mode],env=qsenv,check=True,timeout=6)
+            wait(lambda:"hyprstack-area-picker" in ctl("layers"),lambda:pickerLog()[-900:],6)
+            point("move",*start);point("button",272,1);point("move",*end)
+            wait(lambda:"ROPE_SETTLED" in pickerLog(),lambda:"No settling: "+pickerLog()[-1300:],4)
+            point("button",272,0)
+            wait(lambda:"PICKER_RESULT" in pickerLog(),lambda:pickerLog()[-1000:],6)
+            path=Path(pickerLog().split("PICKER_RESULT ")[-1].splitlines()[0].removeprefix("file://"))
+            with Image.open(path) as shot:
+                assert shot.size==(470,245),(mode,shot.size)
+                from PIL import ImageChops,ImageStat
+                diff=ImageStat.Stat(ImageChops.difference(baseline,shot.convert("RGB"))).mean
+                assert max(diff)<5,(mode,"capture differs from desktop",diff)
+            with Image.open(base/"rope.png") as rope:
+                assert rope.size==shot.size and len(rope.crop((8,0,460,3)).getcolors(2000))>=3
+            path.unlink()
+            wait(lambda:"hyprstack-area-picker" not in ctl("layers"),"Picker did not release seat")
+        print("PASS: live and frozen rope capture in both drag directions",flush=True)
         def tap(alt):
             keyboard.stdin.write(f'tap {alt}\n');keyboard.stdin.flush();assert keyboard.stdout.readline().strip()=='ok'
         def shortcut(alt=56,hold=0):

@@ -34,7 +34,8 @@ end
 -- Only change hics-owned rules. Session exceptions never enter the saved file.
 do
     local rules = {}
-    hl.layer_rule({match={namespace="^hyprstack-area-picker$"}, no_screen_share=true})
+    hl.layer_rule({match={namespace="^hyprstack-area-picker$"}, no_screen_share=true, no_anim=true})
+    hl.layer_rule({match={namespace="^hics-chalk$"}, no_anim=true})
     function hics_cast_sync(shown)
         local path = config_dir .. "/cast-privacy.json"
         local data = read(path)

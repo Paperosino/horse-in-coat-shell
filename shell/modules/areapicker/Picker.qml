@@ -18,6 +18,7 @@ MouseArea {
     required property LazyLoader loader
     required property ShellScreen screen
 
+    property bool dragging: false
     property bool onClient
     property bool saving: false
     readonly property bool frameReady:loader.freeze ? screencopy.status===Image.Ready : !saving
@@ -74,8 +75,8 @@ MouseArea {
         });
     }
 
-    function checkClientRects(x: real, y: real): void {
-        if (circle) return;
+    function checkClientRects(x: real, y: real, click=false): void {
+        if (circle || saving || loader.closing || (pressed && !click)) return;
         for (const client of clients) {
             if (!client)
                 continue;
@@ -92,13 +93,17 @@ MouseArea {
             cy -= screen.y;
             if (cx <= x && cy <= y && cx + cw >= x && cy + ch >= y) {
                 onClient = true;
-                sx = cx;
-                sy = cy;
-                ex = cx + cw;
-                ey = cy + ch;
-                break;
+                sx = Math.max(0,cx);
+                sy = Math.max(0,cy);
+                ex = Math.min(width,cx+cw);
+                ey = Math.min(height,cy+ch);
+                return;
             }
         }
+        onClient=false;
+        sx=sy=0;
+        ex=width;
+        ey=height;
     }
 
     function save(): void {
@@ -162,6 +167,8 @@ MouseArea {
     }
 
     onPressed: event => {
+        dragging=false;
+        checkClientRects(event.x,event.y,true);
         if (circle) {
             choosing=false;
             points=[Qt.point(event.x,event.y)];
@@ -173,7 +180,7 @@ MouseArea {
         ssy = event.y;
     }
 
-    onReleased: {
+    onReleased: event => {
         if (closeAnim.running || saving || loader.closing)
             return;
 
@@ -181,6 +188,11 @@ MouseArea {
             choosing=sw>=4 && sh>=4;
             if (!choosing) points=[];
             return;
+        }
+        if (dragging) {
+            ex=Math.min(width,Math.max(0,event.x));
+            ey=Math.min(height,Math.max(0,event.y));
+            dragging=false;
         }
         if (root.loader.freeze) {
             save();
@@ -190,7 +202,10 @@ MouseArea {
             capture.output=Quickshell.env("XDG_RUNTIME_DIR")+"/hics-picker-"+Quickshell.processId+"-"+Date.now()+".png";
             capture.command=["grim","-g",box,capture.output];
             saving=true;
-            Qt.callLater(()=>{if (root && !root.loader.closing) capture.running=true;});
+            // A protected picker layer appears black to grim until Hyprland
+            // has actually unmapped it. Hide every output before capturing.
+            loader.capturing=true;
+            captureReady.start();
         }
     }
 
@@ -199,7 +214,6 @@ MouseArea {
         const y = event.y;
 
         if (pressed) {
-            onClient = false;
             if (circle) {
                 const px=Math.max(0,Math.min(width,x)), py=Math.max(0,Math.min(height,y));
                 sx=Math.min(sx,px);sy=Math.min(sy,py);
@@ -208,10 +222,14 @@ MouseArea {
                 outline.requestPaint();
                 return;
             }
-            sx = ssx;
-            sy = ssy;
-            ex = x;
-            ey = y;
+            if (!dragging && Math.hypot(x-ssx,y-ssy)<3) return;
+            const previousX=dragging?ex:ssx,previousY=dragging?ey:ssy;
+            dragging=true;
+            onClient=false;
+            sx=ssx;sy=ssy;
+            ex=Math.max(0,Math.min(width,x));
+            ey=Math.max(0,Math.min(height,y));
+            rope.tug(ex-previousX,ey-previousY);
         } else {
             checkClientRects(x, y);
         }
@@ -270,6 +288,15 @@ MouseArea {
         }
     }
 
+    Timer {
+        id:captureReady
+        interval:16
+        onTriggered:Hypr.extras.request("j/layers",(ok,text)=>{
+            if (!root || root.loader.closing || !root.loader.capturing) return;
+            if (ok && !text.includes("hyprstack-area-picker")) capture.running=true;
+            else captureReady.restart(); // bounded by AreaPicker's capture timeout
+        })
+    }
     Process {
         id:capture
         property string output:""
@@ -377,6 +404,7 @@ MouseArea {
 
     Rectangle {
         id: border
+        visible:!rope.visible
 
         color: "transparent"
         radius: root.realRounding > 0 ? root.realRounding + root.realBorderWidth : 0
@@ -393,33 +421,21 @@ MouseArea {
         }
     }
 
+    RopeFrame {
+        id:rope
+        visible:root.dragging && root.pressed && !root.circle && !root.saving && !root.loader.closing
+        x:root.rsx
+        y:root.rsy
+        width:root.sw
+        height:root.sh
+        reverseX:root.ex<root.sx
+        reverseY:root.ey<root.sy
+    }
+
     Behavior on opacity {
         Anim {
             type: Anim.StandardLarge
         }
     }
 
-    Behavior on rsx {
-        enabled: !root.pressed && !root.circle
-
-        Anim {}
-    }
-
-    Behavior on rsy {
-        enabled: !root.pressed && !root.circle
-
-        Anim {}
-    }
-
-    Behavior on sw {
-        enabled: !root.pressed && !root.circle
-
-        Anim {}
-    }
-
-    Behavior on sh {
-        enabled: !root.pressed && !root.circle
-
-        Anim {}
-    }
 }

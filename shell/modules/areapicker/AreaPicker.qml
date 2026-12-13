@@ -26,6 +26,7 @@ Scope {
         root.ocr = recognize;
         root.freeze = frozen;
         root.closing = false;
+        root.capturing = false;
         root.clipboardOnly = clipboardOnly;
         root.activeAsync = true;
     }
@@ -104,6 +105,7 @@ Scope {
         property string mode
         property bool ocr
         property bool freeze
+        property bool capturing
         property bool closing
         property bool clipboardOnly
 
@@ -130,10 +132,10 @@ Scope {
 
                 screen: modelData
                 name: "area-picker"
-                visible: picker.frameReady
+                visible: picker.frameReady && !root.capturing
                 Timer {
                     interval:5000
-                    running:!picker.frameReady && !root.closing
+                    running:(!picker.frameReady || root.capturing) && !root.closing
                     onTriggered:{
                         Notifs.lastError=Tr.tr("Screen capture timed out");
                         root.activeAsync=false;

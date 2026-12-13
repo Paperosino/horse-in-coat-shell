@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(prefix="ocr-fixture-") as tmp:
  cfg.write_text(rule+"\nhl.config({animations={enabled=false}})\n"+'hl.monitor({output="WAYLAND-1",mode="1280x720@60",position="0x0",scale=1})\n')
  shell=d/'shell'
  shutil.copytree('/usr/share/hics/shell',shell,symlinks=True)
- for file in ['assets/ocr.py','modules/areapicker/AreaPicker.qml','modules/areapicker/Picker.qml','services/Overview.qml','services/OverviewLayout.js','services/Hypr.qml','modules/bar/components/workspaces/Workspaces.qml','modules/bar/components/workspaces/Workspace.qml']:
+ for file in ['assets/ocr.py','modules/areapicker/AreaPicker.qml','modules/areapicker/Picker.qml','modules/areapicker/RopeFrame.qml','services/Overview.qml','services/OverviewLayout.js','services/Hypr.qml','modules/bar/components/workspaces/Workspaces.qml','modules/bar/components/workspaces/Workspace.qml']:
   shutil.copy(root/'shell'/file,shell/file)
  picker=shell/'modules/areapicker/Picker.qml'
  source=picker.read_text().replace('TextButton {text:Tr.tr("Search text")','TextButton {id:searchButton;text:Tr.tr("Search text")')
