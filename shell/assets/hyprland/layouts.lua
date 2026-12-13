@@ -782,7 +782,7 @@ local function pointer_focus()
     hl.config({ input = { follow_mouse = hover and 1 or 2,
         float_switch_override_focus = hover and tiled_focus.float_switch_override_focus or 0 },
         misc = { mouse_move_focuses_monitor = hover and tiled_focus.mouse_move_focuses_monitor or false,
-            focus_on_activate = scrolling and tiled_focus.focus_on_activate or false } })
+            focus_on_activate = tiled_focus.focus_on_activate } })
     if hl.plugin.hyprbars and hl.plugin.hyprbars.tiling_hover then
         hl.plugin.hyprbars.tiling_hover("focus_on_hover", tiling_preferences.focusOnHover == true)
     end
@@ -2189,6 +2189,16 @@ hl.on("window.active", function(window)
         stack_previous = {address = window.address, id = window.stable_id}
     else
         stack_previous = nil
+    end
+    -- An accepted activation can target a client in private minimize storage.
+    -- Wait until the compositor has finished changing keyboard focus.
+    local activated = window and record_for(window)
+    if not changing and activated and activated.minimized and not activated.minimized.animating then
+        local hidden = activated.minimized
+        hl.timer(function()
+            if window.mapped and hl.get_active_window() == window and record_for(window) == activated
+                and activated.minimized == hidden then layouts.restore_window(window) end
+        end, { timeout = 1, type = "oneshot" })
     end
     if not changing and not canvas_focus_restore_pending then remember_canvas_focus(window) end
     if window and window.mapped and (layouts.mode() == "tiling" or layouts.mode() == "stacking") then raise(window) end
