@@ -29,6 +29,9 @@ import qs.services
 ShellRoot {
  id:root
  property int hierarchyPhase:0
+ property int demoStep:0
+ property int searchStep:0
+ property var demoPreference
  property bool hierarchyDone:false
  property int layoutAttempts:0
  property int phase:0
@@ -59,6 +62,39 @@ ShellRoot {
   interval:400;repeat:true;running:true
   onTriggered:{
    if(!root.hierarchyDone){
+    if(root.searchStep<4){
+     const field=root.named(settings,"settingsSearchField");
+     if(root.searchStep===0){
+      field.forceActiveFocus();field.text="тшпре дшпре";
+     }else if(root.searchStep===1){
+      const list=root.named(settings,"settingsSearchResults");
+      if(!root.check(list.visible && list.count && list.currentItem?.modelData.target==="nightLight","keyboard-layout correction did not reach the live search list"))return;
+      settings.grabToImage(result=>{result.saveToFile("/tmp/hics-settings-search.png");list.currentItem.clicked(null);});
+     }else if(root.searchStep===2){
+      if(!root.check(!settings.nState.searchOpen && !!root.named(settings,"nightLight"),"search failed to open display settings"))return;
+      settings.nState.goBack();
+     }else if(!root.check(settings.nState.showingSection,"back after search did not restore home"))return;
+     ++root.searchStep;
+     return;
+    }
+    if(root.hierarchyPhase===2 && root.demoStep<4){
+     const playerButton=root.named(settings,"settingsDemoButton");
+     if(!root.check(!!playerButton && playerButton.topic==="storage","missing storage demo"))return;
+     const demo=root.named(settings.Controls.Overlay.overlay,"onboarding-demo");
+     if(root.demoStep===0){
+      if(!root.check(!playerButton.loaded && !demo,"demo loaded before click"))return;
+      root.demoPreference=Onboarding.data.settings.showDemos;
+      playerButton.clicked();
+     }else if(root.demoStep===1){
+      if(!root.check(demo && !demo.animate && playerButton.loaded,"demo must respect reduced motion"))return;
+      demo.togglePlayback();
+     }else if(root.demoStep===2){
+      if(!root.check(demo.animate && Onboarding.data.settings.showDemos===root.demoPreference,"demo changed tour preferences"))return;
+      demo.grabToImage(result=>{result.saveToFile("/tmp/hics-settings-storage-demo.png");playerButton.requested=false;});
+     }else if(!root.check(!playerButton.loaded && !demo,"demo not released on close"))return;
+     ++root.demoStep;
+     return;
+    }
     const step=root.hierarchyPhase++;
     if(step===0){
      if(!root.check(PageRegistry.sections.length===10 && settings.nState.showingSection,"settings must open at Home with ten sidebar categories"))return;

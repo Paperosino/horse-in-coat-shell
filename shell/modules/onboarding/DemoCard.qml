@@ -14,12 +14,17 @@ StyledRect {
  function renderedFrames():real {return player.frames();}
  required property string demoId
  property bool playing:true
- readonly property bool animate:visible&&playing&&!PerformancePolicy.locked&&(Onboarding.data.settings.showDemos??true)&&!GlobalConfig.appearance.reducedMotion
+ property bool localPlayback:false
+ function togglePlayback():void {
+  if (localPlayback) playing = !playing;
+  else Onboarding.configure({showDemos:!(Onboarding.data.settings.showDemos??true)});
+ }
+ readonly property bool animate:visible&&playing&&!PerformancePolicy.locked&&(localPlayback || ((Onboarding.data.settings.showDemos??true)&&!GlobalConfig.appearance.reducedMotion))
  radius:Tokens.rounding.large
  color:Colours.palette.m3surfaceContainerHighest
  activeFocusOnTab:true
- Keys.onSpacePressed:Onboarding.configure({showDemos:!(Onboarding.data.settings.showDemos??true)})
- Keys.onReturnPressed:Onboarding.configure({showDemos:!(Onboarding.data.settings.showDemos??true)})
+ Keys.onSpacePressed:root.togglePlayback()
+ Keys.onReturnPressed:root.togglePlayback()
  border.width:activeFocus?2:1
  border.color:Colours.palette.m3outlineVariant
  clip:true
@@ -33,8 +38,8 @@ StyledRect {
   color:Colours.palette.m3surfaceContainerHigh
   MaterialIcon {id:status;anchors.centerIn:parent;text:root.animate?"pause":"play_arrow";color:Colours.palette.m3onSurface;fontStyle:Tokens.font.icon.small}
  }
- TapHandler {onTapped:Onboarding.configure({showDemos:!(Onboarding.data.settings.showDemos??true)})}
+ TapHandler {onTapped:root.togglePlayback()}
  Accessible.role:Accessible.Button
- Accessible.name:Tr.tr("Play demonstrations")
- Accessible.onPressAction:Onboarding.configure({showDemos:!(Onboarding.data.settings.showDemos??true)})
+ Accessible.name:localPlayback && animate ? Tr.tr("Pause") : Tr.tr("Play demonstrations")
+ Accessible.onPressAction:root.togglePlayback()
 }

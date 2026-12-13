@@ -179,7 +179,7 @@ ColumnLayout {
         onTriggered: root.searchHighlight = null
     }
 
-    spacing: Tokens.spacing.large
+    spacing: root.compactHeader ? Tokens.spacing.small : Tokens.spacing.large
 
     SettingsBreadcrumbs {
         visible: !root.compactHeader && (root.nState.sectionId !== "home" || !root.nState.showingSection)
@@ -189,32 +189,14 @@ ColumnLayout {
         detail: root.isSubPage
     }
 
-    StyledRect {
+    Item {
+        visible: !root.nState.showingSection || root.nState.sectionId !== "home"
         Layout.fillWidth: true
-        implicitHeight: header.implicitHeight + (root.compactHeader ? Tokens.padding.small : Tokens.padding.large) * 2
-        radius: Tokens.rounding.extraLarge
-        color: GlobalConfig.appearance.highContrast ? Colours.palette.m3surfaceContainer : Qt.alpha(Colours.palette.m3primaryContainer, 0.34)
+        implicitHeight: header.implicitHeight
         RowLayout {
             id: header
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: root.compactHeader ? Tokens.padding.small : Tokens.padding.large
+            anchors.fill: parent
             spacing: Tokens.spacing.medium
-            IconButton {
-                visible: root.isSubPage || root.nState.canGoBack
-                icon: "arrow_back"
-                SettingsHint { message: Tr.tr("Back") + "  ·  Alt + ←"; showing: parent.hovered && !parent.pressed }
-                type: IconButton.Tonal
-                isRound: true
-                Accessible.name: Tr.tr("Back")
-                onClicked: root.nState.goBack()
-            }
-            SettingsEmblem {
-                visible: !root.compactHeader && !root.narrowHeader
-                symbol: root.pageIcon
-                extent: 56 * Tokens.scale
-            }
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -222,19 +204,27 @@ ColumnLayout {
                 StyledText {
                     Layout.fillWidth: true
                     text: root.title
-                    font: root.compactHeader || root.narrowHeader ? Tokens.font.title.medium : Tokens.font.headline.small
+                    font: root.compactHeader ? Tokens.font.title.medium : root.narrowHeader ? Tokens.font.title.large : Tokens.font.headline.medium
                     wrapMode: root.compactHeader ? Text.NoWrap : Text.WrapAtWordBoundaryOrAnywhere
                     elide: root.compactHeader ? Text.ElideRight : Text.ElideNone
                     Accessible.role: Accessible.Heading
                 }
                 StyledText {
                     Layout.fillWidth: true
-                    visible: !root.compactHeader && !!root.pageDescription
+                    visible: !root.compactHeader && !!root.pageDescription && root.pageDescription !== root.title
                     text: root.pageDescription
                     font: Tokens.font.body.small
                     color: Colours.palette.m3onSurfaceVariant
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                 }
+            }
+            Loader {
+                active: !root.isSubPage && !root.nState.showingSection && !!topic
+                visible: active
+                readonly property string topic: ({display:"displays", keyboard:"keyboard", storage:"storage",
+                    windows:"windows", appearance:"themes"})[root.pageInfo.id] ?? ""
+                id: demo
+                sourceComponent: SettingsDemoButton { topic: demo.topic; heading: root.title }
             }
             IconButton {
                 objectName:"settingsPinButton"
