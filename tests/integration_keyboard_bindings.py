@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
 """Repeat the production keyboard bind installer across shell/config lifetimes."""
-import json,os,re,shutil,signal,subprocess,tempfile,time
+import json,os,re,shutil,signal,subprocess,sys,tempfile,time
 from pathlib import Path
 from integration_support import require_wayland_session,snapshot_qml_runtime,run_snapshot_qml
 require_wayland_session()
 ROOT=Path(__file__).resolve().parents[1]
 source=(ROOT/'shell/services/Hypr.qml').read_text()
 body=re.search(r'function reloadDynamicConfs\(\): void \{(.*?)\n    }',source,re.S).group(1)
-for mode in ('lua','legacy'):
+# 0.57.2 always creates Lua::CConfigManager, even for an explicit .conf.
+# Keep checking the legacy IPC branch under Qt with the mock transport.
+version=json.loads(subprocess.check_output(['Hyprland','--version-json']))['version']
+modes=('lua','legacy')
+if version=='0.57.2':
+ modes=('lua',)
+ print('Hyprland 0.57.2 is Lua-only. Testing legacy IPC with the Qt fixture.', flush=True)
+ subprocess.run([sys.executable,'-m','unittest','tests.test_keyboard_state_bindings'],cwd=ROOT,check=True)
+for mode in modes:
  with tempfile.TemporaryDirectory(prefix='hics keyboard binds ') as directory:
   base=Path(directory);entry=base/'shell';entry.mkdir();cfg=base/('compositor.lua' if mode=='lua' else 'compositor.conf')
   if mode=='lua':
@@ -53,16 +61,18 @@ ShellRoot {
    for stage in ('initial','shell-restart','config-reload'):
     if stage=='config-reload':
      ctl('reload');assert not ctl('configerrors'),ctl('configerrors')
-     assert len(json.loads(ctl('-j','binds')))==3,'Reload did not clear dynamic binds'
+     # Reload recreates Lua callbacks. Compare against their fresh dispatcher
+     # addresses immediately before the shell installs its own shortcuts.
+     original=json.loads(ctl('-j','binds'))
+     assert len(original)==3,'Reload did not clear dynamic binds'
     result=run_snapshot_qml(['/usr/share/hics/qs/bin/hics-qs','-p',str(entry)],env,ROOT/'build',15)
     output=result.stdout+result.stderr
     assert result.returncode==0 and 'KEYBOARD_BINDS_SENT' in output,output[-4000:]
     assert not any(x in output for x in ('TypeError:','ReferenceError:','Binding loop','Unable to install keyboard-state')),output[-4000:]
     current=json.loads(ctl('-j','binds'))
     assert len(current)==5,(mode,stage,'Repeated registration grew binds',len(current))
-    users=[{k:v for k,v in row.items() if k!='arg' or mode=='legacy'} for row in current if row['description'].startswith('User ')]
-    expected=[{k:v for k,v in row.items() if k!='arg' or mode=='legacy'} for row in original]
-    assert users==expected,(mode,stage,'User bindings changed')
+    users=[row for row in current if row['description'].startswith('User ')]
+    assert users==original,(mode,stage,'User bindings changed')
    print('PASS:',mode,'30 calls x three shell lifetimes; config reload restores binds; three user bindings preserved')
   finally:
    try:os.killpg(compositor.pid,signal.SIGTERM)
