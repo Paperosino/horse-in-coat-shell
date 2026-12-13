@@ -576,6 +576,8 @@ def parser():
     record.add_argument("--stop", action="store_true")
     clip = sub.add_parser("clipboard", help=_("Open clipboard history"))
     clip.add_argument("-d", "--delete", action="store_true")
+    from hypr_import import register as register_import
+    register_import(sub)
     workspace = sub.add_parser("workspace", help=_("Save and restore workspace sessions"))
     workspace.add_argument("workspace_args", nargs=argparse.REMAINDER)
     emoji = sub.add_parser("emoji", help=_("Open emoji picker"))
@@ -625,6 +627,9 @@ def main():
         elif args.command == "emoji": emoji_command(args)
         elif args.command in ("materialize","reset"):
             from config_materialize import command
+            return command(args)
+        elif args.command == "import-hyprland":
+            from hypr_import import command
             return command(args)
         elif args.command == "owner":
             from config_owner import command
