@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Arch-only rollback of hic-shell. Never execute user files or change the bootloader."""
+"""Arch-only rollback of hic-shell. Use verified archives and one-shot Limine entries."""
 import argparse
 import fcntl
 import hashlib
@@ -17,6 +17,117 @@ PENDING = ROOT/"pending.json"
 ARCHIVE = ROOT/"current.pkg.tar.zst"
 PREVIOUS = ROOT/"previous.pkg.tar.zst"
 LIMIT = 1024**3
+
+
+SNAPS = Path("/.snapshots")
+EFI = Path("/sys/firmware/efi/efivars")
+GUID = "-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
+OVERRIDE = Path("/etc/systemd/system/hics-update-guard.service.d/90-hics-snapshot.conf")
+HANDOFF = b"[Service]\nExecStart=\nExecStart=/usr/bin/python3 -I /var/lib/hics/updates/snapshot-guard.py --check-boot\n"
+
+
+def loader(name):
+    with (EFI/(name+GUID)).open("rb") as stream:
+        data = stream.read(65537)
+    if not 4 < len(data) <= 65536:
+        raise ValueError("Invalid EFI loader data")
+    return data[4:].decode("utf-16-le").rstrip("\0")
+
+
+def snapshot_id(number, release):
+    if not re.fullmatch(r"[1-9][0-9]{0,9}", number):
+        raise ValueError("Invalid snapshot ID")
+    root = SNAPS/number/"snapshot"
+    if not (root/"var/lib/pacman/local"/("hic-shell-"+release)/"desc").is_file():
+        raise ValueError("Unexpected snapshot release")
+    if command("/usr/bin/btrfs","property","get","-ts",str(root),"ro") != "ro=true":
+        raise ValueError("Writable snapshot")
+    show = command("/usr/bin/btrfs","subvolume","show",str(root))
+    match = re.search(r"^\s*UUID:\s*([0-9a-f-]{36})\s*$",show,re.M)
+    if not match:
+        raise ValueError("Missing Btrfs snapshot UUID")
+    return match[1]
+
+
+def find_snapshot(started, old, new):
+    # Match snap-pac's pair for this transaction, never an arbitrary recent snapshot.
+    if not started or not SNAPS.is_dir() or not loader("LoaderInfo").startswith("Limine "):
+        return None
+    import xml.etree.ElementTree as ET
+    def info(directory):
+        path = directory/"info.xml"
+        if path.stat().st_mtime < started or path.stat().st_size > 65536:
+            return None
+        return ET.fromstring(path.read_bytes())
+    selected = loader("LoaderEntrySelected")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",selected):
+        return None
+    matches = []
+    for folder in sorted((p for p in SNAPS.iterdir() if p.name.isdecimal()),
+                         key=lambda p:int(p.name), reverse=True)[:32]:
+        try:
+            post = info(folder)
+            if post is None or post.findtext("type") != "post":
+                continue
+            number = post.findtext("pre_num","")
+            if not re.fullmatch(r"[1-9][0-9]{0,9}",number):
+                continue
+            pre = info(SNAPS/number)
+            if pre is None or pre.findtext("type") != "pre":
+                continue
+            if not (folder/"snapshot/var/lib/pacman/local"/("hic-shell-"+new)/"desc").is_file():
+                continue
+            matches.append(dict(number=number,uuid=snapshot_id(number,old),entry=selected))
+        except (OSError, ET.ParseError, ValueError, subprocess.SubprocessError):
+            continue
+    return matches[0] if len(matches)==1 else None
+
+
+def schedule_snapshot(record):
+    snap = record["snapshot"]
+    if snapshot_id(snap["number"],record["from"]) != snap["uuid"]:
+        raise ValueError("Snapshot identity changed")
+    if not loader("LoaderInfo").startswith("Limine ") or loader("LoaderEntrySelected") != snap["entry"]:
+        raise ValueError("Bootloader or kernel changed")
+    if (EFI/("LoaderEntryOneShot"+GUID)).exists():
+        raise ValueError("Another one-shot boot is pending")
+    system,kernel = snap["entry"].split(".")
+    pattern = re.escape(system+".Snapshots."+snap["number"]) + r"-+[A-Za-z0-9_-]+\." + re.escape(kernel)
+    entries = [item for item in loader("LoaderEntries").split("\0") if re.fullmatch(pattern,item)]
+    if len(entries)!=1:
+        raise ValueError("No unique Limine entry for this snapshot and kernel")
+    command("/usr/bin/bootctl","set-oneshot",entries[0])
+    if loader("LoaderEntryOneShot") != entries[0]:
+        raise ValueError("Firmware did not confirm the one-shot request")
+    save(ROOT/"last-snapshot.json",dict(record,oneShot=entries[0]))
+    disarm()
+
+
+def handoff():
+    # The pacman transaction may replace this very script with an older guard.
+    import shutil
+    copy = ROOT/"snapshot-guard.py"
+    if Path(__file__) != copy:
+        shutil.copyfile(__file__,copy)
+    copy.chmod(0o600)
+    OVERRIDE.parent.mkdir(parents=True,exist_ok=True)
+    if OVERRIDE.exists():
+        if OVERRIDE.read_bytes()!=HANDOFF:
+            raise ValueError("Existing local guard override")
+    else:
+        with OVERRIDE.open("xb") as stream:
+            stream.write(HANDOFF)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+
+def disarm():
+    PENDING.unlink(missing_ok=True)
+    if (ROOT/"snapshot-guard.py").exists():
+        if OVERRIDE.exists() and OVERRIDE.read_bytes()==HANDOFF:
+            OVERRIDE.unlink()
+        (ROOT/"snapshot-guard.py").unlink()
+    sync()
 
 
 def command(*args, timeout=15):
@@ -72,7 +183,7 @@ def package(path):
     return version(command("/usr/bin/pacman", "-Qp", "--", str(path)))
 
 
-def remember(expected, old, uid, seed=False):
+def remember(expected, old, uid, seed=False, started=0):
     # Copy stdin (opened by the installing user) once. No root reads from HOME.
     fd, name = tempfile.mkstemp(dir=ROOT)
     incoming = Path(name)
@@ -102,7 +213,14 @@ def remember(expected, old, uid, seed=False):
                 if source.exists() and digest(source) and package(source) == old:
                     candidate = source
                     break
-        PENDING.unlink(missing_ok=True)
+        disarm()
+        snapshot = None
+        if started and re.fullmatch(r"[0-9a-zA-Z_.:+~-]{1,96}",old) and int(command("/usr/bin/vercmp",new,old)) > 0:
+            try:
+                snapshot = find_snapshot(started, old, new)
+            except (ValueError,OSError,subprocess.SubprocessError):
+                pass
+            print("hics: boot snapshot", snapshot["number"] if snapshot else "unavailable")
         if candidate:
             # Keep a private copy even when pacman cleans its cache.
             if candidate == ARCHIVE:
@@ -111,11 +229,13 @@ def remember(expected, old, uid, seed=False):
                 import shutil
                 shutil.copyfile(candidate, PREVIOUS)
                 PREVIOUS.chmod(0o600)
-            save(PENDING, {"from":old, "to":new, "sha256":digest(PREVIOUS),
-                           "armedBoot":boot(), "uid":uid, "failures":0})
+
         else:
             PREVIOUS.unlink(missing_ok=True)
             print("hics: no previous trusted archive. Saving this release as the next rollback base.")
+        if candidate or snapshot:
+            save(PENDING, {"from":old, "to":new, "sha256":digest(PREVIOUS) if candidate else None,
+                           "snapshot":snapshot, "armedBoot":boot(), "uid":uid, "failures":0})
         os.replace(incoming, ARCHIVE)
         sync()
     finally:
@@ -126,7 +246,7 @@ def outcome(record, previous):
     rows = command("/usr/bin/journalctl", "--quiet", "--no-pager", "--boot="+previous,
                    "_SYSTEMD_USER_UNIT=hic-session.service", "_UID="+str(record["uid"]),
                    "--grep=^hics-health ", "-n", "64", "-o", "cat").splitlines()
-    prefix = "hics-health " + record["to"] + " "
+    prefix = "hics-health " + (record["from"] if record.get("rolledBack") else record["to"]) + " "
     if prefix+"ready" in rows:
         return "ready"
     return "failed" if prefix+"failed" in rows else "unknown"
@@ -140,8 +260,8 @@ def check():
     previous = record.get("checkedBoot")
     if previous == current or record["armedBoot"] == current:
         return
-    if installed() != record["to"]:
-        PENDING.unlink()
+    if installed() != (record["from"] if record.get("rolledBack") else record["to"]):
+        disarm()
         return
     if previous:
         try:
@@ -149,14 +269,16 @@ def check():
         except subprocess.SubprocessError:
             result = "unknown"
         if result == "ready":
-            PENDING.unlink()
-            sync()
+            disarm()
             return
         if result == "failed":
-            record["failures"] = min(2, record["failures"] + 1)
+            record["failures"] = min(3, record["failures"] + 1)
     record["checkedBoot"] = current
     save(PENDING, record)
-    if record["failures"] < 2:
+    if record.get("snapshot") and record["failures"] >= 3:
+        schedule_snapshot(record)
+        return
+    if record.get("rolledBack") or not record.get("sha256") or record["failures"] < 2:
         return
     if digest(PREVIOUS) != record["sha256"] or package(PREVIOUS) != record["from"]:
         raise ValueError("Rollback package changed")
@@ -166,12 +288,18 @@ def check():
     plan = command("/usr/bin/pacman", "-Up", "--print-format", "%n %v", "--", str(PREVIOUS))
     if plan != "hic-shell " + record["from"]:
         raise ValueError("Rollback requires changes outside hic-shell")
+    if record.get("snapshot"):
+        handoff()
     subprocess.run(["/usr/bin/pacman", "-U", "--noconfirm", "--", str(PREVIOUS)],
                    check=True, env={"PATH":"/usr/bin","LC_ALL":"C"})
     if installed() != record["from"]:
         raise ValueError("Rollback transaction not confirmed")
     os.replace(PREVIOUS, ARCHIVE)
-    PENDING.unlink(missing_ok=True)
+    if record.get("snapshot"):
+        record["rolledBack"] = True
+        save(PENDING,record)
+    else:
+        disarm()
     save(ROOT/"last-rollback.json", record)
 
 
@@ -183,6 +311,7 @@ def main():
     op.add_argument("--check-boot", action="store_true")
     op.add_argument("--status", action="store_true")
     op.add_argument("--disarm", action="store_true")
+    parser.add_argument("--started",type=int,default=0)
     args = parser.parse_args()
     if os.geteuid():
         parser.error("Root required")
@@ -193,10 +322,9 @@ def main():
     with (ROOT/"lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if args.remember or args.seed:
-            remember(*(args.remember or args.seed), int(os.environ.get("SUDO_UID", "0")), seed=bool(args.seed))
+            remember(*(args.remember or args.seed), int(os.environ.get("SUDO_UID", "0")), seed=bool(args.seed),started=args.started)
         elif args.disarm:
-            PENDING.unlink(missing_ok=True)
-            sync()
+            disarm()
         elif args.status:
             print(PENDING.read_text() if PENDING.exists() else "disarmed")
         else:

@@ -45,12 +45,15 @@ case "${1:-}" in
         fi
         previous=$(pacman -Q hic-shell 2>/dev/null || true)
         checksum=$(sha256sum < "$package")
+        started=$(date +%s)
         sudo -- pacman -U -- "$package"
         if [[ -x /usr/bin/hics-update-guard ]]; then
             if [[ -n $prior ]] && ! sudo -- /usr/bin/hics-update-guard --seed "${prior_checksum%% *}" "${previous#hic-shell }" < "$prior"; then
                 echo 'hics: could not import the previous package; checking the system cache.' >&2
             fi
-            if ! sudo -- /usr/bin/hics-update-guard --remember "${checksum%% *}" "${previous#hic-shell }" < "$package"; then
+            guard_args=()
+            if grep -q -- '--started' /usr/bin/hics-update-guard; then guard_args=(--started "$started"); fi
+            if ! sudo -- /usr/bin/hics-update-guard "${guard_args[@]}" --remember "${checksum%% *}" "${previous#hic-shell }" < "$package"; then
                 printf 'hics: installation succeeded but rollback archive registration failed.\n' >&2
             fi
         fi

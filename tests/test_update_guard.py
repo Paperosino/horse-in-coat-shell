@@ -127,3 +127,72 @@ class UpdateGuard(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.guard["remember"](hashlib.sha256(raw).hexdigest(),"1.0-1",1000,seed=True)
         self.assertEqual(self.archive.read_text(),"1.0-2")
+
+    def snapshot_fixture(self):
+        snaps = self.root/"snapshots"
+        efi = self.root/"efi"
+        efi.mkdir()
+        self.guard.update(SNAPS=snaps,EFI=efi,OVERRIDE=self.root/"units/override.conf")
+        def variable(key,value):
+            (efi/(key+self.guard["GUID"])).write_bytes(bytes(4)+(value+"\0").encode("utf-16-le"))
+        variable("LoaderInfo","Limine 12.11.3")
+        variable("LoaderEntrySelected","CachyOS.linux-cachyos")
+        self.entry="CachyOS.Snapshots.634-----2026-12-13-05-01-47.linux-cachyos"
+        variable("LoaderEntries",self.entry+"-lts\0"+self.entry+"\0"+self.entry.replace("634","6340"))
+        for number,release,meta in (("634","1.0-1","<type>pre</type>"),
+                                    ("635","1.0-2","<type>post</type><pre_num>634</pre_num>")):
+            folder=snaps/number
+            db=folder/"snapshot/var/lib/pacman/local"/("hic-shell-"+release)
+            db.mkdir(parents=True)
+            (db/"desc").touch()
+            (folder/"info.xml").write_text("<snapshot>"+meta+"</snapshot>")
+        self.calls=[]
+        def command(program,*args,**kwargs):
+            if program.endswith("/btrfs"):
+                return "ro=true" if args[0]=="property" else "UUID: 12345678-1234-1234-1234-123456789012"
+            if program.endswith("/bootctl"):
+                self.calls.append(args)
+                variable("LoaderEntryOneShot",args[1])
+                return ""
+            return self.command(program,*args)
+        self.guard["command"]=command
+        record=json.loads(self.pending.read_text())
+        record["snapshot"]=self.guard["find_snapshot"](1,record["from"],record["to"])
+        self.assertEqual(record["snapshot"]["number"],"634")
+        self.guard["save"](self.pending,record)
+        self.failures()
+        self.step("four","hics-health 1.0-2 failed")
+        self.assertTrue(self.guard["OVERRIDE"].exists())
+        return variable
+
+    def test_snapshot_only_after_failed_package_recovery(self):
+        self.snapshot_fixture()
+        self.step("four","hics-health 1.0-1 failed")
+        self.step("five","hics-health 1.0-2 failed")
+        self.assertFalse(self.calls)
+        self.step("six","hics-health 1.0-1 failed")
+        self.assertEqual(self.calls,[("set-oneshot",self.entry)])
+        self.assertFalse(self.pending.exists())
+        self.assertFalse(self.guard["OVERRIDE"].exists())
+        self.pacman.assert_called_once()
+
+    def test_no_override_of_existing_one_shot(self):
+        variable=self.snapshot_fixture()
+        variable("LoaderEntryOneShot","another-os")
+        with self.assertRaisesRegex(ValueError,"Another one-shot"):
+            self.step("five","hics-health 1.0-1 failed")
+        self.assertFalse(self.calls)
+
+    def test_missing_snapshot_does_not_select_a_neighbour(self):
+        variable=self.snapshot_fixture()
+        variable("LoaderEntries",self.entry.replace("634","6340"))
+        with self.assertRaisesRegex(ValueError,"unique"):
+            self.step("five","hics-health 1.0-1 failed")
+        self.assertFalse(self.calls)
+
+    def test_healthy_previous_release_disarms_snapshot(self):
+        self.snapshot_fixture()
+        self.step("five","hics-health 1.0-1 ready")
+        self.assertFalse(self.calls)
+        self.assertFalse(self.pending.exists())
+        self.assertFalse(self.guard["OVERRIDE"].exists())
