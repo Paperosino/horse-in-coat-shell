@@ -13625,3 +13625,12 @@ msgstr "Смена активного монитора"
 
 msgid "Special workspace toggled"
 msgstr "Переключение специального стола"
+
+msgid "Keyboard release in all applications"
+msgstr "Отпускание клавиши во всех приложениях"
+
+msgid "Mouse release in all applications"
+msgstr "Отпускание кнопки мыши во всех приложениях"
+
+msgid "Global sounds need an updated hics session. Sign out and back in."
+msgstr "Для глобальных звуков нужен обновлённый сеанс hics. Выйдите из сеанса и войдите снова."

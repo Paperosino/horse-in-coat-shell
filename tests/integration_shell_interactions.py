@@ -67,6 +67,13 @@ try:
     b=launch(['kitty','--class','org.hics.ContextB','--title','Context B','-o','background=#2030b0','-o','confirm_os_window_close=0','sleep','180'])
     for p,x,y in ((a,120,180),(b,240,260)):
         ctl('repl','local w=hl.get_window('+json.dumps('address:'+window(p)['address'])+');hl.dispatch(hl.dsp.window.resize({window=w,x=500,y=340,relative=false}));hl.dispatch(hl.dsp.window.move({window=w,x='+str(x)+',y='+str(y)+',relative=false}))')
+    sound=shell/'plugins/ui-sounds/Main.qml'
+    sound.write_text(sound.read_text().replace('function play(event: string): void {', """property int keyTicks: 0
+    property int buttonTicks: 0
+    function play(event: string): void {
+        if (event==="globalKey") ++keyTicks;
+        if (event==="globalClick") ++buttonTicks;
+        return;"""))
     (shell/'shell.qml').write_text('''//@ pragma AppId org.hics.Shell
 import QtQuick
 import Quickshell
@@ -76,9 +83,12 @@ import qs.components
 import qs.services
 import qs.modules.drawers as Drawers
 import qs.modules.session as Session
+import "plugins/ui-sounds" as Sounds
 ShellRoot {
  id:root
  property bool checkAudio:false
+ property bool feedback:false
+ Sounds.Main {id:sounds;pluginApi:({settings:{globalKey:root.feedback,globalClick:root.feedback}})}
  FrameAnimation {running:root.checkAudio;onTriggered:{const p=ShellState.componentsFor(win.screen).panels;const a=root.box(p.osdWrapper),b=root.box(p.popoutsWrapper);if(a.w>2&&b.h>2&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h){console.error("AUDIO_OVERLAP",JSON.stringify(a),JSON.stringify(b));Qt.exit(9);}}}
  Drawers.ContentWindow {id:win;targetScreen:Quickshell.screens[0]}
  Drawers.Exclusions {screen:Quickshell.screens[0];bar:win.bar}
@@ -92,6 +102,7 @@ ShellRoot {
   target:"interactions"
   function command(value:string):void {
    const panels=ShellState.componentsFor(win.screen).panels;
+   if(value==="feedback")root.feedback=!root.feedback;
    if(value==="launcher")ShellState.setLauncher(win.screenState,true);
    if(value==="grid")find(panels.dock,"dockAppsButton").activate(Qt.LeftButton);
    if(value==="close"){root.checkAudio=false;ShellState.closeDrawers();}
@@ -102,7 +113,7 @@ ShellRoot {
   }
   function state():string {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
-   return JSON.stringify({overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
+   return JSON.stringify({connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
     actions:menuActions,buttons:p.dock.motionButtons.filter(b=>b.objectName==="dockTaskButton").map(b=>({key:b.group.key,box:box(b)}))});
@@ -133,6 +144,15 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    assert not state()['connected']
+    command('feedback');wait(lambda:state()['connected'],'No private feedback connection')
+    send(keyboard,'key 42 1');send(keyboard,'key 42 0')
+    click(25,350)
+    wait(lambda:state()['keys']==1 and state()['buttonsReceived']==1,'Missing or duplicate release sound')
+    command('feedback');wait(lambda:not (Path(env['XDG_RUNTIME_DIR'])/'hypr'/instance['instance']/'hics-tick').exists(),'Feedback socket still active')
+    send(keyboard,'key 42 1');send(keyboard,'key 42 0')
+    assert state()['keys']==1
+    print('PASS: opt-in key and button release pulses and disconnect',flush=True)
     command('launcher');s=wait(lambda:(s:=state()) and s['listOpen'] and s['list']['h']>100 and s,'Panel did not open dock list');width=s['list']['w']
     assert not s['normalLauncher'],'Duplicate launcher is visible'
     escape();wait(lambda:not state()['launcher'],'Launcher Escape failed')

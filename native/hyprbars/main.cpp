@@ -49,6 +49,9 @@ extern "C" {
 }
 
 #include "keyboard-focus.hpp"
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <chrono>
 #include "stacking-input.hpp" // HYPRSTACK_STACKING_INPUT
 #include "overview-scene.hpp" // HYPRSTACK_OVERVIEW_SCENE
 #include "wallpaper-coverage.hpp"
@@ -65,6 +68,54 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() {
 static std::set<uint32_t> superPressedKeys;
 static bool superUsed = true;
 static bool superHeld() { return superPressedKeys.contains(125) || superPressedKeys.contains(126); }
+// Only release pulses cross this private connection. Never pass key codes,
+// coordinates or text, and never wait for a slow audio consumer.
+namespace {
+struct SoundFeedback {
+    int fd = -1;
+    bool keys = false, buttons = false;
+    using Clock = std::chrono::steady_clock;
+    Clock::time_point lastKey{}, lastButton{};
+
+    void reset() {
+        if (fd >= 0) close(fd);
+        fd = -1;
+        keys = buttons = false;
+    }
+    bool enable(bool keyboard, bool mouse) {
+        reset();
+        if (!keyboard && !mouse) return true;
+        sockaddr_un addr{};
+        addr.sun_family = AF_UNIX;
+        const auto path = g_pCompositor->m_instancePath + "/hics-tick";
+        if (path.size() >= sizeof(addr.sun_path)) return false;
+        path.copy(addr.sun_path, path.size());
+        fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+        if (fd < 0 || connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+            reset();
+            return false;
+        }
+        keys = keyboard;
+        buttons = mouse;
+        return true;
+    }
+    void release(bool key) {
+        if (!(key ? keys : buttons) || !g_pSessionLockManager || g_pSessionLockManager->isSessionLocked()) return;
+        auto& last = key ? lastKey : lastButton;
+        const auto now = Clock::now();
+        if (now - last < std::chrono::milliseconds(key ? 25 : 45)) return;
+        last = now;
+        const auto sent = send(fd, key ? "k\n" : "b\n", 2, MSG_NOSIGNAL | MSG_DONTWAIT);
+        if (sent != 2 && !(sent < 0 && (errno == EAGAIN || errno == EINTR))) reset();
+    }
+};
+SoundFeedback feedback;
+int soundFeedbackLua(lua_State* L) {
+    lua_pushboolean(L, feedback.enable(lua_toboolean(L, 1), lua_toboolean(L, 2)));
+    return 1;
+}
+}
+
 static int soloSuperLua(lua_State* L) { lua_pushboolean(L, !superUsed); return 1; }
 
 static void onNewWindow(PHLWINDOW window) {
@@ -504,6 +555,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         });
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "clear_buttons", ::clearLuaButtons);
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "animate_window", ::animateLuaWindow);
+        HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "sound_feedback", ::soundFeedbackLua);
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "solo_super", ::soloSuperLua);
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "clear_focus", ::clearFocusLua);
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "task_focused", ::taskFocusedLua);
@@ -513,9 +565,13 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
             if (event.keycode == 125 || event.keycode == 126) superUsed = !superPressedKeys.empty();
             else if (superHeld()) superUsed = true;
             superPressedKeys.insert(event.keycode);
-        } else superPressedKeys.erase(event.keycode);
+        } else {
+            superPressedKeys.erase(event.keycode);
+            if (event.state == WL_KEYBOARD_KEY_STATE_RELEASED) feedback.release(true);
+        }
     });
     static auto superButton = Event::bus()->m_events.input.mouse.button.listen([](IPointer::SButtonEvent event, Event::SCallbackInfo&) {
+        if (event.state == WL_POINTER_BUTTON_STATE_RELEASED) feedback.release(false);
         if (event.state == WL_POINTER_BUTTON_STATE_PRESSED && superHeld()) superUsed = true;
     });
     static auto superWheel = Event::bus()->m_events.input.mouse.axis.listen([](IPointer::SAxisEvent, Event::SCallbackInfo&) {
@@ -545,6 +601,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
+    feedback.reset();
     HicsKeyboardFocus::remove();
     hics::above::remove(PHANDLE);
     HyprstackTilingHover::remove();

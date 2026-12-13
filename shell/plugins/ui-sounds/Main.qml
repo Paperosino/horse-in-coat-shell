@@ -2,6 +2,7 @@ import QtQuick
 import QtMultimedia
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Bluetooth
 import Quickshell.Services.UPower
 import qs.services
@@ -14,9 +15,44 @@ Item {
     readonly property var options: pluginApi.settings
     property var lastSound: ({})
     property var variants: ({})
-    Binding { target: ShellState; property: "audibleButtons"; value: !!root.options.click }
+    Binding { target: ShellState; property: "audibleButtons"; value: !!root.options.click && !root.options.globalClick }
     readonly property bool suppressed: ShellState.privateInput || Notifs.dnd || Presentation.active || Recorder.running || NotificationPolicy.paused
     onSuppressedChanged: if (suppressed) player.stop()
+
+    readonly property string signature: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ?? ""
+    readonly property bool keys: !!options.globalKey
+    readonly property bool buttons: !!options.globalClick
+    property bool feedbackConnected: false
+    Timer {
+        interval: 3000
+        running: (root.keys || root.buttons) && !root.suppressed && !root.feedbackConnected
+        onTriggered: Notifs.lastError = Tr.tr("Global sounds need an updated hics session. Sign out and back in.")
+    }
+    onKeysChanged: Qt.callLater(syncFeedback)
+    onButtonsChanged: Qt.callLater(syncFeedback)
+    function syncFeedback(): void {
+        if (!ticks.active || suppressed || !(keys || buttons)) return;
+        Hypr.extras.message("eval if hl.plugin.hyprbars and hl.plugin.hyprbars.sound_feedback then hl.plugin.hyprbars.sound_feedback(" + keys + "," + buttons + ") end");
+    }
+    Connections {
+        target: Hypr
+        function onConfigReloaded() { Qt.callLater(root.syncFeedback); }
+    }
+    SocketServer {
+        id: ticks
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/hypr/" + root.signature + "/hics-tick"
+        active: (root.keys || root.buttons) && !root.suppressed && /^[a-zA-Z0-9_-]+$/.test(root.signature)
+        onActiveStatusChanged: if (active) Qt.callLater(root.syncFeedback)
+        handler: Socket {
+            onConnectedChanged: root.feedbackConnected = connected
+            parser: SplitParser {
+                onRead: line => {
+                    if (line === "k") root.play("globalKey");
+                    else if (line === "b") root.play("globalClick");
+                }
+            }
+        }
+    }
 
     function play(event: string): void {
         if (startup.running || suppressed || !options[event]) return;
@@ -26,7 +62,7 @@ Item {
         if (options.quiet && (start < end ? hour >= start && hour < end : hour >= start || hour < end)) return;
         if (event !== "volume" && event !== "capture" && Notifs.hasFullscreen()) return;
         const elapsed = today.getTime() - (lastSound[event] ?? 0);
-        if (elapsed >= 0 && elapsed < (event === "click" ? 45 : 140)) return;
+        if (elapsed >= 0 && elapsed < (event === "globalKey" ? 25 : event === "click" || event === "globalClick" ? 45 : 140)) return;
         const paths = String(options[event + "File"] ?? "").split("|").slice(0,16);
         const index = (variants[event] ?? 0) % paths.length;
         const path = paths[index].trim();

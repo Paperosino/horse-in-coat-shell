@@ -46,11 +46,11 @@ class DesktopIntegrations(unittest.TestCase):
         schema = {row["key"]: row for row in plugin["settingsSchema"]}
         self.assertEqual(len(schema), len(plugin["settingsSchema"]))
         events = [k for k in schema if schema[k]["type"] == "bool" and k != "quiet"]
-        self.assertEqual(len(events), 49)
+        self.assertEqual(len(events), 51)
         qml = (ROOT/"shell/plugins/ui-sounds/Main.qml").read_text()
         for event in events:
             self.assertIn('"'+event+'"', qml)
             self.assertIn(event+"Volume", schema)
             self.assertTrue(schema[event+"File"]["default"].startswith("/usr/share/sounds/"))
-        for event in ("click", "launcherOpen", "activelayout", "openwindow", "workspace"):
+        for event in ("click", "globalKey", "globalClick", "launcherOpen", "activelayout", "openwindow", "workspace"):
             self.assertFalse(schema[event]["default"])
