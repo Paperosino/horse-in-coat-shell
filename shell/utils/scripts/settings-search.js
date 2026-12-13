@@ -4355,3 +4355,4 @@ for (const row of audioComfort.concat(audioVolume)) {
                          target:row.key, match:"", keywords:row.desc ?? ""});
 }
 catalogue.push({page:36,subpages:[],path:["Settings workbench"],label:"Import Hyprland settings",context:"",target:"hyprImport",match:"",keywords:"импорт конфигурации Hyprland отмена .conf"});
+catalogue.push({page:16,subpages:[],path:["About"],label:"Machine dossier",context:"",target:"machineDossier",match:"",keywords:"досье штрихкод процессор память GPU экспорт"});
