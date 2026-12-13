@@ -4260,6 +4260,18 @@ function normalise(value) {
         .replace(/[\s.,;:/_&()\[\]{}+-]+/g, " ").trim();
 }
 
+// One insertion, deletion, replacement or adjacent transposition.
+// Only compare full words, never fuzzy-match a short acronym or number.
+function nearWord(a, b) {
+    if (a.length < 4 || a.length > 48 || Math.abs(a.length - b.length) > 1 || /[0-9]/.test(a)) return false;
+    if (a.length > b.length) return nearWord(b, a);
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) ++i;
+    if (a.length !== b.length) return a.slice(i) === b.slice(i + 1);
+    return a.slice(i + 1) === b.slice(i + 1) ||
+        (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+
 function find(query, translate) {
     var raw = normalise(query);
     if (!raw) return [];
@@ -4285,8 +4297,10 @@ function find(query, translate) {
         var heading = normalise(entry.label + " " + label);
         var haystack = normalise(heading + " " + path + " " + entry.path.join(" ") + " "
             + entry.keywords + " " + translate(entry.keywords, ""));
-        if (!tokens.every(alternatives => matches(haystack, alternatives))) continue;
-        var score = heading === raw ? 0 : heading.startsWith(raw) ? 1
+        const missed = tokens.filter(a => !matches(haystack, a));
+        if (missed.length > 1) continue;
+        if (missed.length && !heading.split(" ").some(word => nearWord(missed[0][0], word))) continue;
+        var score = missed.length ? 4 : heading === raw ? 0 : heading.startsWith(raw) ? 1
             : tokens.every(a => matches(heading, a)) ? 2 : 3;
         result.push(Object.assign({}, entry, {label:label, description:path, score:score}));
     }
