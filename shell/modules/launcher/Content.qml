@@ -60,7 +60,7 @@ Item {
         topPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
         bottomPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
 
-        placeholderText: Tr.tr("Type \"%1\" for commands").arg(GlobalConfig.launcher.actionPrefix)
+        placeholderText: Tr.tr("Type \"%1\" for commands or @ for radio").arg(GlobalConfig.launcher.actionPrefix)
 
         onAccepted: {
             if (!list.showWallpapers) { list.currentList?.accept(); return; }

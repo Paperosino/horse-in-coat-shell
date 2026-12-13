@@ -14255,3 +14255,36 @@ msgstr "Включены резервные сочетания"
 
 msgid "Normal shortcuts are active"
 msgstr "Включены обычные сочетания"
+
+msgid "Type \"%1\" for commands or @ for radio"
+msgstr "Введите «%1» для команд или @ для радио"
+
+msgid "Resume radio"
+msgstr "Возобновить радио"
+
+msgid "Stop radio"
+msgstr "Остановить радио"
+
+msgid "Radio stream unavailable"
+msgstr "Радиопоток недоступен"
+
+msgid "Fallback station"
+msgstr "Резервная станция"
+
+msgid "On air"
+msgstr "В эфире"
+
+msgid "Close application windows"
+msgstr "Закрыть окна приложения"
+
+msgid "Hide application"
+msgstr "Скрыть приложение"
+
+msgid "Next application window"
+msgstr "Следующее окно приложения"
+
+msgid "Minimize window"
+msgstr "Свернуть окно"
+
+msgid "Show desktop"
+msgstr "Показать рабочий стол"

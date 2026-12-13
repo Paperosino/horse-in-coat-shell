@@ -101,7 +101,7 @@ StyledListView {
     readonly property alias extensionRows: extensions.rows
     ExtensionSearch {
         id: extensions
-        searching: root.active && ["apps","actions"].includes(root.stateForText(root.search.text,true))
+        searching: root.active && !root.search.text.startsWith("@") && ["apps","actions"].includes(root.stateForText(root.search.text,true))
         text: root.search.text.startsWith(GlobalConfig.launcher.actionPrefix)
             ? root.search.text.slice(GlobalConfig.launcher.actionPrefix.length).replace(/^\s+/, "") : root.search.text
     }
@@ -116,6 +116,7 @@ StyledListView {
     }
 
     function stateForText(text: string, builtinOnly = false): string {
+        if (text.startsWith("@")) return "actions";
         if (text.startsWith("!")) return "run";
         if (text.startsWith("=") || (LauncherPrefs.autoCalc && Query.math(text))) return "calc";
         const prefix = GlobalConfig.launcher.actionPrefix;
@@ -173,6 +174,7 @@ StyledListView {
         case "files":
             return fileResults;
         case "actions":
+            if (text.startsWith("@")) return Radio.results(text);
             return extensions.matching.length ? extensions.rows : [...extensions.rows,...Actions.results(text)];
         case "calc":
             return [0];
@@ -222,7 +224,7 @@ StyledListView {
 
     onActiveChanged: {
         resetScript();
-        if (active) displayText = search.text;
+        if (active) displayText = search?.text ?? "";
         else { ++fileRequest; fileSearchDelay.stop(); fileResults=[]; }
     }
     Component.onCompleted: displayText = search.text
