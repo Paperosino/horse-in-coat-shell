@@ -54,8 +54,23 @@ def classify(path, config, state, data, seeds):
         elif not path.exists():
             row.update(owner="seed", source=str(source), edit=str(path))
         elif path.is_file() and path.stat().st_size <= 1048576 and source.stat().st_size <= 1048576:
-            equal = path.read_bytes() == source.read_bytes()
-            row.update(owner="seed" if equal else "forked", source=str(source), edit=str(path))
+            current, shipped = path.read_bytes(), source.read_bytes()
+            row.update(owner="seed" if current == shipped else "forked", source=str(source), edit=str(path))
+            if target.parent == config.resolve() and target.suffix in (".json", ".lua"):
+                # Share the materializer's hash validation and three-way merge.
+                # Never rewrite a stale manifest from this read-only command.
+                from config_materialize import plan
+                try:
+                    _, entries = plan(config, state/"materialized", data/"defaults/hics", target.name)
+                    _, action, _, _, _, previous, _ = entries[0]
+                except (ValueError, OSError, RecursionError):
+                    row["baseStatus"] = "unavailable"
+                else:
+                    if previous is not None:
+                        row.update(baseStatus="current" if previous == shipped else "outdated",
+                                   nextAction=action)
+                        if current == previous:
+                            row["owner"] = "seed"
     elif target.is_relative_to(config.resolve()):
         row.update(owner="user-override", edit=str(path))
     elif target.is_relative_to(state.resolve()):
@@ -88,6 +103,8 @@ def command(args):
             print("| Path | Owner | Edit |\n|---|---|---|")
         for row in rows:
             fields = [row["path"],row["owner"] + (" ("+row["package"]+")" if "package" in row else ""),row.get("edit","—")]
+            if "baseStatus" in row:
+                fields[1] += " (" + ", ".join(filter(None, [row["baseStatus"], row.get("nextAction")])) + ")"
             if args.map:
                 print("| " + " | ".join(f.replace("|",r"\|").replace("\n"," ") for f in fields) + " |")
             else:

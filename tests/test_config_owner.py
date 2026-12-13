@@ -39,3 +39,15 @@ class ConfigOwnerTest(unittest.TestCase):
             self.assertTrue(report("--map"))
             self.assertFalse(state.exists())
             self.assertEqual(local.read_text(),'{"custom":true}')
+
+            local.write_text("{}")
+            subprocess.run([*cmd[:2],"materialize","shell.json","--apply"],env=env,check=True,capture_output=True)
+            source.write_text('{"new":1}')
+            row=report(local)[0]
+            self.assertEqual((row["owner"],row["baseStatus"],row["nextAction"]),("seed","outdated","update"))
+            local.write_text('{"new":2}')
+            row=report(local)[0]
+            self.assertEqual((row["owner"],row["nextAction"]),("forked","conflict"))
+            self.assertEqual(local.read_text(),'{"new":2}')
+            (state/"hics/materialized/manifest.json").write_text("broken")
+            self.assertEqual(report(local)[0]["baseStatus"],"unavailable")
