@@ -36,13 +36,17 @@ do
     local rules = {}
     hl.layer_rule({match={namespace="^hyprstack-area-picker$"}, no_screen_share=true})
     function hics_cast_sync(shown)
-        local data = read(config_dir .. "/cast-privacy.json")
+        local path = config_dir .. "/cast-privacy.json"
+        local data = read(path)
+        if file_exists(path) and (type(data.enabled) ~= "boolean" or type(data.apps) ~= "table") then
+            return false
+        end
         local active = {}
         for class, enabled in pairs(data.apps or {}) do
             if enabled and data.enabled and shown ~= class then
                 active[class] = true
                 if not rules[class] then
-                    local literal = class:gsub("([^%w_ ])", "\\%1")
+                    local literal = class:gsub("([%.%+%(%)%[%]%*%?%$%^%{%}%|\\])", "\\%1")
                     rules[class] = hl.window_rule({match={class="^" .. literal .. "$"}, no_screen_share=true})
                     rules[class]:set_enabled(true)
                 elseif not rules[class]:is_enabled() then

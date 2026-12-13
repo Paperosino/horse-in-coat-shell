@@ -48,6 +48,10 @@ def update(action, operation=None, app=None):
         previous = ctl("repl", 'return hics_cast_sync and (hics_cast_shown or "!") or "?"')
         if previous=="?":
             raise ValueError("Sign out and back in to load hics capture rules")
+        if previous!="!" and not valid(previous):
+            raise ValueError("Unexpected Hyprland capture status")
+        clients = json.loads(ctl("-j","clients"))
+        current = {c["class"] for c in clients if valid(c.get("class"))}
         shown = "" if previous == "!" else previous
         if action != "status":
             if ctl("configerrors") not in ("","ok"):
@@ -92,8 +96,6 @@ def update(action, operation=None, app=None):
                 except Exception as rollback:
                     raise ValueError(f"Capture protection unconfirmed. Stop sharing. {rollback}") from error
                 raise
-        clients = json.loads(ctl("-j","clients"))
-        current = {c["class"] for c in clients if valid(c.get("class"))}
         return dict(enabled=data["enabled"],shown=shown,
                     apps=[dict(id=k,hidden=apps.get(k,False),saved=k in apps,running=k in current)
                           for k in sorted(current | apps.keys(),key=str.casefold)])
