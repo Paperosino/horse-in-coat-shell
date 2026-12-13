@@ -19,7 +19,7 @@ ColumnLayout {
     property string pageIcon: pageInfo.icon ?? "tune"
     property string pageDescription: isSubPage ? (pageInfo.label ?? "") : (pageInfo.description ?? "")
     property bool isSubPage: nState.subPageIdxStack.length > 0
-    readonly property int cappedWidth: Math.min(Tokens.sizes.nexus.maxContentWidth, width)
+    readonly property int cappedWidth: Math.max(0, Math.min(Tokens.sizes.nexus.maxContentWidth, width - 2 * Tokens.spacing.small))
     readonly property alias flickable: flickable
     readonly property bool narrowHeader: width < 440 * Tokens.scale
     readonly property bool compactHeader: height < 420 * Tokens.scale
@@ -108,6 +108,36 @@ ColumnLayout {
         }
     }
 
+    // Index only visible groups, not their controls, popup contents or list
+    // delegates. Keep references to the actual rows so jumping preserves edits.
+    readonly property var outline: {
+        const entries = [];
+        function collect(container, depth) {
+            for (const child of container?.children ?? []) {
+                if (!child.visible) continue;
+                if (child instanceof SettingsCard || child instanceof SettingsForm || child instanceof FeedbackSettings) {
+                    const caption = child instanceof FeedbackSettings ? child.label : child.title;
+                    if (caption) entries.push({item:child, caption, icon:child.icon || "tune"});
+                } else if (depth && child instanceof GridLayout) {
+                    collect(child, depth - 1);
+                }
+            }
+        }
+        if (!root.nState.showingSection) collect(root.contentChild, 1);
+        return entries;
+    }
+    function jumpTo(section: var): void {
+        if (!section?.visible) return;
+        const top = section.mapToItem(flickable.contentItem, 0, 0).y - flickable.topMargin;
+        flickable.cancelFlick();
+        root.preferredContentY = Math.max(-flickable.topMargin, Math.min(top,
+            flickable.contentHeight - flickable.height + flickable.bottomMargin));
+        flickable.contentY = root.preferredContentY;
+        if (section instanceof SettingsForm) section.changeExpansion(true);
+        else if (section instanceof SettingsCard && section.collapsible && !section.expanded)
+            section.changeExpansion(true);
+    }
+
     function revealSearchTarget(): bool {
         if (!nState.searchTarget && !nState.searchTargetText)
             return true;
@@ -182,8 +212,10 @@ ColumnLayout {
     spacing: root.compactHeader ? Tokens.spacing.small : Tokens.spacing.large
 
     SettingsBreadcrumbs {
-        visible: !root.compactHeader && (root.nState.sectionId !== "home" || !root.nState.showingSection)
+        visible: !root.compactHeader && !root.nState.showingSection && (root.isSubPage || !root.nState.categoriesVisible)
         Layout.fillWidth: true
+        Layout.maximumWidth: root.cappedWidth
+        Layout.alignment: Qt.AlignHCenter
         nState: root.nState
         title: root.title
         detail: root.isSubPage
@@ -192,6 +224,8 @@ ColumnLayout {
     Item {
         visible: !root.nState.showingSection || root.nState.sectionId !== "home"
         Layout.fillWidth: true
+        Layout.maximumWidth: root.cappedWidth
+        Layout.alignment: Qt.AlignHCenter
         implicitHeight: header.implicitHeight
         RowLayout {
             id: header
@@ -211,11 +245,65 @@ ColumnLayout {
                 }
                 StyledText {
                     Layout.fillWidth: true
-                    visible: !root.compactHeader && !!root.pageDescription && root.pageDescription !== root.title
+                    visible: !root.compactHeader && !!root.pageDescription && root.pageDescription !== root.title && root.pageDescription !== root.pageInfo.description && !root.nState.showingSection
                     text: root.pageDescription
                     font: Tokens.font.body.small
                     color: Colours.palette.m3onSurfaceVariant
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                }
+            }
+            IconButton {
+                id: sections
+                objectName: "settingsContents"
+                readonly property var related: root.nState.showingSection || root.isSubPage ? []
+                    : PageRegistry.entries(PageRegistry.relatedPages[root.pageInfo.id] ?? [])
+                readonly property bool hasOutline: root.outline.length >= 2
+                visible: (hasOutline || related.length > 0) && root.width >= 320 * Tokens.scale
+                property bool browsing: false
+                icon: "list"
+                type: IconButton.Text
+                Accessible.name: hasOutline ? Tr.tr("On this page") : Tr.tr("Related settings")
+                SettingsHint { showing: sections.hovered && !sections.pressed; message: sections.Accessible.name }
+                onClicked: browsing = true
+                SettingsSheet {
+                    title: sections.Accessible.name
+                    requested: sections.browsing
+                    onDismissed: sections.browsing = false
+                    Repeater {
+                        model: sections.browsing && sections.hasOutline ? root.outline : []
+                        NavRow {
+                            required property var modelData
+                            required property int index
+                            objectName: "jump-" + (modelData.item.objectName || index)
+                            text: modelData.caption
+                            icon: modelData.icon
+                            onClicked: {
+                                const destination = modelData.item;
+                                sections.browsing = false;
+                                root.jumpTo(destination);
+                            }
+                        }
+                    }
+                    StyledText {
+                        visible: sections.hasOutline && sections.related.length > 0
+                        Layout.topMargin: Tokens.spacing.medium
+                        text: Tr.tr("Related settings")
+                        font: Tokens.font.title.medium
+                    }
+                    Repeater {
+                        model: sections.browsing ? sections.related : []
+                        NavRow {
+                            required property var modelData
+                            objectName: "related-" + modelData.id
+                            text: modelData.label
+                            icon: modelData.icon
+                            onClicked: {
+                                const page = modelData.id;
+                                sections.browsing = false;
+                                root.nState.openPage(page);
+                            }
+                        }
+                    }
                 }
             }
             Loader {

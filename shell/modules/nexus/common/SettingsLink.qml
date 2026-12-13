@@ -10,19 +10,20 @@ StyledRect {
     property string description
     property string icon: "settings"
     property bool compact: false
-    property bool unread: false
-    property bool featured: false
-    property int tone: 0
+    // Stable colours by purpose, independent of ordering, pinning or translation.
+    property string category: ""
+    readonly property bool personal: ["personalisation", "language", "accessibility"].includes(category)
+    readonly property bool connected: ["devices", "connections", "applications"].includes(category)
     signal clicked
     Layout.fillWidth: true
     Layout.fillHeight: true
-    implicitHeight: Math.max((compact ? 76 : 104) * Tokens.scale, content.implicitHeight + (compact ? Tokens.padding.medium : Tokens.padding.large) * 2)
-    radius: featured ? Tokens.rounding.extraLarge : Tokens.rounding.large
-    color: layerObject.containsMouse ? Colours.palette.m3surfaceContainerHighest
-        : featured && !GlobalConfig.appearance.highContrast ? Qt.alpha(tone === 2 ? Colours.palette.m3tertiaryContainer : Colours.palette.m3secondaryContainer, 0.62)
-        : Colours.palette.m3surfaceContainerHigh
-    border.width: compact && !GlobalConfig.appearance.highContrast ? 0 : Tokens.scale
-    border.color: Qt.alpha(Colours.palette.m3outlineVariant, GlobalConfig.appearance.highContrast ? 1 : 0.3)
+    Layout.minimumWidth: 0
+    Layout.preferredWidth: 1
+    implicitHeight: Math.max(68 * Tokens.scale, content.implicitHeight + Tokens.padding.large * 2)
+    radius: Tokens.rounding.large
+    color: layerObject.containsMouse ? Colours.palette.m3surfaceContainerHighest : Colours.palette.m3surfaceContainerHigh
+    border.width: GlobalConfig.appearance.highContrast ? Tokens.scale : 0
+    border.color: Colours.palette.m3outline
     Behavior on color { CAnim {} }
     transform: ButtonPress { input: layerObject; down: layerObject.motionPressed }
     StateLayer {
@@ -37,25 +38,34 @@ StyledRect {
     RowLayout {
         id: content
         anchors.fill: parent
-        anchors.margins: root.compact ? Tokens.padding.medium : Tokens.padding.largeIncreased
-        spacing: Tokens.spacing.medium
-        SettingsEmblem {
-            symbol: root.icon
-            tone: root.tone
-            extent: (root.compact ? 38 : 48) * Tokens.scale
-            emphasized: layerObject.containsMouse
+        anchors.margins: Tokens.padding.large
+        spacing: Tokens.spacing.large
+        StyledRect {
+            implicitWidth: 38 * Tokens.scale
+            implicitHeight: implicitWidth
+            radius: Tokens.rounding.medium
+            color: root.personal ? Colours.palette.m3tertiaryContainer : root.connected
+                ? Colours.palette.m3secondaryContainer : Colours.palette.m3primaryContainer
+            MaterialIcon {
+                anchors.centerIn: parent
+                text: root.icon
+                color: root.personal ? Colours.palette.m3onTertiaryContainer : root.connected
+                    ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onPrimaryContainer
+                fontStyle: Tokens.font.icon.medium
+                fill: layerObject.containsMouse ? 1 : 0
+            }
         }
         ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             spacing: Tokens.spacing.extraSmall
-            StyledText { Layout.fillWidth: true; text: root.title; font: root.compact ? Tokens.font.title.small : Tokens.font.title.medium; wrapMode: Text.WrapAtWordBoundaryOrAnywhere }
+            StyledText { Layout.fillWidth: true; text: root.title; font: root.compact ? Tokens.font.body.medium : Tokens.font.title.small; wrapMode: Text.WrapAtWordBoundaryOrAnywhere }
             StyledText { Layout.fillWidth: true; visible: !!text; text: root.description; textFormat: Text.PlainText; color: Colours.palette.m3onSurfaceVariant; font: Tokens.font.body.small; wrapMode: Text.WrapAtWordBoundaryOrAnywhere }
         }
         MaterialIcon {
-            text: root.unread ? "star" : "chevron_right"
-            fill: root.unread ? 1 : 0
-            color: root.unread ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+            text: "chevron_right"
+            fontStyle: Tokens.font.icon.small
+            color: Colours.palette.m3onSurfaceVariant
         }
     }
 }

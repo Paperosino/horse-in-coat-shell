@@ -17,16 +17,16 @@ ColumnLayout {
     StyledRect {
         Layout.fillWidth: true
         implicitHeight: identity.implicitHeight + 2 * identity.anchors.margins
-        radius: Tokens.rounding.extraLargeIncreased
-        color: Colours.palette.m3primaryContainer
+        radius: Tokens.rounding.largeIncreased
+        color: GlobalConfig.appearance.highContrast ? Colours.palette.m3primaryContainer : Qt.alpha(Colours.palette.m3primaryContainer, 0.48)
         RowLayout {
             id: identity
             anchors.fill: parent
-            anchors.margins: root.narrow ? Tokens.padding.large : Tokens.padding.extraLarge
+            anchors.margins: root.narrow ? Tokens.padding.large : Tokens.padding.largeIncreased
             spacing: root.narrow ? Tokens.spacing.medium : Tokens.spacing.extraLarge
             DesktopPreview {
                 visible: root.width >= 360 * Tokens.scale
-                Layout.preferredWidth: Math.min(218 * Tokens.scale, root.width * 0.30)
+                Layout.preferredWidth: Math.min(174 * Tokens.scale, root.width * 0.26)
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -36,7 +36,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: SysInfo.hostname || SysInfo.device || "hics"
                     textFormat: Text.PlainText
-                    color: Colours.palette.m3onPrimaryContainer
+                    color: GlobalConfig.appearance.highContrast ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
                     font: root.narrow ? Tokens.font.title.large : Tokens.font.headline.small
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     maximumLineCount: 2
@@ -48,7 +48,7 @@ ColumnLayout {
                     text: [SysInfo.osPrettyName || SysInfo.osName, SysInfo.device].filter(Boolean).join("  ·  ")
                     textFormat: Text.PlainText
                     visible: !!text
-                    color: Colours.palette.m3onPrimaryContainer
+                    color: GlobalConfig.appearance.highContrast ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
                     font: Tokens.font.body.medium
                     maximumLineCount: 2
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -56,9 +56,9 @@ ColumnLayout {
                 }
                 TextButton {
                     Layout.topMargin: Tokens.spacing.small
-                    type: TextButton.Filled
-                    text: Tr.tr("About")
-                    onClicked: root.nState.openPage("about")
+                    type: TextButton.Tonal
+                    text: Tr.tr("About this computer")
+                    onClicked: root.nState.openSetting("about", "machineDossier")
                 }
             }
         }

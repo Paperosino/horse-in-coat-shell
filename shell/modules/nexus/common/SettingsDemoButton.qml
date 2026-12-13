@@ -20,7 +20,7 @@ IconButton {
     objectName: "settingsDemoButton"
     visible: !!topic
     icon: "play_circle"
-    type: IconButton.Tonal
+    type: IconButton.Text
     Accessible.name: Tr.tr("Play demonstrations")
     SettingsHint { showing: root.hovered && !root.pressed; message: root.Accessible.name }
     onClicked: {

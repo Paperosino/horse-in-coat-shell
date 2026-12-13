@@ -12,7 +12,7 @@ StyledRect {
     property list<string> badges: []
     Layout.fillWidth: true
     implicitHeight: content.implicitHeight + Tokens.padding.large * 2
-    radius: Tokens.rounding.extraLarge
+    radius: Tokens.rounding.large
     color: Colours.palette.m3secondaryContainer
     ColumnLayout {
         id: content
@@ -28,20 +28,14 @@ StyledRect {
                 StyledText { Layout.fillWidth:true;text:root.description;font:Tokens.font.body.small;wrapMode:Text.WordWrap;color:Colours.palette.m3onSecondaryContainer }
             }
         }
-        Flow {
-            Layout.fillWidth:true
-            spacing:Tokens.spacing.small
-            Repeater {
-                model:root.badges
-                delegate: StyledRect {
-                    required property string modelData
-                    implicitWidth:badge.implicitWidth+Tokens.padding.medium*2
-                    implicitHeight:badge.implicitHeight+Tokens.padding.small*2
-                    color:Colours.palette.m3surfaceContainerHigh
-                    radius:Tokens.rounding.full
-                    StyledText { id:badge;anchors.centerIn:parent;text:parent.modelData;font:Tokens.font.label.small }
-                }
-            }
+        StyledText {
+            Layout.fillWidth: true
+            visible: root.badges.length > 0
+            text: root.badges.join("   •   ")
+            textFormat: Text.PlainText
+            font: Tokens.font.label.medium
+            wrapMode: Text.Wrap
+            color: Colours.palette.m3onSecondaryContainer
         }
     }
 }

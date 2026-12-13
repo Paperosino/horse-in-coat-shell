@@ -43,32 +43,6 @@ PageBase {
             visible: active
             sourceComponent: DeviceOverview { nState: root.nState }
         }
-        GridLayout {
-            visible: root.home
-            Layout.fillWidth: true
-            columns: width >= 610 * Tokens.scale ? 2 : 1
-            columnSpacing: Tokens.spacing.medium
-            rowSpacing: Tokens.spacing.small
-            SettingsLink {
-                Layout.columnSpan: SettingsNews.unread.length ? 1 : parent.columns
-                objectName: "dailySettings"
-                icon: "history"
-                tone: 1
-                featured: true
-                title: Tr.tr("Daily settings")
-                description: Tr.tr("Frequently visited settings")
-                onClicked: root.nState.openPage("daily")
-            }
-            SettingsLink {
-                visible: SettingsNews.unread.length > 0
-                featured: true
-                title: Tr.tr("What’s new")
-                icon: "star"
-                tone: 2
-                description: Tr.tr("Unread changes: %1").arg(SettingsNews.unread.length).replace(/ +(?=\d+$)/, "\u00a0")
-                onClicked: root.newsOpen = true
-            }
-        }
         FeatureError { error: root.home ? SettingsNews.error : "" }
         SettingsSheet {
             title: Tr.tr("What’s new")
@@ -102,17 +76,36 @@ PageBase {
                     model: root.home ? PageRegistry.entries(GlobalConfig.utilities.comfort.settingsPins) : []
                     SettingsLink {
                         required property var modelData
-                        required property int index
-                        tone: index % 3
                         objectName: "settings-link-" + modelData.id
                         title: modelData.label
-                        unread: SettingsNews.has(modelData.id)
                         description: root.shortcutDescription(modelData)
                         icon: modelData.icon
+                        category: PageRegistry.sectionFor(modelData.id).id
                         compact: true
                         onClicked: root.nState.openPage(modelData.id)
                     }
                 }
+            }
+        }
+        Flow {
+            visible: root.home
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.small
+            IconTextButton {
+                objectName: "dailySettings"
+                icon: "history"
+                type: IconTextButton.Text
+                text: Tr.tr("Daily settings")
+                SettingsHint { showing: parent.hovered; message: Tr.tr("Frequently visited settings") }
+                onClicked: root.nState.openPage("daily")
+            }
+            IconTextButton {
+                visible: SettingsNews.unread.length > 0
+                icon: "auto_awesome"
+                type: IconTextButton.Text
+                text: Tr.tr("What’s new") + "  ·  " + SettingsNews.unread.length
+                SettingsHint { showing: parent.hovered; message: Tr.tr("Unread changes: %1").arg(SettingsNews.unread.length) }
+                onClicked: root.newsOpen = true
             }
         }
         StyledText { visible: root.home && !root.nState.categoriesVisible; text: Tr.tr("All settings"); font: Tokens.font.title.medium; Accessible.role: Accessible.Heading }
@@ -126,13 +119,11 @@ PageBase {
                 model: root.home && !root.nState.categoriesVisible ? PageRegistry.sections.slice(1) : []
                 SettingsLink {
                     required property var modelData
-                    required property int index
-                    tone: index % 3
                     objectName: "settings-link-" + modelData.id
                     title: modelData.label
-                    unread: SettingsNews.inSection(modelData.id)
                     description: modelData.description
                     icon: modelData.icon
+                    category: modelData.id
                     onClicked: root.nState.openSection(modelData.id)
                 }
             }
@@ -147,13 +138,11 @@ PageBase {
                     model: PageRegistry.entries(categoryRow.modelData.pages)
                     SettingsLink {
                         required property var modelData
-                        required property int index
-                        tone: index % 3
                         objectName: "settings-link-" + modelData.id
                         title: modelData.label
-                        unread: SettingsNews.has(modelData.id)
                         description: modelData.description
                         icon: modelData.icon
+                        category: PageRegistry.sectionFor(modelData.id).id
                         compact: true
                         onClicked: root.nState.openPage(modelData.id)
                     }

@@ -7418,7 +7418,7 @@ msgstr "Не удалось запустить обслуживание диск
 
 #: modules/nexus/pages/AppearanceThemesPage.qml
 msgid "Customisation"
-msgstr "Кастомизация"
+msgstr "Обои и оформление"
 
 #: modules/nexus/pages/AppearanceThemesPage.qml
 msgid "Background, colours, icons and cursors"
@@ -7662,7 +7662,7 @@ msgstr "Браузер, документы, мультимедиа и форма
 
 #: modules/nexus/pages/AppearanceThemesPage.qml
 msgid "Everything within reach"
-msgstr "Всё нужное под рукой"
+msgstr "Расположение виджетов"
 
 #: modules/nexus/pages/AppearanceThemesPage.qml
 msgid "Arrange the statusbar, then choose how your dock and panels appear."
@@ -8797,7 +8797,7 @@ msgid "Leave empty for a global shortcut."
 msgstr "Оставьте пустым для глобального сочетания."
 
 msgid "Make the keyboard yours"
-msgstr "Клавиши под ваши задачи"
+msgstr "Профиль сочетаний клавиш"
 
 msgid "Match exact window titles"
 msgstr "Сопоставлять точные заголовки окон"
@@ -8842,7 +8842,7 @@ msgid "Pause while the screen is locked"
 msgstr "Приостанавливать при блокировке экрана"
 
 msgid "Pick up where you left off"
-msgstr "Продолжить с того же места"
+msgstr "Восстановление при входе"
 
 msgid "Pinned entries stay available when ordinary history expires or is cleared."
 msgstr "Закреплённые записи сохраняются при обычной очистке и по истечении срока хранения."
@@ -8986,7 +8986,7 @@ msgid "Workspace"
 msgstr "Рабочий стол"
 
 msgid "Your clipboard, organised"
-msgstr "Буфер обмена под контролем"
+msgstr "Запись и очистка истории"
 
 msgid "Your saved applications can be restored now, or you can start with an empty workspace."
 msgstr "Можно восстановить сохранённые приложения или начать с пустого рабочего пространства."
@@ -9619,7 +9619,7 @@ msgid "Delete this display profile?"
 msgstr "Удалить этот профиль мониторов?"
 
 msgid "Display protection"
-msgstr "Защита настроек экрана"
+msgstr "Подтверждение изменений"
 
 msgid "Changes are saved only after confirmation. The independent watchdog restores the previous settings even if the shell restarts."
 msgstr "Изменения сохраняются только после подтверждения. Независимая служба вернёт предыдущие настройки даже при перезапуске оболочки."
@@ -9814,7 +9814,7 @@ msgid "Downloading wallpaper collection…"
 msgstr "Загрузка коллекции обоев…"
 
 msgid "Every setting has a way back"
-msgstr "У каждой настройки есть путь назад"
+msgstr "Изменённые параметры и сброс"
 
 msgid "Everything remains available in Settings. Replay this guide whenever you want, or start working now."
 msgstr "Всё остаётся доступным в настройках. Вернитесь к этому руководству в любой момент или начните работу прямо сейчас."
@@ -9841,7 +9841,7 @@ msgid "Find a setting"
 msgstr "Найти параметр"
 
 msgid "Find your way around hics"
-msgstr "Освойтесь в hics"
+msgstr "Знакомство с рабочим столом"
 
 msgid "First steps"
 msgstr "Первое знакомство"
@@ -10099,10 +10099,10 @@ msgid "Your disks and memory"
 msgstr "Ваши диски и память"
 
 msgid "Your whole desktop, together"
-msgstr "Всё оформление в одном профиле"
+msgstr "Сохранить или перенести оформление"
 
 msgid "A way back from every change"
-msgstr "Путь назад после каждого изменения"
+msgstr "Создание контрольной точки"
 
 msgid "Panels, dock, widgets, typography, colours, wallpapers and window mode travel together. Try a profile before keeping it."
 msgstr "Панели, док, виджеты, шрифты, цвета, обои и режим окон сохраняются вместе. Проверьте профиль перед подтверждением."
@@ -10246,7 +10246,7 @@ msgstr "Игровой режим, эффекты, питание и фонов�
 
 #: modules/nexus/pages/PerformancePage.qml
 msgid "Ready when you play"
-msgstr "Всё готово к игре"
+msgstr "Игровой режим"
 
 #: modules/nexus/pages/PerformancePage.qml
 msgid "Recognise selected fullscreen games, pause background work and restore your desktop afterwards. Ordinary desktop quality stays unchanged."
@@ -10905,7 +10905,7 @@ msgstr "Пароли и ключи"
 
 #: desktop-services
 msgid "Your existing password vault"
-msgstr "Ваше хранилище паролей"
+msgstr "Доступ к сохранённым паролям"
 
 #: desktop-services
 msgid "Authenticate to manage passwords"
@@ -10953,7 +10953,7 @@ msgstr "Ход выполнения и результаты доступны п�
 
 #: desktop-services
 msgid "Operations centre"
-msgstr "Центр операций"
+msgstr "Текущие операции"
 
 #: desktop-services
 msgid "Desktop operations service is unavailable"
@@ -11089,7 +11089,7 @@ msgstr "Документы, содержимое и приватные искл�
 
 #: desktop-services
 msgid "Private, bounded indexing"
-msgstr "Индексация с ограничением нагрузки"
+msgstr "Папки для поиска и исключения"
 
 #: desktop-services
 msgid "Search folders"
@@ -11145,7 +11145,7 @@ msgstr "Экраны, приватность и временные настро�
 
 #: desktop-services
 msgid "Present without interruptions"
-msgstr "Презентация без помех"
+msgstr "Уведомления во время показа"
 
 #: desktop-services
 msgid "Hide notification popups"
@@ -12125,7 +12125,7 @@ msgstr "Длительность подсветки курсора (секунд
 
 #: desktop-comfort
 msgid "Safer output switching and calls"
-msgstr "Громкость при переключении и тишина во время звонков"
+msgstr "Смена устройства и звонки"
 
 #: desktop-comfort
 msgid "Limit starting volume after an output switch"
@@ -12213,7 +12213,7 @@ msgstr "Bluetooth-устройство пора зарядить"
 
 #: desktop-comfort
 msgid "A little time to concentrate"
-msgstr "Время сосредоточиться"
+msgstr "Таймер фокусировки"
 
 #: desktop-comfort
 msgid "Work and break timers survive shell reloads. A new work interval starts only when you choose; your normal notification and sleep settings are preserved."
@@ -12305,7 +12305,7 @@ msgstr "Показать файл в его папке"
 
 #: desktop-comfort
 msgid "Your familiar file manager"
-msgstr "Привычный файловый менеджер"
+msgstr "Папки и файловый менеджер"
 
 #: desktop-comfort
 msgid "hics uses installed file managers and their standard desktop integration. File operations remain in the application you choose."
@@ -12507,7 +12507,7 @@ msgid "Vendor firmware, supported devices and power requirements"
 msgstr "Прошивки производителя, совместимые устройства и требования к питанию"
 
 msgid "Firmware from your device vendor"
-msgstr "Прошивки от производителя устройства"
+msgstr "Проверка обновлений прошивки"
 
 msgid "fwupd verifies firmware and enforces device and power requirements. Connect AC power, keep the device connected, and save your work before updating."
 msgstr "fwupd проверяет прошивки, совместимость и питание. Перед обновлением подключите питание от сети, сохраните работу и не отключайте устройство."
@@ -12594,7 +12594,7 @@ msgid "ICC import, colord and per-monitor colour correction"
 msgstr "Импорт ICC, colord и цветокоррекция для каждого экрана"
 
 msgid "Colour accuracy for your display"
-msgstr "Точность цвета вашего экрана"
+msgstr "Выбор профиля для монитора"
 
 msgid "Use a display-specific RGB ICC profile from your manufacturer or calibration tool. Hyprland applies it to the selected output; an ICC profile overrides its colour preset and is incompatible with HDR gaming."
 msgstr "Используйте RGB-профиль ICC для вашего монитора от производителя или средства калибровки. Hyprland применит его к выбранному экрану. ICC заменяет цветовой режим и несовместим с играми в HDR."
@@ -13849,7 +13849,7 @@ msgid "Backup"
 msgstr "Резервная копия"
 
 msgid "Machine dossier"
-msgstr "Досье компьютера"
+msgstr "Сведения о компьютере"
 
 msgid "Codename"
 msgstr "Кодовое имя"
@@ -14176,7 +14176,7 @@ msgid "Night light failed to start. Check hyprsunset."
 msgstr "Не удалось запустить ночной свет. Проверьте hyprsunset."
 
 msgid "Daily settings"
-msgstr "Ежедневные"
+msgstr "Частые настройки"
 
 msgid "Frequently visited settings"
 msgstr "Часто открываемые страницы настроек"
@@ -14339,3 +14339,15 @@ msgstr "Размер текста сочетаний (%)"
 
 msgid "Show shortcut hints on all monitors"
 msgstr "Показывать сочетания на всех мониторах"
+
+msgid "On this page"
+msgstr "На этой странице"
+
+msgid "About this computer"
+msgstr "Об этом компьютере"
+
+msgid "Revert after %1 s"
+msgstr "Отменить через %1 с"
+
+msgid "Related settings"
+msgstr "Связанные настройки"

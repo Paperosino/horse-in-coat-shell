@@ -51,6 +51,60 @@ QtObject {
         return sections.find(value => value.groups.some(group => group.pages.includes(target))) ?? sections[0];
     }
     function entries(ids): var { return ids.map(id => pages.find(page => page.id === id)).filter(Boolean); }
+    // Follow-up tasks are curated by page ID. Keep them out of the main
+    // form and resolve labels and icons from the same registry as search.
+    readonly property var relatedPages: ({
+        "daily": ["settings-workbench", "configuration-history"],
+        "display": ["colour-profiles", "power"],
+        "audio": ["bluetooth", "sharing"],
+        "power": ["focus", "display"],
+        "storage": ["backup", "file-search"],
+        "notifications": ["focus", "presentation"],
+        "presentation": ["sharing", "display"],
+        "focus": ["notifications", "power"],
+        "operations": ["storage", "network"],
+        "performance": ["windows", "power"],
+        "about": ["firmware", "desktop-health"],
+        "bluetooth": ["audio", "sharing"],
+        "printers": ["network", "file-integration"],
+        "sharing": ["presentation", "clipboard"],
+        "keyboard": ["shortcuts", "region"],
+        "mouse": ["input-devices", "accessibility"],
+        "touchpad": ["mouse", "windows"],
+        "input-devices": ["keyboard", "tablets"],
+        "tablets": ["display", "input-devices"],
+        "colour-profiles": ["display", "appearance"],
+        "network": ["sharing", "printers"],
+        "appearance": ["desktop-profiles", "colour-profiles"],
+        "desktop-profiles": ["configuration-history", "panels"],
+        "panels": ["dock", "notifications"],
+        "dock": ["panels", "apps"],
+        "windows": ["application-rules", "projects"],
+        "application-rules": ["windows", "apps"],
+        "shortcuts": ["keyboard", "accessibility"],
+        "projects": ["session-recovery", "windows"],
+        "apps": ["default-apps", "autostart"],
+        "default-apps": ["file-integration", "apps"],
+        "file-integration": ["default-apps", "file-search"],
+        "autostart": ["session-recovery", "services"],
+        "session-recovery": ["projects", "autostart"],
+        "plugins": ["desktop-health", "services"],
+        "assistant": ["clipboard", "file-search"],
+        "clipboard": ["shortcuts", "sharing"],
+        "file-search": ["file-integration", "storage"],
+        "region": ["datetime", "keyboard"],
+        "datetime": ["region", "network"],
+        "accessibility": ["keyboard", "display"],
+        "accounts": ["passwords", "backup"],
+        "passwords": ["accounts", "backup"],
+        "backup": ["storage", "configuration-history"],
+        "desktop-health": ["services", "configuration-history"],
+        "first-steps": ["shortcuts", "daily"],
+        "firmware": ["about", "power"],
+        "services": ["autostart", "desktop-health"],
+        "configuration-history": ["settings-workbench", "desktop-profiles"],
+        "settings-workbench": ["configuration-history", "daily"]
+    })
     readonly property var navigationPages: {
         const values = [];
         for (const section of sections)

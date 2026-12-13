@@ -11,6 +11,7 @@ ColumnLayout {
     id: root
     required property bool sounds
     readonly property string label: sounds ? Tr.tr("Interface sounds") : Tr.tr("Night light")
+    readonly property string icon: sounds ? "volume_up" : "nightlight"
     readonly property string group: sounds ? "sounds" : "night"
     readonly property var schema: sounds ? DesktopFeedback.soundSchema : DesktopFeedback.nightSchema
     readonly property var options: sounds ? DesktopFeedback.sounds : DesktopFeedback.night
@@ -27,7 +28,7 @@ ColumnLayout {
     }
     SettingsCard {
         title: root.label
-        icon: root.sounds ? "volume_up" : "nightlight"
+        icon: root.icon
         headerAction: StyledSwitch {
             Accessible.name: root.label
             enabled: DesktopFeedback.ready

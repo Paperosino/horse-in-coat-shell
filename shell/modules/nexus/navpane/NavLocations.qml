@@ -63,7 +63,7 @@ VerticalFadeFlickable {
                 readonly property bool isCurrentPage: modelData.id === root.nState.sectionId
                 Layout.fillWidth: true
                 implicitHeight: Math.max(50 * Tokens.scale, layout.implicitHeight + Tokens.padding.small * 2)
-                radius: stateLayer.pressed ? Tokens.rounding.medium : Tokens.rounding.extraLarge
+                radius: stateLayer.pressed ? Tokens.rounding.medium : Tokens.rounding.large
                 color: isCurrentPage ? Colours.palette.m3secondaryContainer
                     : stateLayer.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : "transparent"
                 Behavior on color { CAnim {} }
@@ -109,33 +109,14 @@ VerticalFadeFlickable {
                     anchors.margins: Tokens.padding.small
                     spacing: Tokens.spacing.medium
 
-                    StyledRect {
+                    MaterialIcon {
                         Layout.alignment: Qt.AlignVCenter
-                        implicitWidth: 32 * Tokens.scale
-                        implicitHeight: implicitWidth
-
-                        radius: Tokens.rounding.full
-                        color: item.isCurrentPage ? Colours.palette.m3primary : "transparent"
-
-                        MaterialIcon {
-                            anchors.centerIn: parent
-                            anchors.verticalCenterOffset: 1
-
-                            text: item.modelData.icon
-                            color: item.isCurrentPage ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
-                            fontStyle: Tokens.font.icon.builders.medium.weight(Font.Medium).build()
-                            grade: 25
-                            fill: !item.isCurrentPage || item.modelData.noFill ? 0 : 1
-                        }
-                        StyledText {
-                            visible: SettingsNews.inSection(item.modelData.id)
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.margins: -4 * Tokens.scale
-                            text: "★"
-                            color: Colours.palette.m3primary
-                            font: Tokens.font.label.medium
-                        }
+                        Layout.preferredWidth: 32 * Tokens.scale
+                        horizontalAlignment: Text.AlignHCenter
+                        text: item.modelData.icon
+                        color: item.isCurrentPage ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
+                        fontStyle: Tokens.font.icon.medium
+                        fill: item.isCurrentPage && !item.modelData.noFill ? 1 : 0
                     }
 
                     ColumnLayout {

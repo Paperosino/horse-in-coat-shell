@@ -5,18 +5,13 @@ import qs.services
 
 StyledRect {
     property real pressAmount: 0
-    function corner(outside: bool): real {
-        const resting = outside ? Tokens.rounding.extraLarge : Tokens.rounding.medium;
-        return resting + (Tokens.rounding.small - resting) * Math.max(0, pressAmount);
-    }
+    // Exposed for content that uses the position within its group. Row
+    // geometry stays consistent when neighbouring controls are filtered out.
     property bool first
     property bool last
 
     border.width: GlobalConfig.appearance.highContrast ? 1 * Tokens.scale : 0
     border.color: Colours.palette.m3outlineVariant
-    color: Colours.tPalette.m3surfaceContainerHighest
-    topLeftRadius: corner(first)
-    topRightRadius: corner(first)
-    bottomLeftRadius: corner(last)
-    bottomRightRadius: corner(last)
+    color: Colours.tPalette.m3surfaceContainerHigh
+    radius: Tokens.rounding.large + (Tokens.rounding.medium - Tokens.rounding.large) * Math.max(0, pressAmount)
 }

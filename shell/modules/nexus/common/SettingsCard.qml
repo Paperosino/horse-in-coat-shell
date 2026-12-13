@@ -53,7 +53,7 @@ ConnectedRect {
     Layout.fillWidth: true
     first: true
     last: true
-    readonly property real inset: Tokens.padding.extraSmall
+    readonly property real inset: width < 440 * Tokens.scale ? Tokens.padding.extraSmall : 0
     implicitHeight: frame.implicitHeight + inset * 2
     color: "transparent"
     border.width: 0
@@ -85,13 +85,6 @@ ConnectedRect {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 spacing: Tokens.spacing.medium
-                SettingsEmblem {
-                    visible: root.width > 340 * Tokens.scale
-                    symbol: root.icon
-                    extent: 36 * Tokens.scale
-                    tone: 1
-                    emphasized: root.collapsible && pressArea1.containsMouse
-                }
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
@@ -102,7 +95,7 @@ ConnectedRect {
                         Accessible.role: Accessible.Heading
                         textFormat: Text.PlainText
                         font: Tokens.font.title.medium
-                        color: Colours.palette.m3primary
+                        color: Colours.palette.m3onSurface
                         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     }
                     StyledText {
@@ -117,16 +110,18 @@ ConnectedRect {
                 }
                 StyledRect {
                     visible: !!root.badge
-                    implicitWidth: badgeText.implicitWidth + Tokens.padding.medium * 2
+                    implicitWidth: Math.min(root.width * 0.35, badgeText.implicitWidth + Tokens.padding.medium * 2)
                     implicitHeight: badgeText.implicitHeight + Tokens.padding.small * 2
                     radius: Tokens.rounding.full
-                    color: Colours.palette.m3secondaryContainer
+                    color: Colours.palette.m3surfaceContainerHighest
                     StyledText {
                         id: badgeText
                         anchors.centerIn: parent
+                        width: Math.max(0, parent.width - Tokens.padding.medium * 2)
+                        elide: Text.ElideRight
                         text: root.badge
                         font: Tokens.font.label.small
-                        color: Colours.palette.m3onSecondaryContainer
+                        color: Colours.palette.m3onSurfaceVariant
                     }
                 }
                 Loader {
@@ -173,7 +168,7 @@ ConnectedRect {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 y: Tokens.spacing.medium - (1 - viewport.reveal) * 8 * Tokens.scale
-                spacing: 4 * Tokens.scale
+                spacing: Tokens.spacing.small
                 opacity: !root.collapsible || root.expanded ? 1 : 0
                 Behavior on opacity {
                     enabled: root.collapsible
