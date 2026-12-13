@@ -29,7 +29,7 @@ Item {
     readonly property var currentItem: view.currentItem
     readonly property string prefix: GlobalConfig.launcher.actionPrefix
     readonly property bool fileHint: applications && !favorites && LauncherPrefs.suggestFiles && results.fileResults.length>0
-    readonly property real toolbarHeight: tools.height+destinations.height+suggestion.height
+    readonly property real toolbarHeight: tools.height+destinations.height+suggestion.height+extensionHint.height
     implicitHeight: toolbarHeight+Math.max(74*Tokens.scale,custom ? Math.min(icons.cellHeight*Math.ceil(count/columns),Config.launcher.maxShown*Tokens.sizes.launcher.itemHeight) : results.implicitHeight)
     property int actionIndex: -1
     readonly property bool choosing: actionIndex >= 0
@@ -225,6 +225,18 @@ Item {
             text: root.choosing ? root.actions[root.actionIndex]?.name ?? "" : Tr.tr("Files · %1").arg(results.fileResults[0]?.name??"")
         }
         StateLayer {id:files;radius:suggestion.radius;onClicked:root.choosing ? root.executeAction(root.actionIndex) : root.choose(4)}
+    }
+    TextButton {
+        id: extensionHint
+        anchors.top: suggestion.bottom
+        width: root.width
+        visible: root.active && root.applications && !root.choosing && results.extensionRows.length>0
+        height: visible ? implicitHeight : 0
+        text: results.extensionRows[0]?.name ?? ""
+        label.textFormat: Text.PlainText
+        label.elide: Text.ElideRight
+        label.maximumLineCount: 1
+        onClicked: results.extensionRows[0]?.onClicked(results)
     }
     readonly property int resultTab: results.requestedState==="calc" ? 3 : results.requestedState==="files" ? 4 : results.requestedState==="run" ? 5 : 2
     AppList {

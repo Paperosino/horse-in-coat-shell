@@ -14234,3 +14234,9 @@ msgstr "Сочетание не назначено"
 
 msgid "Choose an example to replay it. The preview uses sample data and does not open apps."
 msgstr "Выберите пример для повтора. В демонстрации используются учебные данные. Приложения не запускаются."
+
+msgid "Entry points"
+msgstr "Точки встраивания"
+
+msgid "Review fixed colours, fonts or sizes"
+msgstr "Проверьте фиксированные цвета, шрифты или размеры"

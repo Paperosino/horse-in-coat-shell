@@ -120,6 +120,15 @@ PageBase {
                 }
             }
         }
+        Repeater {
+            model: root.home ? [] : Plugins.enabled.filter(p=>p.settingsNear && (root.section.id===p.settingsNear || root.section.groups.some(g=>g.pages.includes(p.settingsNear))))
+            RowButton {
+                required property var modelData
+                text: Plugins.title(modelData)
+                icon: "extension"
+                onClicked: Plugins.open(modelData.id)
+            }
+        }
         SettingsCard {
             visible: root.section.id === "privacy"
             title: Tr.tr("Application permissions")

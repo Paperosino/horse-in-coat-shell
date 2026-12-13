@@ -98,6 +98,13 @@ StyledListView {
         scriptRows = null;
         scriptMessage = "";
     }
+    readonly property alias extensionRows: extensions.rows
+    ExtensionSearch {
+        id: extensions
+        searching: root.active && ["apps","actions"].includes(root.stateForText(root.search.text,true))
+        text: root.search.text.startsWith(GlobalConfig.launcher.actionPrefix)
+            ? root.search.text.slice(GlobalConfig.launcher.actionPrefix.length).replace(/^\s+/, "") : root.search.text
+    }
     property string displayText
 
     readonly property string requestedState: stateForText(search.text)
@@ -108,7 +115,7 @@ StyledListView {
             displayText = search.text;
     }
 
-    function stateForText(text: string): string {
+    function stateForText(text: string, builtinOnly = false): string {
         if (text.startsWith("!")) return "run";
         if (text.startsWith("=") || (LauncherPrefs.autoCalc && Query.math(text))) return "calc";
         const prefix = GlobalConfig.launcher.actionPrefix;
@@ -120,6 +127,7 @@ StyledListView {
             return "actions";
         }
 
+        if (!builtinOnly && extensions.matching.length) return "actions";
         return "apps";
     }
 
@@ -165,7 +173,7 @@ StyledListView {
         case "files":
             return fileResults;
         case "actions":
-            return Actions.results(text);
+            return extensions.matching.length ? extensions.rows : [...extensions.rows,...Actions.results(text)];
         case "calc":
             return [0];
         case "scheme":

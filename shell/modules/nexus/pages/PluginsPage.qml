@@ -84,7 +84,7 @@ PageBase {
                     Layout.fillWidth: true
                     spacing: 0
                     ToggleRow {
-                        text: Tr.tr(row.modelData.name)
+                        text: Plugins.title(row.modelData)
                         subtext: Tr.tr(row.modelData.description) + (row.modelData.compatible ? "" : " · " + (row.modelData.issues.some(i => i.startsWith("Missing dependency:")) ? Tr.tr("Dependencies are missing") : Tr.tr("Requires adaptation")))
                         checked: row.modelData.enabled
                         enabled: row.modelData.compatible && !Plugins.busy
@@ -142,7 +142,7 @@ PageBase {
                 onClicked: Quickshell.openUrlExternally("https://github.com/noctalia-dev/community-plugins")
             }
             SettingsSheet {
-                title: root.selected?.name ?? ""
+                title: Plugins.title(root.selected)
                 requested: !!root.selected
                 onDismissed: Plugins.selectedId = ""
                 FeatureError { error: Plugins.error ?? "" }
@@ -151,7 +151,16 @@ PageBase {
                     visible: !!root.selected
                     spacing: Tokens.spacing.extraSmall
                     SectionHeader {
-                        text: Tr.tr(root.selected?.name ?? "")
+                        text: Plugins.title(root.selected)
+                    }
+                    InfoRow {
+                        label: Tr.tr("Entry points")
+                        value: Object.keys(root.selected?.entryPoints ?? {}).join(", ") || "—"
+                    }
+                    InfoRow {
+                        visible: !!root.selected?.styleIssues?.length
+                        label: Tr.tr("Review fixed colours, fonts or sizes")
+                        value: (root.selected?.styleIssues ?? []).join(", ")
                     }
                     InfoRow {
                         label: Tr.tr("Format")
@@ -190,6 +199,12 @@ PageBase {
                                     [modelData.key]: value
                                 }))
                         }
+                    }
+                    PluginSlot {
+                        Layout.fillWidth: true
+                        pluginId: Plugins.selectedId
+                        slot: "menuComponent"
+                        menuHost: QtObject { function close(): void { Plugins.selectedId=""; } }
                     }
                     PluginSlot {
                         Layout.fillWidth: true

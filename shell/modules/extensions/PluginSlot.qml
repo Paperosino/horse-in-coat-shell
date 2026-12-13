@@ -10,6 +10,7 @@ Loader {
     id: root
     required property string pluginId
     required property string slot
+    property var menuHost: null
     property var api: Plugins.apiFor(pluginId)
     readonly property var entry: Plugins.byId(pluginId)?.entryPoints?.[slot] ?? null
     readonly property int generation: Plugins.revision
@@ -22,6 +23,8 @@ Loader {
         sourceComponent=undefined;
         const props = entry.property ? {[entry.property]: api} : {};
         for (const property of entry.requiredProperties ?? []) {
+            if (property === "barWindow" && slot==="barWidget") props.barWindow = QsWindow.window;
+            if (property === "menu" && slot==="menuComponent") props.menu = menuHost;
             if (property === "screen") props.screen = QsWindow.window?.screen ?? null;
             if (property === "screenName") props.screenName = QsWindow.window?.screen?.name ?? "";
             if (property === "pluginId") props.pluginId = pluginId;

@@ -15,10 +15,17 @@ Scope {
                 id: api
                 pluginId: context.modelData
                 mainInstance: main.item
+                provider: launcher.item
                 Component.onCompleted: Plugins.registerApi(pluginId, api)
                 Component.onDestruction: Plugins.unregisterApi(pluginId)
             }
             IsolatedPluginWorker { pluginId:context.modelData; enabled:Plugins.byId(pluginId)?.isolated??false }
+            PluginSlot { id: launcher; pluginId: context.modelData; slot: "launcher"; api: context.pluginApi }
+            Connections {
+                target: launcher.item
+                ignoreUnknownSignals: true
+                function onChanged(): void { if (!Plugins.querying) Plugins.resultsChanged(); }
+            }
             PluginSlot { id: main; pluginId: context.modelData; slot: "main"; api: context.pluginApi }
         }
     }

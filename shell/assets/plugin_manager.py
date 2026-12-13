@@ -35,6 +35,7 @@ def https_open(request,timeout,hosts=None):
     return urllib.request.build_opener(redirects).open(request,timeout=timeout)
 
 
+SLOTS = ("main","barWidget","desktopWidget","settings","panel","menuComponent","sidebarWidget","launcher")
 def text(v):
     if isinstance(v,str):return v
     if isinstance(v,dict):return text(v.get('ru',v.get('en',next(iter(v.values()),''))))
@@ -77,7 +78,7 @@ def manifest(folder,bundled=False):
         if key in raw and not isinstance(raw[key],list):raise ValueError('Invalid manifest list: '+key)
     original=str(raw.get('id',folder.name));identifier=re.sub(r'[^A-Za-z0-9_.-]','-',original)
     if not ID.fullmatch(identifier):raise ValueError('Invalid plugin ID')
-    entries={};issues=[];settings=[]
+    entries={};issues=[];settings=[];style_issues=[]
     sources={};source_bytes=0
     def source_text(path):
         nonlocal source_bytes
@@ -94,8 +95,9 @@ def manifest(folder,bundled=False):
         worker=str(checked_path(folder,raw.get('worker','worker.py')))
         if not worker.endswith('.py'):issues.append('Isolated workers require a Python entry point')
         if not shutil.which('bwrap'):issues.append('Missing dependency: bwrap')
-    if fmt=='native':source=raw.get('entryPoints',{})
-    elif fmt=='angelos':source={k:raw.get(k) for k in ['main','barWidget','desktopWidget','settings','panel']}
+    if fmt in ('native','angelos'):
+        source={k:raw[k] for k in SLOTS if k in raw and isinstance(raw[k],str)}
+        source.update(raw.get('entryPoints',{}))
     elif fmt=='noctalia-qml':source=raw.get('entryPoints',{})
     else:source={};issues.append('Noctalia 5 Luau API '+str(raw.get('plugin_api','?'))+' requires a Luau host; QML entry points cannot execute this format.')
     if fmt=='angelos':
@@ -103,13 +105,23 @@ def manifest(folder,bundled=False):
         for file in qml_files(folder):
             if 'qs.config' in source_text(file):issues.append('AngelOS-specific qs.config/Skin imports require a visual port.');break
     for key,name in source.items():
-        if key not in ('main','barWidget','desktopWidget','settings','panel') or not name:continue
+        if not name:continue
+        if key not in SLOTS:
+            issues.append("Unsupported entry point: "+key)
+            continue
         if isolated:
+            if key in ('launcher','menuComponent','sidebarWidget'):
+                issues.append("Not supported by isolated workers: "+key)
+                continue
             entries[key]={'format':'declarative','url':'','property':'pluginApi','requiredProperties':[]}
             continue
         p=checked_path(folder,name);code=source_text(p)
         prop='pluginApi' if re.search(r'property\s+\w+\s+pluginApi\b',code) else 'plugin' if re.search(r'property\s+\w+\s+plugin\b',code) else ''
-        entries[key]={'url':p.as_uri(),'property':prop,'requiredProperties':re.findall(r'required\s+property\s+\w+\s+(\w+)',code)}
+        if not bundled and re.search(r"""(?:\bcolor\s*:\s*['"]#|\bfont\.(?:family|pixelSize)\s*:\s*['"0-9]|\b(?:width|height|radius)\s*:\s*[1-9]\d*\s*(?:;|$))""",code,re.M):
+            style_issues.append(key)
+        props=re.findall(r'(?m)^\s*(?:required\s+)?property\s+\w+\s+(screenName|barWindow|pluginId|menu)\b',code)
+        required=re.findall(r'required\s+property\s+\w+\s+(\w+)',code)
+        entries[key]={'url':p.as_uri(),'property':prop,'requiredProperties':list(dict.fromkeys(required+props))}
     if fmt=='noctalia-qml':
         for file in qml_files(folder):
             code=source_text(file)
@@ -136,7 +148,16 @@ def manifest(folder,bundled=False):
     missing=[x for x in raw.get('dependencies',[]) if isinstance(x,str) and not shutil.which(x)]
     for name in missing:issues.append('Missing dependency: '+name)
     adapter='wallpaper-engine' if fmt=='noctalia-luau' and original=='tadomika_ari/w-engine' else ''
-    return dict(api=raw.get('api','legacy'),isolated=isolated,worker=worker,networkRequested=bool((raw.get('permissions') if isinstance(raw.get('permissions'),dict) else {}).get('network',False)),id=identifier,originalId=original,name=text(raw.get('name',identifier)),description=text(raw.get('description','')),version=str(raw.get('version','1.0.0')),author=text(raw.get('author','')),license=raw.get('license',''),format=fmt,bundled=bundled,path=str(folder.resolve()),entryPoints=entries,settingsSchema=settings,issues=sorted(set(issues)),compatible=not issues,adapter=adapter,icon=raw.get('icon','extension'),actions=raw.get('actions',raw.get('menu',[])),source=raw.get('source',''))
+    labels=raw.get("name")
+    names={k:v for k,v in labels.items() if k in ("ru","en") and isinstance(v,str)} if isinstance(labels,dict) else {}
+    near=raw.get("settingsNear","")
+    if not isinstance(near,str):raise ValueError("Invalid settingsNear")
+    for field in ("themes","achievements","menu","actions"):
+        if field in raw and not isinstance(raw[field],list):raise ValueError("Invalid manifest list: "+field)
+    # Imported code requires explicit opt-in even if the author requests auto-start.
+    return dict(styleIssues=style_issues,names=names,settingsNear=near,enabledByDefault=bundled and raw.get("enabledByDefault") is True,
+                themes=raw.get("themes",[]),achievements=raw.get("achievements",[]),
+                vaultRequested=bool(raw.get("vault")),api=raw.get('api','legacy'),isolated=isolated,worker=worker,networkRequested=bool((raw.get('permissions') if isinstance(raw.get('permissions'),dict) else {}).get('network',False)),id=identifier,originalId=original,name=text(raw.get('name',identifier)),description=text(raw.get('description','')),version=str(raw.get('version','1.0.0')),author=text(raw.get('author','')),license=raw.get('license',''),format=fmt,bundled=bundled,path=str(folder.resolve()),entryPoints=entries,settingsSchema=settings,issues=sorted(set(issues)),compatible=not issues,adapter=adapter,icon=raw.get('icon','extension'),actions=raw.get('actions',raw.get('menu',[])),source=raw.get('source',''))
 
 def scan():
     errors=[]
@@ -148,7 +169,7 @@ def scan():
         for folder in sorted(directory.glob('*')):
             if not folder.is_dir() or folder.is_symlink():continue
             try:
-                m=manifest(folder,bundled);m['enabled']=m['compatible'] and prefs.get('enabled',{}).get(m['id'],False) and (not prefs.get('recoveryMode',False) or prefs.get('recoveryAllow',{}).get(m['id'],False))
+                m=manifest(folder,bundled);m['enabled']=m['compatible'] and prefs.get('enabled',{}).get(m['id'],m['enabledByDefault']) and (not prefs.get('recoveryMode',False) or prefs.get('recoveryAllow',{}).get(m['id'],False))
                 defaults={s['key']:s.get('default') for s in m['settingsSchema']};m['settings']={**defaults,**prefs.get('settings',{}).get(m['id'],{})};m['desktopLayout']=prefs.get('desktopLayout',{}).get(m['id'],{});m['networkGranted']=bool(prefs.get('permissions',{}).get(m['id'],{}).get('network',False));found[m['id']]=m
             except (OSError,ValueError,TypeError,KeyError) as e:errors.append(f'{folder.name}: {e}')
     removed=[]

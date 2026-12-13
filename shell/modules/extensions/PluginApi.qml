@@ -12,18 +12,20 @@ QtObject {
     readonly property string pluginDir: manifest.path ?? ""
     readonly property string pluginDataDir: `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/hics/plugins/${pluginId}`
     readonly property var isolatedState: Plugins.isolatedStates[pluginId] ?? ({slots:{}})
-    function sendAction(action: string, value: var): void {Plugins.workerAction(pluginId,action,value);}
+    function sendAction(action: string, value: var): void {if (!Plugins.querying) Plugins.workerAction(pluginId,action,value);}
+    readonly property var skin: Skin
+    property var provider: null
     property var mainInstance: null
     property var barWidget: null
-    function saveSettings(value = null): void { Plugins.saveSettings(pluginId, value ?? pluginSettings); }
-    function setSetting(key: string, value: var): void { Plugins.saveSettings(pluginId, Object.assign({}, pluginSettings, {[key]: value})); }
+    function saveSettings(value = null): void { if (Plugins.querying) return; Plugins.saveSettings(pluginId, value ?? pluginSettings); }
+    function setSetting(key: string, value: var): void { if (Plugins.querying) return; Plugins.saveSettings(pluginId, Object.assign({}, pluginSettings, {[key]: value})); }
     function tr(key: string, substitutions = {}): string {
         let text = key;
         for (const [k, v] of Object.entries(substitutions)) text = text.replace("{" + k + "}", String(v));
         return text;
     }
-    function openPanel(screen = null): void { Plugins.open(pluginId); }
+    function openPanel(screen = null): void { if (!Plugins.querying) Plugins.open(pluginId); }
     function togglePanel(screen = null): void { openPanel(screen); }
     function closePanel(screen = null): void {}
-    function openSettings(): void { Plugins.open(pluginId); }
+    function openSettings(): void { if (!Plugins.querying) Plugins.open(pluginId); }
 }

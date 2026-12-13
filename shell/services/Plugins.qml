@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import Hyprstack.I18n
 import Quickshell
 import Quickshell.Io
 import qs.utils
@@ -20,6 +21,12 @@ Singleton {
     property var contexts: ({})
     property var workers: ({})
     property var isolatedStates: ({})
+    property bool querying: false
+    signal resultsChanged()
+    readonly property var providers: enabled.map(p=>apiFor(p.id)?.provider).filter(p=>!!p)
+    function title(p): string {
+        return p?.names?.[Tr.language.startsWith("ru") ? "ru" : "en"] ?? Tr.tr(p?.name ?? "");
+    }
     property string selectedId: ""
     property int revision: 0
     readonly property var enabled: plugins.filter(p => p.enabled)
