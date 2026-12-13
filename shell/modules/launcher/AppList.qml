@@ -82,7 +82,7 @@ StyledListView {
         if (text.startsWith("=") || (LauncherPrefs.autoCalc && Query.math(text))) return "calc";
         const prefix = GlobalConfig.launcher.actionPrefix;
         if (text.startsWith(prefix)) {
-            for (const action of ["calc", "scheme", "variant", "files", "symbols"])
+            for (const action of ["calc", "scheme", "variant", "files", "symbols", "snip", "link"])
                 if (text.startsWith(`${prefix}${action} `))
                     return action;
 
@@ -94,6 +94,27 @@ StyledListView {
 
     function resultsForText(text: string): var {
         switch (stateForText(text)) {
+        case "snip":
+        case "link": {
+            const link = stateForText(text) === "link";
+            const query = text.slice(GlobalConfig.launcher.actionPrefix.length + 5).trim();
+            const keyword = query.split(/\s+/, 1)[0].toLowerCase();
+            const argument = query.slice(keyword.length).trim();
+            const entries = link ? LauncherPrefs.quicklinks.entries : LauncherPrefs.snippets.entries;
+            return entries.filter(row => (argument ? row.keyword.toLowerCase() === keyword :
+                row.keyword.toLowerCase().startsWith(keyword) || row.name.toLowerCase().includes(keyword))
+                && (link ? typeof row.url === "string" && !!Query.quicklink(row.url, argument) :
+                    typeof row.text === "string" && row.text.length > 0 && row.text.length <= 16384))
+                .map(row => ({name:row.name, desc:row.keyword, icon:link ? "open_in_new" : "content_copy",
+                    onClicked:list => {
+                        if (link) Quickshell.openUrlExternally(Query.quicklink(row.url, argument));
+                        else {
+                            const clip = row.text.includes("{clipboard}") ? Quickshell.clipboardText : "";
+                            Quickshell.clipboardText = Query.expandSnippet(row.text, new Date(), clip ?? "").text;
+                        }
+                        list.screenState.launcher = false;
+                    }}));
+        }
         case "run": {
             const args=Query.argv(text.slice(1));
             if (!args.length) return [];
@@ -160,6 +181,8 @@ StyledListView {
     Component.onCompleted: displayText = search.text
 
     states: [
+        State {name:"snip";PropertyChanges {root.delegate:actionItem}},
+        State {name:"link";PropertyChanges {root.delegate:actionItem}},
         State {name:"run";PropertyChanges {root.delegate:actionItem}},
         State {name:"files";PropertyChanges {root.delegate:actionItem}},
         State {name:"symbols";PropertyChanges {root.delegate:actionItem}},

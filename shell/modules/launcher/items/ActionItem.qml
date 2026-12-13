@@ -47,6 +47,9 @@ Item {
             StyledText {
                 id: name
 
+                textFormat: Text.PlainText
+                width: parent.width
+                elide: Text.ElideRight
                 text: root.modelData?.name ?? ""
                 font: Tokens.font.body.medium
             }
@@ -54,6 +57,7 @@ Item {
             StyledText {
                 id: desc
 
+                textFormat: Text.PlainText
                 text: root.modelData?.desc ?? ""
                 font: Tokens.font.body.small
                 color: Colours.palette.m3outline

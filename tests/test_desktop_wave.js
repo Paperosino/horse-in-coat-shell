@@ -1,0 +1,42 @@
+// Run with node tests/test_desktop_wave.js
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+function load(path) {
+    const context = {};
+    vm.runInNewContext(fs.readFileSync(__dirname + "/../shell/" + path, "utf8")
+        .replace(/^\.pragma library/, ""), context);
+    return context;
+}
+const night = load("plugins/night-light/Schedule.js");
+const overnight = {scheduled:true, startHour:21, endHour:7, temperature:3900};
+for (const hour of [0, 6, 21, 23]) assert.equal(night.temperature(overnight,hour),3900);
+for (const hour of [7, 12, 20]) assert.equal(night.temperature(overnight,hour),0);
+assert.equal(night.temperature({...overnight,dayTemperature:5900},7),5900);
+assert.equal(night.temperature({...overnight,paused:true},22),0);
+assert.equal(night.temperature({...overnight,startHour:1},0),0);
+assert.equal(night.temperature({...overnight,startHour:1},1),3900);
+assert.equal(night.temperature({},12),4500);
+
+const q = load("modules/launcher/Query.js");
+for (const [source,expected] of [["4+3x43","4+3*43"],["2x3x4","2*3*4"],["6×7","6*7"],
+    ["10÷2","10/2"],["10% of 200","10% * 200"],["5 ft in cm","5 ft to cm"],
+    ["7 % 3","7 % 3"],["100 usd to eur","100 usd to eur"]]) {
+    assert.equal(q.math(source),true,source);
+    assert.equal(q.normalizeMath(source),expected);
+}
+for (const name of ["sine","firefox","3D Viewer","MP3","xterm"]) assert.equal(q.math(name),false);
+assert.equal(q.quicklink("https://example.org/?q={query}", "a & b"),"https://example.org/?q=a%20%26%20b");
+for (const url of ["file:///tmp","https://{query}.com","https://a/?q={clipboard}","javascript:alert(1)"])
+    assert.equal(q.quicklink(url,"abc"),"");
+const snippet = q.expandSnippet("{date} {time}{cursor} {clipboard}",new Date(2026,11,13,8,5),"{date}");
+assert.equal(snippet.text,"2026-12-13 08:05 {date}");
+assert.equal(snippet.cursor,16);
+
+const search = load("utils/scripts/settings-search.js");
+for (const typo of ["wallpaer","walplaper","wallpapper","wallpapar"])
+    assert.ok(search.find(typo,x=>x).some(x=>x.label==="Display wallpaper"),typo);
+assert.ok(!search.find("скринсейвер",x=>x).some(row=>row.label==="Clock"));
+assert.equal(search.nearWord("звку","звук"),true);
+assert.equal(search.nearWord("abc","abd"),false);
+console.log("PASS schedule, calculator, links, snippets and settings search");
