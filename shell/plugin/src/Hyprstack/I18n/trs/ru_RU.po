@@ -13331,3 +13331,96 @@ msgstr "Выберите папки и создайте индекс"
 
 msgid "Searching…"
 msgstr "Поиск…"
+
+msgid "Pause night light"
+msgstr "Приостановить ночной свет"
+
+msgid "Use a daily schedule"
+msgstr "Включать по расписанию"
+
+msgid "Night starts at (hour)"
+msgstr "Начало ночи (час)"
+
+msgid "Night ends at (hour)"
+msgstr "Конец ночи (час)"
+
+msgid "Day temperature"
+msgstr "Дневная температура (К)"
+
+msgid "Interface sounds"
+msgstr "Звуки интерфейса"
+
+msgid "Sound feedback for desktop events"
+msgstr "Звуковое сопровождение событий рабочего стола"
+
+msgid "Select a local audio file"
+msgstr "Выберите локальный аудиофайл"
+
+msgid "Unable to play the interface sound"
+msgstr "Не удалось воспроизвести звук интерфейса"
+
+msgid "%1 — warning: %2"
+msgstr "%1 — предупреждение: %2"
+
+msgid "Quiet hours"
+msgstr "Тихие часы"
+
+msgid "Quiet hours begin"
+msgstr "Начало тихих часов"
+
+msgid "Quiet hours end"
+msgstr "Окончание тихих часов"
+
+msgid "Notification"
+msgstr "Уведомление"
+
+msgid "Notification · volume"
+msgstr "Уведомление · громкость"
+
+msgid "Notification · audio file"
+msgstr "Уведомление · аудиофайл"
+
+msgid "Screenshot"
+msgstr "Снимок экрана"
+
+msgid "Screenshot · volume"
+msgstr "Снимок экрана · громкость"
+
+msgid "Screenshot · audio file"
+msgstr "Снимок экрана · аудиофайл"
+
+msgid "Volume change"
+msgstr "Изменение громкости"
+
+msgid "Volume change · volume"
+msgstr "Изменение громкости · громкость"
+
+msgid "Volume change · audio file"
+msgstr "Изменение громкости · аудиофайл"
+
+msgid "Microphone toggle"
+msgstr "Переключение микрофона"
+
+msgid "Microphone toggle · volume"
+msgstr "Переключение микрофона · громкость"
+
+msgid "Microphone toggle · audio file"
+msgstr "Переключение микрофона · аудиофайл"
+
+msgid "Charger connected"
+msgstr "Подключение зарядки"
+
+msgid "Charger connected · volume"
+msgstr "Подключение зарядки · громкость"
+
+msgid "Charger connected · audio file"
+msgstr "Подключение зарядки · аудиофайл"
+
+msgid "Charger disconnected"
+msgstr "Отключение зарядки"
+
+msgid "Charger disconnected · volume"
+msgstr "Отключение зарядки · громкость"
+
+msgid "Charger disconnected · audio file"
+msgstr "Отключение зарядки · аудиофайл"
