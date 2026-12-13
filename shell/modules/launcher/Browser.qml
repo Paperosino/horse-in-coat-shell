@@ -33,20 +33,48 @@ Item {
     implicitHeight: toolbarHeight+Math.max(74*Tokens.scale,custom ? Math.min(icons.cellHeight*Math.ceil(count/columns),Config.launcher.maxShown*Tokens.sizes.launcher.itemHeight) : results.implicitHeight)
     property int actionIndex: -1
     readonly property bool choosing: actionIndex >= 0
-    readonly property var actions: {
-        if (!choosing || !currentItem) return [];
-        const item = currentItem.modelData;
-        const rows = [{id:"primary", label:results.displayState === "calc" ? Tr.tr("Copy") : Tr.tr("Open"), icon:"check"}];
-        if (applications && item?.id) {
+    // Adapt only the selected delegate. Providers keep their own lazy models.
+    readonly property var selectedResult: {
+        const delegate = currentItem;
+        const type = results.displayState;
+        if (!active || !delegate || results.requestedState !== type) return null;
+        const item = delegate.modelData;
+        const calc = type === "calc";
+        const copies = calc || type === "snip" || type === "symbols";
+        const title = calc ? delegate.answer : item?.name ?? "";
+        const subtitle = calc ? delegate.input : item?.desc ?? item?.comment ?? "";
+        const actions = [{
+            id:"primary", name:copies ? Tr.tr("Copy") : Tr.tr("Open"),
+            icon:copies ? "content_copy" : "check",
+            enabled:calc ? delegate.validResult : !!item,
+            execute:() => {
+                if (type === "apps") Apps.launch(item);
+                else if (calc) delegate.onClicked();
+                else item?.onClicked(results);
+            },
+            closeOnExecute:type === "apps" && !Overview.active
+        }];
+        if (type === "apps" && item?.id) {
             const starred = Strings.testRegexList(GlobalConfig.launcher.favouriteApps, item.id);
-            rows.push({id:"star", label:starred ? Tr.tr("Remove from favourites") : Tr.tr("Add to favourites"), icon:starred ? "star_half" : "star"});
+            actions.push({id:"star", name:starred ? Tr.tr("Remove from favourites") : Tr.tr("Add to favourites"),
+                icon:starred ? "star_half" : "star", execute:() => {
+                    const ids = GlobalConfig.launcher.favouriteApps;
+                    GlobalConfig.launcher.favouriteApps = starred ? ids.filter(value => value !== item.id) : [...ids,item.id];
+                }});
             if (DockConf.enabled)
-                rows.push({id:"pin", label:Taskbar.pinned.includes(item.id) ? Tr.tr("Unpin from dock") : Tr.tr("Pin to dock"), icon:"keep"});
+                actions.push({id:"pin", name:Taskbar.pinned.includes(item.id) ? Tr.tr("Unpin from dock") : Tr.tr("Pin to dock"),
+                    icon:"keep", execute:() => Taskbar.togglePin(item.id)});
         }
-        if (item?.name) rows.push({id:"copy", label:Tr.tr("Copy"), icon:"content_copy"});
-        rows.push({id:"back", label:Tr.tr("Back"), icon:"arrow_back"});
-        return rows;
+        const copyValue = item?.filePath ?? item?.copyValue ?? (type === "run" ? subtitle : title);
+        if (!copies && copyValue)
+            actions.push({id:"copy", name:Tr.tr("Copy"), icon:"content_copy",
+                execute:() => { Quickshell.clipboardText = copyValue; }});
+        actions.push({id:"back", name:Tr.tr("Back"), icon:"arrow_back", execute:() => {}});
+        return {id:type + ":" + (item?.id ?? item?.filePath ?? item?.key ?? (results.displayText + ":" + view.currentIndex)),
+            type, title, subtitle, icon:calc ? "function" : item?.icon ?? "",
+            score:calc ? -10 : item?.score ?? view.currentIndex, actions};
     }
+    readonly property var actions: choosing ? selectedResult?.actions ?? [] : []
     onCurrentItemChanged: actionIndex = -1
     Connections {
         target: root.search
@@ -58,26 +86,20 @@ Item {
                 choose(0);
                 temporaryGrid = true;
             }
-        } else if (event.key === Qt.Key_K && event.modifiers === Qt.ControlModifier && currentItem) {
+        } else if (event.key === Qt.Key_K && event.modifiers === Qt.ControlModifier && selectedResult) {
             if (!event.isAutoRepeat) actionIndex = choosing ? -1 : 0;
-        } else if (choosing && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
+        } else if (choosing && actions.length && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
             actionIndex = (actionIndex + actions.length + (event.key === Qt.Key_Left ? -1 : 1)) % actions.length;
         } else return false;
         event.accepted = true;
         return true;
     }
     function executeAction(index: int): void {
-        const id = actions[index]?.id;
-        const item = currentItem?.modelData;
+        const action = selectedResult?.actions[index];
+        if (!action || action.enabled === false) return;
         actionIndex = -1;
-        if (id === "primary") accept();
-        else if (id === "pin") Taskbar.togglePin(item.id);
-        else if (id === "copy") Quickshell.clipboardText = item.filePath ?? item.name;
-        else if (id === "star") {
-            const ids = GlobalConfig.launcher.favouriteApps;
-            GlobalConfig.launcher.favouriteApps = Strings.testRegexList(ids,item.id)
-                ? ids.filter(value => value !== item.id) : [...ids,item.id];
-        }
+        action.execute();
+        if (action.closeOnExecute) screenState.launcher = false;
     }
     function reset(): void {
         temporaryGrid = false;
@@ -102,11 +124,7 @@ Item {
             if (fileHint) choose(4);
             return;
         }
-        if (applications) {
-            Apps.launch(currentItem.modelData);
-            if (!Overview.active) screenState.launcher=false;
-        } else if (results.displayState==="calc") currentItem.onClicked();
-        else currentItem.modelData?.onClicked(results);
+        executeAction(0);
     }
     function choose(i: int): void {
         temporaryGrid = false;
@@ -177,8 +195,10 @@ Item {
                 Behavior on radius { Anim {type:Anim.StandardSmall} }
                 Behavior on color { CAnim {} }
                 transform: ButtonPress {input:hit;down:hit.motionPressed}
+                enabled: !root.choosing || root.actions[index]?.enabled !== false
+                opacity: enabled ? 1 : 0.5
                 Accessible.role: Accessible.Button
-                Accessible.name: root.choosing ? root.actions[index]?.label ?? "" : [Tr.tr("Applications"),Tr.tr("Favourites"),Tr.tr("Commands"),Tr.tr("Calculator"),Tr.tr("File search"),Tr.tr("Run command")][index]
+                Accessible.name: root.choosing ? root.actions[index]?.name ?? "" : [Tr.tr("Applications"),Tr.tr("Favourites"),Tr.tr("Commands"),Tr.tr("Calculator"),Tr.tr("File search"),Tr.tr("Run command")][index]
                 MaterialIcon {
                     anchors.centerIn: parent
                     text: chip.modelData
@@ -202,7 +222,7 @@ Item {
             width: parent.width-Tokens.padding.large*2
             elide: Text.ElideMiddle
             textFormat: Text.PlainText
-            text: root.choosing ? root.actions[root.actionIndex]?.label ?? "" : Tr.tr("Files · %1").arg(results.fileResults[0]?.name??"")
+            text: root.choosing ? root.actions[root.actionIndex]?.name ?? "" : Tr.tr("Files · %1").arg(results.fileResults[0]?.name??"")
         }
         StateLayer {id:files;radius:suggestion.radius;onClicked:root.choosing ? root.executeAction(root.actionIndex) : root.choose(4)}
     }

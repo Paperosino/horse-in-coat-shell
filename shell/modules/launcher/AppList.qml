@@ -129,7 +129,7 @@ StyledListView {
             if (scriptRows !== null) return scriptRows;
             const query = text.slice(GlobalConfig.launcher.actionPrefix.length+7).trim().toLowerCase();
             return LauncherPrefs.scripts.entries.filter(entry => entry.keyword.toLowerCase().startsWith(query))
-                .map(entry => ({name:entry.name,desc:entry.keyword,icon:"terminal",
+                .map(entry => ({key:entry.keyword,name:entry.name,desc:entry.keyword,icon:"terminal",
                     onClicked:() => root.runScript(entry, null, "")}));
         }
         case "snip":
@@ -143,7 +143,7 @@ StyledListView {
                 row.keyword.toLowerCase().startsWith(keyword) || row.name.toLowerCase().includes(keyword))
                 && (link ? typeof row.url === "string" && !!Query.quicklink(row.url, argument) :
                     typeof row.text === "string" && row.text.length > 0 && row.text.length <= 16384))
-                .map(row => ({name:row.name, desc:row.keyword, icon:link ? "open_in_new" : "content_copy",
+                .map(row => ({key:row.keyword, copyValue:link ? Query.quicklink(row.url, argument) : "", name:row.name, desc:row.keyword, icon:link ? "open_in_new" : "content_copy",
                     onClicked:list => {
                         if (link) Quickshell.openUrlExternally(Query.quicklink(row.url, argument));
                         else {
