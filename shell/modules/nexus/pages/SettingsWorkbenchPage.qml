@@ -9,6 +9,7 @@ import qs.services
 import qs.modules.nexus.common
 PageBase {
  id:root;title:Tr.tr("Settings workbench");pageIcon:"tune"
+ readonly property alias importCard:importer
  property var rows:[]
  property int limit:40
  property string query:""
@@ -68,6 +69,7 @@ PageBase {
  ColumnLayout {
   width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
   FeatureError { error:root.failure }
+  HyprImportCard { id:importer }
   RowButton {
    visible:!!root.undo
    text:Tr.tr("Restore previous settings")

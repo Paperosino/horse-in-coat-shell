@@ -4354,3 +4354,4 @@ for (const row of audioComfort.concat(audioVolume)) {
     else catalogue.push({page:5, subpages:[], path:["Audio"], label:row.label, context:"",
                          target:row.key, match:"", keywords:row.desc ?? ""});
 }
+catalogue.push({page:36,subpages:[],path:["Settings workbench"],label:"Import Hyprland settings",context:"",target:"hyprImport",match:"",keywords:"импорт конфигурации Hyprland отмена .conf"});
