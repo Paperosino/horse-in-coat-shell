@@ -116,7 +116,8 @@ Scope {
                                         color: Colours.palette.m3surfaceContainerLowest
                                         Loader {
                                             anchors.fill: parent
-                                            active: popup.visible && !card.minimized && !!card.modelData?.wayland
+                                            id: previewLoader
+                                            active: popup.visible && !!card.modelData?.wayland
                                             sourceComponent: ScreencopyView {
                                                 captureSource: card.modelData?.wayland ?? null
                                                 live: false
@@ -125,14 +126,16 @@ Scope {
                                         }
                                         Column {
                                             anchors.centerIn: parent
-                                            visible: card.minimized
+                                            visible: card.minimized && !previewLoader.item?.hasContent
                                             spacing: 8 * Tokens.scale
                                             MaterialIcon { anchors.horizontalCenter: parent.horizontalCenter; text: "minimize" }
                                             StyledText { text: Tr.tr("Minimized") }
                                         }
                                     }
                                 }
+                                transform: ButtonPress { input: previewHit }
                                 MouseArea {
+                                    id: previewHit
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: { WindowSwitcher.index = card.index; WindowSwitcher.accept(); }

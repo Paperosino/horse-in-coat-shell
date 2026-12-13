@@ -981,8 +981,16 @@ Item {
                         sourceComponent: ScreencopyView {
                             objectName: "dockWindowCapture"
                             captureSource: windowPreview.heldWindow?.wayland ?? null
-                            live: true
+                            live: !!windowPreview.heldWindow && !Hypr.isMinimized(windowPreview.heldWindow)
                             constraintSize: Qt.size(320, 180)
+                            Image {
+                                anchors.centerIn: parent
+                                width: 48 * Tokens.scale
+                                height: width
+                                visible: !parent.hasContent
+                                source: taskMenu.selectedTask?.iconSource ?? ""
+                                fillMode: Image.PreserveAspectFit
+                            }
                         }
                     }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (windowPreview.requested && windowPreview.heldWindow) taskMenu.selectedTask.act("dock-activate", windowPreview.heldWindow); } }
@@ -1081,6 +1089,7 @@ Item {
             font: Tokens.font.body.small
         }
 
+        transform: ButtonPress { input: click }
         MouseArea {
             id: click
 
