@@ -18,12 +18,16 @@ import qs.modules.onboarding
 import qs.services
 import Hyprstack.Config
 ShellRoot {
+    // Instantiate the real wizard sections without mapping a fullscreen
+    // surface or starting the user's session shortcut guard.
+    Wizard { id:wizard; model:Quickshell.screens }
     FloatingWindow {
         id: host
         implicitWidth: 550; implicitHeight: 480; visible:true
         contentItem.Config.screen:screen?.name??""
         contentItem.Tokens.screen:screen?.name??""
         TourCamera {id:camera; width:parent.width}
+        ActionDemo {id:demo; width:parent.width; visible:false}
     }
     Timer {
         interval:60; running:true; repeat:true
@@ -48,12 +52,43 @@ ShellRoot {
                     GlobalConfig.appearance.reducedMotion=true;
                     camera.travel(0);
                     if (camera.progress!==1 || camera.motion || camera.focusX>=0.25) throw Error("static");
+                    Onboarding.step=8;
+                    camera.visible=false;
+                    demo.visible=true;
+                    Keybinds.bindings=[{action:"Open launcher",shortcuts:["Super + Space"]}];
+                    for (let i=0;i<demo.scenes.length;i++) {
+                        demo.play(i);
+                        if (demo.progress!==1 || demo.reveal!==1) throw Error("static scene");
+                    }
+                    GlobalConfig.appearance.reducedMotion=false;
+                    demo.play(0);
+                    phase=3;
+                });
+            }
+            if (phase===3 && demo.progress>0 && demo.progress<0.4) {
+                if(demo.rows.length!==3 || demo.shortcut!=="Super + Space") throw Error("initial list");
+                phase++;
+            }
+            if (phase===4 && demo.progress===1) {
+                if (demo.rows.length!==1 || demo.query.length!==4) throw Error("filter");
+                demo.play(1);
+                demo.play(3);
+                PerformancePolicy.locked=true;
+                if (demo.progress!==1 || demo.motion) throw Error("interruption");
+                demo.width=320;
+                demo.play(4);
+                phase++;
+            } else if (phase===5) {
+                if (demo.width!==320 || demo.implicitHeight<250) throw Error("narrow demo");
+                phase++;
+                demo.grabToImage(result=>{
+                    result.saveToFile(Quickshell.env("HOME")+"/actions.png");
                     console.log("CAMERA_OK"); Qt.quit();
                 });
             }
         }
     }
-    Timer {interval:5500;running:true;onTriggered:Qt.exit(1)}
+    Timer {interval:8500;running:true;onTriggered:Qt.exit(1)}
 }""")
     env = dict(os.environ,HOME=directory,XDG_CONFIG_HOME=directory,XDG_STATE_HOME=directory,
                XDG_CACHE_HOME=directory,XDG_RUNTIME_DIR=directory,QT_QPA_PLATFORM="wayland",
@@ -62,10 +97,11 @@ ShellRoot {
                LD_LIBRARY_PATH=str(DATA/"qs/lib"))
     env["WAYLAND_DISPLAY"]=str(Path(os.environ["XDG_RUNTIME_DIR"])/os.environ["WAYLAND_DISPLAY"])
     env.pop("HYPRLAND_INSTANCE_SIGNATURE",None)
-    result = subprocess.run([DATA/"qs/bin/hics-qs","-p",shell],env=env,capture_output=True,text=True,timeout=8)
+    result = subprocess.run([DATA/"qs/bin/hics-qs","-p",shell],env=env,capture_output=True,text=True,timeout=12)
     output=result.stdout+result.stderr
     assert result.returncode==0 and "CAMERA_OK" in output,output[-2000:]
     assert not any(msg in output for msg in ("TypeError:", "ReferenceError:", "Binding loop")),output[-2000:]
     if os.environ.get("HICS_PREVIEW_OUTPUT"):
         shutil.copy(base/"preview.png",os.environ["HICS_PREVIEW_OUTPUT"])
-    print("PASS: camera motion, dock landing, lock and reduced motion")
+        shutil.copy(base/"actions.png",os.environ["HICS_PREVIEW_OUTPUT"]+".actions.png")
+    print("PASS: tour camera, five actions, remapped keys, filtering, narrow layout, lock and reduced motion")

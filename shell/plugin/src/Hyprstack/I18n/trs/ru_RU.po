@@ -14219,3 +14219,18 @@ msgstr "На панели находятся часы и системные ин
 
 msgid "Preview unavailable"
 msgstr "Предпросмотр недоступен"
+
+msgid "Window overview"
+msgstr "Обзор окон"
+
+msgid "Desktop menu"
+msgstr "Меню рабочего стола"
+
+msgid "Right-click"
+msgstr "Правая кнопка мыши"
+
+msgid "No shortcut assigned"
+msgstr "Сочетание не назначено"
+
+msgid "Choose an example to replay it. The preview uses sample data and does not open apps."
+msgstr "Выберите пример для повтора. В демонстрации используются учебные данные. Приложения не запускаются."

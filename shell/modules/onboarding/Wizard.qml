@@ -216,6 +216,7 @@ Variants {
      }
      SettingsCard {
       visible:Onboarding.step===8;title:Tr.tr("Keep useful tools close");icon:"auto_awesome"
+      Loader {Layout.fillWidth:true;active:Onboarding.step===8;sourceComponent:ActionDemo {}}
       Repeater {model:[{id:"clipboard",title:"Clipboard history",icon:"content_paste",text:"Pin useful text and images, control retention and pause capture for private work."},{id:"shortcuts",title:"Keyboard shortcuts",icon:"keyboard",text:"Record shortcuts, resolve conflicts and keep original window-management actions."},{id:"projects",title:"Workspace projects",icon:"workspaces",text:"Save a set of applications and their arrangement as a named project."},{id:"configuration-history",title:"Configuration history",icon:"history",text:"Try changes knowing that your previous configuration has a way back."},{id:"desktop-health",title:"Desktop health",icon:"monitor_heart",text:"Inspect services and prepare a private diagnostic report when something needs attention."}];RowButton {required property var modelData;objectName:"tour-feature-"+modelData.id;text:Tr.tr(modelData.title);subtext:Tr.tr(modelData.text);icon:modelData.icon;onClicked:window.inspectionPage=modelData.id}}
      }
     }
