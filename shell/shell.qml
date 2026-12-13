@@ -68,7 +68,7 @@ ShellRoot {
     WorkspaceServices {locked:lock.lock.locked}
     SessionModule.LogoutFlow { locked: lock.lock.locked }
     Shortcuts {}
-    ShortcutHelp { authenticationActive: authentication.active }
+    ShortcutHelp { authenticationActive: authentication.active || lock.lock.locked }
     OverviewModule.OverviewWindows {}
     SwitcherModule.WindowSwitcher {}
     BatteryMonitor {}

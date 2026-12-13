@@ -18,8 +18,8 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         raise AssertionError(label() if callable(label) else label)
     try:
         shell = base/'shell'; shutil.copytree(ROOT/'shell', shell, ignore=shutil.ignore_patterns('plugin','extras','__pycache__'))
-        path = shell/'shell.qml'; source = path.read_text().replace('SwitcherModule.WindowSwitcher {}', '''SwitcherModule.WindowSwitcher {}
-    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
+        path = shell/'shell.qml'; source = path.read_text().replace('ShortcutHelp { authenticationActive:', 'ShortcutHelp { id: hints; authenticationActive:').replace('SwitcherModule.WindowSwitcher {}', '''SwitcherModule.WindowSwitcher {}
+    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
         function resetLauncher(): string {
             ShortcutEditor.refresh();
             const action = ShortcutEditor.actions.find(a => a.description === "Shell: Open launcher");
@@ -97,7 +97,18 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             wait(lambda:(s:=state()) and s['launcher'],lambda:'Launcher did not open: '+str(state()))
             send(1,1);send(1,0)
             wait(lambda:(s:=state()) and not s['launcher'],'Launcher did not close')
+        send(125,1)
+        wait(lambda:(s:=state()) and s["help"],lambda:"No held Super help: "+str(state()))
+        wait(lambda:"hyprstack-shortcut-help" in ctl("layers"),"Help surface did not map")
+        send(125,0)
+        send(1,1);send(1,0)
+        wait(lambda:(s:=state()) and not s["help"] and not s["dashboard"],lambda:"After Super release: "+str(state()),4)
+        wait(lambda:"hyprstack-shortcut-help" not in ctl("layers"),"Help remained visible")
+        send(125,1);send(60,1);send(60,0);send(125,0)
+        wait(lambda:(s:=state()) and s["hint"],lambda:"Shortcut hints did not start: "+str(state())+str(ctl("configerrors")),4)
         launcher_key(57)
+        wait(lambda:"SPACE" in state()["hint"].upper(),lambda:"No hint: "+str(state())+str([b for b in json.loads(ctl("-j","binds")) if b["key"].upper()=="SPACE"]),3)
+        print("PASS: held Super and shortcut hints",flush=True)
         reset = subprocess.check_output([QS,'ipc','--pid',str(qs.pid),'call','switcherTest','resetLauncher'],env=qsenv,text=True,timeout=10).strip()
         assert reset=='ok', reset
         wait(lambda:any(b['key']=='D' and not b['release'] and b['description']=='Shell: Open launcher' for b in json.loads(ctl('-j','binds'))),'Launcher reset failed')

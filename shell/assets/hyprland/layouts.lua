@@ -2595,7 +2595,26 @@ hl.bind(require("variables").kbScreenOcr or "SUPER + SHIFT + T",
 hl.unbind("SUPER + D")
 -- Wrap the global action so Hyprland can shadow the modifier-only shortcut
 -- when another key in a Super chord has already been used.
+local superTimer, helpShown
+if hics_shortcuts and hics_shortcuts.watchSuper and hl.plugin.hyprbars and hl.plugin.hyprbars.solo_super then
+    hics_shortcuts.watchSuper(function()
+        helpShown = false
+        if superTimer then superTimer:set_enabled(false) end
+        superTimer = hl.timer(function()
+            superTimer = nil
+            if hl.is_key_down("Super_L") and hl.plugin.hyprbars.solo_super() then
+                helpShown = true
+                hl.dispatch(hl.dsp.global("hyprstack:shortcutHelp"))
+            end
+        end, {timeout=800, type="oneshot"})
+    end)
+end
+if hics_shortcuts and hics_shortcuts.toggleHints then
+    hl.bind("SUPER + F2", hics_shortcuts.toggleHints, {description="Shell: Toggle shortcut hints"})
+end
 hl.bind("SUPER + SUPER_L", function()
+    if superTimer then superTimer:set_enabled(false); superTimer = nil end
+    if helpShown then helpShown = false; return end
     if hl.plugin.hyprbars and hl.plugin.hyprbars.solo_super and not hl.plugin.hyprbars.solo_super() then return end
     hl.dispatch(hl.dsp.global("hyprstack:dashboard"))
 end, { release = true, ignore_mods = true, transparent = hl.plugin.hyprbars and hl.plugin.hyprbars.solo_super ~= nil,

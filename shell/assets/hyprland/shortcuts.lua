@@ -11,6 +11,28 @@ function M.install()
     local bind,submap=hl.bind,hl.define_submap
     local current=""
     local catalogue={}
+    local cast = false
+    function M.toggleHints()
+        cast = not cast
+        hl.dispatch(hl.dsp.event("hics-hint:" .. (cast and "on" or "off")))
+    end
+    -- Only registered Super shortcuts can be displayed. There is no stream of
+    -- typed keys, application text, custom command arguments or password input.
+    local function register(keys, callback, options)
+        if options.locked or options.mouse or options.release
+            or options.repeating or not keys:upper():match("^SUPER%s*%+") or keys:find("SUPER_L")
+            or options.description == "Shell: Toggle shortcut hints" then
+            return bind(keys,callback,options)
+        end
+        -- Native dispatcher objects must retain their press/release lifecycle.
+        bind(keys, function()
+            if cast then hl.dispatch(hl.dsp.event("hics-hint:" .. keys)) end
+        end, {non_consuming=true,transparent=true})
+        return bind(keys,callback,options)
+    end
+    function M.watchSuper(callback)
+        bind("SUPER + SUPER_L",callback,{non_consuming=true,transparent=true})
+    end
     local flags={"locked","mouse","release","repeating","long_press","non_consuming","transparent"}
     hl.bind=function(keys,callback,options)
         options=options or {}
@@ -30,14 +52,14 @@ function M.install()
         if not (function() for _,k in ipairs(entry.keys) do if k==keys then return true end end return false end)() then table.insert(entry.keys,keys) end
         for _,flag in ipairs(flags) do if options[flag]~=nil then entry.flags[flag]=options[flag] end end
         local override=(settings.overrides or {})[id]
-        if not override then return bind(keys,callback,options) end
+        if not override then return register(keys,callback,options) end
         if override.disabled then return end
         local applied={};for k,v in pairs(options) do applied[k]=v end
         for _,flag in ipairs(flags) do if (override.flags or {})[flag]~=nil then applied[flag]=override.flags[flag] end end
         local result
         for _,key in ipairs(override.keys or {}) do
             hl.unbind(key)
-            result=bind(key,callback,applied)
+            result=register(key,callback,applied)
         end
         return result
     end

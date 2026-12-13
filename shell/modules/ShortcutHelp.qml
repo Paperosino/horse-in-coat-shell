@@ -15,7 +15,40 @@ Scope {
     id: root
     property bool opened: false
     property bool authenticationActive: false
-    onAuthenticationActiveChanged: if (authenticationActive) opened = false
+    onAuthenticationActiveChanged: if (authenticationActive) {
+        opened = false;
+        hintTimer.stop();
+    }
+    property string hint: ""
+    Timer { id: hintTimer; interval: 1200 }
+    LazyLoader {
+        active: hintTimer.running && !root.authenticationActive
+        StyledWindow {
+            name: "shortcut-hint"
+            screen: Quickshell.screens.find(s => s.name === Hypr.focusedMonitor?.name) ?? Quickshell.screens[0]
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            mask: Region {}
+            implicitWidth: Math.min((screen?.width ?? 800) * 0.85, label.implicitWidth + 2 * Tokens.padding.extraLarge)
+            implicitHeight: label.implicitHeight + 2 * Tokens.padding.large
+            StyledRect {
+                anchors.fill: parent
+                radius: height / 2
+                color: Colours.palette.m3primaryContainer
+                StyledText {
+                    id: label
+                    anchors.centerIn: parent
+                    width: Math.min(implicitWidth, parent.width - Tokens.padding.large)
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    color: Colours.palette.m3onPrimaryContainer
+                    font: Tokens.font.title.large
+                    text: root.hint
+                }
+            }
+        }
+    }
     property ShellScreen requestScreen
     function toggle(): void {
         if (authenticationActive) return;
@@ -33,6 +66,12 @@ Scope {
     Connections {
         target: Hyprland
         function onRawEvent(event: HyprlandEvent): void {
+            if (!root.authenticationActive && event.name === "custom" && event.data.startsWith("hics-hint:")) {
+                const chord = event.data.slice(10, 106);
+                root.hint = chord === "on" || chord === "off"
+                    ? Tr.tr("Show shortcut hints") + " · " + (chord === "on" ? Tr.tr("On") : Tr.tr("Off")) : chord;
+                hintTimer.restart();
+            }
             if (event.name === "activewindow" && /gcr-prompter|gcr-system-prompter|keyring[.]SystemPrompter|polkit-.*authentication/i.test(event.data))
                 root.opened = false;
         }
