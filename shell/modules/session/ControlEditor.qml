@@ -32,6 +32,8 @@ ColumnLayout {
     ColumnLayout {
         id: preview
         Layout.fillWidth:true
+        Layout.maximumWidth:510*Tokens.scale
+        Layout.alignment:Qt.AlignHCenter
         spacing:Tokens.spacing.small
         Repeater {
             model:ControlLayout.order
@@ -60,19 +62,12 @@ ColumnLayout {
                         elide:Text.ElideRight
                         opacity:ControlLayout.shown(tile.modelData) ? 1 : 0.55
                     }
-                    Row {
-                        visible:preview.width>420*Tokens.scale
-                        spacing:Tokens.spacing.extraSmall
-                        Repeater {
-                            model:ControlLayout.parts[tile.modelData] ?? []
-                            Rectangle {
-                                required property string modelData
-                                width:8*Tokens.scale
-                                height:width
-                                radius:width/2
-                                color:ControlLayout.shown(modelData) ? Colours.palette.m3primary : Colours.palette.m3outlineVariant
-                            }
-                        }
+                    BlockPreview {
+                        block:tile.modelData
+                        visible:preview.width>290*Tokens.scale
+                        Layout.preferredWidth:Math.min(preview.width*0.33,148*Tokens.scale)
+                        Layout.preferredHeight:26*Tokens.scale
+                        opacity:ControlLayout.shown(block) ? 1 : 0.28
                     }
                     IconButton {
                         icon:ControlLayout.shown(tile.modelData) ? "visibility" : "visibility_off"
@@ -94,6 +89,89 @@ ColumnLayout {
                     }
                 }
             }
+        }
+    }
+    // A scaled schematic only. Opening the editor never loads live sensors,
+    // media or extension surfaces for a second time.
+    component BlockPreview: Item {
+        id:sample
+        required property string block
+        readonly property color accent:Colours.palette.m3primary
+        readonly property color base:Colours.palette.m3outlineVariant
+        readonly property var items:(ControlLayout.parts[block] ?? []).filter(key=>ControlLayout.shown(key))
+        readonly property bool slider:block==="volume" || block==="brightness" || block==="mixer"
+        Column {
+            anchors.centerIn:parent
+            visible:sample.slider
+            spacing:Tokens.spacing.extraSmall
+            Repeater {
+                model:sample.block==="mixer" ? 3 : 1
+                Rectangle {
+                    required property int index
+                    width:sample.width
+                    height:sample.height*(sample.block==="mixer" ? 0.18 : 0.34)
+                    radius:height/2
+                    color:sample.base
+                    Rectangle {
+                        height:parent.height
+                        width:parent.width*[0.64,0.32,0.8][parent.index]
+                        radius:parent.radius
+                        color:sample.accent
+                    }
+                }
+            }
+        }
+        Row {
+            anchors.centerIn:parent
+            visible:sample.block==="vitals" && ControlLayout.shown("graph")
+            spacing:2*Tokens.scale
+            Repeater {
+                model:[3,4,6,4,7,9,4,6,3,4,5,8,4,2]
+                Rectangle {
+                    required property int modelData
+                    width:Math.max(1,(sample.width-28*Tokens.scale)/14)
+                    height:sample.height*modelData/10
+                    y:sample.height-height
+                    radius:width/2
+                    color:sample.accent
+                }
+            }
+            height:sample.height
+        }
+        Row {
+            anchors.centerIn:parent
+            visible:sample.block==="actions" || sample.block==="switches" ||
+                (sample.block==="vitals" && !ControlLayout.shown("graph"))
+            spacing:2*Tokens.scale
+            Repeater {
+                model:sample.items
+                Rectangle {
+                    width:Math.max(1,Math.min(sample.height*0.72,sample.width/Math.max(1,sample.items.length)-2*Tokens.scale))
+                    height:width
+                    radius:sample.block==="actions" ? width/4 : width/2
+                    color:sample.accent
+                }
+            }
+        }
+        RowLayout {
+            anchors.fill:parent
+            visible:["identity","media","pluginCards"].includes(sample.block)
+            spacing:Tokens.spacing.extraSmall
+            Rectangle {
+                visible:sample.block!=="media" || ControlLayout.shown("mediaArtwork")
+                implicitWidth:sample.height*0.85
+                implicitHeight:implicitWidth
+                radius:sample.block==="identity" ? width/2 : width/4
+                color:sample.accent
+            }
+            Column {
+                Layout.fillWidth:true
+                visible:sample.block!=="media" || ControlLayout.shown("mediaTrack")
+                spacing:Tokens.spacing.extraSmall
+                Rectangle {width:parent.width*0.95;height:4*Tokens.scale;radius:height/2;color:sample.accent}
+                Rectangle {width:parent.width*0.53;height:3*Tokens.scale;radius:height/2;color:sample.base}
+            }
+            MaterialIcon {visible:sample.block==="media" && ControlLayout.shown("mediaTransport");text:"play_arrow"}
         }
     }
     Flow {
