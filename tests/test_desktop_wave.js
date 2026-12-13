@@ -56,3 +56,11 @@ for (const incomplete of ["1+", "sqrt", "sqrt(3", "2)(", "2^"])
     assert.equal(q.completeMath(incomplete),false);
 for (const complete of ["sqrt(2)", "7 % 3", "3!", "5 ft to cm"])
     assert.equal(q.completeMath(complete),true);
+
+const russian = text => ({"Plugins":"Расширения","Night light":"Ночной свет",
+    "Taskbar":"Панель задач","Battery warnings":"Предупреждения батареи"}[text] || text);
+assert.equal(search.find("ночной свет",russian)[0].score,0);
+assert.equal(search.find("ночной свет",russian)[0].target,"plugin-night-light");
+assert.ok(search.find("расширнеия звуки",russian).some(row=>row.target==="plugin-ui-sounds"));
+assert.ok(search.find("панлеь задач край",russian).some(row=>row.target==="taskbarBehaviour"));
+assert.equal(search.find("ldac",russian)[0].target,"bluetoothCodecs");

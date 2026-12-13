@@ -55,6 +55,7 @@ PageBase {
                 first: true
                 last: true
                 enabled: !audioProfile.busy
+                objectName: "bluetoothCodecs"
                 text: Tr.tr("Prefer high quality codecs")
                 subtext: "LDAC · aptX HD · aptX · SBC XQ · AAC · SBC · mSBC — " + Tr.tr("Apply on next sign-in")
                 checked: audioProfile.applied

@@ -104,6 +104,7 @@ PageBase {
                     InfoRow {label:Tr.tr("Execution model");value:row.modelData.isolated?Tr.tr("Isolated process · declarative interface"):Tr.tr("Trusted QML · full shell access")}
                     ToggleRow {visible:row.modelData.isolated&&row.modelData.networkRequested;text:Tr.tr("Allow network access");subtext:Tr.tr("Restart the extension with the selected permission");checked:row.modelData.networkGranted;onToggled:Plugins.grantNetwork(row.modelData.id,checked)}
                     RowButton {
+                        objectName: "plugin-" + row.modelData.id
                         text: Tr.tr("Settings and details")
                         subtext: row.modelData.format + " · " + row.modelData.version
                         icon: "tune"

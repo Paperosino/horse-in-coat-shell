@@ -26,6 +26,7 @@ PageBase {
         PowerProfilesSection {}
         SettingsCard {
             id: alerts
+            objectName: "batteryWarnings"
             title: Tr.tr("Battery warnings")
             icon: "battery_android_alert"
             readonly property var levels: [...GlobalConfig.general.battery.warnLevels.values].sort((a,b) => b.level - a.level)

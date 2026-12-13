@@ -4294,13 +4294,14 @@ function find(query, translate) {
     for (var entry of catalogue) {
         var label = translate(entry.label, entry.context);
         var path = entry.path.map(p => translate(p, "")).join(" › ");
-        var heading = normalise(entry.label + " " + label);
+        const original = normalise(entry.label), local = normalise(label);
+        var heading = original + " " + local;
         var haystack = normalise(heading + " " + path + " " + entry.path.join(" ") + " "
             + entry.keywords + " " + translate(entry.keywords, ""));
         const missed = tokens.filter(a => !matches(haystack, a));
         if (missed.length > 1) continue;
-        if (missed.length && !heading.split(" ").some(word => nearWord(missed[0][0], word))) continue;
-        var score = missed.length ? 4 : heading === raw ? 0 : heading.startsWith(raw) ? 1
+        if (missed.length && !(heading + " " + normalise(path + " " + entry.path.join(" "))).split(" ").some(word => nearWord(missed[0][0], word))) continue;
+        var score = missed.length ? 4 : (original === raw || local === raw) ? 0 : (original.startsWith(raw) || local.startsWith(raw)) ? 1
             : tokens.every(a => matches(heading, a)) ? 2 : 3;
         result.push(Object.assign({}, entry, {label:label, description:path, score:score}));
     }
@@ -4321,3 +4322,13 @@ catalogue.push({"page": 36, "subpages": [], "path": ["Settings workbench"], "lab
 catalogue.push({"page": 37, "subpages": [], "path": ["Desktop health"], "label": "Desktop health", "context": "", "target": "", "match": "", "keywords": "diagnostics logs report service диагностика журналы службы отчёт"});
 
 catalogue.push({"page": 38, "subpages": [], "path": ["First steps"], "label": "First steps", "context": "", "target": "", "match": "", "keywords": "welcome onboarding tour locale guide первое знакомство тур локаль"});
+
+// Targets are stable even when the UI language changes.
+catalogue.push(
+    {page:14, subpages:[], path:["Plugins"], label:"Night light", context:"", target:"plugin-night-light", match:"", keywords:"hyprsunset температура экрана ночной свет расписание"},
+    {page:14, subpages:[], path:["Plugins"], label:"Interface sounds", context:"", target:"plugin-ui-sounds", match:"", keywords:"звуки интерфейса события quiet hours тихие часы USB"},
+    {page:11, subpages:[], path:["Power & lock"], label:"Battery warnings", context:"", target:"batteryWarnings", match:"", keywords:"заряд батареи аккумулятор предупреждения порог threshold"},
+    {page:4, subpages:[], path:["Bluetooth"], label:"Prefer high quality codecs", context:"", target:"bluetoothCodecs", match:"", keywords:"кодеки WirePlumber LDAC aptX mSBC SBC"},
+    {page:7, subpages:[2], path:["Panels","Taskbar"], label:"Show the bar on empty desktops", context:"", target:"taskbarBehaviour", match:"", keywords:"умное скрытие панели smart hide"},
+    {page:7, subpages:[2], path:["Panels","Taskbar"], label:"Reveal edge (pixels)", context:"", target:"taskbarBehaviour", match:"", keywords:"ширина край края панели зона вызова"}
+);

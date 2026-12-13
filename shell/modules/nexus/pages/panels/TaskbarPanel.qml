@@ -23,6 +23,7 @@ PageBase {
 
         // Behaviour
         SettingsCard {
+            objectName: "taskbarBehaviour"
             title: Tr.tr("Behaviour")
             icon: "tune"
 
