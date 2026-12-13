@@ -14,3 +14,9 @@ class Bindings(unittest.TestCase):
                 check_dom([str(page)])
             page.write_text("import QtQuick\nItem { x:1; Behavior on x { NumberAnimation {} } Item { x:1 } }")
             check_dom([str(page)])
+
+    def test_settings_switches_read_checked_instead_of_signal_argument(self):
+        # Qt AbstractButton.toggled() has no parameters, including in ToggleRow.
+        pages = Path(__file__).resolve().parents[1]/"shell/modules/nexus"
+        for page in pages.rglob("*.qml"):
+            self.assertNotRegex(page.read_text(), r"\bonToggled\s*:\s*(?:function\s*\(\s*\w+|\(?\s*\w+\s*\)?\s*=>)", str(page))

@@ -64,7 +64,7 @@ PageBase {
         }
         SettingsCard {
             title:Tr.tr("What to remember");description:Tr.tr("Choose content types and how much ordinary history to keep.");icon:"inventory_2"
-            ColumnLayout {Layout.fillWidth:true;ToggleRow {text:Tr.tr("Text");checked:root.config.text??true;onToggled: root.set("text",checked)} ToggleRow {text:Tr.tr("Images");checked:root.config.images??true;onToggled:checked=>root.set("images",checked)}}
+            ColumnLayout {Layout.fillWidth:true;ToggleRow {text:Tr.tr("Text");checked:root.config.text??true;onToggled: root.set("text",checked)} ToggleRow {text:Tr.tr("Images");checked:root.config.images??true;onToggled: root.set("images",checked)}}
             GenericSettingRow {spec:({label:"Maximum history entries",type:"int",min:1,max:10000,step:50});value:root.config.maxEntries??500;onEdited:v=>root.set("maxEntries",v)}
             GenericSettingRow {spec:({label:"Maximum entry size (MiB)",type:"int",min:1,max:100});value:root.config.maxMiB??10;onEdited:v=>root.set("maxMiB",v)}
             GenericSettingRow {spec:({label:"Expire after days (0 keeps forever)",type:"int",min:0,max:3650});value:root.config.expiryDays??30;onEdited:v=>root.set("expiryDays",v)}
