@@ -32,8 +32,8 @@ Scope {
 
         if (!Notifs.dnd) {
             for (const level of root.warnLevels) {
-                if (p <= level.level && level.level < lowestNotified) {
-                    Toaster.toast(Tr.trMarked(level.title ?? Tr.tr("Battery warning")), Tr.trMarked(level.message ?? Tr.tr("Battery level is low")), level.icon ?? "battery_android_alert", level.critical ? Toast.Error : Toast.Warning);
+                if (level.enabled !== false && p <= level.level && level.level < lowestNotified) {
+                    Toaster.toast(Tr.trMarked(level.title ?? Tr.tr("Battery warning")), Tr.trMarked(level.message ?? Tr.tr("Battery level is low")).replace("%1", String(Math.round(p))), level.icon ?? "battery_android_alert", level.critical ? Toast.Error : Toast.Warning);
                     lowestNotified = level.level;
                     break;
                 }

@@ -25,6 +25,34 @@ PageBase {
 
         PowerProfilesSection {}
         SettingsCard {
+            id: alerts
+            title: Tr.tr("Battery warnings")
+            icon: "battery_android_alert"
+            readonly property var levels: [...GlobalConfig.general.battery.warnLevels.values].sort((a,b) => b.level - a.level)
+            Repeater {
+                model: alerts.levels
+                delegate: ColumnLayout {
+                    id: threshold
+                    required property var modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    ToggleRow {
+                        text: Tr.trMarked(threshold.modelData.title)
+                        checked: threshold.modelData.enabled
+                        onToggled: threshold.modelData.enabled = checked
+                    }
+                    StepperRow {
+                        label: Tr.tr("Warn at (%)")
+                        enabled: threshold.modelData.enabled
+                        from: Math.max(threshold.modelData.critical ? 1 : 5, (alerts.levels[threshold.index+1]?.level ?? 0)+1)
+                        to: Math.min(threshold.modelData.critical ? 49 : 50, (alerts.levels[threshold.index-1]?.level ?? 51)-1)
+                        value: threshold.modelData.level
+                        onMoved: v => threshold.modelData.level = Math.round(v)
+                    }
+                }
+            }
+        }
+        SettingsCard {
             title:Tr.tr("Temporary wake lock");icon:"coffee"
             RowButton {text:Tr.tr("Stay awake for 30 minutes");icon:"schedule";onClicked:DesktopJobs.request("comfort.awake",{minutes:30})}
             RowButton {visible:Comfort.awake;text:Tr.tr("End temporary wake lock");icon:"close";onClicked:DesktopJobs.request("comfort.awake",{minutes:0})}

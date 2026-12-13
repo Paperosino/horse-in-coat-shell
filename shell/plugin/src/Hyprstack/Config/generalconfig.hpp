@@ -66,6 +66,7 @@ class GeneralIdle : public settings::ObjectNode {
 
 class GeneralBatteryWarnLevel : public settings::ObjectNode {
     CONFIG_NODE(GeneralBatteryWarnLevel, settings::ObjectNode)
+    CONFIG_PROPERTY(bool, enabled, true)
 
     CONFIG_PROPERTY(int, level, -1)
     CONFIG_PROPERTY(QString, title, {})
@@ -81,21 +82,15 @@ class GeneralBattery : public settings::ObjectNode {
     CONFIG_LIST(GeneralBatteryWarnList, warnLevels,
         DEFAULT_ARG({
             vmap({
-                { u"level"_s, 20 },
+                { u"level"_s, 25 },
                 { u"title"_s, mark(u"Low battery"_s) },
-                { u"message"_s, mark(u"You might want to plug in a charger"_s) },
+                { u"message"_s, mark(u"Battery at %1%. Connect your charger."_s) },
                 { u"icon"_s, u"battery_android_frame_2"_s },
             }),
             vmap({
                 { u"level"_s, 10 },
-                { u"title"_s, mark(u"Did you see the previous message?"_s) },
-                { u"message"_s, mark(u"You should probably plug in a charger <b>now</b>"_s) },
-                { u"icon"_s, u"battery_android_frame_1"_s },
-            }),
-            vmap({
-                { u"level"_s, 5 },
                 { u"title"_s, mark(u"Critical battery level"_s) },
-                { u"message"_s, mark(u"PLUG THE CHARGER RIGHT NOW!!"_s) },
+                { u"message"_s, mark(u"Battery at %1%. Connect your charger."_s) },
                 { u"icon"_s, u"battery_android_alert"_s },
                 { u"critical"_s, true },
             }),
