@@ -24,6 +24,15 @@ def paths():
     return Path(runtime) / ("hics-session-" + signature), Path(runtime) / "hypr" / signature / ".socket2.sock"
 
 
+def activate_plain_shortcuts():
+    """Leave basic input available during a crash loop, independent of QML."""
+    try:
+        subprocess.run(["hyprctl","eval",'if hics_shortcuts and hics_shortcuts.plain then hics_shortcuts.plain("crash") end'],
+                       stdin=subprocess.DEVNULL, timeout=2, check=True)
+    except (OSError, subprocess.SubprocessError) as error:
+        print("hics: fallback shortcuts unavailable:", error, file=sys.stderr)
+
+
 def stop_child_groups(children, session_disconnected=False):
     """Stop shell leaders on reload; groups belong to the entire login session."""
     for child in reversed(children):
@@ -234,6 +243,8 @@ def run_session(force_safe=False):
                     if termination_requested:break
                     if shell.poll() is not None:
                         result = shell.returncode
+                        if result not in (0,75,76,-signal.SIGTERM,-signal.SIGINT,-signal.SIGHUP) and not termination_requested:
+                            activate_plain_shortcuts()
                         if release and health_at is not None and result not in (0, 75, 76, -signal.SIGTERM, -signal.SIGINT, -signal.SIGHUP):
                             print("hics-health", release, "failed", flush=True)
                         if result in (75,76):

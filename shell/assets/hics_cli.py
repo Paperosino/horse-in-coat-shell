@@ -589,6 +589,8 @@ def parser():
     shell.add_argument("-k", "--kill", action="store_true")
     shell.add_argument("-r", "--restart", action="store_true")
     shell.add_argument("message", nargs="*")
+    plain = sub.add_parser("plain", help="Switch to compositor-only keyboard shortcuts")
+    plain.add_argument("action", choices=["status","on","off","toggle"], nargs="?", default="status")
     recovery = sub.add_parser("recovery", help=_("Safe shell startup and configuration recovery"))
     recovery.add_argument("action", choices=["status","on","resume","restore","mark"], nargs="?", default="status")
     for verb in ("materialize","reset"):
@@ -615,6 +617,22 @@ def main():
         return record_worker(sys.argv[2:])
     args = parser().parse_args()
     try:
+        if args.command == "plain":
+            def ctl(*argv):
+                return subprocess.check_output(["hyprctl",*argv],text=True,timeout=3).strip()
+            before=ctl("submap")
+            bindings=json.loads(ctl("-j","binds"))
+            supported=any(b.get("submap")=="hics-plain" for b in bindings)
+            if args.action!="status":
+                if not supported:
+                    raise ValueError("Reload the hics Hyprland configuration first")
+                desired=args.action=="on" or (args.action=="toggle" and before!="hics-plain")
+                action="on" if desired else "off"
+                ctl("eval",'hics_shortcuts.plain("'+action+'")')
+                if (ctl("submap")=="hics-plain")!=desired:
+                    raise ValueError("Cannot change shortcuts in the current input mode")
+            print(json.dumps({"enabled":ctl("submap")=="hics-plain","available":supported}))
+            return 0
         if args.command == "recovery":
             from shell_recovery import command
             result=command(args.action)

@@ -15,6 +15,8 @@ PageBase {
  property DesktopBackend backend:DesktopBackend{}
  property FeatureBackend legacy:FeatureBackend {helper:"desktop_diagnostics.py"}
  property var units:[]
+ property FeatureBackend plain:FeatureBackend {executable:"hics"}
+ property string plainResult:""
  readonly property FileDialog exporter:FileDialog {fileMode:FileDialog.SaveFile;defaultSuffix:"json";nameFilters:["hics report (*.json)"];onAccepted:root.backend.call("diagnostics.export",{path:Paths.toLocalFile(selectedFile)})}
  function check():void {backend.call("diagnostics.check",{},value=>{if(!value.error)root.report=value;});}
  function repair(id:string):void {backend.call("diagnostics.repair",{id},()=>root.check());}
@@ -27,6 +29,21 @@ PageBase {
    RowButton {text:Tr.tr("Run checks");icon:"refresh";disabled:root.backend.busy;onClicked:root.check()}
    RowButton {text:Tr.tr("Save diagnostic report");icon:"file_save";disabled:root.backend.busy||!(root.report.checks??[]).length;onClicked:root.exporter.open()}
    FeatureError {error:root.backend.error}
+  }
+  SettingsCard {
+   title:Tr.tr("Fallback shortcuts")
+   icon:"keyboard"
+   description:Tr.tr("Super+Ctrl+Alt+P switches to plain Hyprland shortcuts and back. Super+Enter opens a terminal. Super+Space starts Fuzzel.")
+   RowButton {
+    icon:"swap_horiz"
+    text:Tr.tr("Switch shortcut mode")
+    subtext:root.plainResult
+    disabled:root.plain.busy
+    onClicked:root.plain.call(["plain","toggle"],null,result=>{
+     root.plainResult=result.error ? "" : result.enabled ? Tr.tr("Fallback shortcuts are active") : Tr.tr("Normal shortcuts are active");
+    })
+   }
+   FeatureError {error:root.plain.error}
   }
   Repeater {
    model:(root.report.checks??[]).filter(check=>root.scenario==="all"||root.scenario==="sound"&&["output","microphone"].includes(check.id)||root.scenario==="network"&&["network","internet"].includes(check.id)||root.scenario==="sharing"&&check.id.startsWith("portal"))

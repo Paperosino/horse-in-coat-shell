@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Hyprland (hics fallback)
+Name[ru]=Hyprland (резервный сеанс без hics)
+Comment=Start with independent keyboard shortcuts and no desktop shell
+Comment[ru]=Независимый конфиг без оболочки. Super+Enter открывает терминал, Super+Space запускает приложения
+Exec=/usr/bin/start-hyprland -- --config "@CMAKE_INSTALL_FULL_DATADIR@/hics/shell/assets/hyprland/plain.lua"
+TryExec=/usr/bin/start-hyprland
+Type=Application
+DesktopNames=Hyprland;

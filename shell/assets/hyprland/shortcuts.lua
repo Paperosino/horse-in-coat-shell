@@ -90,6 +90,48 @@ function M.install()
             return table.unpack(result,2,result.n)
         end,...)
     end
+    -- finish() runs both at the end of layouts.lua and on config.reloaded.
+    -- Register supporting bindings only once per Lua context.
+    local function installFallback()
+        -- Common application shortcuts are usually not compositor bindings.
+        -- Only mirror these fixed chords. Do not observe raw keyboard input.
+        for _,key in ipairs({"C","V","X","Z","Y","A","S","F","P","T","W","N","O","L","Tab"}) do
+            local chord = "CTRL + " .. key
+            bind(chord, function()
+                if cast then hl.dispatch(hl.dsp.event("hics-hint:" .. chord)) end
+            end, {non_consuming=true,transparent=true})
+        end
+        local base=os.getenv("HICS_DATA_DIR") or os.getenv("HYPRSTACK_DATA_DIR") or "/usr/share/hics"
+        local ok,install=pcall(dofile,base.."/shell/assets/hyprland/plain-bindings.lua")
+        if ok and type(install)=="function" then
+            local rescue="hics-plain"
+            local automatic=false
+            local chord="SUPER + CTRL + ALT + P"
+            function M.plain(action)
+                local currentMap=hl.get_current_submap() or ""
+                if action=="ready" and not automatic then return end
+                if currentMap==rescue then
+                    if action=="crash" or action=="on" then return end
+                    hl.dispatch(hl.dsp.submap("reset"))
+                    automatic=false
+                elseif action=="ready" or action=="off" then
+                    automatic=false
+                    return
+                elseif currentMap=="" or currentMap=="reset" or currentMap=="default" then
+                    automatic=action=="crash"
+                    hl.dispatch(hl.dsp.submap(rescue))
+                    hl.dispatch(hl.dsp.exec_cmd("hyprctl notify 0 7000 0 'Hyprland | Super+Enter: kitty | Super+Space: fuzzel | Ctrl+Alt+Super+P: hics'"))
+                end
+            end
+            local function toggle() M.plain("toggle") end
+            submap(rescue,function()
+                install(bind,false)
+                bind(chord,toggle,{description="Plain: Return to hics shortcuts"})
+            end)
+            bind(chord,toggle,{description="Session: Toggle plain Hyprland shortcuts"})
+        end
+    end
+    local installed=false
     M.finish=function()
         for _,action in ipairs(settings.custom or {}) do
             if not action.disabled and action.command and action.command~="" then
@@ -99,13 +141,9 @@ function M.install()
                 if action.submap and action.submap~="" then submap(action.submap,install) else install() end
             end
         end
-        -- Common application shortcuts are usually not compositor bindings.
-        -- Only mirror these fixed chords. Do not observe raw keyboard input.
-        for _,key in ipairs({"C","V","X","Z","Y","A","S","F","P","T","W","N","O","L","Tab"}) do
-            local chord = "CTRL + " .. key
-            bind(chord, function()
-                if cast then hl.dispatch(hl.dsp.event("hics-hint:" .. chord)) end
-            end, {non_consuming=true,transparent=true})
+        if not installed then
+            installed=true
+            installFallback()
         end
         local actions={};for _,entry in pairs(catalogue) do table.insert(actions,entry) end
         local runtime=os.getenv("XDG_RUNTIME_DIR");local signature=os.getenv("HYPRLAND_INSTANCE_SIGNATURE")

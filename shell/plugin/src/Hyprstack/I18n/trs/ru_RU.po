@@ -14240,3 +14240,18 @@ msgstr "Точки встраивания"
 
 msgid "Review fixed colours, fonts or sizes"
 msgstr "Проверьте фиксированные цвета, шрифты или размеры"
+
+msgid "Fallback shortcuts"
+msgstr "Резервные сочетания клавиш"
+
+msgid "Super+Ctrl+Alt+P switches to plain Hyprland shortcuts and back. Super+Enter opens a terminal. Super+Space starts Fuzzel."
+msgstr "Super+Ctrl+Alt+P переключает на резервные сочетания Hyprland и обратно. Super+Enter открывает терминал, Super+Space — меню Fuzzel."
+
+msgid "Switch shortcut mode"
+msgstr "Переключить режим сочетаний"
+
+msgid "Fallback shortcuts are active"
+msgstr "Включены резервные сочетания"
+
+msgid "Normal shortcuts are active"
+msgstr "Включены обычные сочетания"

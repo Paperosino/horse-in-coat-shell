@@ -106,6 +106,8 @@ install(DIRECTORY distribution/defaults/ DESTINATION "${CMAKE_INSTALL_DATADIR}/h
 configure_file(distribution/sessions/org.hics.Shell.desktop.in org.hics.Shell.desktop @ONLY)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/org.hics.Shell.desktop" DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 configure_file(distribution/sessions/hics.desktop.in hics.desktop @ONLY)
+configure_file(distribution/sessions/hics-plain.desktop.in hics-plain.desktop @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/hics-plain.desktop" DESTINATION "${CMAKE_INSTALL_DATADIR}/wayland-sessions")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/hics.desktop" DESTINATION "${CMAKE_INSTALL_DATADIR}/wayland-sessions")
 install(PROGRAMS distribution/bin/hics distribution/bin/hics-start distribution/bin/hics-shell distribution/bin/hics-session distribution/bin/hics-session-runner distribution/bin/hics-doctor distribution/bin/hics-display-service distribution/bin/hics-configuration-service DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES distribution/systemd/user/hic-session.service DESTINATION "${CMAKE_INSTALL_DATADIR}/hics/systemd")
