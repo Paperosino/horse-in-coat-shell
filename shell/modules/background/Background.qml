@@ -71,6 +71,7 @@ Variants {
 
         Loader {
             objectName: "desktopIconGrid"
+            z: 2
             anchors.fill:parent
             readonly property var bar: ShellState.componentsFor(win.screen)?.bar
             readonly property real edgeGap: 16 * Tokens.scale
@@ -205,6 +206,18 @@ Variants {
                 absX: clockLoader.x
                 absY: clockLoader.y
             }
+        }
+        Image {
+            anchors.fill: parent
+            asynchronous: true
+            cache: false
+            clip: true
+            readonly property var settings: LiveWallpapers.forScreen(win.outputName)
+            source: Config.background.wallpaperEnabled && !Presentation.privateOn(win.screen)
+                ? StageDepth.subject(win.outputName) : ""
+            fillMode: settings.kind === "static" ? Image.PreserveAspectCrop
+                : settings.scaling === "fit" ? Image.PreserveAspectFit
+                : settings.scaling === "stretch" ? Image.Stretch : Image.PreserveAspectCrop
         }
     }
 }

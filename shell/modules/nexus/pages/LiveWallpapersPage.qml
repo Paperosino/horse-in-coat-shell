@@ -31,6 +31,18 @@ PageBase {
         filters: ["mp4", "webm", "mkv", "mov", "m4v", "ogv"]
         onAccepted: path => { if (root.editing) root.set("source", Paths.toLocalFile(path)); }
     }
+    readonly property FeatureBackend stage: FeatureBackend { helper: "stage.py" }
+    readonly property FileDialog foregroundDialog: FileDialog {
+        title: Tr.tr("Choose a transparent PNG")
+        filterLabel: "PNG"
+        filters: ["png"]
+        onAccepted: path => root.applyDepth("set", Paths.toLocalFile(path))
+    }
+    function applyDepth(action: string, manual: string): void {
+        const current = LiveWallpapers.forScreen(outputName);
+        stage.call([], {output:outputName, source:StageDepth.source(outputName),
+            video:current.kind !== "static", manual:manual, action:action});
+    }
     property bool editing: false
     property var previousDraft
     property int editGeneration: 0
@@ -84,6 +96,28 @@ PageBase {
             trailingIcon: "chevron_right"
             onClicked: root.editWallpaper(null)
         }
+        RowButton {
+            text: root.stage.busy ? Tr.tr("Preparing foreground…") : Tr.tr("Depth · cut out foreground")
+            icon: "layers"
+            subtext: Tr.tr("Current wallpaper or first video frame. Downloads U²-Net once (4.6 MB). Requires python-onnxruntime-cpu and python-numpy.")
+            disabled: root.stage.busy || (LiveWallpapers.forScreen(root.outputName).kind === "engine"
+                && !LiveWallpapers.videoSource(LiveWallpapers.forScreen(root.outputName)).toString())
+            onClicked: root.applyDepth("set", "")
+        }
+        RowButton {
+            text: Tr.tr("Choose a transparent PNG")
+            icon: "image"
+            disabled: root.stage.busy
+            onClicked: root.foregroundDialog.open()
+        }
+        RowButton {
+            visible: !!StageDepth.outputs[root.outputName]
+            text: Tr.tr("Remove foreground from this display")
+            icon: "layers_clear"
+            disabled: root.stage.busy
+            onClicked: root.applyDepth("clear", "")
+        }
+        FeatureError { error: root.stage.error }
         SettingsSheet {
             objectName: "wallpaperEditor"
             title: root.entry?.title || Tr.tr("Wallpaper properties")

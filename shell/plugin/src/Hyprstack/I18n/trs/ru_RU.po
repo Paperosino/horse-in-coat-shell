@@ -14084,3 +14084,18 @@ msgstr "Загрузка ЦП в долях одного ядра. Два наж
 
 msgid "Close windows (%1)?"
 msgstr "Закрыть окна (%1)?"
+
+msgid "Depth · cut out foreground"
+msgstr "Глубина · выделить передний план"
+
+msgid "Preparing foreground…"
+msgstr "Выделение переднего плана…"
+
+msgid "Choose a transparent PNG"
+msgstr "Выбрать PNG с прозрачностью"
+
+msgid "Remove foreground from this display"
+msgstr "Убрать передний план с этого экрана"
+
+msgid "Current wallpaper or first video frame. Downloads U²-Net once (4.6 MB). Requires python-onnxruntime-cpu and python-numpy."
+msgstr "Текущие обои или первый кадр видео. Модель U²-Net (4,6 МБ) скачивается один раз. Нужны python-onnxruntime-cpu и python-numpy."
