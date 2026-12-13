@@ -13961,3 +13961,117 @@ msgstr "Захват: обвести для поиска"
 
 msgid "Capture: Copy QR code"
 msgstr "Захват: скопировать QR-код"
+
+msgid "Send to Lens"
+msgstr "Отправить в Google Объектив"
+
+msgid "Google Lens did not return results. Try Copy for Lens."
+msgstr "Google Объектив не вернул результат. Попробуйте «Скопировать для Объектива»."
+
+msgid "Send to Lens uploads the outlined rectangle to Google. Text search sends recognized text."
+msgstr "«Отправить в Google Объектив» загрузит весь выделенный прямоугольник в Google. Поиск текста отправит распознанный текст."
+
+msgid "Screen sharing privacy"
+msgstr "Приватность трансляции"
+
+msgid "Hyprland masks selected windows in captures. Check a test recording before sharing. Direct application capture may bypass these rules."
+msgstr "Hyprland скрывает выбранные окна при захвате. Перед трансляцией проверьте пробную запись. При захвате напрямую из приложения правила могут не действовать."
+
+msgid "Mask selected applications"
+msgstr "Скрывать выбранные приложения"
+
+msgid "Choose applications"
+msgstr "Выбрать приложения"
+
+msgid "Temporarily visible: %1"
+msgstr "Временно видно: %1"
+
+msgid "Application classes"
+msgstr "Классы приложений"
+
+msgid "All windows with this class are affected. Temporary visibility ends on a second click, a rule change or a compositor reload."
+msgstr "Правило действует на все окна этого класса. Повторное нажатие на глаз, изменение правил или перезагрузка конфигурации прекращает временный показ."
+
+msgid "Filter or enter an exact class"
+msgstr "Поиск или точное имя класса"
+
+msgid "Add to mask list"
+msgstr "Добавить в список скрытых"
+
+msgid "Temporarily visible"
+msgstr "Временно видно"
+
+msgid "Toggle temporary visibility"
+msgstr "Переключить временный показ"
+
+msgid "Forget application"
+msgstr "Забыть приложение"
+
+msgid "Screen capture timed out"
+msgstr "Время захвата экрана истекло"
+
+msgid "Unable to save screenshot"
+msgstr "Не удалось сохранить снимок"
+
+msgid "Game bar"
+msgstr "Игровая панель"
+
+msgid "Gaming: Toggle game bar"
+msgstr "Игры: переключить игровую панель"
+
+msgid "Drag cards by their headings. Pinned cards pass clicks to the game when the bar closes."
+msgstr "Перемещайте карточки за заголовки. После закрытия панели клики сквозь закреплённые карточки передаются игре."
+
+msgid "Card movement"
+msgstr "Перемещение карточек"
+
+msgid "Snap distance"
+msgstr "Расстояние привязки"
+
+msgid "Spring strength"
+msgstr "Жёсткость пружины"
+
+msgid "Damping"
+msgstr "Затухание"
+
+msgid "Cannot read game-bar.json"
+msgstr "Не удалось прочитать game-bar.json"
+
+msgid "Cannot save game bar settings"
+msgstr "Не удалось сохранить настройки игровой панели"
+
+msgid "Unable to capture the game"
+msgstr "Не удалось сделать снимок игры"
+
+msgid "Resources"
+msgstr "Ресурсы"
+
+msgid "Tasks"
+msgstr "Задачи"
+
+msgid "Voice"
+msgstr "Голос"
+
+msgid "Gallery"
+msgstr "Галерея"
+
+msgid "Capture monitor"
+msgstr "Снимок экрана"
+
+msgid "Capture region"
+msgstr "Снимок области"
+
+msgid "Capture active window"
+msgstr "Снимок активного окна"
+
+msgid "Record screen"
+msgstr "Записать экран"
+
+msgid "CPU per core. Confirm twice to request a window close."
+msgstr "Загрузка ЦП в долях одного ядра. Чтобы закрыть окно, нажмите на строку дважды."
+
+msgid "Confirm closing window"
+msgstr "Подтвердить закрытие окна"
+
+msgid "No items"
+msgstr "Список пуст"
