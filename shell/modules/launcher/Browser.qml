@@ -17,10 +17,12 @@ Item {
     required property ScreenState screenState
     property bool active: screenState.launcher
     property bool favorites: false
+    property bool temporaryGrid: false
+    readonly property string presentation: temporaryGrid ? "grid" : LauncherPrefs.layout
     readonly property bool applications: results.requestedState === "apps"
-    readonly property bool custom: applications && LauncherPrefs.layout !== "minimal"
-    readonly property bool grid: LauncherPrefs.layout === "grid"
-    readonly property bool tiles: LauncherPrefs.layout === "tiles"
+    readonly property bool custom: applications && root.presentation !== "minimal"
+    readonly property bool grid: root.presentation === "grid"
+    readonly property bool tiles: root.presentation === "tiles"
     readonly property int columns: !custom ? 1 : grid ? Math.min(LauncherPrefs.columns, Math.max(1,Math.floor(width/(Math.max(76,LauncherPrefs.size+24)*Tokens.scale)))) : tiles ? Math.max(1,Math.min(3,Math.floor(width/(200*Tokens.scale)))) : 1
     readonly property var view: custom ? icons : results
     readonly property int count: view.count
@@ -51,7 +53,12 @@ Item {
         function onTextChanged() { root.actionIndex = -1; }
     }
     function actionKey(event: var): bool {
-        if (event.key === Qt.Key_K && event.modifiers === Qt.ControlModifier && currentItem) {
+        if (event.key === Qt.Key_A && event.modifiers === Qt.ControlModifier && !search.text.length) {
+            if (!event.isAutoRepeat) {
+                choose(0);
+                temporaryGrid = true;
+            }
+        } else if (event.key === Qt.Key_K && event.modifiers === Qt.ControlModifier && currentItem) {
             if (!event.isAutoRepeat) actionIndex = choosing ? -1 : 0;
         } else if (choosing && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
             actionIndex = (actionIndex + actions.length + (event.key === Qt.Key_Left ? -1 : 1)) % actions.length;
@@ -73,6 +80,7 @@ Item {
         }
     }
     function reset(): void {
+        temporaryGrid = false;
         actionIndex = -1;
         favorites=LauncherPrefs.favoritesFirst;
         search.text="";
@@ -101,6 +109,7 @@ Item {
         else currentItem.modelData?.onClicked(results);
     }
     function choose(i: int): void {
+        temporaryGrid = false;
         actionIndex = -1;
         favorites=i===1;
         const query=applications ? search.text.trim() : "";
@@ -236,7 +245,7 @@ Item {
                 anchors.margins: 3*Tokens.scale
                 screenState: root.screenState
                 modelData: cell.modelData
-                presentation: LauncherPrefs.layout
+                presentation: root.presentation
                 highlighted: cell.selected
             }
         }

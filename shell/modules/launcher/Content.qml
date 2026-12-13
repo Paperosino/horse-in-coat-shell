@@ -77,6 +77,7 @@ Item {
 
         Keys.onEscapePressed: {
             if (list.currentList?.choosing) list.currentList.actionIndex = -1;
+            else if (list.currentList?.temporaryGrid) list.currentList.reset();
             else root.screenState.launcher = false;
         }
 
