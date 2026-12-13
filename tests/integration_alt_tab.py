@@ -22,8 +22,8 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property bool searchFocused: content.item?.searchFocused ?? false",1))
         path=shell/"modules/launcher/Content.qml"
         path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property bool searchFocused: search.activeFocus",1))
-        path = shell/'shell.qml'; source = path.read_text().replace('ShortcutHelp { authenticationActive:', 'ShortcutHelp { id: hints; authenticationActive:').replace('SwitcherModule.WindowSwitcher {}', '''SwitcherModule.WindowSwitcher {}
-    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({ready:StartupPerformance.firstFrame,focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
+        path = shell/'shell.qml'; source = path.read_text().replace("Chalk { blocked:", "Chalk { id: chalk; blocked:").replace('ShortcutHelp { authenticationActive:', 'ShortcutHelp { id: hints; authenticationActive:').replace('SwitcherModule.WindowSwitcher {}', '''SwitcherModule.WindowSwitcher {}
+    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({ink:chalk.count,colour:chalk.colour,drawing:chalk.drawing,ready:StartupPerformance.firstFrame,focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
         function applyProfile(name: string): string {
             ShortcutEditor.configure({profile:name});
             return ShortcutEditor.error || ShortcutEditor.settings.profile;
@@ -89,7 +89,12 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         for flag,suffix in [('client-header','.h'),('private-code','.c')]: subprocess.run(['wayland-scanner',flag,str(fixture/'virtual-keyboard.xml'),str(base/('virtual-keyboard'+suffix))],check=True)
         code=(fixture/'virtual-keyboard-stream.c').read_text().replace('if(sscanf(command,"key %u %u",&key,&state)==2)zwp_virtual_keyboard_v1_key(keyboard,++time,key,state);', '''if(sscanf(command,"key %u %u",&key,&state)==2) {
    zwp_virtual_keyboard_v1_key(keyboard,++time,key,state);
-   if(key==29 || key==56 || key==100 || key==125) zwp_virtual_keyboard_v1_modifiers(keyboard,state?(1u<<xkb_keymap_mod_get_index(map,key==29 ? XKB_MOD_NAME_CTRL : key==125 && !getenv("HICS_TEST_REMAP_ALT") ? XKB_MOD_NAME_LOGO : XKB_MOD_NAME_ALT)):0,0,0,0);
+   static unsigned mods=0;
+   if(key==29 || key==56 || key==100 || key==125) {
+    unsigned bit=1u<<xkb_keymap_mod_get_index(map,key==29 ? XKB_MOD_NAME_CTRL : key==125 && !getenv("HICS_TEST_REMAP_ALT") ? XKB_MOD_NAME_LOGO : XKB_MOD_NAME_ALT);
+    mods=state ? mods|bit : mods&~bit;
+    zwp_virtual_keyboard_v1_modifiers(keyboard,mods,0,0,0);
+   }
   } else if(sscanf(command,"tap %u",&key)==1) {
    zwp_virtual_keyboard_v1_key(keyboard,++time,key,1);
    zwp_virtual_keyboard_v1_modifiers(keyboard,1u<<xkb_keymap_mod_get_index(map,XKB_MOD_NAME_ALT),0,0,0);
@@ -104,6 +109,36 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         keyboard=subprocess.Popen([str(base/'keyboard')],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1); processes.append(keyboard); assert keyboard.stdout.readline().strip()=='ready'
         def send(key,pressed):
             keyboard.stdin.write(f'key {key} {pressed}\n');keyboard.stdin.flush();assert keyboard.stdout.readline().strip()=='ok'
+        for flag,suffix in [('client-header','.h'),('private-code','.c')]:
+            subprocess.run(['wayland-scanner',flag,str(fixture/'wlr-virtual-pointer-unstable-v1.xml'),str(base/('virtual-pointer'+suffix))],check=True)
+        subprocess.run(['cc',str(fixture/'virtual-pointer.c'),str(base/'virtual-pointer.c'),'-I',str(base),*flags,'-o',str(base/'pointer')],check=True)
+        pointer=subprocess.Popen([str(base/'pointer')],env=dict(env,HYPRSTACK_POINTER_HEIGHT='900'),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
+        processes.append(pointer)
+        assert pointer.stdout.readline().strip()=='ready'
+        def point(op,x,y):
+            pointer.stdin.write(f'{op} {x} {y}\n');pointer.stdin.flush()
+            assert pointer.stdout.readline().strip()=='ok'
+        point("move",220,330)
+        send(125,1);send(56,1);point("button",272,1)
+        wait(lambda:state()["drawing"],lambda:"chalk missing "+str(state())+(base/"shell.log").read_text()[-900:],3)
+        point("move",450,330);point("wheel",0,1)
+        wait(lambda:state()["colour"]!=0,"wheel not captured",3)
+        point("move",700,330);send(56,0);send(125,0);point("button",272,0)
+        wait(lambda:not state()["drawing"] and state()["ink"]>=2,"stroke not finished",3)
+        assert 'hics-chalk' in ctl("layers")
+        from PIL import Image
+        def screenshot():
+            path=base/"overlay.png"
+            subprocess.run(["grim","-l","0",str(path)],env=env,timeout=4,check=True)
+            with Image.open(path) as image:
+                return image.convert("RGB")
+        def redStroke():
+            image=screenshot()
+            return any(r>210 and g<140 and b<140 for r,g,b in (image.getpixel((535,y)) for y in range(326,335)))
+        wait(redStroke,lambda:"Missing chalk in capture "+(base/"shell.log").read_text()[-1000:],4)
+        send(125,1);send(56,1);send(44,1);send(44,0);send(56,0);send(125,0)
+        wait(lambda:'hics-chalk' not in ctl("layers"),"undo did not release overlay",3)
+        print("PASS: draw, wheel, early modifier release and undo",flush=True)
         def tap(alt):
             keyboard.stdin.write(f'tap {alt}\n');keyboard.stdin.flush();assert keyboard.stdout.readline().strip()=='ok'
         def shortcut(alt=56,hold=0):

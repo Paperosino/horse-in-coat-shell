@@ -755,6 +755,9 @@ void ShortcutEditor::save(const QVariantMap &input) {
     QStringList keys;
     for (const auto &key : strings(action.value("keys"))) {
       auto normalized = W::normalizedChord(key);
+      if (id == "Presentation: Draw on screen\n" &&
+          (!normalized.contains('+') || !normalized.endsWith("mouse:272", Qt::CaseInsensitive)))
+        fail("Use modifiers and mouse:272 to draw with the left button");
       if (!conflicts(id, normalized, action.value("submap").toString())
                .isEmpty())
         fail("This shortcut is already assigned to another action");

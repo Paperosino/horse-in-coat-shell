@@ -49,6 +49,7 @@ extern "C" {
 }
 
 #include "keyboard-focus.hpp"
+#include "chalk.hpp"
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <chrono>
@@ -471,7 +472,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprstackShaders::install();
 
     g_pGlobalState                    = makeUnique<SGlobalState>();
-    g_pGlobalState->pointerMove = Event::bus()->m_events.input.mouse.move.listen([](Vector2D point, Event::SCallbackInfo& info) { CHyprBar::dispatchPointerMove(point,info); });
+    g_pGlobalState->pointerMove = Event::bus()->m_events.input.mouse.move.listen([](Vector2D point, Event::SCallbackInfo& info) { hics::chalk::move(point); CHyprBar::dispatchPointerMove(point,info); });
     g_pGlobalState->pointerButton = Event::bus()->m_events.input.mouse.button.listen([](IPointer::SButtonEvent event, Event::SCallbackInfo& info) { CHyprBar::dispatchPointerButton(event,info); });
     g_pGlobalState->nobarRuleIdx      = Desktop::Rule::windowEffects()->registerEffect("hyprbars:no_bar");
     g_pGlobalState->barColorRuleIdx   = Desktop::Rule::windowEffects()->registerEffect("hyprbars:bar_color");
@@ -535,6 +536,10 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 #endif
     {
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "unresponsive", ::unresponsiveLua);
+        HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "chalk", +[](lua_State*) {
+            hics::chalk::begin();
+            return 0;
+        });
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "shell_ready", +[](lua_State*) {
             HicsKeyboardFocus::repairFocus(true);
             return 0;
@@ -575,13 +580,21 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         }
     });
     static auto superButton = Event::bus()->m_events.input.mouse.button.listen([](IPointer::SButtonEvent event, Event::SCallbackInfo&) {
+        if (event.button == 272) {
+            hics::chalk::leftDown = event.state == WL_POINTER_BUTTON_STATE_PRESSED;
+            if (!hics::chalk::leftDown) hics::chalk::end();
+        }
         if (event.state == WL_POINTER_BUTTON_STATE_RELEASED) feedback.release(false);
         if (event.state == WL_POINTER_BUTTON_STATE_PRESSED && superHeld()) superUsed = true;
     });
-    static auto superWheel = Event::bus()->m_events.input.mouse.axis.listen([](IPointer::SAxisEvent, Event::SCallbackInfo&) {
+    static auto chalkLock = g_pSessionLockManager->m_events.lock.listen([] {
+        hics::chalk::drawing = hics::chalk::leftDown = false;
+    });
+    static auto superWheel = Event::bus()->m_events.input.mouse.axis.listen([](IPointer::SAxisEvent event, Event::SCallbackInfo& info) {
+        hics::chalk::wheel(event.delta, info);
         if (superHeld()) superUsed = true;
     });
-    static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
+    static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { hics::chalk::end(); onPreConfigReload(); });
     static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });
 
     HicsKeyboardFocus::install(PHANDLE);

@@ -3198,5 +3198,11 @@ do
         end
     end
 end
+hl.bind("SUPER + ALT + mouse:272", function()
+    local bars=hl.plugin.hyprbars
+    if bars and bars.chalk then bars.chalk() end
+end, {description="Presentation: Draw on screen"})
+hl.bind("SUPER + ALT + Z", hl.dsp.event("hics-chalk:undo"), {description="Presentation: Undo stroke"})
+hl.bind("SUPER + ALT + BackSpace", hl.dsp.event("hics-chalk:clear"), {description="Presentation: Clear drawing"})
 if hics_shortcuts and hics_shortcuts.finish then hics_shortcuts.finish() end
 return layouts

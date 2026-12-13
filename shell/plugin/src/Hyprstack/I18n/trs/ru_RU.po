@@ -14288,3 +14288,15 @@ msgstr "Свернуть окно"
 
 msgid "Show desktop"
 msgstr "Показать рабочий стол"
+
+msgid "Presentation"
+msgstr "Презентация"
+
+msgid "Draw on screen"
+msgstr "Рисовать мелом на экране"
+
+msgid "Undo stroke"
+msgstr "Отменить последний штрих"
+
+msgid "Clear drawing"
+msgstr "Очистить рисунок"

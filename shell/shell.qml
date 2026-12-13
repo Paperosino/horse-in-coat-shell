@@ -69,6 +69,7 @@ ShellRoot {
     PolkitModule.Polkit { id: authentication }
 
     Background {}
+    Chalk { blocked:lock.lock.locked || authentication.active || Onboarding.running }
     Drawers {}
     AreaPicker {id:areaPicker}
     GameBar {blocked:lock.lock.locked || authentication.active || Onboarding.running; selecting:areaPicker.selecting}
