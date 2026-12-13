@@ -45,22 +45,19 @@ PageBase {
             }
 
             ToggleRow {
+                objectName: "reduceMotion"
                 text: Tr.tr("Reduce motion")
                 subtext: Tr.tr("Disable shell transitions and animated interaction effects")
                 checked: GlobalConfig.appearance.reducedMotion
                 onToggled: GlobalConfig.appearance.reducedMotion = checked
             }
 
-            StepperRow {
+            NavRow {
                 last: true
-                label: Tr.tr("Interface scale")
-                value: GlobalConfig.appearance.scale
-                from: 0.75
-                to: 2
-                stepSize: 0.05
-                onMoved: value => {
-                    return GlobalConfig.appearance.scale = value;
-                }
+                icon: "style"
+                text: Tr.tr("Interface scale")
+                subtext: Math.round(GlobalConfig.appearance.scale * 100) + "%  ·  " + Tr.tr("Shell appearance")
+                onClicked: root.nState.openSetting("shell-style", "appearanceShellScale")
             }
         }
 

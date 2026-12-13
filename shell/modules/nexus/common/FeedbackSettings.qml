@@ -28,8 +28,8 @@ ColumnLayout {
     SettingsCard {
         title: root.label
         icon: root.sounds ? "volume_up" : "nightlight"
-        ToggleRow {
-            text: root.label
+        headerAction: StyledSwitch {
+            Accessible.name: root.label
             enabled: DesktopFeedback.ready
             checked: root.options.enabled && (root.sounds || !root.options.paused)
             onToggled: DesktopFeedback.update(root.group,root.sounds ? {enabled:checked} : {enabled:checked,paused:false})
@@ -37,7 +37,10 @@ ColumnLayout {
         RowButton {
             text: root.sounds ? Tr.tr("Sound event") : Tr.tr("Color temperature")
             subtext: root.sounds ? Tr.tr("Quiet hours") : Tr.tr("Use a daily schedule")
+            first: true
+            last: true
             icon: "tune"
+            trailingIcon: "chevron_right"
             disabled: !DesktopFeedback.ready
             onClicked: root.opened = true
         }

@@ -22,18 +22,6 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.large
 
-        FeedbackSettings { sounds: true }
-
-        EqualizerSection {}
-
-        SettingsCard {
-            title:Tr.tr("Safer output switching and calls");icon:"hearing"
-            SchemaGroup {
-                stateModel: root.nState
-                source: GlobalConfig.utilities.comfort
-                rows: Schema.audioComfort
-            }
-        }
         SettingsCard {
             title: Tr.trCtx("Output", "audio output")
             icon: "speaker"
@@ -41,7 +29,7 @@ PageBase {
             SliderRow {
                 first: true
                 icon: Icons.getVolumeIcon(Audio.volume, Audio.muted)
-                label: Tr.trCtx("Output", "audio output")
+                label: Tr.tr("Volume")
                 valueLabel: Strings.percentOne(value)
                 to:GlobalConfig.services.maxVolume
                 value: Audio.volume
@@ -49,7 +37,6 @@ PageBase {
                 onMoved: v => Audio.setVolume(v)
             }
 
-            ToggleRow {text:Tr.tr("Allow volume above 100%");subtext:Tr.tr("Raises the limit to 150%; high levels may distort sound");checked:GlobalConfig.services.maxVolume>1;onToggled:{GlobalConfig.services.maxVolume=checked?1.5:1;if(Audio.sink?.audio&&Audio.volume>GlobalConfig.services.maxVolume)Audio.sink.audio.volume=GlobalConfig.services.maxVolume;}}
             ToggleRow {
                 text: Tr.trCtx("Muted", "audio output muted")
                 checked: Audio.muted
@@ -76,7 +63,7 @@ PageBase {
             SliderRow {
                 first: true
                 icon: Icons.getMicVolumeIcon(Audio.sourceVolume, Audio.sourceMuted)
-                label: Tr.trCtx("Input", "audio input")
+                label: Tr.tr("Volume")
                 valueLabel: Strings.percentOne(value)
                 value: Audio.sourceVolume
                 enabled: !Audio.sourceMuted
@@ -98,9 +85,6 @@ PageBase {
                 onSelected: node => Audio.setAudioSource(node)
             }
         }
-        AudioTools {}
-
-        // Per-app volumes
         NavRow {
             Layout.topMargin: Tokens.spacing.large - parent.spacing
             first: true
@@ -111,6 +95,7 @@ PageBase {
             subtext: Audio.streams.length === 0 ? Tr.tr("No apps playing audio") : Tr.trN("%n app playing audio", "%n apps playing audio", Audio.streams.length)
             onClicked: root.nState.openSubPage(1)
         }
+
         SettingsCard {
             title: Tr.tr("Volume")
             icon: "volume_up"
@@ -118,7 +103,14 @@ PageBase {
             SchemaGroup {
                 stateModel: root.nState
                 source: GlobalConfig.services
-                rows: Schema.audioVolume
+                rows: Schema.audioVolume.map(row => row.key !== "maxVolume" ? row : Object.assign({}, row, {
+                    adv: false,
+                    set: (source, percent) => {
+                        source.maxVolume = percent / 100;
+                        if (Audio.sink?.audio && Audio.volume > source.maxVolume)
+                            Audio.sink.audio.volume = source.maxVolume;
+                    }
+                }))
             }
 
             NavRow {
@@ -129,5 +121,20 @@ PageBase {
                 onClicked: root.nState.openSubPage(2)
             }
         }
+
+        FeedbackSettings { sounds: true }
+
+        EqualizerSection {}
+
+        SettingsCard {
+            title:Tr.tr("Safer output switching and calls");icon:"hearing"
+            SchemaGroup {
+                stateModel: root.nState
+                source: GlobalConfig.utilities.comfort
+                rows: Schema.audioComfort
+            }
+        }
+        AudioTools {}
+
     }
 }

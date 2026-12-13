@@ -91,6 +91,12 @@ QtObject {
         searchRequested();
     }
 
+    function openSetting(page: string, target: string): void {
+        openPage(page);
+        searchTarget = target;
+        searchRequested();
+    }
+
     function openSubPage(idx: int): void {
         searchTarget = searchTargetText = "";
         subPageIdxStack.push(idx);

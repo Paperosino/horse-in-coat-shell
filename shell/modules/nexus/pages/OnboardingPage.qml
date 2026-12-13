@@ -16,7 +16,12 @@ PageBase {
    RowButton {text:Tr.tr("Resume from the last step");icon:"play_arrow";onClicked:Onboarding.open(Onboarding.data.settings.step??0)}
    ToggleRow {text:Tr.tr("Show setup on the next launch");checked:Onboarding.data.settings.autoShow??false;onToggled:Onboarding.configure({autoShow:checked})}
    ToggleRow {text:Tr.tr("Play recorded demonstrations");checked:Onboarding.data.settings.showDemos??true;onToggled:Onboarding.configure({showDemos:checked})}
-   ToggleRow {text:Tr.tr("Reduce interface motion");checked:GlobalConfig.appearance.reducedMotion;onToggled:GlobalConfig.appearance.reducedMotion=checked}
+   NavRow {
+    text:Tr.tr("Reduce motion")
+    icon:"accessibility_new"
+    subtext:Tr.tr("Disable shell transitions and animated interaction effects")
+    onClicked:root.nState.openSetting("accessibility", "reduceMotion")
+   }
   }
   SettingsCard {
    title:Tr.tr("Explore a topic");icon:"school"

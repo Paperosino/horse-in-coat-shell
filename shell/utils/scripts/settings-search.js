@@ -295,7 +295,7 @@ var catalogue = [
     "context": "",
     "target": "appearanceShellScale",
     "match": "Shell scale",
-    "keywords": "Panel, menus, text and desktop widgets, in percent"
+    "keywords": "Interface scale масштаб интерфейса Panel, menus, text and desktop widgets, in percent"
   },
   {
     "page": 0,
@@ -3561,7 +3561,7 @@ var catalogue = [
     ],
     "label": "Reduce motion",
     "context": "",
-    "target": "",
+    "target": "reduceMotion",
     "match": "Reduce motion",
     "keywords": "анимации"
   },
@@ -4388,7 +4388,10 @@ var audioVolume = [
 ];
 for (const row of audioComfort.concat(audioVolume)) {
     const existing = catalogue.find(item => item.page === 5 && item.label === row.label);
-    if (existing) existing.target = row.key;
+    if (existing) {
+        existing.target = row.key;
+        if (row.key === "maxVolume") existing.keywords += " Allow volume above 100% усиление звука громкость выше 100";
+    }
     else catalogue.push({page:5, subpages:[], path:["Audio"], label:row.label, context:"",
                          target:row.key, match:"", keywords:row.desc ?? ""});
 }
