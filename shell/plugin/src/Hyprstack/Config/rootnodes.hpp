@@ -1,6 +1,7 @@
 #pragma once
 
 #include <qjsengine.h>
+#include <qjsonobject.h>
 #include <qqmlengine.h>
 
 #include "settings/layerregistry.hpp"
@@ -52,7 +53,23 @@ class ConfigRoot : public settings::RootNode {
 public:
     explicit ConfigRoot(const QString& path, ConfigRoot* fallback = nullptr, QObject* parent = nullptr);
 
+    Q_PROPERTY(int undoDepth READ undoDepth NOTIFY historyChanged)
+    Q_INVOKABLE void beginHistory();
+    Q_INVOKABLE void flushHistory();
+    Q_INVOKABLE bool undoSettings();
+    int undoDepth() const { return static_cast<int>(m_history.size()); }
+
+signals:
+    void historyChanged();
+    void settingsCommitted();
+
 private:
+    QJsonObject snapshot() const;
+    void rememberSettings();
+    QList<QJsonObject> m_history;
+    QJsonObject m_current;
+    bool m_tracking = false;
+    bool m_restoring = false;
     // Binds the computed appearance values to the global token base values
     void bindTokens();
 };

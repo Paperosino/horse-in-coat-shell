@@ -15,7 +15,25 @@ PageBase {
  property string query:""
  property bool changedOnly:true
  property string section:""
- property var undo: null
+ property bool choosingPreset: false
+ readonly property var presets: [
+  {name:Tr.tr("Everyday"), icon:"desktop_windows", detail:Tr.tr("Fixed panel, motion and opaque surfaces"), fixed:true, motion:true, glass:false},
+  {name:Tr.tr("More space"), icon:"fullscreen", detail:Tr.tr("Auto-hide the panel and enable transparency"), fixed:false, motion:true, glass:true},
+  {name:Tr.tr("Less motion"), icon:"visibility", detail:Tr.tr("Fixed panel, reduced motion and opaque surfaces"), fixed:true, motion:false, glass:false}
+ ]
+ readonly property int activePreset: presets.findIndex(p=>p.fixed===GlobalConfig.bar.persistent
+    && p.motion===!GlobalConfig.appearance.reducedMotion && p.glass===GlobalConfig.appearance.transparency.enabled)
+ function applyPreset(index:int):void {
+  const preset=presets[index];
+  if (!preset) return;
+  GlobalConfig.flushHistory();
+  GlobalConfig.bar.persistent=preset.fixed;
+  GlobalConfig.appearance.reducedMotion=!preset.motion;
+  GlobalConfig.appearance.transparency.enabled=preset.glass;
+  GlobalConfig.flushHistory();
+  choosingPreset=false;
+  failure="";
+ }
  property var resetPreview: null
  property string failure: ""
  function refresh():void { rows=GlobalConfig.settingsRows(); }
@@ -34,16 +52,12 @@ PageBase {
   failure="";
   const ok=reset ? GlobalConfig.resetSetting(before.path) : GlobalConfig.editSetting(before.path,value);
   if (!ok) { failure=Tr.tr("Could not apply this setting"); return; }
-  const after=GlobalConfig.settingsRows().find(r=>r.path===before.path);
-  if (!same(before,after)) undo=before.type==="json" ? null : {before,after};
-  Qt.callLater(refresh);
+  GlobalConfig.flushHistory();
+  refresh();
  }
  function revert():void {
-  const item=undo;
-  if (!item) return;
-  undo=null;
-  change(item.after,item.before.value,!item.before.overridden);
-  undo=null;
+  if (GlobalConfig.undoSettings()) failure="";
+  refresh();
  }
  function previewReset(path:string):void {
   const entries=GlobalConfig.settingsRows().filter(r=>r.overridden && (r.path===path || r.path.startsWith(path+".")));
@@ -60,20 +74,46 @@ PageBase {
   }
   if (current.length===1 && current[0].path===request.path) change(current[0],null,true);
   else {
-   undo=null;
+
    failure=GlobalConfig.resetSetting(request.path) ? "" : Tr.tr("Could not apply this setting");
    Qt.callLater(refresh);
   }
  }
- Component.onCompleted:refresh()
+ Component.onCompleted:{ GlobalConfig.beginHistory();refresh(); }
+ readonly property Connections commits: Connections {
+  target: GlobalConfig
+  function onSettingsCommitted():void { Qt.callLater(root.refresh); }
+ }
  ColumnLayout {
   width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
   FeatureError { error:root.failure }
   HyprImportCard { id:importer }
   RowButton {
-   visible:!!root.undo
+   text:Tr.tr("Settings presets")
+   icon:"tune"
+   subtext:root.presets[root.activePreset]?.name ?? Tr.tr("Custom")
+   onClicked:root.choosingPreset=true
+  }
+  SettingsSheet {
+   title:Tr.tr("Settings presets")
+   requested:root.choosingPreset
+   onDismissed:root.choosingPreset=false
+   Repeater {
+    model:root.presets
+    RowButton {
+     required property var modelData
+     required property int index
+     text:modelData.name
+     subtext:modelData.detail
+     icon:index===root.activePreset ? "check" : modelData.icon
+     onClicked:root.applyPreset(index)
+    }
+   }
+  }
+  RowButton {
+   visible:GlobalConfig.undoDepth>0
    text:Tr.tr("Restore previous settings")
-   subtext:root.undo?.before.path ?? ""
+   subtext:Tr.tr("Undo steps available: %1").arg(GlobalConfig.undoDepth)
    icon:"undo"
    onClicked:root.revert()
   }

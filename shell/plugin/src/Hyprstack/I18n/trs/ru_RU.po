@@ -14108,3 +14108,27 @@ msgstr "Открыть палитру для локальных приложен
 
 msgid "Undo"
 msgstr "Отменить действие"
+
+msgid "Everyday"
+msgstr "Повседневный"
+
+msgid "Fixed panel, motion and opaque surfaces"
+msgstr "Закреплённая панель, анимации и непрозрачные поверхности"
+
+msgid "More space"
+msgstr "Больше места"
+
+msgid "Auto-hide the panel and enable transparency"
+msgstr "Автоматически скрывать панель и включить прозрачность"
+
+msgid "Less motion"
+msgstr "Меньше движения"
+
+msgid "Fixed panel, reduced motion and opaque surfaces"
+msgstr "Закреплённая панель, минимум анимаций и непрозрачные поверхности"
+
+msgid "Settings presets"
+msgstr "Наборы настроек"
+
+msgid "Undo steps available: %1"
+msgstr "Доступно шагов отмены — %1"

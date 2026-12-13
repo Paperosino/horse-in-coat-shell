@@ -38,10 +38,25 @@ ShellRoot {
             if(row().overridden) throw Error("reset");
             page.revert();
             if(row().value!==1700) throw Error("undo");
+            const previous=page.activePreset;
+            page.applyPreset(1);
+            if(page.activePreset!==1) throw Error("preset");
+            page.applyPreset(2);
+            page.revert();
+            if(page.activePreset!==1) throw Error("group undo");
+            page.revert();
+            if(page.activePreset!==previous) throw Error("second undo");
+            GlobalConfig.editSetting(path,1800);
+            page.revert();
+            if(row().value!==1700) throw Error("immediate undo");
             page.previewReset(path);
             GlobalConfig.editSetting(path,2100);
             page.confirmReset();
             if(row().value!==2100 || !page.failure) throw Error("stale preview");
+            for (let i=0;i<43;++i){ GlobalConfig.editSetting(path,2200+i);GlobalConfig.flushHistory(); }
+            if(GlobalConfig.undoDepth!==40) throw Error("history bound");
+            for (let i=0;i<40;++i) GlobalConfig.undoSettings();
+            if(row().value!==2202 || GlobalConfig.undoDepth!==0) throw Error("history order");
             page.importCard.preview([Quickshell.env("HOME")+"/style.conf"]);
             steps.start();
         }

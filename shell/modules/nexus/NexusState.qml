@@ -1,9 +1,11 @@
 import QtQuick
+import Hyprstack.Config
 import Quickshell
 import Quickshell.Bluetooth
 import qs.modules.nexus
 
 QtObject {
+    Component.onCompleted: GlobalConfig.beginHistory()
     property ShellScreen screen
     property bool showAdvanced
     property bool isWindow

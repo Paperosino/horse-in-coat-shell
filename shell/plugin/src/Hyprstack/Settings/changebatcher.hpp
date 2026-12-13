@@ -11,6 +11,7 @@ public:
     explicit ChangeBatcher(QObject* parent = nullptr);
 
     void dirty();
+    void flush();
 
 signals:
     void dirtied();
@@ -18,7 +19,6 @@ signals:
 private:
     bool m_dirty;
 
-    void flush();
 };
 
 } // namespace hyprstack::settings

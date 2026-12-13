@@ -1,4 +1,5 @@
 #include "rootnodes.hpp"
+#include <qjsondocument.h>
 
 #include "core/toaster.hpp"
 #include "util/i18n.hpp"
@@ -66,6 +67,79 @@ ConfigRoot::ConfigRoot(const QString& path, ConfigRoot* fallback, QObject* paren
     : RootNode(path, fallback, parent) {
     bindTokens();
     qCDebug(lcConfig) << "Created config root for" << nameFor(key());
+}
+
+namespace {
+// Never bring old login, session commands or private paths back on undo.
+const QStringList notUndoable = {u"lock"_s, u"session"_s, u"paths"_s, u"services"_s};
+}
+
+QJsonObject ConfigRoot::snapshot() const {
+    auto data = toJson().toObject();
+    for (const auto& key : notUndoable)
+        data.remove(key);
+    return data;
+}
+
+void ConfigRoot::beginHistory() {
+    if (m_tracking)
+        return;
+    flushHistory();
+    m_tracking = true;
+    m_current = snapshot();
+    connect(batcher(), &settings::ChangeBatcher::dirtied, this, &ConfigRoot::rememberSettings);
+    connect(this, &settings::RootNode::treeLoaded, this, [this] {
+        const auto data = snapshot();
+        if (data != m_current) {
+            m_current = data;
+            m_history.clear();
+            emit historyChanged();
+        }
+        emit settingsCommitted();
+    });
+}
+
+void ConfigRoot::flushHistory() {
+    batcher()->flush();
+}
+
+void ConfigRoot::rememberSettings() {
+    if (m_restoring)
+        return;
+    const auto data = snapshot();
+    if (data != m_current) {
+        if (QJsonDocument(m_current).toJson(QJsonDocument::Compact).size() > 256 * 1024)
+            m_history.clear();
+        else {
+            if (m_history.size() >= 40)
+                m_history.removeFirst();
+            m_history.append(m_current);
+        }
+        m_current = data;
+        emit historyChanged();
+    }
+    emit settingsCommitted();
+}
+
+bool ConfigRoot::undoSettings() {
+    flushHistory();
+    if (m_history.isEmpty())
+        return false;
+    auto data = m_history.takeLast();
+    const auto current = toJson().toObject();
+    for (const auto& key : notUndoable)
+        if (current.contains(key))
+            data.insert(key, current.value(key));
+    m_restoring = true;
+    QList<settings::Diagnostic> issues;
+    syncJson(data, issues);
+    m_current = snapshot();
+    batcher()->dirty();
+    flushHistory();
+    m_restoring = false;
+    emit historyChanged();
+    emit settingsCommitted();
+    return true;
 }
 
 void ConfigRoot::bindTokens() {
