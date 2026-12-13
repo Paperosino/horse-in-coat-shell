@@ -1,5 +1,8 @@
 import QtQuick
 import QtMultimedia
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Bluetooth
 import Quickshell.Services.UPower
 import qs.services
 import Hyprstack.I18n
@@ -9,7 +12,7 @@ Item {
     id: root
     required property var pluginApi
     readonly property var options: pluginApi.settings
-    property double lastSound: 0
+    property var lastSound: ({})
     property var variants: ({})
     Binding { target: ShellState; property: "audibleButtons"; value: !!root.options.click }
     readonly property bool suppressed: ShellState.privateInput || Notifs.dnd || Presentation.active || Recorder.running || NotificationPolicy.paused
@@ -22,7 +25,7 @@ Item {
         const start = options.quietStart, end = options.quietEnd;
         if (options.quiet && (start < end ? hour >= start && hour < end : hour >= start || hour < end)) return;
         if (event !== "volume" && event !== "capture" && Notifs.hasFullscreen()) return;
-        const elapsed = today.getTime() - lastSound;
+        const elapsed = today.getTime() - (lastSound[event] ?? 0);
         if (elapsed >= 0 && elapsed < (event === "click" ? 45 : 140)) return;
         const paths = String(options[event + "File"] ?? "").split("|").slice(0,16);
         const index = (variants[event] ?? 0) % paths.length;
@@ -32,7 +35,7 @@ Item {
             Notifs.lastError = Tr.tr("Select a local audio file");
             return;
         }
-        lastSound = today.getTime();
+        lastSound[event] = today.getTime();
         player.stop();
         output.volume = Math.max(0, Math.min(1, options[event + "Volume"] / 100));
         player.source = "file://" + path.split("/").map(part => encodeURIComponent(part)).join("/");
@@ -55,7 +58,7 @@ Item {
     }
     Connections {
         target: SessionManager
-        function onResumed() { usbBurst.stop(); afterResume.restart(); }
+        function onResumed() { usbBurst.stop(); afterResume.restart(); root.play("resume"); }
     }
     Timer { id: afterResume; interval: 3000 }
     Timer {
@@ -82,6 +85,9 @@ Item {
     }
     Connections {
         target: Audio
+        function onMutedChanged() { root.play(Audio.muted ? "mute" : "unmute"); }
+        function onSinkChanged() { if (Audio.sink) root.play("audioOutput"); }
+        function onSourceChanged() { if (Audio.source) root.play("audioInput"); }
         function onVolumeChanged() { if (!Audio.muted) root.play("volume"); }
         function onSourceMutedChanged() { root.play("microphone"); }
     }
@@ -93,5 +99,43 @@ Item {
         target: Notifs
         function onPopupArrived() { root.play("message"); }
         function onScreenshotTaken() { root.play("capture"); }
+    }
+    Connections {
+        target: root.options.netOn || root.options.netOff || root.options.wifiOn || root.options.wifiOff ? Nmcli : null
+        function onIsConnectedChanged() { root.play(Nmcli.isConnected ? "netOn" : "netOff"); }
+        function onWifiEnabledChanged() { root.play(Nmcli.wifiEnabled ? "wifiOn" : "wifiOff"); }
+    }
+    Connections {
+        target: root.options.btOn || root.options.btOff ? Bluetooth.defaultAdapter : null
+        function onEnabledChanged() { root.play(Bluetooth.defaultAdapter?.enabled ? "btOn" : "btOff"); }
+    }
+    Connections {
+        target: root.options.wallpaper ? Wallpapers : null
+        function onActualCurrentChanged() { if (Wallpapers.actualCurrent) root.play("wallpaper"); }
+    }
+    Connections {
+        target: root.options.overviewOpen || root.options.overviewClose ? Overview : null
+        function onActiveChanged() { root.play(Overview.active ? "overviewOpen" : "overviewClose"); }
+    }
+    readonly property list<string> compositorEvents: ["openwindow","closewindow","movewindow","workspace",
+        "createworkspace","destroyworkspace","moveworkspace","monitoradded","monitorremoved","focusedmon",
+        "activelayout","activespecial"].filter(name => !!options[name])
+    Connections {
+        target: root.compositorEvents.length ? Hyprland : null
+        function onRawEvent(event: HyprlandEvent): void {
+            if (root.compositorEvents.includes(event.name)) root.play(event.name);
+        }
+    }
+    readonly property bool watchPanels: options.dashboardTab || ["session","launcher","dashboard","utilities","sidebar","clipboard"]
+        .some(name => options[name+"Open"] || options[name+"Close"])
+    Connections {
+        target: root.watchPanels ? ShellState.forActive() : null
+        function onSessionChanged() { root.play(target.session ? "sessionOpen" : "sessionClose"); }
+        function onLauncherChanged() { root.play(target.launcher ? "launcherOpen" : "launcherClose"); }
+        function onDashboardChanged() { root.play(target.dashboard ? "dashboardOpen" : "dashboardClose"); }
+        function onDashboardTabChanged() { if (target.dashboard) root.play("dashboardTab"); }
+        function onUtilitiesChanged() { root.play(target.utilities ? "utilitiesOpen" : "utilitiesClose"); }
+        function onSidebarChanged() { root.play(target.sidebar ? "sidebarOpen" : "sidebarClose"); }
+        function onClipboardChanged() { root.play(target.clipboard ? "clipboardOpen" : "clipboardClose"); }
     }
 }

@@ -19,6 +19,18 @@ PageBase {
     title: Tr.tr("Plugins")
     objectName: "pluginsPage"
     readonly property var selected: Plugins.byId(Plugins.selectedId)
+    property string soundEvent: "message"
+    readonly property bool sounds: selected?.id === "ui-sounds" && !!selected?.bundled
+    readonly property var schema: selected?.compatible ? selected.settingsSchema ?? [] : []
+    readonly property var soundChoices: sounds ? schema.filter(item => item.type === "bool" && item.key !== "quiet")
+        .map(item => ({value:item.key, label:item.label})) : []
+    function copySound(source: string): void {
+        if (!sounds || !source || source === soundEvent) return;
+        const settings = Object.assign({}, selected.settings);
+        for (const suffix of ["File", "Volume"])
+            settings[soundEvent + suffix] = settings[source + suffix];
+        Plugins.saveSettings(selected.id, settings);
+    }
     Component.onCompleted: Plugins.reload()
     ColumnLayout {
         width: root.cappedWidth
@@ -177,8 +189,40 @@ PageBase {
                             root.nState.openPage("live-wallpapers");
                         }
                     }
+                    Loader {
+                        Layout.fillWidth: true
+                        active: root.sounds && root.soundChoices.length > 0
+                        visible: active
+                        enabled: !Plugins.busy
+                        z: 2
+                        sourceComponent: ColumnLayout {
+                            id: soundPicker
+                            property list<MenuItem> events
+                            Component { id: eventOption; MenuItem {} }
+                            // The bundled event catalogue is static. Reuse options
+                            // across settings saves and release them with the sheet.
+                            Component.onCompleted: events = root.soundChoices.map(item =>
+                                eventOption.createObject(soundPicker,{text:Tr.tr(item.label),value:item.value}))
+                            SelectRow {
+                                label: Tr.tr("Sound event")
+                                menuItems: soundPicker.events
+                                active: soundPicker.events.find(item => item.value === root.soundEvent) ?? null
+                                updateActiveOnSelection: false
+                                onSelected: item => root.soundEvent = item.value
+                            }
+                            SelectRow {
+                                label: Tr.tr("Copy sound from")
+                                menuItems: soundPicker.events
+                                fallbackText: Tr.tr("Choose an event")
+                                updateActiveOnSelection: false
+                                onSelected: item => root.copySound(item.value)
+                            }
+                        }
+                    }
                     Repeater {
-                        model: root.selected?.compatible ? root.selected?.settingsSchema ?? [] : []
+                        model: root.sounds ? root.schema.filter(item =>
+                            ["quiet","quietStart","quietEnd",root.soundEvent,root.soundEvent+"Volume",root.soundEvent+"File"].includes(item.key))
+                            : root.schema
                         delegate: GenericSettingRow {
                             required property var modelData
                             spec: modelData

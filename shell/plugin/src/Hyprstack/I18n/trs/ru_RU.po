@@ -13505,3 +13505,123 @@ msgstr "Из сохранённой копии восстановлены фай
 
 msgid "Reset to defaults: %1"
 msgstr "Сброшены к исходным значениям файлы %1"
+
+msgid "Sound event"
+msgstr "Событие"
+
+msgid "Copy sound from"
+msgstr "Скопировать звук события"
+
+msgid "Audio file"
+msgstr "Аудиофайл"
+
+msgid "Choose an event"
+msgstr "Выберите событие"
+
+msgid "Power menu opened"
+msgstr "Меню питания · открытие"
+
+msgid "Power menu closed"
+msgstr "Меню питания · закрытие"
+
+msgid "Application menu opened"
+msgstr "Меню приложений · открытие"
+
+msgid "Application menu closed"
+msgstr "Меню приложений · закрытие"
+
+msgid "Dashboard opened"
+msgstr "Дашборд · открытие"
+
+msgid "Dashboard closed"
+msgstr "Дашборд · закрытие"
+
+msgid "Utilities opened"
+msgstr "Панель инструментов · открытие"
+
+msgid "Utilities closed"
+msgstr "Панель инструментов · закрытие"
+
+msgid "Sidebar opened"
+msgstr "Боковая панель · открытие"
+
+msgid "Sidebar closed"
+msgstr "Боковая панель · закрытие"
+
+msgid "Clipboard history opened"
+msgstr "История буфера · открытие"
+
+msgid "Clipboard history closed"
+msgstr "История буфера · закрытие"
+
+msgid "Overview opened"
+msgstr "Обзор · открытие"
+
+msgid "Overview closed"
+msgstr "Обзор · закрытие"
+
+msgid "Output muted"
+msgstr "Звук выключен"
+
+msgid "Output unmuted"
+msgstr "Звук включён"
+
+msgid "Bluetooth enabled"
+msgstr "Включение Bluetooth"
+
+msgid "Playback device changed"
+msgstr "Смена устройства вывода"
+
+msgid "Input device changed"
+msgstr "Смена устройства ввода"
+
+msgid "Dashboard tab changed"
+msgstr "Смена вкладки дашборда"
+
+msgid "Wallpaper changed"
+msgstr "Смена обоев"
+
+msgid "Resumed from sleep"
+msgstr "Выход из сна"
+
+msgid "Network connected"
+msgstr "Подключение к сети"
+
+msgid "Network disconnected"
+msgstr "Отключение от сети"
+
+msgid "Wi-Fi enabled"
+msgstr "Включение Wi-Fi"
+
+msgid "Window opened"
+msgstr "Открытие окна"
+
+msgid "Window closed"
+msgstr "Закрытие окна"
+
+msgid "Window sent to another workspace"
+msgstr "Перенос окна на другой стол"
+
+msgid "Workspace switched"
+msgstr "Переход на другой рабочий стол"
+
+msgid "Workspace created"
+msgstr "Создание рабочего стола"
+
+msgid "Workspace removed"
+msgstr "Удаление рабочего стола"
+
+msgid "Workspace moved"
+msgstr "Перемещение рабочего стола"
+
+msgid "Display connected"
+msgstr "Подключение монитора"
+
+msgid "Display disconnected"
+msgstr "Отключение монитора"
+
+msgid "Focused display changed"
+msgstr "Смена активного монитора"
+
+msgid "Special workspace toggled"
+msgstr "Переключение специального стола"
