@@ -39,7 +39,10 @@ def qml_checks():
     for row in rows:
         for entry in row["warnings"]:
             code = entry.get("id", "unknown")
-            if entry["type"] in ("critical", "fatal", "error") or code in HARD:
+            if entry["type"] in ("critical", "fatal", "error") or code in HARD or re.search(
+                    r"no matching signal found for handler|cannot assign to non-existent property|"
+                    r" is not a type$|could not compile binding|duplicate (?:signal|method) name|syntax error",
+                    entry.get("message",""), re.I):
                 print(f"{row['filename']}:{entry.get('line')}: {entry['message']}", file=sys.stderr)
                 failed = True
             elif entry["type"] == "warning":
@@ -61,6 +64,10 @@ def verify_delivery(root):
         "distribution/hics-services.tsv":"usr/share/hics/hics-services.tsv",
         "distribution/systemd/system/hics-update-guard.service":"usr/lib/systemd/system/hics-update-guard.service",
     }
+    for source in (ROOT/"shell").rglob("*"):
+        relative = source.relative_to(ROOT)
+        if relative.parts[1] not in ("plugin","extras") and source.suffix in (".qml",".js",".lua",".py"):
+            files[relative] = Path("usr/share/hics")/relative
     for source in (ROOT/"distribution/initcpio").rglob("*"):
         if source.is_file():
             files[source.relative_to(ROOT)] = Path("etc")/source.relative_to(ROOT/"distribution")
@@ -83,6 +90,7 @@ def main():
     parser.add_argument("--package-root", type=Path)
     args = parser.parse_args()
     qml_checks()
+    run(sys.executable, "tests/desktop_contracts.py")
     for path in sorted((ROOT / "shell/assets/hyprland").rglob("*.lua")):
         run("luac", "-p", path)
     for path in ("install.sh", "packaging/arch/PKGBUILD", "packaging/arch/hic-shell.install",
@@ -90,7 +98,7 @@ def main():
         run("bash", "-n", path)
     run("node", "tests/test_desktop_wave.js")
     run(sys.executable, "-m", "unittest", *["tests.test_" + name for name in (
-        "initcpio", "update_guard", "perf_baseline", "mode_bindings", "keyboard_state_bindings", "crash_environment", "system_installer",
+        "desktop_contracts", "initcpio", "update_guard", "perf_baseline", "mode_bindings", "keyboard_state_bindings", "crash_environment", "system_installer",
         "arch_installer", "package_payload", "portal_packaging", "hics_hyprland_package",
         "shell_recovery", "hypr_import", "cast_privacy", "palette_bridge", "stage", "lens", "config_materialize", "config_owner", "doctor_cli", "session_activation",
         "session_bootstrap", "desktop_wave2", "launcher_paths")])
