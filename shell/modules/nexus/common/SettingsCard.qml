@@ -53,11 +53,11 @@ ConnectedRect {
     Layout.fillWidth: true
     first: true
     last: true
-    readonly property real inset: width < 480 * Tokens.scale ? Tokens.padding.medium : Tokens.padding.largeIncreased
+    readonly property real inset: Tokens.padding.extraSmall
     implicitHeight: frame.implicitHeight + inset * 2
-    color: Colours.tPalette.m3surfaceContainerLow
-    border.width: 1 * Tokens.scale
-    border.color: Qt.alpha(Colours.palette.m3outlineVariant, GlobalConfig.appearance.highContrast ? 1 : 0.56)
+    color: "transparent"
+    border.width: 0
+    Layout.topMargin: Tokens.spacing.small
     readonly property ColumnLayout frame: ColumnLayout {
         parent: root
         anchors.left: parent.left
@@ -68,6 +68,7 @@ ConnectedRect {
         Item {
             Layout.fillWidth: true
             implicitHeight: heading.implicitHeight
+            visible: !!root.title || !!root.description || !!root.headerAction || root.collapsible
             transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
             StateLayer {
                 id: pressArea1
@@ -87,6 +88,7 @@ ConnectedRect {
                 SettingsEmblem {
                     visible: root.width > 340 * Tokens.scale
                     symbol: root.icon
+                    extent: 36 * Tokens.scale
                     tone: 1
                     emphasized: root.collapsible && pressArea1.containsMouse
                 }
@@ -100,6 +102,7 @@ ConnectedRect {
                         Accessible.role: Accessible.Heading
                         textFormat: Text.PlainText
                         font: Tokens.font.title.medium
+                        color: Colours.palette.m3primary
                         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     }
                     StyledText {
@@ -170,7 +173,7 @@ ConnectedRect {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 y: Tokens.spacing.medium - (1 - viewport.reveal) * 8 * Tokens.scale
-                spacing: 6 * Tokens.scale
+                spacing: 4 * Tokens.scale
                 opacity: !root.collapsible || root.expanded ? 1 : 0
                 Behavior on opacity {
                     enabled: root.collapsible

@@ -14,7 +14,22 @@ PageBase {
     readonly property var section: PageRegistry.section(nState.sectionId)
     readonly property bool home: section.id === "home"
     property bool newsOpen: false
-    title: home ? Tr.tr("Settings") : section.label
+    function shortcutDescription(page: var): string {
+        switch (page.id) {
+        case "network":
+            return Nmcli.isConnected ? Nmcli.activeConnection || Nmcli.activeInterface || Tr.tr("Connected") : Tr.tr("Disconnected");
+        case "audio":
+            return !Audio.sink ? Tr.trCtx("No output devices", "no audio outputs")
+                : Audio.muted ? Tr.trCtx("Muted", "audio output muted") : Tr.tr("Volume") + "  ·  " + Math.round(Audio.volume * 100) + "%";
+        case "display": {
+            const screen = nState.screen;
+            if (screen) return screen.name + "  ·  " + screen.width + " × " + screen.height;
+            break;
+        }
+        }
+        return page.description;
+    }
+    title: home ? Tr.tr("Settings home") : section.label
     pageIcon: section.icon
     pageDescription: section.description
     isSubPage: false
@@ -22,6 +37,12 @@ PageBase {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: Tokens.spacing.large
+        Loader {
+            Layout.fillWidth: true
+            active: root.home
+            visible: active
+            sourceComponent: DeviceOverview { nState: root.nState }
+        }
         GridLayout {
             visible: root.home
             Layout.fillWidth: true
@@ -33,16 +54,18 @@ PageBase {
                 objectName: "dailySettings"
                 icon: "history"
                 tone: 1
+                featured: true
                 title: Tr.tr("Daily settings")
                 description: Tr.tr("Frequently visited settings")
                 onClicked: root.nState.openPage("daily")
             }
             SettingsLink {
                 visible: SettingsNews.unread.length > 0
+                featured: true
                 title: Tr.tr("What’s new")
                 icon: "star"
                 tone: 2
-                description: Tr.tr("Unread changes: %1").arg(SettingsNews.unread.length)
+                description: Tr.tr("Unread changes: %1").arg(SettingsNews.unread.length).replace(/ +(?=\d+$)/, "\u00a0")
                 onClicked: root.newsOpen = true
             }
         }
@@ -70,7 +93,6 @@ PageBase {
             visible: root.home && GlobalConfig.utilities.comfort.settingsPins.length > 0
             title: Tr.tr("Quick access")
             icon: "tune"
-            description: Tr.tr("Common settings, one step away")
             GridLayout {
                 Layout.fillWidth: true
                 columns: width >= 620 * Tokens.scale ? 2 : 1
@@ -85,7 +107,7 @@ PageBase {
                         objectName: "settings-link-" + modelData.id
                         title: modelData.label
                         unread: SettingsNews.has(modelData.id)
-                        description: modelData.description
+                        description: root.shortcutDescription(modelData)
                         icon: modelData.icon
                         compact: true
                         onClicked: root.nState.openPage(modelData.id)
@@ -93,15 +115,15 @@ PageBase {
                 }
             }
         }
-        StyledText { visible: root.home; text: Tr.tr("All settings"); font: Tokens.font.title.medium; Accessible.role: Accessible.Heading }
+        StyledText { visible: root.home && !root.nState.categoriesVisible; text: Tr.tr("All settings"); font: Tokens.font.title.medium; Accessible.role: Accessible.Heading }
         GridLayout {
-            visible: root.home
+            visible: root.home && !root.nState.categoriesVisible
             Layout.fillWidth: true
             columns: width >= 640 * Tokens.scale ? 2 : 1
             columnSpacing: Tokens.spacing.medium
             rowSpacing: Tokens.spacing.medium
             Repeater {
-                model: root.home ? PageRegistry.sections.slice(1) : []
+                model: root.home && !root.nState.categoriesVisible ? PageRegistry.sections.slice(1) : []
                 SettingsLink {
                     required property var modelData
                     required property int index

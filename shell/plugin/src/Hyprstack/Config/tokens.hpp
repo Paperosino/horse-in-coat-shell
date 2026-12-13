@@ -219,7 +219,7 @@ class NexusTokens : public settings::ObjectNode {
     CONFIG_PROPERTY(int, minWidth, 900)
     CONFIG_PROPERTY(int, minHeight, 560)
     CONFIG_PROPERTY(int, maxNavWidth, 600)
-    CONFIG_PROPERTY(int, maxContentWidth, 800)
+    CONFIG_PROPERTY(int, maxContentWidth, 1024)
     CONFIG_PROPERTY(int, popupWidth, 300)
     CONFIG_PROPERTY(int, minPopupHeight, 200)
     CONFIG_PROPERTY(int, maxPopupHeight, 800)

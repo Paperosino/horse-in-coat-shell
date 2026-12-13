@@ -28,48 +28,47 @@ PageBase {
     ColumnLayout {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.small
-        SettingsGuide {
-            icon: "palette"
-            title: Tr.tr("Make this desktop yours")
-            description: Tr.tr("Start with the background and colours, then match your applications and pointer.")
-            badges: [Tr.tr("Background"), Tr.tr("Colours"), Tr.tr("Icons"), Tr.tr("Cursors")]
-        }
-        SettingsCard {
-            title: Tr.tr("Stacking window transitions")
-            description: Tr.tr("Animate overlapping windows when switching focus. Reduce motion uses the classic immediate switch.")
-            icon: "animation"
-
-            GenericSettingRow {
-                spec: ({label: "Window switching animation", type: "choice", choices: [
-                    {value: "off", label: "Classic"},
-                    {value: "expressive", label: "M3 Expressive"},
-                    {value: "standard", label: "M3 Standard"},
-                    {value: "heavy", label: "Mechanical"},
-                    {value: "jelly", label: "Fluid Jelly"}
-                ]})
-                value: LayoutModes.config.stackFocusMotion ?? "expressive"
-                onEdited: v => LayoutModes.save("stackFocusMotion", v)
-            }
-        }
-
-        SettingsCard {
-            title: Tr.tr("Desktop background")
-            icon: "palette"
-
-            NavRow {
-                first: true
-                text: Tr.tr("Wallpapers")
-                subtext: Tr.tr("Choose a picture for your desktop")
-                icon: "wallpaper"
-                onClicked: root.nState.openSubPage(1)
-            }
-            NavRow {
-                last: true
-                text: Tr.tr("Live wallpapers")
-                subtext: Tr.tr("Videos and Wallpaper Engine per monitor")
-                icon: "movie"
-                onClicked: root.nState.openSubPage(5)
+        spacing: Tokens.spacing.large
+        StyledRect {
+            Layout.fillWidth: true
+            implicitHeight: previewRow.implicitHeight + 2 * Tokens.padding.large
+            radius: Tokens.rounding.extraLarge
+            color: Colours.palette.m3surfaceContainerHigh
+            RowLayout {
+                id: previewRow
+                anchors.fill: parent
+                anchors.margins: Tokens.padding.large
+                spacing: Tokens.spacing.large
+                DesktopPreview {
+                    visible: root.width > 530 * Tokens.scale
+                    Layout.preferredWidth: Math.min(220 * Tokens.scale, root.width * 0.32)
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    spacing: Tokens.spacing.extraSmall
+                    StyledText {
+                        Layout.fillWidth: true
+                        Layout.bottomMargin: Tokens.spacing.small
+                        text: Tr.tr("Desktop background")
+                        font: Tokens.font.title.medium
+                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    }
+                    NavRow {
+                        first: true
+                        text: Tr.tr("Wallpapers")
+                        subtext: Tr.tr("Choose a picture for your desktop")
+                        icon: "wallpaper"
+                        onClicked: root.nState.openSubPage(1)
+                    }
+                    NavRow {
+                        last: true
+                        text: Tr.tr("Live wallpapers")
+                        subtext: Tr.tr("Videos and Wallpaper Engine per monitor")
+                        icon: "movie"
+                        onClicked: root.nState.openSubPage(5)
+                    }
+                }
             }
         }
         SettingsCard {
@@ -172,6 +171,24 @@ PageBase {
                 onClicked: root.nState.openSubPage(7)
             }
         }
+        SettingsCard {
+            title: Tr.tr("Stacking window transitions")
+            description: Tr.tr("Animate overlapping windows when switching focus. Reduce motion uses the classic immediate switch.")
+            icon: "animation"
+
+            GenericSettingRow {
+                spec: ({label: "Window switching animation", type: "choice", choices: [
+                    {value: "off", label: "Classic"},
+                    {value: "expressive", label: "M3 Expressive"},
+                    {value: "standard", label: "M3 Standard"},
+                    {value: "heavy", label: "Mechanical"},
+                    {value: "jelly", label: "Fluid Jelly"}
+                ]})
+                value: LayoutModes.config.stackFocusMotion ?? "expressive"
+                onEdited: v => LayoutModes.save("stackFocusMotion", v)
+            }
+        }
+
         SettingsCard {
             title: Tr.tr("Shell & windows")
             icon: "window"

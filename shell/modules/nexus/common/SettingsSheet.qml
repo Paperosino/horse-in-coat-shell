@@ -28,7 +28,7 @@ Controls.Popup {
     dim: true
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
     visible: requested && !!parent?.visible && !!Controls.Overlay.overlay
-    onClosed: if (requested) dismissed()
+    onAboutToHide: if (requested) dismissed()
     onAboutToShow: scroll.contentY = 0
     anchors.centerIn: Controls.Overlay.overlay
     readonly property real unit: parent ? parent.Tokens.scale : 1
@@ -107,7 +107,7 @@ Controls.Popup {
                 visible: sheet.compact
                 text: Tr.tr("Cancel")
                 icon: "close"
-                    onClicked: sheet.close()
+                onClicked: sheet.close()
             }
         }
     }

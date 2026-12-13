@@ -22,67 +22,97 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.large
 
-        SettingsCard {
-            title: Tr.trCtx("Output", "audio output")
-            icon: "speaker"
+        GridLayout {
+            Layout.fillWidth: true
+            columns: width >= 720 * Tokens.scale ? 2 : 1
+            columnSpacing: Tokens.spacing.large
+            rowSpacing: Tokens.spacing.medium
+            SettingsCard {
+                Layout.alignment: Qt.AlignTop
+                Layout.preferredWidth: 1
+                title: Tr.trCtx("Output", "audio output")
+                icon: "speaker"
 
-            SliderRow {
-                first: true
-                icon: Icons.getVolumeIcon(Audio.volume, Audio.muted)
-                label: Tr.tr("Volume")
-                valueLabel: Strings.percentOne(value)
-                to:GlobalConfig.services.maxVolume
-                value: Audio.volume
-                enabled: !Audio.muted
-                onMoved: v => Audio.setVolume(v)
+                SliderRow {
+                    first: true
+                    icon: Icons.getVolumeIcon(Audio.volume, Audio.muted)
+                    label: Tr.tr("Volume")
+                    valueLabel: Strings.percentOne(value)
+                    to:GlobalConfig.services.maxVolume
+                    value: Audio.volume
+                    enabled: !!Audio.sink?.audio && !Audio.muted
+                    onMoved: v => Audio.setVolume(v)
+                }
+
+                ToggleRow {
+                    text: Tr.trCtx("Muted", "audio output muted")
+                    enabled: !!Audio.sink?.audio
+                    checked: Audio.muted
+                    onToggled: Audio.setStreamMuted(Audio.sink, checked)
+                }
+
+                SliderRow {visible:Audio.stereoOutput;label:Tr.tr("Balance · left / right");icon:"tune";from:-1;to:1;value:Audio.balance;valueLabel:Math.abs(value)<0.01?Tr.tr("Centre"):Math.round(Math.abs(value)*100)+"% "+(value<0?Tr.tr("Left"):Tr.tr("Right"));onMoved:v=>Audio.setBalance(v)}
+                GridLayout {
+                    visible: !!Audio.sink?.audio
+                    Layout.fillWidth: true
+                    columns: width > 530 * Tokens.scale ? 2 : 1
+                    columnSpacing: Tokens.spacing.extraSmall
+                    rowSpacing: Tokens.spacing.extraSmall
+                    Repeater {
+                        model: [Tr.tr("Test left speaker"), Tr.tr("Test right speaker")]
+                        RowButton {
+                            required property int index
+                            required property string modelData
+                            Layout.preferredWidth: 1
+                            Layout.fillHeight: true
+                            icon: "speaker"
+                            text: modelData
+                            disabled: DesktopConveniences.speakerTesting
+                            onClicked: DesktopConveniences.testSpeaker(index)
+                        }
+                    }
+                }
+                FeatureError {error:DesktopConveniences.error}
+                AudioDeviceList {
+                    nodes: Audio.sinks
+                    currentId: Audio.sink?.id ?? -1
+                    iconName: "speaker"
+                    placeholderIcon: "speaker"
+                    placeholderText: Tr.trCtx("No output devices", "no audio outputs")
+                    onSelected: node => Audio.setAudioSink(node)
+                }
             }
+            SettingsCard {
+                Layout.alignment: Qt.AlignTop
+                Layout.preferredWidth: 1
+                title: Tr.trCtx("Input", "audio input")
+                icon: "mic"
 
-            ToggleRow {
-                text: Tr.trCtx("Muted", "audio output muted")
-                checked: Audio.muted
-                onToggled: Audio.setStreamMuted(Audio.sink, checked)
-            }
+                SliderRow {
+                    first: true
+                    icon: Icons.getMicVolumeIcon(Audio.sourceVolume, Audio.sourceMuted)
+                    label: Tr.tr("Volume")
+                    valueLabel: Strings.percentOne(value)
+                    value: Audio.sourceVolume
+                    enabled: !!Audio.source?.audio && !Audio.sourceMuted
+                    onMoved: v => Audio.setSourceVolume(v)
+                }
 
-            SliderRow {visible:Audio.stereoOutput;label:Tr.tr("Balance · left / right");icon:"tune";from:-1;to:1;value:Audio.balance;valueLabel:Math.abs(value)<0.01?Tr.tr("Centre"):Math.round(Math.abs(value)*100)+"% "+(value<0?Tr.tr("Left"):Tr.tr("Right"));onMoved:v=>Audio.setBalance(v)}
-            RowButton {text:Tr.tr("Test left speaker");icon:"speaker";disabled:DesktopConveniences.speakerTesting;onClicked:DesktopConveniences.testSpeaker(0)}
-            RowButton {text:Tr.tr("Test right speaker");icon:"speaker";disabled:DesktopConveniences.speakerTesting;onClicked:DesktopConveniences.testSpeaker(1)}
-            FeatureError {error:DesktopConveniences.error}
-            AudioDeviceList {
-                nodes: Audio.sinks
-                currentId: Audio.sink?.id ?? -1
-                iconName: "speaker"
-                placeholderIcon: "speaker"
-                placeholderText: Tr.trCtx("No output devices", "no audio outputs")
-                onSelected: node => Audio.setAudioSink(node)
-            }
-        }
-        SettingsCard {
-            title: Tr.trCtx("Input", "audio input")
-            icon: "mic"
+                ToggleRow {
+                    text: Tr.trCtx("Muted", "audio input muted")
+                    enabled: !!Audio.source?.audio
+                    checked: Audio.sourceMuted
+                    onToggled: Audio.setStreamMuted(Audio.source, checked)
+                }
 
-            SliderRow {
-                first: true
-                icon: Icons.getMicVolumeIcon(Audio.sourceVolume, Audio.sourceMuted)
-                label: Tr.tr("Volume")
-                valueLabel: Strings.percentOne(value)
-                value: Audio.sourceVolume
-                enabled: !Audio.sourceMuted
-                onMoved: v => Audio.setSourceVolume(v)
-            }
-
-            ToggleRow {
-                text: Tr.trCtx("Muted", "audio input muted")
-                checked: Audio.sourceMuted
-                onToggled: Audio.setStreamMuted(Audio.source, checked)
-            }
-
-            AudioDeviceList {
-                nodes: Audio.sources
-                currentId: Audio.source?.id ?? -1
-                iconName: "mic"
-                placeholderIcon: "mic_off"
-                placeholderText: Tr.trCtx("No input devices", "no audio inputs")
-                onSelected: node => Audio.setAudioSource(node)
+                AudioDeviceList {
+                    nodes: Audio.sources
+                    currentId: Audio.source?.id ?? -1
+                    iconName: "mic"
+                    placeholderIcon: "mic_off"
+                    placeholderText: Tr.trCtx("No input devices", "no audio inputs")
+                    onSelected: node => Audio.setAudioSource(node)
+                }
             }
         }
         NavRow {
