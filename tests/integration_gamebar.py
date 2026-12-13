@@ -31,6 +31,7 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
    return subprocess.check_output(["hyprctl","-i",inst["instance"],*args],env=env,text=True,timeout=8).strip()
   import shutil
   src=Path(__file__).resolve().parents[1]
+  env.update(HYPRSTACK_RECORDINGS_DIR=str(b/"recordings"),PATH=str(root/"usr/bin")+":"+env["PATH"])
   shell=b/"shell"
   shutil.copytree(src/"shell",shell,ignore=shutil.ignore_patterns("plugin","extras","__pycache__"))
   for flag,name in [("client-header","virtual-pointer.h"),("private-code","virtual-pointer-protocol.c")]:
@@ -39,7 +40,17 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
   (shell/"shell.qml").write_text("""import QtQuick
 import Quickshell
 import qs.modules.gamebar
-ShellRoot { GameBar {blocked:false;selecting:false} }
+import Quickshell.Io
+import qs.services
+ShellRoot {
+ GameBar {id:bar;blocked:false;selecting:false}
+ IpcHandler {
+    target:"captureTest"
+    function start():void {bar.capture("record","")}
+    function status():string {return Recorder.commandError || Recorder.lastError || Recorder.state}
+    function stop():void {Recorder.stop()}
+ }
+}
 """)
   view=shell/"modules/gamebar/GameWindow.qml"
   view.write_text("import Quickshell.Io\n"+view.read_text().replace("pragma ComponentBehavior: Bound","").replace("    name:", """    IpcHandler {
@@ -106,6 +117,25 @@ app.exec()"""],env=env)
   ipc("probe","pin")
   ipc("gameBar","toggle")
   wait(lambda:not layer())
+  # The nested monitor contains only this fixture. Never record host output.
+  assert env["WAYLAND_DISPLAY"]==inst["wl_socket"] and env["WAYLAND_DISPLAY"]!=os.environ["WAYLAND_DISPLAY"]
+  def recording():return ipc("captureTest","status").stdout.strip()
+  ipc("captureTest","start").check_returncode()
+  try:
+   wait(lambda:recording()=="recording")
+   wait(lambda:any((b/"recordings").glob("*.mp4")))
+   assert not layer()
+   # Trigger visible changes in the isolated client for damage-based capture.
+   ctl("dispatch","hl.dsp.window.fullscreen({mode='fullscreen'})")
+   wait(lambda:not focused() or not json.loads(ctl("-j","activewindow")).get("fullscreen"))
+  finally:
+   ipc("captureTest","stop")
+   wait(lambda:recording()=="idle")
+  video=next((b/"recordings").glob("*.mp4"))
+  size=subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=width,height","-of","json",video],text=True,timeout=6)
+  stream=json.loads(size)["streams"][0]
+  assert stream["width"]>0 and stream["height"]>0
+  print("PASS: Game Bar recording and finalized video",stream)
   issues=[line for line in (b/"overlay.log").read_text().splitlines() if "gamebar/" in line]
   assert not issues,issues[:15]
   print("PASS: overlay lifecycle, eight cards, focus and click-through pinned surface")
