@@ -1,0 +1,8 @@
+#!/usr/bin/ash
+run_hook() {
+    for tty in /dev/tty[1-9] /dev/tty[1-9][0-9]; do
+        [ -c "$tty" ] || continue
+        /usr/bin/setleds -D +num < "$tty" 2>/dev/null || :
+    done
+}
+if [ "${1:-}" = --systemd ]; then run_hook; fi

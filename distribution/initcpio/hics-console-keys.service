@@ -1,0 +1,10 @@
+[Unit]
+Description=Set NumLock on early virtual consoles
+DefaultDependencies=no
+After=systemd-vconsole-setup.service
+Before=plymouth-start.service sysinit.target
+ConditionPathExists=/etc/initrd-release
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sh /usr/lib/hics-console-keys --systemd

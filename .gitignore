@@ -43,6 +43,7 @@
 !/distribution/
 /distribution/*
 !/distribution/bin/
+!/distribution/initcpio/
 !/distribution/hics-services.tsv
 !/distribution/bundle-qt.sh
 !/distribution/runtime-dependencies.sh
@@ -230,6 +231,7 @@
 !/distribution/sessions/
 !/distribution/sessions/hics.desktop.in
 !/distribution/bin/hics-start
+!/distribution/initcpio/
 
 !/distribution/sessions/org.hics.Shell.desktop.in
 

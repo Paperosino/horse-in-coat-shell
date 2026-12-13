@@ -20,6 +20,7 @@ class PackagePayload(unittest.TestCase):
   shutil.copy2(ROOT/'distribution/apply_qt_runtime_patches.py',helper/'apply_qt_runtime_patches.py')
   shutil.copy2(ROOT/'distribution/apply_quickshell_patches.py',helper/'apply_quickshell_patches.py')
   shutil.copytree(ROOT/'distribution/patches',helper/'patches')
+  shutil.copytree(ROOT/'distribution/initcpio',helper/'initcpio')
   (helper/'bin').mkdir()
   (helper/'systemd/system').mkdir(parents=True)
   for name in ('bin/hics-svc-reconcile','hics-services.tsv','bin/hics-update-guard','systemd/system/hics-update-guard.service'):

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+build() {
+    # An empty autodetect cache makes kms include every driver. Never empty it.
+    [[ -n ${_autodetect_cache[nouveau]:-} && ${#_autodetect_cache[@]} -gt 1 ]] || return 0
+    [[ -n ${_autodetect_cache[nvidia]:-} ]] || return 0
+    local policy
+    policy=$(modprobe --showconfig) || return 0
+    grep -Eq '^blacklist[[:space:]]+nouveau([[:space:]]|$)' <<<"$policy" || return 0
+    modinfo -k "$KERNELVERSION" -n nvidia >/dev/null 2>&1 || return 0
+    add_module nvidia || return 0
+    unset '_autodetect_cache[nouveau]'
+}
+help() {
+    echo 'Place between autodetect and kms. Skip blacklisted nouveau only if detected nvidia is available.'
+}
