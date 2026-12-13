@@ -35,6 +35,7 @@ if name=='pacman':
  elif args[0]=='-R':(base/'shell-removed').touch()
  elif args[0] in ('-Q','-Qi','-Qu'):pass
  elif args[0]=='-Up':print('hic-shell 123456\\nhyprsunset 1234')
+ elif args[0]=='-Qp':print('hic-shell 1.1.1-67')
  elif args[0]=='-Qqp':print('hic-shell')
  elif args[0]=='-U':
   targets=[arg for arg in args[2:] if not arg.startswith('-')]
@@ -44,6 +45,7 @@ if name=='pacman':
 elif name=='sudo':
  if os.environ.get('HICS_INSTALL_DENY_SUDO'):sys.exit(1)
  assert args[0]=='--',args
+ if args[1]=='/usr/bin/hics-update-guard':sys.exit(0)
  os.execvp(args[1],args[1:])
 elif name=='Hyprland':print(json.dumps({'version':'0.57.2','abiHash':'fixture'}))
 elif name=='python3':
@@ -173,7 +175,14 @@ package() { install -Dm644 "$startdir/src/hics/source-sentinel" "$pkgdir/usr/sha
  def test_prebuilt_installs_without_build_dependencies(self):
   package=self.base/'binary package.pkg.tar.zst';package.write_text('fixture')
   result,commands=self.run_script('--package',str(package),entry='install.sh');self.assertEqual(result.returncode,0,result.stderr)
-  self.assertEqual([c[0] for c in commands],['pacman','sudo','pacman']);self.assertEqual(commands[-1],['pacman','-U','--',str(package)])
+  self.assertEqual([c[0] for c in commands[:4]],['pacman','pacman','sudo','pacman']);self.assertEqual(commands[3],['pacman','-U','--',str(package)])
+ def test_trusted_previous_dry_run_is_read_only(self):
+  new=self.base/'new.pkg.tar.zst';new.write_text('new')
+  old=self.base/'old.pkg.tar.zst';old.write_text('old')
+  result,commands=self.run_script('--package',str(new),'--previous',str(old),'--dry-run',entry='install.sh')
+  self.assertEqual(result.returncode,0,result.stderr)
+  self.assertIn("Trusted rollback base: hic-shell 1.1.1-67",result.stdout)
+  self.assertFalse(any(c[0]=='sudo' for c in commands))
  def test_prebuilt_dry_run_is_read_only(self):
   package=self.base/'binary.pkg.tar.zst';package.touch()
   result,commands=self.run_script('--package',str(package),'--dry-run',entry='install.sh');self.assertEqual(result.returncode,0,result.stderr);self.assertEqual([c[:2] for c in commands],[['pacman','-Qqp'],['pacman','-Up']]);self.assertIn('Dependency archives: 1234 bytes',result.stdout)

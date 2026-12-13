@@ -21,7 +21,8 @@ class PackagePayload(unittest.TestCase):
   shutil.copy2(ROOT/'distribution/apply_quickshell_patches.py',helper/'apply_quickshell_patches.py')
   shutil.copytree(ROOT/'distribution/patches',helper/'patches')
   (helper/'bin').mkdir()
-  for name in ('bin/hics-svc-reconcile','hics-services.tsv'):
+  (helper/'systemd/system').mkdir(parents=True)
+  for name in ('bin/hics-svc-reconcile','hics-services.tsv','bin/hics-update-guard','systemd/system/hics-update-guard.service'):
    shutil.copy2(ROOT/'distribution'/name,helper/name)
   native=self.source/'usr/share/hics/native'
   native.mkdir()

@@ -139,6 +139,10 @@ done
 ((${#artifacts[@]})) || { printf 'makepkg produced no packages.\n' >&2; exit 1; }
 printf 'Built package: %s\n' "${artifacts[@]}"
 if ((install_requested)); then
-    sudo -- pacman -U -- "${artifacts[@]}"
+    if ((${#artifacts[@]} == 1)); then
+        bash "$root/install.sh" --package "${artifacts[0]}"
+    else
+        sudo -- pacman -U -- "${artifacts[@]}"
+    fi
     printf 'Package installed. Log out and back in so the session runs Hyprland 0.57.2; hics services are enabled by the installation hook.\n'
 fi
