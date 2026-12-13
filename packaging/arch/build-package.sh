@@ -37,6 +37,14 @@ check_shell_dependencies() {
             exit "$status"
         fi
         mapfile -t missing <<< "$output"
+        # Respect an installed provider. For new installations avoid pulling
+        # a GPU stack just to segment a wallpaper.
+        local i
+        for i in "${!missing[@]}"; do
+            if [[ ${missing[i]} == python-onnxruntime ]]; then
+                missing[i]=python-onnxruntime-cpu
+            fi
+        done
     fi
 }
 source "$here/review.sh"

@@ -29,7 +29,7 @@ if name=='pacman':
    raise SystemExit(0)
   if args[1:]==['hics-hyprland=0.57.2']:
    if os.environ.get('HICS_TEST_NO_COMPOSITOR') and not (base/'compositor-installed').exists():print(args[1]);sys.exit(127)
-  elif not (base/'dependencies-installed').exists():print('rsync\\nlibsecret');sys.exit(127)
+  elif not (base/'dependencies-installed').exists():print('rsync\\nlibsecret\\npython-numpy\\npython-onnxruntime');sys.exit(127)
  elif args[0]=='-Sp':print('libsecret 2048')
  elif args[0]=='-S' and '--print' not in args:(base/'dependencies-installed').touch()
  elif args[0]=='-R':(base/'shell-removed').touch()
@@ -81,10 +81,20 @@ elif name=='makepkg':
   result=subprocess.run(['bash',str(self.repo/entry),*args],env=self.env,capture_output=True,text=True,timeout=10)
   commands=[json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
   return result,commands
+ def test_stage_uses_cpu_when_no_runtime_is_installed(self):
+  (self.base/'compositor-installed').touch()
+  result,commands=self.run_script('--install')
+  self.assertEqual(result.returncode,0,result.stderr)
+  for op in ('-Sp','-S'):
+   plan=next(c for c in commands if c[:2]==['pacman',op] and 'libsecret' in c)
+   self.assertIn('python-onnxruntime-cpu',plan)
+   self.assertNotIn('python-onnxruntime',plan)
  def test_source_installs_runtime_and_build_dependencies_before_staging(self):
   result,commands=self.run_script('--install')
   self.assertEqual(result.returncode,0,result.stderr)
   check=next(c for c in commands if c[:2]==['pacman','-T'] and 'libsecret' in c);self.assertIn('libsecret',check);self.assertIn('rsync',check);self.assertIn('hics-hyprland=0.57.2',check)
+  self.assertIn('python-onnxruntime',check)
+  self.assertIn('python-numpy',check)
   # The shell's own runtime build dependencies are installed separately from
   # the compositor switch's package set.
   # The shell's dependencies must be resolved before its recipe is built, even

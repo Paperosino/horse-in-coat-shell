@@ -8,7 +8,7 @@ if ((EUID == 0)); then
 fi
 case "${1:-}" in
     --help|-h)
-        printf 'Usage:\n  ./install.sh [--dry-run] [makepkg options]\n  ./install.sh --package FILE [--previous TRUSTED_FILE] [--dry-run]\n\nOffline screen OCR uses Tesseract with English and Russian data from the package dependencies.\nSource installation builds a package and installs all required runtime/build dependencies.\nA prebuilt package needs runtime dependencies only, resolved by pacman.\n'
+        printf 'Usage:\n  ./install.sh [--dry-run] [makepkg options]\n  ./install.sh --package FILE [--previous TRUSTED_FILE] [--dry-run]\n\nOffline screen OCR uses Tesseract with English and Russian data from the package dependencies.\nStage Depth uses NumPy and ONNX Runtime from package dependencies since 1.1.1-172. The model downloads only on first use.\nSource installation builds a package and installs all required runtime/build dependencies.\nA prebuilt package needs runtime dependencies only, resolved by pacman.\n'
         exit 0 ;;
     --package)
         prior=
@@ -35,6 +35,9 @@ case "${1:-}" in
         source "$root/packaging/arch/review.sh"
         while true; do
             review_archives "$plan" 0
+            if grep -q '^python-onnxruntime[^ ]* ' <<< "$plan"; then
+                printf 'Stage Depth uses ONNX Runtime. The 4.6 MB model downloads only on first use.\n'
+            fi
             if [[ ${3:-} == --dry-run ]]; then exit 0; fi
             if review_confirm; then break; fi
             plan=$(pacman -Up --print-format '%n %s %l' -- "$package")
