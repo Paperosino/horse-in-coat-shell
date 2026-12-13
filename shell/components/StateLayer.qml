@@ -67,7 +67,8 @@ MouseArea {
     property bool keyboardFocusable: false
     activeFocusOnTab: keyboardFocusable && enabled && visible
     Accessible.role: Accessible.Button
-    Accessible.name: root.parent?.Accessible.name || root.parent?.text || root.parent?.label?.text || ""
+    readonly property var accessibleOwner: parent
+    Accessible.name: root.parent?.Accessible.name || accessibleOwner?.text || accessibleOwner?.label?.text || ""
     Accessible.focusable: keyboardFocusable && !disabled
     Accessible.focused: activeFocus
     Accessible.onPressAction: root.activateButton()

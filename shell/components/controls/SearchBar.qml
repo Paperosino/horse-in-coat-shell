@@ -7,11 +7,11 @@ TextFieldBase {
     id: root
 
     readonly property alias bg: bg
-    readonly property alias searchIcon: searchIcon
-    readonly property alias clearIcon: clearIcon
+    readonly property alias searchIcon: searchIconObject
+    readonly property alias clearIcon: clearIconObject
 
-    leftPadding: searchIcon.width + searchIcon.anchors.leftMargin + Tokens.spacing.medium
-    rightPadding: clearIcon.width + clearIcon.anchors.rightMargin + Tokens.spacing.medium
+    leftPadding: searchIconObject.width + searchIconObject.anchors.leftMargin + Tokens.spacing.medium
+    rightPadding: clearIconObject.width + clearIconObject.anchors.rightMargin + Tokens.spacing.medium
     topPadding: Tokens.padding.large
     bottomPadding: Tokens.padding.large
 
@@ -60,7 +60,7 @@ TextFieldBase {
     }
 
     MaterialIcon {
-        id: searchIcon
+        id: searchIconObject
 
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
@@ -72,7 +72,7 @@ TextFieldBase {
     }
 
     IconButton {
-        id: clearIcon
+        id: clearIconObject
 
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter

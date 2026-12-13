@@ -11,6 +11,7 @@ import qs.modules.drawers
 
 MouseArea {
     id: root
+    function isMenuHost(candidate: var): bool { return !!candidate.settingsMenuHost; }
 
     enum Side {
         Top,
@@ -40,7 +41,7 @@ MouseArea {
         // A modal editor blocks pointer events below its overlay. Keep the
         // menu above its fields and outside the scrolling viewport.
         for (let item = attachTo; item; item = item.parent)
-            if (item.settingsMenuHost) return item;
+            if (isMenuHost(item)) return item;
         const win = attachTo?.QsWindow.window;
         const contentWin = win as ContentWindow; // If inside the drawer content window, put it inside the interaction wrapper so hover works
         return contentWin ? contentWin.interactionWrapper : ((win as QsWindow)?.contentItem ?? null);
@@ -69,7 +70,7 @@ MouseArea {
         id: menu
 
         x: {
-            watcher.transform; // mapToItem is not reactive so this forces updates
+            const observedTransform = watcher.transform; // mapToItem is not reactive so this forces updates
             const item = root.attachTo;
             let off = root.attachSideX === Menu.Left ? 0 : item.width;
             if (root.thisSideX === Menu.Right)
@@ -78,7 +79,7 @@ MouseArea {
                 item.mapToItem(root.parent, off, 0).x + root.marginX));
         }
         y: {
-            watcher.transform; // mapToItem is not reactive so this forces updates
+            const observedTransform = watcher.transform; // mapToItem is not reactive so this forces updates
             const item = root.attachTo;
             let off = root.attachSideY === Menu.Top ? 0 : item.height;
             if (root.thisSideY === Menu.Bottom)
@@ -144,7 +145,7 @@ MouseArea {
                     model: root.items
 
                     StyledRect {
-                        id: item
+                        id: itemObject
 
                         required property int index
                         required property MenuItem modelData
@@ -174,13 +175,13 @@ MouseArea {
                             bottomLeftRadius: parent.bottomLeftRadius
                             bottomRightRadius: parent.bottomRightRadius
 
-                            color: item.active ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSurface
+                            color: itemObject.active ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSurface
                             disabled: !root.expanded
                             onClicked: {
-                                root.itemSelected(item.modelData);
+                                root.itemSelected(itemObject.modelData);
                                 if (root.updateActiveOnSelection)
-                                    root.active = item.modelData;
-                                item.modelData.clicked();
+                                    root.active = itemObject.modelData;
+                                itemObject.modelData.clicked();
                                 root.expanded = false;
                             }
                         }
@@ -194,28 +195,28 @@ MouseArea {
 
                             MaterialIcon {
                                 Layout.alignment: Qt.AlignVCenter
-                                text: item.modelData?.icon ?? ""
-                                color: item.active ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSurfaceVariant
+                                text: itemObject.modelData?.icon ?? ""
+                                color: itemObject.active ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSurfaceVariant
                             }
 
                             StyledText {
                                 Layout.alignment: Qt.AlignVCenter
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                text: item.modelData?.text ?? ""
+                                text: itemObject.modelData?.text ?? ""
                                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                                color: item.active ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSurface
+                                color: itemObject.active ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSurface
                             }
 
                             Loader {
                                 asynchronous: true
                                 Layout.alignment: Qt.AlignVCenter
-                                active: item.modelData?.trailingIcon.length > 0
+                                active: itemObject.modelData?.trailingIcon.length > 0
                                 visible: active
 
                                 sourceComponent: MaterialIcon {
-                                    text: item.modelData.trailingIcon
-                                    color: item.active ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSurfaceVariant
+                                    text: itemObject.modelData.trailingIcon
+                                    color: itemObject.active ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSurfaceVariant
                                 }
                             }
                         }

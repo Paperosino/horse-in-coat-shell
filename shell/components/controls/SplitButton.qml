@@ -29,7 +29,7 @@ Item {
     readonly property alias label: label
     readonly property alias stateLayer: stateLayer
     readonly property alias textRow: textRow
-    readonly property alias expandBtn: expandBtn
+    readonly property alias expandBtn: expandBtnObject
 
     property color colour: type == SplitButton.Filled ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
     property color textColour: type == SplitButton.Filled ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
@@ -37,13 +37,13 @@ Item {
     property color disabledTextColour: Qt.alpha(Colours.palette.m3onSurface, 0.38)
 
     readonly property real spacing: Math.floor(Tokens.spacing.extraSmall / 2)
-    implicitWidth: leftButton.implicitWidth + spacing + expandBtn.implicitWidth
-    implicitHeight: Math.max(leftButton.implicitHeight, expandBtn.implicitHeight)
+    implicitWidth: leftButton.implicitWidth + spacing + expandBtnObject.implicitWidth
+    implicitHeight: Math.max(leftButton.implicitHeight, expandBtnObject.implicitHeight)
 
     StyledRect {
         id: leftButton
 
-        width: Math.max(0, root.width - expandBtn.width - root.spacing)
+        width: Math.max(0, root.width - expandBtnObject.width - root.spacing)
         height: root.height
         radius: height / 2 * Math.min(1, Tokens.rounding.scale)
         topRightRadius: Tokens.rounding.medium / 2
@@ -98,7 +98,7 @@ Item {
     }
 
     StyledRect {
-        id: expandBtn
+        id: expandBtnObject
 
         anchors.right: parent.right
         height: root.height
@@ -151,7 +151,7 @@ Item {
     Menu {
         id: menu
 
-        attachTo: expandBtn
+        attachTo: expandBtnObject
         attachSideY: root.menuOnTop ? Menu.Top : Menu.Bottom
         thisSideY: root.menuOnTop ? Menu.Bottom : Menu.Top
         marginY: Tokens.spacing.small * (root.menuOnTop ? -1 : 1)

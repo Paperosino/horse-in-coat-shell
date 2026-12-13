@@ -14,7 +14,7 @@ IconImage {
     function findRasterRoot(): void {
         rasterRoot = null;
         for (let item = parent; item; item = item.parent)
-            if (item.iconRasterScale !== undefined) { rasterRoot = item; return; }
+            if ("iconRasterScale" in item) { rasterRoot = item; return; }
     }
     Component.onCompleted: findRasterRoot()
     onParentChanged: findRasterRoot()
