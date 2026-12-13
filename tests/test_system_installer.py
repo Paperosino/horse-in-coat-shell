@@ -34,6 +34,8 @@ class ArchSessionRestart(unittest.TestCase):
   import os, sys
   self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
   self.directory=Path(self.temp.name);self.log=self.directory/'systemctl.jsonl'
+  self.hook=self.directory/'package.install'
+  self.hook.write_text((ROOT/'packaging/arch/hic-shell.install').read_text().replace('/etc/hics/activation.d',str(self.directory/'activation.d')))
   command=self.directory/'systemctl'
   command.write_text('#!'+sys.executable+'\n'+'''import json, os, sys
 args=sys.argv[1:]
@@ -52,7 +54,7 @@ elif os.environ.get('HICS_TEST_FAIL_MACHINE') in args and args[-1]==os.environ.g
   self.env=dict(os.environ,PATH=str(self.directory)+':'+os.environ['PATH'],HICS_TEST_LOG=str(self.log),HICS_TEST_UNITS='user@1000.service loaded active running User Manager\nuser@1001.service loaded active running User Manager')
  def run_hook(self):
   import json
-  result=subprocess.run(['bash','-c','. "$1"; hics_restart_user_sessions','hook-test',str(ROOT/'packaging/arch/hic-shell.install')],env=self.env,text=True,capture_output=True)
+  result=subprocess.run(['bash','-c','. "$1"; hics_restart_user_sessions','hook-test',str(self.hook)],env=self.env,text=True,capture_output=True)
   commands=[json.loads(line) for line in self.log.read_text().splitlines()]
   self.assertEqual(result.returncode,0,result.stderr)
   return result,commands
@@ -72,7 +74,7 @@ elif os.environ.get('HICS_TEST_FAIL_MACHINE') in args and args[-1]==os.environ.g
   import json
   if not Path('/run/systemd/system').is_dir():self.skipTest('requires systemd installation paths')
   if not Path('/usr/share/hyprstack').is_symlink():self.skipTest('legacy compatibility link must already exist')
-  result=subprocess.run(['bash','-c','. "$1"; post_install','hook-test',str(ROOT/'packaging/arch/hic-shell.install')],env=self.env,text=True,capture_output=True)
+  result=subprocess.run(['bash','-c','. "$1"; post_install','hook-test',str(self.hook)],env=self.env,text=True,capture_output=True)
   self.assertEqual(result.returncode,0,result.stderr)
   commands=[json.loads(line) for line in self.log.read_text().splitlines()]
   self.assertIn(['enable','hics-system.service'],commands)
@@ -88,7 +90,7 @@ elif os.environ.get('HICS_TEST_FAIL_MACHINE') in args and args[-1]==os.environ.g
   pam=self.directory/'system-auth';original='# distribution authentication rules\nsession optional pam_permit.so\n';pam.write_text(original)
   compatibility=self.directory/'hyprstack';compatibility.symlink_to('hics')
   hook=self.directory/'hook.sh'
-  hook.write_text((ROOT/'packaging/arch/hic-shell.install').read_text().replace('/etc/pam.d/system-auth',str(pam)).replace('/usr/share/hyprstack',str(compatibility)).replace('/root/',str(self.directory/'root')+'/'))
+  hook.write_text(self.hook.read_text().replace('/etc/pam.d/system-auth',str(pam)).replace('/usr/share/hyprstack',str(compatibility)).replace('/root/',str(self.directory/'root')+'/'))
   result=subprocess.run(['bash','-c','. "$1"; post_install && post_install','hook-test',str(hook)],env=self.env,text=True,capture_output=True)
   self.assertEqual(result.returncode,0,result.stderr)
   self.assertEqual(pam.read_text().count('session include hics-root-appearance'),1)
@@ -136,10 +138,25 @@ elif os.environ.get('HICS_TEST_FAIL_MACHINE') in args and args[-1]==os.environ.g
  def test_offline_install_still_enables_all_own_services(self):
   import json
   if not Path('/usr/share/hyprstack').is_symlink():self.skipTest('requires existing compatibility link')
-  result=subprocess.run(['bash','-c','. "$1"; hics_systemd_running() { return 1; }; post_install','hook-test',str(ROOT/'packaging/arch/hic-shell.install')],env=self.env,text=True,capture_output=True)
+  result=subprocess.run(['bash','-c','. "$1"; hics_systemd_running() { return 1; }; post_install','hook-test',str(self.hook)],env=self.env,text=True,capture_output=True)
   self.assertEqual(result.returncode,0,result.stderr)
   commands=[json.loads(line) for line in self.log.read_text().splitlines()]
   for unit in ('hics-system.service','hics-memory.service'):self.assertIn(['enable',unit],commands)
   for unit in ('hic-session.service','hics-desktop.service','hics-displays.service','hics-configuration.service'):self.assertIn(['--global','enable',unit],commands)
   self.assertFalse(any('restart' in command or 'daemon-reload' in command for command in commands))
   self.assertFalse(any('hics-screen-reader.service' in command for command in commands))
+
+class ActivationManifest(unittest.TestCase):
+ def test_first_install_migration_and_disabled_units(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   script = '''
+   source "$1"
+   systemctl() { echo "$@"; }
+   hics_activate_once "$2/fresh" install || exit 1
+   hics_activate_once "$2/fresh" upgrade || exit 1
+   hics_activate_once "$2/old" migrate || exit 1
+   hics_activate_once "$2/old" upgrade || exit 1
+   '''
+   run=subprocess.run(['bash','-c',script,'test',str(ROOT/'packaging/arch/hic-shell.install'),tmp],capture_output=True,text=True,check=True)
+   self.assertEqual(len(run.stdout.splitlines()),6)
+   self.assertEqual(len(list((Path(tmp)/'old').iterdir())),6)

@@ -29,6 +29,8 @@ hics_restart_user_sessions() {
                 printf 'hics: could not reload user manager %s; session was not restarted.\n' "$hics_uid" >&2
                 continue
             fi
+            # Upgrades must not wake stopped services or interrupt a lock owner.
+            if [ "${1:-}" = try-restart ]; then continue; fi
             if ! hics_environment=$(systemctl --user --machine="$hics_uid@.host" show-environment); then
                 printf 'hics: could not read session environment for user %s.\n' "$hics_uid" >&2
                 continue
@@ -52,6 +54,32 @@ hics_systemd_running() {
     [ -d /run/systemd/system ]
 }
 
+# Each entry is recorded only after successful activation. The six original
+# services were already enabled by the old package on every installation.
+hics_activate_once() {
+    local directory=$1 mode=$2 scope unit marker
+    mkdir -p -m755 "$directory" || return 1
+    while read -r scope unit; do
+        marker="$directory/$scope-$unit"
+        [ ! -f "$marker" ] || continue
+        if [ "$mode" != migrate ]; then
+            case "$scope" in
+                system) systemctl enable "$unit" || return 1 ;;
+                global) systemctl --global enable "$unit" || return 1 ;;
+                *) return 1 ;;
+            esac
+        fi
+        printf '%s\n' "$mode" > "$marker" || return 1
+    done <<'UNITS'
+system hics-system.service
+system hics-memory.service
+global hic-session.service
+global hics-displays.service
+global hics-configuration.service
+global hics-desktop.service
+UNITS
+}
+
 post_install() {
     if ! grep -Eq '^session[[:space:]]+include[[:space:]]+hics-root-appearance$' /etc/pam.d/system-auth; then
         printf '\nsession include hics-root-appearance\n' >> /etc/pam.d/system-auth || return 1
@@ -65,11 +93,7 @@ post_install() {
         systemctl stop hyprstack-system.service 2>/dev/null || true
         systemctl daemon-reload || return 1
     fi
-    systemctl enable hics-system.service || return 1
-    systemctl enable hics-memory.service || return 1
-    for hics_unit in hic-session.service hics-displays.service hics-configuration.service hics-desktop.service; do
-        systemctl --global enable "$hics_unit" || return 1
-    done
+    hics_activate_once /etc/hics/activation.d "${1:-install}" || return 1
     # Screen reader is user-controlled, never enabled as a side effect.
     if [ ! -L /usr/share/hyprstack ]; then
         if [ -e /usr/share/hyprstack ]; then
@@ -78,14 +102,20 @@ post_install() {
         ln -s hics /usr/share/hyprstack || return 1
     fi
     if hics_systemd_running; then
-        systemctl restart hics-system.service || return 1
-        systemctl restart hics-memory.service || return 1
+        local action=restart
+        case "${1:-}" in migrate|upgrade) action=try-restart ;; esac
+        systemctl "$action" hics-system.service || return 1
+        systemctl "$action" hics-memory.service || return 1
         systemctl reload dbus.service || return 1
-        hics_restart_user_sessions
+        hics_restart_user_sessions "$action"
     fi
 }
 post_upgrade() {
-    post_install
+    if [ ! -d /etc/hics/activation.d ]; then
+        post_install migrate
+    else
+        post_install upgrade
+    fi
 }
 
 # Kept inline: pre_upgrade runs before the new package's helper files exist.
