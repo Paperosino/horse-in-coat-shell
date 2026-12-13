@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Only the Quickshell crash handler may request a crash relaunch.
+unset __QUICKSHELL_CRASH_INFO_FD __QUICKSHELL_CRASH_DUMP_PID __QUICKSHELL_CRASH_SIGNAL
 # Home is user-specific; open it before loading the Python CLI or bundled Qt.
 if [[ ${1:-} == home ]]; then exec xdg-open "$HOME"; fi
 for key in DATA_DIR SHELL_DIR LIB_DIR PAM_SERVICE LANGUAGE WALLPAPERS_DIR RECORDINGS_DIR ASSISTANT_KEY; do
