@@ -5,6 +5,10 @@ import qs.services
 Connections {
     required property var notif
         function onClosed(reason: int): void {
+            // A sender can withdraw this exact ID (e.g. after reading in-app).
+            // Do not infer read state from expiry or a lower aggregate badge.
+            if (reason === NotificationCloseReason.CloseRequested)
+                notif.read = true;
             notif.notification = null;
             notif.liveActions = [];
             notif.popup = false;

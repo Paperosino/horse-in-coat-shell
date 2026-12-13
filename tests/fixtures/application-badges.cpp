@@ -6,6 +6,8 @@
 using namespace hyprstack::services;
 int main(int argc,char**argv){
  QCoreApplication app(argc,argv);ApplicationBadges badges;
+ if (badges.canonicalId(QStringLiteral("org.telegram.desktop")) !=
+     badges.canonicalId(QStringLiteral("application://org.telegram.desktop.desktop"))) return 2;
  auto sender=QDBusConnection::connectToBus(QDBusConnection::SessionBus,QStringLiteral("badge-test"));
  auto send=[&sender](QString uri,QVariantMap properties){auto message=QDBusMessage::createSignal(QStringLiteral("/org/hics/TestBadge"),QStringLiteral("com.canonical.Unity.LauncherEntry"),QStringLiteral("Update"));message<<uri<<properties;return sender.send(message);};
  int phase=0;

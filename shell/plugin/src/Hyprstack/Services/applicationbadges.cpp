@@ -7,6 +7,8 @@
 namespace hyprstack::services {
 QString ApplicationBadges::canonicalId(QString id) {
     if (id.startsWith(u"application://")) id.remove(0,14);
+    // Telegram's desktop ID itself ends in .desktop (file .desktop.desktop).
+    if (id.compare(u"org.telegram.desktop", Qt::CaseInsensitive) == 0) return id.toLower();
     if (id.endsWith(u".desktop",Qt::CaseInsensitive)) id.chop(8);
     if (!QRegularExpression(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_.+@-]{0,240}$")).match(id).hasMatch()) return {};
     return id.toLower();

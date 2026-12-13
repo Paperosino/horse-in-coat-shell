@@ -501,11 +501,23 @@ Item {
                         readonly property string iconSource: entry?.icon ? Icons.themeIcon(entry.icon, "image-missing") : ""
                         readonly property string badgeId: ApplicationBadges.canonicalId(entry?.id || group?.key || "")
                         readonly property var appBadge: ApplicationBadges.entries[badgeId]
+                        // Standalone Telegram exposes its total in the main window
+                        // title even on builds without LauncherEntry support.
+                        readonly property int titleCount: {
+                            if (badgeId !== "org.telegram.desktop") return -1;
+                            for (const w of windows) {
+                                const title = (w.title ?? "").replace(/[\u200e\u200f\u2066-\u2069]/g, "");
+                                const match = title.match(/(?:^|\s[–—-]\s)\(([0-9]+)\)(?:\s|$)/);
+                                if (match) return Math.min(Number(match[1]), 999999);
+                            }
+                            return -1;
+                        }
                         readonly property int notificationCount: Notifs.unreadByApplication[badgeId] ?? 0
                         readonly property real badgeScale: root.iconSize / 44
                         readonly property int badgeCount: !DockConf.notificationBadges || Presentation.privateOn(root.screen) ? 0
                             : DockConf.badgeSource !== "notifications" && appBadge !== undefined
                                 ? (appBadge.visible ? appBadge.count : 0)
+                                : DockConf.badgeSource !== "notifications" && titleCount >= 0 ? titleCount
                                 : DockConf.badgeSource !== "applications" ? notificationCount : 0
                         Accessible.description: badgeCount > 0 ? Tr.tr("Unread notifications: %1").arg(badgeCount) : ""
                         readonly property bool hovered: taskMouse.containsMouse || popupOpen
