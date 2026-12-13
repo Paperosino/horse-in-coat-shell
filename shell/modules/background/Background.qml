@@ -78,6 +78,12 @@ Variants {
             anchors.leftMargin:(DockConf.enabled&&DockConf.position==="left"?DockConf.iconSize+40:20)*Tokens.scale
             anchors.rightMargin:(DockConf.enabled&&DockConf.position==="right"?DockConf.iconSize+40:20)*Tokens.scale
             anchors.bottomMargin:edgeGap + (bar?.atBottom ? bar.contentWidth : 0) + ExtraPanels.inset(win.outputName,"bottom") + (DockConf.enabled&&DockConf.position==="bottom" ? (DockConf.iconSize+32)*Tokens.scale : 0)
+            // Desktop shortcuts must not bleed through translucent fullscreen clients.
+            // Keep the model and selection alive while hiding both paint and input.
+            readonly property var monitor: Hypr.monitorFor(win.screen)
+            readonly property string special: monitor?.lastIpcObject?.specialWorkspace?.name ?? ""
+            readonly property var workspace: special ? Hypr.workspaces.values.find(ws => ws.name === special) : monitor?.activeWorkspace
+            visible: !(workspace?.toplevels.values.some(t => t.lastIpcObject?.fullscreen > 1 && !Hypr.isMinimized(t)) ?? false)
             active:DesktopIcons.onScreen(win.screen)
             sourceComponent:DesktopFileView {screen:win.screen}
         }
