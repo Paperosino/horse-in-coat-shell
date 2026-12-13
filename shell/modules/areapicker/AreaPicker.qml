@@ -12,6 +12,7 @@ import qs.utils
 
 Scope {
     id: pickerScope
+    readonly property bool selecting:root.active
 
     function openPicker(frozen: bool, clipboardOnly: bool, recognize: bool, mode="ocr"): void {
         if (recognize && recognition.running) {

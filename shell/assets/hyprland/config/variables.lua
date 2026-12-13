@@ -141,6 +141,7 @@ return {
 
     -- Misc
     kbLauncher                 = "SUPER + SUPER_L",
+    kbGameBar                  = "SUPER + CTRL + G",
     kbControlCenter            = "SUPER + Escape",
     kbSession                  = "CTRL + ALT + Delete",
     kbShowSidebar              = "SUPER + N",

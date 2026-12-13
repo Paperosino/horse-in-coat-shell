@@ -12,6 +12,7 @@ import "modules"
 import "modules/drawers"
 import "modules/background"
 import "modules/areapicker"
+import "modules/gamebar"
 import "modules/lock"
 import "modules/session" as SessionModule
 import "modules/overview" as OverviewModule
@@ -60,7 +61,8 @@ ShellRoot {
 
     Background {}
     Drawers {}
-    AreaPicker {}
+    AreaPicker {id:areaPicker}
+    GameBar {blocked:lock.lock.locked || authentication.active || Onboarding.running; selecting:areaPicker.selecting}
     Lock {
         id: lock
     }
