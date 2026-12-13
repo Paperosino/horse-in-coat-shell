@@ -150,6 +150,15 @@ VerticalFadeFlickable {
                             grade: 25
                             fill: item.modelData.noFill ? 0 : 1
                         }
+                        StyledText {
+                            visible: SettingsNews.inSection(item.modelData.id)
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: -4 * Tokens.scale
+                            text: "★"
+                            color: Colours.palette.m3primary
+                            font: Tokens.font.label.medium
+                        }
                     }
 
                     ColumnLayout {

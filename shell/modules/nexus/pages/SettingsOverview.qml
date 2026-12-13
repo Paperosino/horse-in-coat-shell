@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
+import qs.components.controls
 import qs.services
 import qs.modules.nexus
 import qs.modules.nexus.common
@@ -12,6 +13,7 @@ PageBase {
     objectName: "settingsSectionOverview"
     readonly property var section: PageRegistry.section(nState.sectionId)
     readonly property bool home: section.id === "home"
+    property bool newsOpen: false
     title: home ? Tr.tr("Settings") : section.label
     pageIcon: section.icon
     pageDescription: section.description
@@ -20,6 +22,33 @@ PageBase {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: Tokens.spacing.large
+        FeatureError { error: root.home ? SettingsNews.error : "" }
+        RowButton {
+            visible: root.home && SettingsNews.unread.length > 0
+            text: Tr.tr("What’s new")
+            icon: "star"
+            subtext: Tr.tr("Unread changes: %1").arg(SettingsNews.unread.length)
+            onClicked: root.newsOpen = true
+        }
+        SettingsSheet {
+            title: Tr.tr("What’s new")
+            requested: root.home && root.newsOpen
+            onDismissed: root.newsOpen = false
+            Repeater {
+                model: root.newsOpen ? SettingsNews.unread : []
+                RowButton {
+                    required property var modelData
+                    text: modelData.title
+                    subtext: PageRegistry.pages[PageRegistry.indexOf(modelData.page)]?.label ?? ""
+                    icon: "star"
+                    onClicked: {
+                        const page = modelData.page;
+                        root.newsOpen = false;
+                        root.nState.openPage(page);
+                    }
+                }
+            }
+        }
         SettingsCard {
             visible: root.home && GlobalConfig.utilities.comfort.settingsPins.length > 0
             title: Tr.tr("Quick access")
@@ -35,7 +64,7 @@ PageBase {
                     SettingsLink {
                         required property var modelData
                         objectName: "settings-link-" + modelData.id
-                        title: modelData.label
+                        title: (SettingsNews.has(modelData.id) ? "★ " : "") + modelData.label
                         description: modelData.description
                         icon: modelData.icon
                         compact: true
@@ -56,7 +85,7 @@ PageBase {
                 SettingsLink {
                     required property var modelData
                     objectName: "settings-link-" + modelData.id
-                        title: modelData.label
+                        title: (SettingsNews.inSection(modelData.id) ? "★ " : "") + modelData.label
                     description: modelData.description
                     icon: modelData.icon
                     onClicked: root.nState.openSection(modelData.id)
@@ -67,15 +96,14 @@ PageBase {
             model: root.home ? [] : root.section.groups
             SettingsCard {
                 required property var modelData
-                objectName: "settings-link-" + modelData.id
-                        title: modelData.label
+                title: (modelData.pages.some(page=>SettingsNews.has(page)) ? "★ " : "") + modelData.label
                 icon: root.section.icon
                 Repeater {
                     model: PageRegistry.entries(modelData.pages)
                     SettingsLink {
                         required property var modelData
                         objectName: "settings-link-" + modelData.id
-                        title: modelData.label
+                        title: (SettingsNews.has(modelData.id) ? "★ " : "") + modelData.label
                         description: modelData.description
                         icon: modelData.icon
                         compact: true

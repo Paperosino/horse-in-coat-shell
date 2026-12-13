@@ -22,6 +22,7 @@ Item {
         // Commit the active editor before constructing a page which may read it.
         container.forceActiveFocus();
         const request = ++generation;
+        const pageId = nState.showingSection ? "" : PageRegistry.pages[idx]?.id;
         const component = nState.showingSection ? sectionComponent : (PageCompRegistry.pageComps[idx] ?? PageCompRegistry.placeholderComp);
         const incubator = component.incubateObject(container, {
             nState
@@ -34,6 +35,8 @@ Item {
             const previous = currentItem;
             incubator.object.anchors.fill = container;
             currentItem = incubator.object;
+            if (pageId && component !== PageCompRegistry.placeholderComp && !nState.showingSection && idx === nState.currentPageIdx)
+                SettingsNews.read(pageId);
             if (previous)
                 previous.destroy();
             entrance.stop();

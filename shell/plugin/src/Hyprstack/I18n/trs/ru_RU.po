@@ -14132,3 +14132,24 @@ msgstr "Наборы настроек"
 
 msgid "Undo steps available: %1"
 msgstr "Доступно шагов отмены — %1"
+
+msgid "What’s new"
+msgstr "Что нового"
+
+msgid "Unread changes: %1"
+msgstr "Непросмотренных изменений — %1"
+
+msgid "Resize widgets in 5% steps and undo layout changes"
+msgstr "Изменение размера виджетов с шагом 5 % и отмена правок"
+
+msgid "Share desktop colours with local apps"
+msgstr "Палитра рабочего стола для локальных приложений"
+
+msgid "Switch settings presets and undo up to 40 changes"
+msgstr "Наборы настроек и отмена до 40 изменений"
+
+msgid "Cannot read settings news"
+msgstr "Не удалось загрузить список новых настроек"
+
+msgid "Cannot save read markers"
+msgstr "Не удалось сохранить отметки о просмотре"
