@@ -793,7 +793,11 @@ Item {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.margins: Tokens.padding.medium
-                Keys.onEscapePressed: root.listOpen = false
+                Keys.onPressed: event => apps.actionKey(event)
+                Keys.onEscapePressed: {
+                    if (apps.choosing) apps.actionIndex = -1;
+                    else root.listOpen = false;
+                }
                 Keys.onUpPressed: apps.decrementCurrentIndex()
                 Keys.onDownPressed: apps.incrementCurrentIndex()
                 placeholderText: Tr.tr("Search apps · = calculate · ! run")

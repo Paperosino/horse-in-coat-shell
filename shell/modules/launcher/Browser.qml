@@ -29,7 +29,51 @@ Item {
     readonly property bool fileHint: applications && !favorites && LauncherPrefs.suggestFiles && results.fileResults.length>0
     readonly property real toolbarHeight: tools.height+destinations.height+suggestion.height
     implicitHeight: toolbarHeight+Math.max(74*Tokens.scale,custom ? Math.min(icons.cellHeight*Math.ceil(count/columns),Config.launcher.maxShown*Tokens.sizes.launcher.itemHeight) : results.implicitHeight)
+    property int actionIndex: -1
+    readonly property bool choosing: actionIndex >= 0
+    readonly property var actions: {
+        if (!choosing || !currentItem) return [];
+        const item = currentItem.modelData;
+        const rows = [{id:"primary", label:results.displayState === "calc" ? Tr.tr("Copy") : Tr.tr("Open"), icon:"check"}];
+        if (applications && item?.id) {
+            const starred = Strings.testRegexList(GlobalConfig.launcher.favouriteApps, item.id);
+            rows.push({id:"star", label:starred ? Tr.tr("Remove from favourites") : Tr.tr("Add to favourites"), icon:starred ? "star_half" : "star"});
+            if (DockConf.enabled)
+                rows.push({id:"pin", label:Taskbar.pinned.includes(item.id) ? Tr.tr("Unpin from dock") : Tr.tr("Pin to dock"), icon:"keep"});
+        }
+        if (item?.name) rows.push({id:"copy", label:Tr.tr("Copy"), icon:"content_copy"});
+        rows.push({id:"back", label:Tr.tr("Back"), icon:"arrow_back"});
+        return rows;
+    }
+    onCurrentItemChanged: actionIndex = -1
+    Connections {
+        target: root.search
+        function onTextChanged() { root.actionIndex = -1; }
+    }
+    function actionKey(event: var): bool {
+        if (event.key === Qt.Key_K && event.modifiers === Qt.ControlModifier && currentItem) {
+            if (!event.isAutoRepeat) actionIndex = choosing ? -1 : 0;
+        } else if (choosing && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
+            actionIndex = (actionIndex + actions.length + (event.key === Qt.Key_Left ? -1 : 1)) % actions.length;
+        } else return false;
+        event.accepted = true;
+        return true;
+    }
+    function executeAction(index: int): void {
+        const id = actions[index]?.id;
+        const item = currentItem?.modelData;
+        actionIndex = -1;
+        if (id === "primary") accept();
+        else if (id === "pin") Taskbar.togglePin(item.id);
+        else if (id === "copy") Quickshell.clipboardText = item.filePath ?? item.name;
+        else if (id === "star") {
+            const ids = GlobalConfig.launcher.favouriteApps;
+            GlobalConfig.launcher.favouriteApps = Strings.testRegexList(ids,item.id)
+                ? ids.filter(value => value !== item.id) : [...ids,item.id];
+        }
+    }
     function reset(): void {
+        actionIndex = -1;
         favorites=LauncherPrefs.favoritesFirst;
         search.text="";
         search.forceActiveFocus();
@@ -45,6 +89,7 @@ Item {
     function decrementCurrentIndex(): void { move(-columns); }
     function accept(): void {
         if (!active || results.requestedState!==results.displayState) return;
+        if (choosing) { executeAction(actionIndex); return; }
         if (!currentItem) {
             if (fileHint) choose(4);
             return;
@@ -56,6 +101,7 @@ Item {
         else currentItem.modelData?.onClicked(results);
     }
     function choose(i: int): void {
+        actionIndex = -1;
         favorites=i===1;
         const query=applications ? search.text.trim() : "";
         search.text=["","",prefix,"=",prefix+"files "+query,"! "][i];
@@ -109,13 +155,13 @@ Item {
         height: 42*Tokens.scale
         spacing: 4*Tokens.scale
         Repeater {
-            model: ["apps","star","bolt","calculate","folder","terminal"]
+            model: root.choosing ? root.actions.map(a => a.icon) : ["apps","star","bolt","calculate","folder","terminal"]
             delegate: StyledRect {
                 id: chip
                 required property int index
                 required property string modelData
-                readonly property bool chosen: index===(root.applications ? (root.favorites ? 1 : 0) : root.resultTab)
-                width: (tools.width-5*tools.spacing)/6
+                readonly property bool chosen: root.choosing ? index === root.actionIndex : index===(root.applications ? (root.favorites ? 1 : 0) : root.resultTab)
+                width: (tools.width+tools.spacing)/(root.choosing ? Math.max(1, root.actions.length) : 6)-tools.spacing
                 height: tools.height-Tokens.spacing.small
                 radius: hit.motionPressed ? height*.24 : height*.5
                 color: chosen ? Colours.palette.m3primaryContainer : Colours.tPalette.m3surfaceContainerHigh
@@ -123,20 +169,20 @@ Item {
                 Behavior on color { CAnim {} }
                 transform: ButtonPress {input:hit;down:hit.motionPressed}
                 Accessible.role: Accessible.Button
-                Accessible.name: [Tr.tr("Applications"),Tr.tr("Favourites"),Tr.tr("Commands"),Tr.tr("Calculator"),Tr.tr("File search"),Tr.tr("Run command")][index]
+                Accessible.name: root.choosing ? root.actions[index]?.label ?? "" : [Tr.tr("Applications"),Tr.tr("Favourites"),Tr.tr("Commands"),Tr.tr("Calculator"),Tr.tr("File search"),Tr.tr("Run command")][index]
                 MaterialIcon {
                     anchors.centerIn: parent
                     text: chip.modelData
                     color: chip.chosen ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
                 }
-                StateLayer { id:hit; radius:chip.radius; onClicked:root.choose(chip.index) }
+                StateLayer { id:hit; radius:chip.radius; onClicked:root.choosing ? root.executeAction(chip.index) : root.choose(chip.index) }
             }
         }
     }
     StyledRect {
         id: suggestion
         anchors.top: tools.bottom
-        visible: root.fileHint
+        visible: root.choosing || root.fileHint
         width: root.width
         height: visible ? 38*Tokens.scale : 0
         radius: Tokens.rounding.large
@@ -147,9 +193,9 @@ Item {
             width: parent.width-Tokens.padding.large*2
             elide: Text.ElideMiddle
             textFormat: Text.PlainText
-            text: Tr.tr("Files · %1").arg(results.fileResults[0]?.name??"")
+            text: root.choosing ? root.actions[root.actionIndex]?.label ?? "" : Tr.tr("Files · %1").arg(results.fileResults[0]?.name??"")
         }
-        StateLayer {id:files;radius:suggestion.radius;onClicked:root.choose(4)}
+        StateLayer {id:files;radius:suggestion.radius;onClicked:root.choosing ? root.executeAction(root.actionIndex) : root.choose(4)}
     }
     readonly property int resultTab: results.requestedState==="calc" ? 3 : results.requestedState==="files" ? 4 : results.requestedState==="run" ? 5 : 2
     AppList {

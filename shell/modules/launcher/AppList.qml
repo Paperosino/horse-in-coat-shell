@@ -54,7 +54,7 @@ StyledListView {
                         root.filesBackend.call("input.copy",{text:item.text});
                         list.screenState.launcher=false;
                     }} :
-                    {name:item.name,desc:item.path,icon:"description",onClicked:list=>{
+                    {name:item.name,filePath:item.path,desc:item.path,icon:"description",onClicked:list=>{
                         Apps.launchHere(["gio","open",item.path],"");
                         if (!Overview.active) list.screenState.launcher=false;
                     }});

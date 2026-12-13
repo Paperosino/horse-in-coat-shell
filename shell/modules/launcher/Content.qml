@@ -75,9 +75,13 @@ Item {
         Keys.onUpPressed: list.currentList?.decrementCurrentIndex()
         Keys.onDownPressed: list.currentList?.incrementCurrentIndex()
 
-        Keys.onEscapePressed: root.screenState.launcher = false
+        Keys.onEscapePressed: {
+            if (list.currentList?.choosing) list.currentList.actionIndex = -1;
+            else root.screenState.launcher = false;
+        }
 
         Keys.onPressed: event => {
+            if (!list.showWallpapers && list.currentList?.actionKey(event)) return;
             if (!GlobalConfig.launcher.vimKeybinds)
                 return;
 
