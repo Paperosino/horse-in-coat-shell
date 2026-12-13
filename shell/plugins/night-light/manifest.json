@@ -2,12 +2,13 @@
   "id": "night-light",
   "name": "Night light",
   "description": "Warm screen colors through hyprsunset",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "api": "hyprstack-1",
   "author": "Hyprstack",
   "license": "GPL-3.0-or-later",
   "entryPoints": {
-    "main": "Main.qml"
+    "main": "Main.qml",
+    "barWidget": "BarWidget.qml"
   },
   "settingsSchema": [
     {
@@ -15,6 +16,42 @@
       "label": "Color temperature",
       "type": "int",
       "default": 4500,
+      "min": 1000,
+      "max": 6500
+    },
+    {
+      "key": "paused",
+      "label": "Pause night light",
+      "default": false,
+      "type": "bool"
+    },
+    {
+      "key": "scheduled",
+      "label": "Use a daily schedule",
+      "default": false,
+      "type": "bool"
+    },
+    {
+      "key": "startHour",
+      "label": "Night starts at (hour)",
+      "default": 21,
+      "type": "int",
+      "min": 0,
+      "max": 23
+    },
+    {
+      "key": "endHour",
+      "label": "Night ends at (hour)",
+      "default": 7,
+      "type": "int",
+      "min": 0,
+      "max": 23
+    },
+    {
+      "key": "dayTemperature",
+      "label": "Day temperature",
+      "default": 6500,
+      "type": "int",
       "min": 1000,
       "max": 6500
     }
