@@ -19,10 +19,13 @@ ConnectedRect {
     readonly property alias label: label
     readonly property alias subLabel: subLabel
 
+    property string hint: subtext
+    SettingsHint { showing: stateLayer.containsMouse && !stateLayer.pressed; message: root.hint }
+
     signal clicked(event: MouseEvent)
 
     Layout.fillWidth: true
-    implicitHeight: row.implicitHeight + Tokens.padding.medium * 2
+    implicitHeight: Math.max(58 * Tokens.scale, row.implicitHeight + Tokens.padding.large * 2)
 
     pressAmount: feedback.amount
     transform: ButtonPress { id: feedback; input: stateLayer; down: stateLayer.motionPressed }
@@ -54,7 +57,8 @@ ConnectedRect {
         MaterialIcon {
             id: iconLabel
 
-            color: Colours.palette.m3onSurfaceVariant
+            visible: !!text
+            color: Colours.palette.m3primary
             fontStyle: Tokens.font.icon.medium
             fill: 1
         }

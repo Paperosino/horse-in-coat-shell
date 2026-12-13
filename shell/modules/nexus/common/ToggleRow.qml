@@ -15,15 +15,18 @@ StyledSwitch {
 
     Layout.fillWidth: true
     horizontalPadding: Tokens.padding.largeIncreased
-    verticalPadding: Tokens.padding.medium
+    verticalPadding: Tokens.padding.large
     font: Tokens.font.body.medium
     implicitWidth: implicitContentWidth + implicitIndicatorWidth + horizontalPadding * 2
-    implicitHeight: Math.max(implicitContentHeight, implicitIndicatorHeight) + verticalPadding * 2
+    implicitHeight: Math.max(58 * Tokens.scale, Math.max(implicitContentHeight, implicitIndicatorHeight) + verticalPadding * 2)
     cLayer: 2
     indicator.anchors.verticalCenter: verticalCenter
     indicator.anchors.right: right
     indicator.anchors.rightMargin: root.horizontalPadding
     onPressed: stateLayer.press(stateLayer.mouseX, stateLayer.mouseY)
+
+    Accessible.description: subtext
+    SettingsHint { showing: root.hovered && !root.pressed; message: root.subtext }
 
     background: ConnectedRect {
         id: bg

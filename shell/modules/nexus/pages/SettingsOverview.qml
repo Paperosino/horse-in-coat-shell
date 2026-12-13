@@ -22,22 +22,31 @@ PageBase {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: Tokens.spacing.large
-        RowButton {
+        GridLayout {
             visible: root.home
-            objectName: "dailySettings"
-            icon: "history"
-            text: Tr.tr("Daily settings")
-            subtext: Tr.tr("Frequently visited settings")
-            onClicked: root.nState.openPage("daily")
+            Layout.fillWidth: true
+            columns: width >= 610 * Tokens.scale ? 2 : 1
+            columnSpacing: Tokens.spacing.medium
+            rowSpacing: Tokens.spacing.small
+            SettingsLink {
+                Layout.columnSpan: SettingsNews.unread.length ? 1 : parent.columns
+                objectName: "dailySettings"
+                icon: "history"
+                tone: 1
+                title: Tr.tr("Daily settings")
+                description: Tr.tr("Frequently visited settings")
+                onClicked: root.nState.openPage("daily")
+            }
+            SettingsLink {
+                visible: SettingsNews.unread.length > 0
+                title: Tr.tr("What’s new")
+                icon: "star"
+                tone: 2
+                description: Tr.tr("Unread changes: %1").arg(SettingsNews.unread.length)
+                onClicked: root.newsOpen = true
+            }
         }
         FeatureError { error: root.home ? SettingsNews.error : "" }
-        RowButton {
-            visible: root.home && SettingsNews.unread.length > 0
-            text: Tr.tr("What’s new")
-            icon: "star"
-            subtext: Tr.tr("Unread changes: %1").arg(SettingsNews.unread.length)
-            onClicked: root.newsOpen = true
-        }
         SettingsSheet {
             title: Tr.tr("What’s new")
             requested: root.home && root.newsOpen
@@ -64,15 +73,18 @@ PageBase {
             description: Tr.tr("Common settings, one step away")
             GridLayout {
                 Layout.fillWidth: true
-                columns: width >= 700 * Tokens.scale ? 2 : 1
+                columns: width >= 620 * Tokens.scale ? 2 : 1
                 columnSpacing: Tokens.spacing.small
                 rowSpacing: Tokens.spacing.small
                 Repeater {
                     model: root.home ? PageRegistry.entries(GlobalConfig.utilities.comfort.settingsPins) : []
                     SettingsLink {
                         required property var modelData
+                        required property int index
+                        tone: index % 3
                         objectName: "settings-link-" + modelData.id
-                        title: (SettingsNews.has(modelData.id) ? "★ " : "") + modelData.label
+                        title: modelData.label
+                        unread: SettingsNews.has(modelData.id)
                         description: modelData.description
                         icon: modelData.icon
                         compact: true
@@ -85,15 +97,18 @@ PageBase {
         GridLayout {
             visible: root.home
             Layout.fillWidth: true
-            columns: width >= 760 * Tokens.scale ? 2 : 1
+            columns: width >= 640 * Tokens.scale ? 2 : 1
             columnSpacing: Tokens.spacing.medium
             rowSpacing: Tokens.spacing.medium
             Repeater {
                 model: root.home ? PageRegistry.sections.slice(1) : []
                 SettingsLink {
                     required property var modelData
+                    required property int index
+                    tone: index % 3
                     objectName: "settings-link-" + modelData.id
-                        title: (SettingsNews.inSection(modelData.id) ? "★ " : "") + modelData.label
+                    title: modelData.label
+                    unread: SettingsNews.inSection(modelData.id)
                     description: modelData.description
                     icon: modelData.icon
                     onClicked: root.nState.openSection(modelData.id)
@@ -104,14 +119,17 @@ PageBase {
             model: root.home ? [] : root.section.groups
             SettingsCard {
                 id: categoryRow; required property var modelData
-                title: (modelData.pages.some(page=>SettingsNews.has(page)) ? "★ " : "") + modelData.label
+                title: modelData.label
                 icon: root.section.icon
                 Repeater {
                     model: PageRegistry.entries(categoryRow.modelData.pages)
                     SettingsLink {
                         required property var modelData
+                        required property int index
+                        tone: index % 3
                         objectName: "settings-link-" + modelData.id
-                        title: (SettingsNews.has(modelData.id) ? "★ " : "") + modelData.label
+                        title: modelData.label
+                        unread: SettingsNews.has(modelData.id)
                         description: modelData.description
                         icon: modelData.icon
                         compact: true

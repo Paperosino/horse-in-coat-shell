@@ -10,12 +10,15 @@ StyledRect {
     property string description
     property string icon: "settings"
     property bool compact: false
+    property bool unread: false
+    property int tone: 0
     signal clicked
     Layout.fillWidth: true
-    implicitHeight: Math.max((compact ? 64 : 96) * Tokens.scale, content.implicitHeight + (compact ? Tokens.padding.medium : Tokens.padding.large) * 2)
+    Layout.fillHeight: true
+    implicitHeight: Math.max((compact ? 76 : 104) * Tokens.scale, content.implicitHeight + (compact ? Tokens.padding.medium : Tokens.padding.large) * 2)
     radius: Tokens.rounding.large
-    color: layerObject.containsMouse ? Colours.palette.m3surfaceContainerHigh : Colours.tPalette.m3surfaceContainerLow
-    border.width: compact ? 0 : Tokens.scale
+    color: layerObject.containsMouse ? Colours.palette.m3surfaceContainerHighest : compact ? Colours.tPalette.m3surfaceContainerHigh : Colours.tPalette.m3surfaceContainerLow
+    border.width: compact && !GlobalConfig.appearance.highContrast ? 0 : Tokens.scale
     border.color: Qt.alpha(Colours.palette.m3outlineVariant, GlobalConfig.appearance.highContrast ? 1 : 0.3)
     Behavior on color { CAnim {} }
     transform: ButtonPress { input: layerObject; down: layerObject.motionPressed }
@@ -31,22 +34,25 @@ StyledRect {
     RowLayout {
         id: content
         anchors.fill: parent
-        anchors.margins: root.compact ? Tokens.padding.medium : Tokens.padding.large
+        anchors.margins: root.compact ? Tokens.padding.medium : Tokens.padding.largeIncreased
         spacing: Tokens.spacing.medium
-        StyledRect {
-            implicitWidth: (root.compact ? 32 : 40) * Tokens.scale
-            implicitHeight: implicitWidth
-            radius: Tokens.rounding.large
-            color: Colours.palette.m3secondaryContainer
-            MaterialIcon { anchors.centerIn: parent; text: root.icon; color: Colours.palette.m3onSecondaryContainer }
+        SettingsEmblem {
+            symbol: root.icon
+            tone: root.tone
+            extent: (root.compact ? 38 : 48) * Tokens.scale
+            emphasized: layerObject.containsMouse
         }
         ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             spacing: Tokens.spacing.extraSmall
-            StyledText { Layout.fillWidth: true; text: root.title; font: root.compact ? Tokens.font.body.medium : Tokens.font.title.small; wrapMode: Text.WrapAtWordBoundaryOrAnywhere }
+            StyledText { Layout.fillWidth: true; text: root.title; font: root.compact ? Tokens.font.title.small : Tokens.font.title.medium; wrapMode: Text.WrapAtWordBoundaryOrAnywhere }
             StyledText { Layout.fillWidth: true; visible: !!text; text: root.description; color: Colours.palette.m3onSurfaceVariant; font: Tokens.font.body.small; wrapMode: Text.WrapAtWordBoundaryOrAnywhere }
         }
-        MaterialIcon { text: "chevron_right"; color: Colours.palette.m3onSurfaceVariant }
+        MaterialIcon {
+            text: root.unread ? "star" : "chevron_right"
+            fill: root.unread ? 1 : 0
+            color: root.unread ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+        }
     }
 }

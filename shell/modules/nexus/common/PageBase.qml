@@ -182,7 +182,7 @@ ColumnLayout {
     spacing: Tokens.spacing.large
 
     SettingsBreadcrumbs {
-        visible: !root.compactHeader
+        visible: !root.compactHeader && (root.nState.sectionId !== "home" || !root.nState.showingSection)
         Layout.fillWidth: true
         nState: root.nState
         title: root.title
@@ -193,7 +193,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: header.implicitHeight + (root.compactHeader ? Tokens.padding.small : Tokens.padding.large) * 2
         radius: Tokens.rounding.extraLarge
-        color: Colours.tPalette.m3surfaceContainerLow
+        color: GlobalConfig.appearance.highContrast ? Colours.palette.m3surfaceContainer : Qt.alpha(Colours.palette.m3primaryContainer, 0.34)
         RowLayout {
             id: header
             anchors.left: parent.left
@@ -204,23 +204,16 @@ ColumnLayout {
             IconButton {
                 visible: root.isSubPage || root.nState.canGoBack
                 icon: "arrow_back"
+                SettingsHint { message: Tr.tr("Back") + "  ·  Alt + ←"; showing: parent.hovered && !parent.pressed }
                 type: IconButton.Tonal
                 isRound: true
                 Accessible.name: Tr.tr("Back")
                 onClicked: root.nState.goBack()
             }
-            StyledRect {
+            SettingsEmblem {
                 visible: !root.compactHeader && !root.narrowHeader
-                implicitWidth: 52 * Tokens.scale
-                implicitHeight: implicitWidth
-                radius: Tokens.rounding.extraLarge
-                color: Colours.palette.m3primaryContainer
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: root.pageIcon
-                    color: Colours.palette.m3onPrimaryContainer
-                    fontStyle: Tokens.font.icon.large
-                }
+                symbol: root.pageIcon
+                extent: 56 * Tokens.scale
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -245,6 +238,7 @@ ColumnLayout {
             }
             IconButton {
                 objectName:"settingsPinButton"
+                SettingsHint { message: parent.Accessible.name; showing: parent.hovered && !parent.pressed }
                 visible: !root.nState.showingSection && !root.isSubPage
                 readonly property string pageId: PageRegistry.pages[root.nState.currentPageIdx]?.id ?? ""
                 readonly property bool pinned: GlobalConfig.utilities.comfort.settingsPins.includes(pageId)

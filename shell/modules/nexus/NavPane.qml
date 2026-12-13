@@ -68,7 +68,7 @@ ColumnLayout {
         StyledText {
             visible: !root.compact
             text: Tr.tr("Settings")
-            font: Tokens.font.title.medium
+            font: Tokens.font.title.large
             Layout.fillWidth: true
         }
     }
@@ -90,8 +90,8 @@ ColumnLayout {
         placeholderText: Tr.tr("Search settings")
         font: Tokens.font.body.medium
 
-        bg.color: Colours.tPalette.m3surfaceContainerLowest
-        bg.border.color: Colours.palette.m3outlineVariant
+        bg.color: Colours.tPalette.m3surfaceContainerHigh
+        bg.border.color: activeFocus ? Colours.palette.m3primary : Colours.palette.m3outlineVariant
         searchIcon.fontStyle: Tokens.font.icon.medium
         searchIcon.anchors.leftMargin: Tokens.padding.largeIncreased
         clearIcon.font: Tokens.font.icon.medium

@@ -20,8 +20,8 @@ Item {
     readonly property bool narrowNavigation: width < 900 * Tokens.scale
     readonly property bool compactNavigation: narrowNavigation && !navigationExpanded
     property real navigationExtent: compactNavigation ? 0 : 1
-    Behavior on navigationExtent { enabled: root.narrowNavigation; Anim { type: Anim.FastSpatial } }
-    property color blobColour: Colours.tPalette.m3surfaceContainerLow
+    Behavior on navigationExtent { enabled: root.narrowNavigation && !GlobalConfig.appearance.reducedMotion; Anim { type: Anim.FastSpatial } }
+    property color blobColour: Colours.tPalette.m3surfaceContainerLowest
 
     signal close
 
@@ -34,8 +34,8 @@ Item {
     readonly property real availableHeight: Math.max(1, Math.floor((nStateObject.screen?.height ?? 720)
         - (reserved[1] ?? 0) - (reserved[3] ?? 0) - Tokens.padding.extraLarge * 2))
     implicitWidth: Math.min(availableWidth, Math.max(Tokens.sizes.nexus.minWidth, Math.round(implicitHeight * Tokens.sizes.nexus.ratio)))
-    implicitHeight: Math.round(Math.min(840 * Tokens.scale, availableHeight,
-        Math.max(Tokens.sizes.nexus.minHeight, (nStateObject.screen?.height ?? 720) * Tokens.sizes.nexus.heightMult * 0.95)))
+    implicitHeight: Math.round(Math.min(940 * Tokens.scale, availableHeight,
+        Math.max(Tokens.sizes.nexus.minHeight, (nStateObject.screen?.height ?? 720) * Tokens.sizes.nexus.heightMult * 1.13)))
 
     Behavior on blobColour {
         CAnim {}
@@ -120,7 +120,7 @@ Item {
         collapsible: root.narrowNavigation
         onExpansionRequested: root.navigationExpanded = true
         onCollapseRequested: root.navigationExpanded = false
-        width: 68 * Tokens.scale + (Math.min(Tokens.sizes.nexus.maxNavWidth, 260 * Tokens.scale, Math.round(root.width / 3)) - 68 * Tokens.scale) * root.navigationExtent
+        width: 68 * Tokens.scale + (Math.min(Tokens.sizes.nexus.maxNavWidth, 292 * Tokens.scale, Math.round(root.width * (root.narrowNavigation ? 0.48 : 0.285))) - 68 * Tokens.scale) * root.navigationExtent
     }
 
     Connections {
@@ -145,7 +145,7 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.leftMargin: navPane.anchors.margins + anchors.margins
-        anchors.margins: Tokens.padding.extraLarge
+        anchors.margins: root.width < 740 * Tokens.scale ? Tokens.padding.large : Tokens.padding.extraLarge
         anchors.topMargin: root.height < 480 * Tokens.scale ? Tokens.padding.small : Tokens.padding.extraLarge
         anchors.bottomMargin: root.height < 480 * Tokens.scale ? Tokens.padding.small : Tokens.padding.extraLarge
 

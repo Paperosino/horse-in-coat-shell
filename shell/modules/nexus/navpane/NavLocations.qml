@@ -60,38 +60,13 @@ VerticalFadeFlickable {
                 required property int index
 
                 readonly property bool isCurrentPage: modelData.id === root.nState.sectionId
-                readonly property bool isCategoryStart: index === 0
-                readonly property bool isCategoryEnd: index === list.count - 1
-
                 Layout.fillWidth: true
-                Layout.topMargin: 0
-                implicitHeight: {
-                    const h = layout.implicitHeight + layout.anchors.margins * 2;
-                    return h % 2 === 0 ? h : h + 1;
-                }
-
-                color: isCurrentPage ? Colours.palette.m3secondaryContainer : Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
-
-                topLeftRadius: stateLayer.pressed ? Tokens.rounding.medium : isCurrentPage ? Tokens.rounding.extraLargeIncreased : isCategoryStart ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
-                topRightRadius: stateLayer.pressed ? Tokens.rounding.medium : isCurrentPage ? Tokens.rounding.extraLargeIncreased : isCategoryStart ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
-                bottomLeftRadius: stateLayer.pressed ? Tokens.rounding.medium : isCurrentPage ? Tokens.rounding.extraLargeIncreased : isCategoryEnd ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
-                bottomRightRadius: stateLayer.pressed ? Tokens.rounding.medium : isCurrentPage ? Tokens.rounding.extraLargeIncreased : isCategoryEnd ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
-
-                RadiusBehavior on topLeftRadius {}
-                RadiusBehavior on topRightRadius {}
-                RadiusBehavior on bottomLeftRadius {}
-                RadiusBehavior on bottomRightRadius {}
-
-                StyledText {
-                    id: groupTitle
-                    visible: false
-                    anchors.left: parent.left
-                    anchors.bottom: parent.top
-                    anchors.bottomMargin: Tokens.spacing.small
-                    text: ""
-                    font: Tokens.font.label.medium
-                    color: Colours.palette.m3onSurfaceVariant
-                }
+                implicitHeight: Math.max(54 * Tokens.scale, layout.implicitHeight + Tokens.padding.medium * 2)
+                radius: stateLayer.pressed ? Tokens.rounding.medium : Tokens.rounding.extraLarge
+                color: isCurrentPage ? Colours.palette.m3secondaryContainer
+                    : stateLayer.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : "transparent"
+                Behavior on color { CAnim {} }
+                RadiusBehavior on radius {}
 
                 transform: ButtonPress { input: stateLayer; down: stateLayer.motionPressed }
                 StateLayer {
@@ -115,14 +90,15 @@ VerticalFadeFlickable {
                     id: navTip
                     Config.screen: item.Config.screen
                     Tokens.screen: item.Tokens.screen
-                    visible: root.compact && stateLayer.containsMouse
+                    visible: stateLayer.containsMouse && !stateLayer.pressed && (root.compact || !!item.modelData.description)
                     delay: 600
-                    text: item.modelData.label
+                    text: root.compact ? item.modelData.label : item.modelData.description
+                    width: Math.min(300 * Tokens.scale, tipText.implicitWidth + 2 * padding)
                     x: item.width + Tokens.spacing.small
                     y: (item.height - height) / 2
                     padding: Tokens.padding.medium
                     background: StyledRect { Config.screen: navTip.Config.screen; Tokens.screen: navTip.Tokens.screen; radius: Tokens.rounding.medium; color: Colours.palette.m3inverseSurface }
-                    contentItem: StyledText { Config.screen: navTip.Config.screen; Tokens.screen: navTip.Tokens.screen; text: item.modelData.label; font: Tokens.font.body.small; color: Colours.palette.m3inverseOnSurface }
+                    contentItem: StyledText { id: tipText; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; Config.screen: navTip.Config.screen; Tokens.screen: navTip.Tokens.screen; text: navTip.text; font: Tokens.font.body.small; color: Colours.palette.m3inverseOnSurface }
                 }
 
                 RowLayout {
@@ -138,7 +114,7 @@ VerticalFadeFlickable {
                         implicitHeight: implicitWidth
 
                         radius: Tokens.rounding.full
-                        color: item.isCurrentPage ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
+                        color: item.isCurrentPage ? Colours.palette.m3primary : "transparent"
 
                         MaterialIcon {
                             anchors.centerIn: parent
@@ -148,7 +124,7 @@ VerticalFadeFlickable {
                             color: item.isCurrentPage ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
                             fontStyle: Tokens.font.icon.builders.medium.weight(Font.Medium).build()
                             grade: 25
-                            fill: item.modelData.noFill ? 0 : 1
+                            fill: !item.isCurrentPage || item.modelData.noFill ? 0 : 1
                         }
                         StyledText {
                             visible: SettingsNews.inSection(item.modelData.id)
@@ -170,22 +146,11 @@ VerticalFadeFlickable {
                         StyledText {
                             Layout.fillWidth: true
                             text: item.modelData.label
-                            font: Tokens.font.body.small
+                            font: Tokens.font.body.medium
                             Layout.minimumWidth: 0
                             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         }
 
-                        StyledText {
-                            Layout.fillWidth: true
-                            visible: false
-                            maximumLineCount:2
-                            elide:Text.ElideRight
-                            text: item.modelData.description
-                            color: Colours.palette.m3onSurfaceVariant
-                            font: Tokens.font.label.small
-                            Layout.minimumWidth: 0
-                            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                        }
                     }
                 }
             }

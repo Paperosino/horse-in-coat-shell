@@ -10,6 +10,7 @@ ConnectedRect {
     property string title
     property string description
     property string icon: "tune"
+    property Component headerAction
     property string badge
     property bool collapsible: false
     property bool expanded: true
@@ -52,16 +53,17 @@ ConnectedRect {
     Layout.fillWidth: true
     first: true
     last: true
-    implicitHeight: frame.implicitHeight + Tokens.padding.large * 2
+    readonly property real inset: width < 480 * Tokens.scale ? Tokens.padding.medium : Tokens.padding.largeIncreased
+    implicitHeight: frame.implicitHeight + inset * 2
     color: Colours.tPalette.m3surfaceContainerLow
     border.width: 1 * Tokens.scale
-    border.color: Qt.alpha(Colours.palette.m3outlineVariant, GlobalConfig.appearance.highContrast ? 1 : 0.35)
+    border.color: Qt.alpha(Colours.palette.m3outlineVariant, GlobalConfig.appearance.highContrast ? 1 : 0.56)
     readonly property ColumnLayout frame: ColumnLayout {
         parent: root
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: Tokens.padding.large
+        anchors.margins: root.inset
         spacing: 0
         Item {
             Layout.fillWidth: true
@@ -82,17 +84,11 @@ ConnectedRect {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 spacing: Tokens.spacing.medium
-                StyledRect {
-                    implicitWidth: 40 * Tokens.scale
-                    implicitHeight: implicitWidth
-                    radius: Tokens.rounding.large
-                    color: Colours.palette.m3secondaryContainer
-                    MaterialIcon {
-                        anchors.centerIn: parent
-                        text: root.icon
-                        color: Colours.palette.m3onSecondaryContainer
-                        fontStyle: Tokens.font.icon.medium
-                    }
+                SettingsEmblem {
+                    visible: root.width > 340 * Tokens.scale
+                    symbol: root.icon
+                    tone: 1
+                    emphasized: root.collapsible && pressArea1.containsMouse
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -101,9 +97,10 @@ ConnectedRect {
                     StyledText {
                         Layout.fillWidth: true
                         text: root.title
+                        Accessible.role: Accessible.Heading
                         textFormat: Text.PlainText
-                        font: Tokens.font.title.small
-                        wrapMode: Text.WordWrap
+                        font: Tokens.font.title.medium
+                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     }
                     StyledText {
                         Layout.fillWidth: true
@@ -112,7 +109,7 @@ ConnectedRect {
                         textFormat: Text.PlainText
                         font: Tokens.font.body.small
                         color: Colours.palette.m3onSurfaceVariant
-                        wrapMode: Text.WordWrap
+                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     }
                 }
                 StyledRect {
@@ -128,6 +125,11 @@ ConnectedRect {
                         font: Tokens.font.label.small
                         color: Colours.palette.m3onSecondaryContainer
                     }
+                }
+                Loader {
+                    visible: active
+                    active: !!root.headerAction
+                    sourceComponent: root.headerAction
                 }
                 MaterialIcon {
                     visible: root.collapsible
@@ -168,7 +170,7 @@ ConnectedRect {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 y: Tokens.spacing.medium - (1 - viewport.reveal) * 8 * Tokens.scale
-                spacing: Tokens.spacing.extraSmall
+                spacing: 6 * Tokens.scale
                 opacity: !root.collapsible || root.expanded ? 1 : 0
                 Behavior on opacity {
                     enabled: root.collapsible
