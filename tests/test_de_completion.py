@@ -10,6 +10,20 @@ class DesktopCompletion(unittest.TestCase):
   self.env=patch.dict(os.environ,{f'XDG_{key}_HOME':str(self.base/key.lower()) for key in ('CONFIG','STATE','DATA')});self.env.start();self.addCleanup(self.env.stop)
   for name in ('feature_common','panel_manager','plugin_manager','extension_recovery','isolated_extension'):
    module=importlib.import_module(name);setattr(self,name,importlib.reload(module))
+ def test_manifest_style_policy(self):
+  manifest=self.base/'manifest.json'
+  data=dict(id="demo",name="Demo",barWidget="Bar.qml")
+  manifest.write_text(json.dumps(data))
+  bar=self.base/'Bar.qml'
+  bar.write_text('Item { /* width:12; */ width: parent.width; property string note: "radius: 12;" }')
+  self.assertTrue(self.plugin_manager.manifest(self.base)['compatible'])
+  for style in ('color: "red"', 'font.family: "Test"', 'width: 42'):
+   bar.write_text('Item { '+style+' }')
+   result=self.plugin_manager.manifest(self.base)
+   self.assertFalse(result['compatible'])
+   self.assertEqual(result['styleIssues'],['barWidget'])
+  manifest.write_text(json.dumps(dict(data,api='hics-1')))
+  self.assertTrue(self.plugin_manager.manifest(self.base)['compatible'])
  def test_independent_panel_layers_and_undo(self):
   manager=self.panel_manager
   state=manager.apply('add',payload={'screen':'TEST-1'});first=state['panels'][0]

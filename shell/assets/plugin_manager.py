@@ -62,6 +62,18 @@ def qml_files(folder):
                     yield Path(entry.path)
 
 
+# Strip comments without treating strings (including URLs) as comments.
+_STYLE_CODE = re.compile(r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""",re.S)
+_FIXED_STYLE = re.compile(r"""\b(?:color|font\.family)\s*:\s*['"]|"""
+                          r"""\b(?:font\.(?:pixelSize|pointSize)|width|height|radius|spacing|padding)\s*:\s*"""
+                          r"""[1-9]\d*(?:\.\d+)?[ \t]*(?=[;}\n]|$)""")
+
+def has_fixed_style(code):
+    def clean(match):
+        token=match.group()
+        return ' ' if token.startswith('/') else token[0]*2
+    return bool(_FIXED_STYLE.search(_STYLE_CODE.sub(clean,code)))
+
 def manifest(folder,bundled=False):
     folder=Path(folder).resolve()
     try:document=bounded_text(folder/'manifest.json',2097152)
@@ -117,8 +129,10 @@ def manifest(folder,bundled=False):
             continue
         p=checked_path(folder,name);code=source_text(p)
         prop='pluginApi' if re.search(r'property\s+\w+\s+pluginApi\b',code) else 'plugin' if re.search(r'property\s+\w+\s+plugin\b',code) else ''
-        if not bundled and re.search(r"""(?:\bcolor\s*:\s*['"]#|\bfont\.(?:family|pixelSize)\s*:\s*['"0-9]|\b(?:width|height|radius)\s*:\s*[1-9]\d*\s*(?:;|$))""",code,re.M):
+        if not bundled and has_fixed_style(code):
             style_issues.append(key)
+            if fmt=='angelos':
+                issues.append('Use hics style tokens in '+key)
         props=re.findall(r'(?m)^\s*(?:required\s+)?property\s+\w+\s+(screenName|barWindow|pluginId|menu)\b',code)
         required=re.findall(r'required\s+property\s+\w+\s+(\w+)',code)
         entries[key]={'url':p.as_uri(),'property':prop,'requiredProperties':list(dict.fromkeys(required+props))}
