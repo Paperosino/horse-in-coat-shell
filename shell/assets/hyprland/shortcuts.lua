@@ -20,6 +20,11 @@ function M.install()
         local labelled={};for k,v in pairs(options) do labelled[k]=v end
         labelled.description=description;options=labelled
         local id=description.."\n"..current
+        -- Legacy keybinds.lua registers the launcher on solo Super before
+        -- layouts.lua assigns it to the dashboard. Keep it out of the editor.
+        if id=="Shell: Open launcher\n" and keys:upper():gsub("%s","")=="SUPER+SUPER_L" then
+            return bind(keys,callback,options)
+        end
         local entry=catalogue[id] or {id=id,description=description,submap=current,keys={},flags={}}
         if not catalogue[id] then catalogue[id]=entry end
         if not (function() for _,k in ipairs(entry.keys) do if k==keys then return true end end return false end)() then table.insert(entry.keys,keys) end

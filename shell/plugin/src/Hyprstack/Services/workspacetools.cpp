@@ -626,8 +626,10 @@ void ShortcutEditor::refresh() {
       action["modified"] = overrides.contains(id);
       if (overrides.contains(id)) {
         const auto o = overrides.value(id).toMap();
-        for (auto i = o.begin(); i != o.end(); ++i)
-          action[i.key()] = i.value();
+        // Old overrides also serialized stale catalogue defaults and metadata.
+        for (const auto &field : {"keys", "flags", "disabled"})
+          if (o.contains(field))
+            action[field] = o.value(field);
       }
       m_actions << action;
     }
