@@ -159,6 +159,8 @@ def run_session(force_safe=False):
         except BlockingIOError:
             event.close()
             return 0
+        # A compositor signature lasts for one login across shell restarts.
+        os.environ["HICS_FIRST_START"] = "1" if os.fstat(lock.fileno()).st_size == 0 else "0"
         lock.seek(0); lock.truncate()
         lock.write(str(os.getpid())); lock.flush()
         os.chmod(lockpath, 0o600)

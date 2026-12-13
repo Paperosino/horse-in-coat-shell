@@ -65,6 +65,11 @@ ShellRoot {
         id: lock
     }
 
+    Binding {
+        target: ShellState
+        property: "privateInput"
+        value: lock.lock.locked || authentication.active
+    }
     WorkspaceServices {locked:lock.lock.locked}
     SessionModule.LogoutFlow { locked: lock.lock.locked }
     Shortcuts {}

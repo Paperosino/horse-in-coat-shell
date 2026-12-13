@@ -10,7 +10,9 @@ Item {
     required property var pluginApi
     readonly property var options: pluginApi.settings
     property double lastSound: 0
-    readonly property bool suppressed: Notifs.dnd || Presentation.active || Recorder.running || NotificationPolicy.paused
+    property var variants: ({})
+    Binding { target: ShellState; property: "audibleButtons"; value: !!root.options.click }
+    readonly property bool suppressed: ShellState.privateInput || Notifs.dnd || Presentation.active || Recorder.running || NotificationPolicy.paused
     onSuppressedChanged: if (suppressed) player.stop()
 
     function play(event: string): void {
@@ -21,8 +23,11 @@ Item {
         if (options.quiet && (start < end ? hour >= start && hour < end : hour >= start || hour < end)) return;
         if (event !== "volume" && event !== "capture" && Notifs.hasFullscreen()) return;
         const elapsed = today.getTime() - lastSound;
-        if (elapsed >= 0 && elapsed < 140) return;
-        const path = options[event + "File"];
+        if (elapsed >= 0 && elapsed < (event === "click" ? 45 : 140)) return;
+        const paths = String(options[event + "File"] ?? "").split("|").slice(0,16);
+        const index = (variants[event] ?? 0) % paths.length;
+        const path = paths[index].trim();
+        variants[event] = index + 1;
         if (typeof path !== "string" || !path.startsWith("/") || !/\.(ogg|oga|wav|flac|mp3)$/i.test(path)) {
             Notifs.lastError = Tr.tr("Select a local audio file");
             return;
@@ -35,7 +40,40 @@ Item {
         limit.restart();
     }
 
-    Timer { id: startup; interval: 1500; running: true }
+    Timer {
+        id: startup
+        interval: 1500
+        running: true
+        onTriggered: if (ShellState.greetingPending) {
+            ShellState.greetingPending = false;
+            root.play("login");
+        }
+    }
+    Connections {
+        target: ShellState
+        function onButtonReleased() { root.play("click"); }
+    }
+    Connections {
+        target: SessionManager
+        function onResumed() { usbBurst.stop(); afterResume.restart(); }
+    }
+    Timer { id: afterResume; interval: 3000 }
+    Timer {
+        id: usbBurst
+        interval: 300
+        property bool added
+        onTriggered: if (!afterResume.running) root.play(added ? "usbIn" : "usbOut")
+    }
+    Loader {
+        active: !!root.options.usbIn || !!root.options.usbOut
+        sourceComponent: UsbEvents {
+            onChanged: connected => {
+                if (afterResume.running || startup.running) return;
+                usbBurst.added = connected;
+                usbBurst.restart();
+            }
+        }
+    }
     Timer { id: limit; interval: 4000; onTriggered: player.stop() }
     MediaPlayer {
         id: player

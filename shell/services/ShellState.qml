@@ -8,6 +8,11 @@ import qs.services
 
 Singleton {
     property ShellRoot shellRoot
+    property bool privateInput: false
+    property bool audibleButtons: false
+    signal buttonReleased()
+    property bool greetingPending: Quickshell.env("HICS_FIRST_START") === "1"
+    Timer { interval: 10000; running: ShellState.greetingPending; onTriggered: ShellState.greetingPending = false }
 
     function setLauncher(state: ScreenState, open: bool): void {
         if (!state)

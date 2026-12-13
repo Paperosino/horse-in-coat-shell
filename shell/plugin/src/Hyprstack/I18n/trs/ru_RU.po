@@ -13460,3 +13460,39 @@ msgstr "Ширина зоны вызова (пиксели)"
 
 msgid "Shell: Toggle shortcut hints"
 msgstr "Оболочка: показ сочетаний клавиш"
+
+msgid "Session greeting"
+msgstr "Приветствие при входе"
+
+msgid "Session greeting · volume"
+msgstr "Приветствие при входе · громкость"
+
+msgid "Session greeting · audio file"
+msgstr "Приветствие при входе · аудиофайл"
+
+msgid "Button release"
+msgstr "Отпускание кнопки"
+
+msgid "Button release · volume"
+msgstr "Отпускание кнопки · громкость"
+
+msgid "Button release · audio file"
+msgstr "Отпускание кнопки · аудиофайл"
+
+msgid "USB connected"
+msgstr "Подключение USB"
+
+msgid "USB connected · volume"
+msgstr "Подключение USB · громкость"
+
+msgid "USB connected · audio file"
+msgstr "Подключение USB · аудиофайл"
+
+msgid "USB disconnected"
+msgstr "Отключение USB"
+
+msgid "USB disconnected · volume"
+msgstr "Отключение USB · громкость"
+
+msgid "USB disconnected · audio file"
+msgstr "Отключение USB · аудиофайл"

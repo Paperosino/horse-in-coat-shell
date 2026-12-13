@@ -5,6 +5,7 @@ else()
     set(audio_sources audiostubs.cpp)
 endif()
 
+pkg_check_modules(HicsUdev REQUIRED IMPORTED_TARGET libudev)
 qml_module(hyprstack-services
     URI Hyprstack.Services
     SOURCES
@@ -13,6 +14,7 @@ qml_module(hyprstack-services
         desktopconveniences.cpp
         bluetoothpairing.cpp
         platformresources.cpp
+        usbevents.cpp
         networkservice.cpp
         startupperformance.cpp
         applicationbadges.cpp
@@ -45,6 +47,7 @@ qml_module(hyprstack-services
         hyprextras.cpp
     LIBRARIES
         PkgConfig::Secret
+        PkgConfig::HicsUdev
         Qt::Quick
         PkgConfig::NetworkManager
         Qt::Concurrent

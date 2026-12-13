@@ -89,6 +89,8 @@ MouseArea {
     hoverEnabled: true
 
     onPressed: e => press(e.x, e.y)
+    onReleased: if (ShellState.audibleButtons && !ShellState.privateInput && containsMouse)
+        ShellState.buttonReleased()
 
     onPressedChanged: {
         if (!(pressed || manualPressOverride) && !rippleAnim.running && circle.opacity > 0)

@@ -2,7 +2,7 @@
   "id": "ui-sounds",
   "name": "Interface sounds",
   "description": "Sound feedback for desktop events",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "api": "hics-1",
   "author": "hics",
   "license": "GPL-3.0-or-later",
@@ -138,6 +138,69 @@
       "default": "/usr/share/sounds/freedesktop/stereo/power-plug.oga"
     },
     {
+      "key": "login",
+      "label": "Session greeting",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "loginVolume",
+      "label": "Session greeting · volume",
+      "type": "int",
+      "default": 20,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "loginFile",
+      "label": "Session greeting · audio file",
+      "type": "string",
+      "default": "/usr/share/sounds/freedesktop/stereo/service-login.oga"
+    },
+    {
+      "key": "click",
+      "label": "Button release",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "clickVolume",
+      "label": "Button release · volume",
+      "type": "int",
+      "default": 20,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "clickFile",
+      "label": "Button release · audio file",
+      "type": "string",
+      "default": "/usr/share/sounds/freedesktop/stereo/audio-volume-change.oga"
+    },
+    {
+      "key": "usbIn",
+      "label": "USB connected",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "usbInVolume",
+      "label": "USB connected · volume",
+      "type": "int",
+      "default": 20,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "usbInFile",
+      "label": "USB connected · audio file",
+      "type": "string",
+      "default": "/usr/share/sounds/freedesktop/stereo/device-added.oga"
+    },
+    {
       "key": "unplug",
       "label": "Charger disconnected",
       "type": "bool",
@@ -157,6 +220,27 @@
       "label": "Charger disconnected · audio file",
       "type": "string",
       "default": "/usr/share/sounds/freedesktop/stereo/power-unplug.oga"
+    },
+    {
+      "key": "usbOut",
+      "label": "USB disconnected",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "usbOutVolume",
+      "label": "USB disconnected · volume",
+      "type": "int",
+      "default": 20,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "usbOutFile",
+      "label": "USB disconnected · audio file",
+      "type": "string",
+      "default": "/usr/share/sounds/freedesktop/stereo/device-removed.oga"
     }
   ],
   "actions": [],
