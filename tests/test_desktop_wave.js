@@ -71,3 +71,4 @@ const searchIndex = search.createIndex(russian);
 assert.equal(search.find("yjxyjq cdtn", null, searchIndex)[0].target, "nightLight");
 assert.equal(search.find("тшпре дшпре", null, searchIndex)[0].target, "nightLight");
 assert.equal(search.find("vpn", null, searchIndex).filter(x => x.target === "networkVpnSection").length, 1);
+assert.ok(search.find("буфер", text => text).some(row => row.page === 29));

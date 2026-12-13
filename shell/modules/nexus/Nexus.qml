@@ -1,7 +1,10 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Hyprstack.Blobs
+import QtQuick.Layouts
+import Hyprstack.I18n
+import qs.modules.nexus.common
+import qs.modules.nexus.navpane
 import Hyprstack.Config
 import qs.components
 import qs.components.controls
@@ -13,15 +16,21 @@ Item {
 
     readonly property NexusState nState: NexusState {
         id: nStateObject
+        categoriesVisible: !root.narrowNavigation
 
         onClose: root.close()
     }
     property bool navigationExpanded: false
     readonly property bool narrowNavigation: width < 900 * Tokens.scale
     readonly property bool compactNavigation: narrowNavigation && !navigationExpanded
-    property real navigationExtent: compactNavigation ? 0 : 1
-    Behavior on navigationExtent { enabled: root.narrowNavigation && !GlobalConfig.appearance.reducedMotion; Anim { type: Anim.FastSpatial } }
-    property color blobColour: Colours.tPalette.m3surfaceContainerLowest
+    readonly property bool drawer: narrowNavigation && navigationExpanded
+    readonly property bool shallow: height < 440 * Tokens.scale
+    readonly property bool hideRail: width < 680 * Tokens.scale
+    readonly property real gutter: shallow ? Tokens.padding.extraSmall : width < 740 * Tokens.scale ? Tokens.padding.small : Tokens.padding.large
+    readonly property real railWidth: hideRail ? 0 : 80 * Tokens.scale
+    readonly property real sidebarWidth: Math.min(Tokens.sizes.nexus.maxNavWidth, 288 * Tokens.scale,
+        Math.round(width * (narrowNavigation ? 0.8 : 0.26)))
+    onNarrowNavigationChanged: navigationExpanded = false
 
     signal close
 
@@ -37,118 +46,142 @@ Item {
     implicitHeight: Math.round(Math.min(940 * Tokens.scale, availableHeight,
         Math.max(Tokens.sizes.nexus.minHeight, (nStateObject.screen?.height ?? 720) * Tokens.sizes.nexus.heightMult * 1.13)))
 
-    Behavior on blobColour {
-        CAnim {}
-    }
-
+    // The toolbar is outside the page stack. A search never shrinks a form.
     StyledRect {
-        anchors.fill:parent
-        radius:Tokens.rounding.extraLarge
-        color:Colours.tPalette.m3surface
-    }
-
-    TapHandler {
-        onTapped: root.focus = true
-    }
-
-    BlobGroup {
-        id: blobGroup
-
-        smoothing: root.Tokens.rounding.medium
-        color: root.blobColour
-    }
-
-    BlobInvertedRect {
         anchors.fill: parent
-        group: blobGroup
-        opacity: root.blobColour.a
-        radius: Tokens.rounding.large
-
-        borderLeft: navPane.width + navPane.anchors.margins * 2
-        borderRight: Tokens.padding.medium
-        borderTop: Tokens.padding.medium
-        borderBottom: Tokens.padding.medium
+        radius: Tokens.rounding.extraLarge
+        color: Colours.palette.m3surface
     }
-
-    BlobRect {
-        id: windowBtnRect
-
-        anchors.right: parent.right
+    RowLayout {
+        id: toolbar
+        z: 5
         anchors.top: parent.top
-        anchors.margins: root.nState.isWindow ? 0 : Tokens.padding.extraSmall
-
-        group: blobGroup
-        opacity: root.blobColour.a
-        radius: Tokens.rounding.medium
-
-        implicitWidth: windowBtn.implicitWidth + (root.nState.isWindow ? Tokens.padding.extraSmall : Tokens.padding.small) * 2
-        implicitHeight: windowBtn.implicitHeight + (root.nState.isWindow ? Tokens.padding.extraSmall : Tokens.padding.small)
-    }
-
-    IconButton {
-        id: windowBtn
-
-        anchors.centerIn: windowBtnRect
-        icon: nStateObject.isWindow ? "close" : "pip"
-        type: IconButton.Text
-        label.fill: 0
-        inactiveOnColour: hovered ? nStateObject.isWindow ? Colours.palette.m3error : Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-        stateLayer.opacity: 0
-        onClicked: {
-            if (!nStateObject.isWindow)
-                WindowFactory.create();
-            root.close();
-        }
-
-        label.scale: pressed ? 0.8 : 1
-
-        Behavior on label.scale {
-            Anim {}
-        }
-    }
-
-    NavPane {
-        id: navPane
-
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
         anchors.left: parent.left
-        anchors.margins: Tokens.padding.large
-
-        nState: nStateObject
-        compact: root.compactNavigation
-        collapsible: root.narrowNavigation
-        onExpansionRequested: root.navigationExpanded = true
-        onCollapseRequested: root.navigationExpanded = false
-        width: 68 * Tokens.scale + (Math.min(Tokens.sizes.nexus.maxNavWidth, 292 * Tokens.scale, Math.round(root.width * (root.narrowNavigation ? 0.48 : 0.285))) - 68 * Tokens.scale) * root.navigationExtent
+        anchors.right: parent.right
+        anchors.margins: root.gutter
+        spacing: Tokens.spacing.small
+        IconButton {
+            visible: root.narrowNavigation
+            icon: root.drawer ? "menu_open" : "menu"
+            type: IconButton.Text
+            Accessible.name: root.drawer ? Tr.tr("Collapse navigation") : Tr.tr("Expand navigation")
+            onClicked: { search.dismiss(); root.navigationExpanded = !root.navigationExpanded; }
+        }
+        IconButton {
+            visible: !root.narrowNavigation || root.nState.canGoBack
+            icon: "arrow_back"
+            type: IconButton.Text
+            disabled: !root.nState.canGoBack
+            onClicked: root.nState.goBack()
+            SettingsHint { showing: parent.hovered && !parent.pressed; message: Tr.tr("Back") + "  ·  Alt + ←" }
+        }
+        StyledText {
+            visible: !root.narrowNavigation
+            Layout.preferredWidth: Math.max(0, root.sidebarWidth - 64 * Tokens.scale)
+            text: Tr.tr("Settings")
+            font: Tokens.font.title.large
+            elide: Text.ElideRight
+        }
+        NavPane {
+            id: search
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 640 * Tokens.scale
+            Layout.maximumWidth: 680 * Tokens.scale
+            nState: root.nState
+            availableHeight: root.height - toolbar.height - 3 * root.gutter
+            onExpandedChanged: if (expanded) root.navigationExpanded = false
+        }
+        Item { visible: !root.narrowNavigation; Layout.fillWidth: true; Layout.preferredWidth: 150 * Tokens.scale }
+        IconButton {
+            icon: root.nState.isWindow ? "close" : "pip"
+            type: IconButton.Text
+            inactiveOnColour: hovered && root.nState.isWindow ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+            onClicked: {
+                if (!root.nState.isWindow) WindowFactory.create();
+                root.close();
+            }
+        }
     }
-
-    Connections {
-        target: nStateObject
-        function onCurrentPageIdxChanged(): void { root.navigationExpanded = false; }
-        function onSectionIdChanged(): void { root.navigationExpanded = false; }
+    StyledRect {
+        id: canvas
+        anchors.top: toolbar.bottom
+        anchors.topMargin: root.gutter
+        anchors.left: parent.left
+        anchors.leftMargin: (root.narrowNavigation ? root.railWidth : root.sidebarWidth) + root.gutter
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: root.gutter
+        anchors.bottomMargin: root.gutter
+        radius: Tokens.rounding.extraLarge
+        color: Colours.palette.m3surfaceContainerLow
+        Pages {
+            anchors.fill: parent
+            anchors.margins: parent.width < 560 * Tokens.scale ? Tokens.padding.medium : Tokens.padding.extraLarge
+            anchors.topMargin: root.shallow ? Tokens.padding.extraSmall : anchors.margins
+            anchors.bottomMargin: root.shallow ? Tokens.padding.extraSmall : anchors.margins
+            nState: root.nState
+        }
+    }
+    Rectangle {
+        z: 1
+        visible: root.drawer
+        anchors.fill: parent
+        color: Qt.alpha(Colours.palette.m3scrim, 0.44)
+        MouseArea { anchors.fill: parent; onClicked: root.navigationExpanded = false }
+    }
+    StyledRect {
+        id: sidebar
+        z: 2
+        anchors.top: canvas.top
+        anchors.bottom: canvas.bottom
+        anchors.left: parent.left
+        visible: !root.hideRail || root.drawer
+        width: root.compactNavigation ? root.railWidth : root.sidebarWidth + (root.drawer ? root.gutter : 0)
+        color: root.drawer ? Colours.palette.m3surface : "transparent"
+        radius: Tokens.rounding.extraLarge
+        clip: true
+        Behavior on width { enabled: root.narrowNavigation && !GlobalConfig.appearance.reducedMotion; Anim { type: Anim.FastEffects } }
+        MouseArea { anchors.fill: parent }
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.leftMargin: root.gutter
+            anchors.rightMargin: root.compactNavigation ? 0 : Tokens.padding.small
+            anchors.topMargin: Tokens.padding.small
+            spacing: Tokens.spacing.small
+            AccountLink {
+                visible: !root.compactNavigation
+                Layout.fillWidth: true
+                onClicked: { root.navigationExpanded = false; root.nState.openPage("accounts"); }
+            }
+            NavLocations {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                compact: root.compactNavigation
+                nState: root.nState
+                onChosen: root.navigationExpanded = false
+            }
+        }
+    }
+    MouseArea {
+        z: 4
+        anchors.fill: parent
+        visible: search.expanded
+        onClicked: search.dismiss()
     }
     Shortcut {
         sequences: [StandardKey.Find, "Ctrl+E"]
         enabled: root.visible
-        onActivated: { root.navigationExpanded = true; Qt.callLater(navPane.focusSearch); }
+        onActivated: { root.navigationExpanded = false; search.focusSearch(); }
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: root.visible && root.drawer
+        onActivated: root.navigationExpanded = false
     }
     Shortcut {
         sequence: "Alt+Left"
-        enabled: root.visible && nStateObject.canGoBack
-        onActivated: nStateObject.goBack()
-    }
-
-    Pages {
-        anchors.left: navPane.right
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.leftMargin: navPane.anchors.margins + anchors.margins
-        anchors.margins: root.width < 740 * Tokens.scale ? Tokens.padding.large : Tokens.padding.extraLarge
-        anchors.topMargin: root.height < 480 * Tokens.scale ? Tokens.padding.small : Tokens.padding.extraLarge
-        anchors.bottomMargin: root.height < 480 * Tokens.scale ? Tokens.padding.small : Tokens.padding.extraLarge
-
-        nState: nStateObject
+        enabled: root.visible && root.nState.canGoBack && !search.expanded
+        onActivated: root.nState.goBack()
     }
 }

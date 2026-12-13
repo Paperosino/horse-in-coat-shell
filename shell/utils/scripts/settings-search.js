@@ -4299,7 +4299,7 @@ function find(query, translate, index) {
     if (!raw) return [];
     const rows = index ?? createIndex(translate);
     const hits = ranked(raw, rows);
-    if (raw.length >= 3 && (!hits.length || hits[0].score >= 3)) {
+    if (raw.length >= 3 && (!hits.length || hits[0].score === 4)) {
         const alternate = normalise(otherLayout(query));
         if (alternate && alternate !== raw) {
             const corrected = ranked(alternate, rows);

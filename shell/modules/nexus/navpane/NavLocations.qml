@@ -14,6 +14,7 @@ VerticalFadeFlickable {
 
     required property NexusState nState
     property bool compact: false
+    signal chosen()
 
     function revealCurrent(): void {
         const index=PageRegistry.sections.findIndex(p=>p.id===nState.sectionId);
@@ -33,7 +34,7 @@ VerticalFadeFlickable {
 
     fadeAmount:Math.min(0.08,16*Tokens.scale/Math.max(1,height))
 
-    topMargin: Tokens.padding.large
+    topMargin: Tokens.padding.small
     bottomMargin: Tokens.padding.large
     contentHeight: content.implicitHeight
 
@@ -61,7 +62,7 @@ VerticalFadeFlickable {
 
                 readonly property bool isCurrentPage: modelData.id === root.nState.sectionId
                 Layout.fillWidth: true
-                implicitHeight: Math.max(54 * Tokens.scale, layout.implicitHeight + Tokens.padding.medium * 2)
+                implicitHeight: Math.max(50 * Tokens.scale, layout.implicitHeight + Tokens.padding.small * 2)
                 radius: stateLayer.pressed ? Tokens.rounding.medium : Tokens.rounding.extraLarge
                 color: isCurrentPage ? Colours.palette.m3secondaryContainer
                     : stateLayer.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : "transparent"
@@ -83,7 +84,7 @@ VerticalFadeFlickable {
                     Accessible.description:item.modelData.description
                     Accessible.role:Accessible.PageTab
                     Accessible.selected:item.isCurrentPage
-                    onClicked: root.nState.openSection(item.modelData.id)
+                    onClicked: { root.chosen(); root.nState.openSection(item.modelData.id); }
                 }
 
                 ToolTip {
@@ -105,7 +106,7 @@ VerticalFadeFlickable {
                     id: layout
 
                     anchors.fill: parent
-                    anchors.margins: Tokens.padding.medium
+                    anchors.margins: Tokens.padding.small
                     spacing: Tokens.spacing.medium
 
                     StyledRect {
@@ -146,7 +147,7 @@ VerticalFadeFlickable {
                         StyledText {
                             Layout.fillWidth: true
                             text: item.modelData.label
-                            font: Tokens.font.body.medium
+                            font: Tokens.font.body.small
                             Layout.minimumWidth: 0
                             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         }

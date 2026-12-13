@@ -10,14 +10,17 @@ import qs.services
 import qs.modules.nexus
 import "../../utils/scripts/settings-search.js" as Search
 
-ColumnLayout {
+Item {
     id: root
 
     required property NexusState nState
-    property bool compact: false
-    property bool collapsible: false
-    signal collapseRequested
-    signal expansionRequested
+    property real availableHeight: 500 * Tokens.scale
+    readonly property bool expanded: searchField.activeFocus && (nState.searchOpen || SettingsUsage.recent.length > 0)
+    implicitHeight: searchField.implicitHeight
+    function dismiss(): void {
+        searchField.clear();
+        searchField.focus = false;
+    }
     property int recentIndex: -1
     function reuseSearch(index: int): void {
         const query = SettingsUsage.recent[index];
@@ -47,46 +50,11 @@ ColumnLayout {
         nState.searchRequested();
     }
 
-    spacing: Tokens.spacing.large
-
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.leftMargin: Tokens.padding.small
-        spacing: Tokens.spacing.small
-        IconButton {
-            visible: root.compact || root.collapsible
-            icon: root.compact ? "menu" : "menu_open"
-            Accessible.name: root.compact ? Tr.tr("Expand navigation") : Tr.tr("Collapse navigation")
-            onClicked: root.compact ? root.expansionRequested() : root.collapseRequested()
-        }
-        MaterialIcon {
-            visible: !root.compact
-            text: "tune"
-            color: Colours.palette.m3primary
-            fontStyle: Tokens.font.icon.medium
-        }
-        StyledText {
-            visible: !root.compact
-            text: Tr.tr("Settings")
-            font: Tokens.font.title.large
-            Layout.fillWidth: true
-        }
-    }
-
-    IconButton {
-        visible: root.compact
-        icon: "search"
-        Accessible.name: Tr.tr("Search settings")
-        onClicked: { root.expansionRequested(); Qt.callLater(root.focusSearch); }
-    }
-
     SearchBar {
         id: searchField
-        visible: !root.compact
         objectName: "settingsSearchField"
 
-        Layout.fillWidth: true
-
+        anchors.fill: parent
         placeholderText: Tr.tr("Search settings")
         font: Tokens.font.body.medium
 
@@ -107,6 +75,12 @@ ColumnLayout {
             root.nState.searchResultIdx = 0;
         }
         onActiveFocusChanged: root.recentIndex = -1
+        Keys.onTabPressed: event => {
+            if (root.expanded) {
+                root.dismiss();
+                event.accepted = true;
+            }
+        }
         onAccepted: {
             if (history.visible) root.reuseSearch(root.recentIndex);
             else root.choose(root.searchResults[root.nState.searchResultIdx]);
@@ -138,47 +112,67 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
-        id: history
-        Layout.fillWidth: true
-        visible: !root.compact && searchField.activeFocus && !searchField.text.length && SettingsUsage.recent.length>0
-        spacing: Tokens.spacing.extraSmall
-        StyledText { text: Tr.tr("Recent searches"); font: Tokens.font.label.medium }
-        Repeater {
-            model: history.visible ? SettingsUsage.recent : []
-            TextButton {
-                required property string modelData
-                Layout.fillWidth: true
-                required property int index
-                type: root.recentIndex === index ? TextButton.Filled : TextButton.Tonal
-                text: modelData
-                label.textFormat: Text.PlainText
-                label.elide: Text.ElideRight
-                label.maximumLineCount: 1
-                onClicked: root.reuseSearch(index)
+    StyledText {
+        anchors.right: parent.right
+        anchors.rightMargin: Tokens.padding.large
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !searchField.activeFocus && !searchField.text && root.width > 390 * Tokens.scale
+        font: Tokens.font.label.medium
+        color: Colours.palette.m3onSurfaceVariant
+        text: "Ctrl + F"
+    }
+    StyledRect {
+        id: surface
+        visible: root.expanded
+        anchors.top: searchField.bottom
+        anchors.topMargin: Tokens.spacing.small
+        width: root.width
+        height: Math.max(1, Math.min(root.availableHeight, 540 * Tokens.scale,
+            Math.max(62 * Tokens.scale, history.visible ? history.contentHeight : results.contentHeight) + 2 * Tokens.padding.medium))
+        radius: Tokens.rounding.extraLarge
+        color: Colours.palette.m3surfaceContainerHigh
+        border.width: Tokens.scale
+        border.color: Colours.palette.m3outline
+        MouseArea { anchors.fill: parent }
+        Flickable {
+            id: history
+            anchors.fill: parent
+            anchors.margins: Tokens.padding.medium
+            visible: !root.nState.searchOpen && SettingsUsage.recent.length > 0
+            contentHeight: historyRows.implicitHeight
+            contentWidth: width
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ColumnLayout {
+                id: historyRows
+                width: parent.width
+                spacing: Tokens.spacing.small
+                StyledText { text: Tr.tr("Recent searches"); font: Tokens.font.label.medium }
+                Repeater {
+                    model: history.visible ? SettingsUsage.recent : []
+                    TextButton {
+                        required property var modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        type: root.recentIndex === index ? TextButton.Filled : TextButton.Tonal
+                        text: modelData
+                        label.textFormat: Text.PlainText
+                        label.elide: Text.ElideRight
+                        label.maximumLineCount: 1
+                        onClicked: root.reuseSearch(index)
+                    }
+                }
             }
         }
-    }
-
-    NavLocations {
-        visible: !root.nState.searchOpen
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.topMargin: -topMargin
-        Layout.bottomMargin: -bottomMargin
-        nState: root.nState
-        compact: root.compact
-    }
-
-    SearchResults {
-        objectName: "settingsSearchResults"
-        visible: root.nState.searchOpen
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.topMargin: -topMargin
-        Layout.bottomMargin: -bottomMargin
-        nState: root.nState
-        results: root.searchResults
-        onChosen: result => root.choose(result)
+        SearchResults {
+            id: results
+            objectName: "settingsSearchResults"
+            visible: root.nState.searchOpen
+            anchors.fill: parent
+            anchors.margins: Tokens.padding.medium
+            nState: root.nState
+            results: root.searchResults
+            onChosen: result => root.choose(result)
+        }
     }
 }

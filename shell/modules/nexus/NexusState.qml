@@ -7,6 +7,7 @@ import qs.modules.nexus
 QtObject {
     Component.onCompleted: GlobalConfig.beginHistory()
     property ShellScreen screen
+    property bool categoriesVisible: false
     property bool showAdvanced
     property bool isWindow
     property bool animatingContainer
