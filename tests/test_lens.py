@@ -14,7 +14,8 @@ class LensTest(unittest.TestCase):
     def test_only_opens_results(self, connection, browser):
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/"private-name.png"
-            path.write_bytes(b"fixture")
+            from PIL import Image
+            Image.new("RGB",(2400,800)).save(path)
             conn=connection.return_value
             response=conn.getresponse.return_value
             response.status=303
@@ -23,7 +24,8 @@ class LensTest(unittest.TestCase):
             conn.send.side_effect=lambda obj: sent.append(obj if isinstance(obj,bytes) else obj.read())
             self.assertEqual(ocr.lens_upload(path),0)
             browser.assert_called_once_with("https://lens.google.com/search?p=example")
-            self.assertIn(b"fixture",sent)
+            self.assertTrue(sent[1].startswith(b"\xff\xd8"))
+            self.assertIn(b"1200,400",sent[2])
             self.assertNotIn(path.name.encode(),b"".join(sent))
             for target in ("https://example.org/search?p=x","/consent",None):
                 response.getheader.return_value=target

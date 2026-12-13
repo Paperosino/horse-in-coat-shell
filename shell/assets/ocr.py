@@ -23,24 +23,37 @@ def lens_upload(path):
     """Explicit one-shot upload. Never follow a redirect with the image body."""
     import http.client
     import secrets
+    import time
+    import io
+    from PIL import Image
     from urllib.parse import urljoin, urlsplit
 
     if path.stat().st_size > 20 * 1024 * 1024:
         return 4
+    # Re-encode just the selected pixels. Never forward file metadata.
+    with Image.open(path) as image:
+        if image.width * image.height > MAX_PIXELS:
+            return 4
+        image.thumbnail((1200,1200),Image.Resampling.LANCZOS)
+        width, height = image.size
+        buffer = io.BytesIO()
+        image.convert("RGB").save(buffer, format="JPEG", quality=88)
+    body = buffer.getvalue()
     boundary = secrets.token_hex(20)
     header = (f"--{boundary}\r\n"
-              'Content-Disposition: form-data; name="encoded_image"; filename="selection.png"\r\n'
-              'Content-Type: image/png\r\n\r\n').encode()
-    footer = f"\r\n--{boundary}--\r\n".encode()
+              'Content-Disposition: form-data; name="encoded_image"; filename="selection.jpg"\r\n'
+              'Content-Type: image/jpeg\r\n\r\n').encode()
+    footer = (f"\r\n--{boundary}\r\n"
+              'Content-Disposition: form-data; name="processed_image_dimensions"\r\n\r\n'
+              f"{width},{height}\r\n--{boundary}--\r\n").encode()
     conn = http.client.HTTPSConnection("lens.google.com", timeout=12)
     try:
-        conn.putrequest("POST", "/upload?ep=ccm")
+        conn.putrequest("POST", f"/upload?ep=fntpubb&st={time.time_ns()//1000000}&vpw={width}&vph={height}")
         conn.putheader("Content-Type", f"multipart/form-data; boundary={boundary}")
-        conn.putheader("Content-Length", str(len(header) + path.stat().st_size + len(footer)))
+        conn.putheader("Content-Length", str(len(header) + len(body) + len(footer)))
         conn.endheaders()
         conn.send(header)
-        with path.open("rb") as image:
-            conn.send(image)
+        conn.send(body)
         conn.send(footer)
         response = conn.getresponse()
         location = response.getheader("Location")
