@@ -17,6 +17,14 @@ ColumnLayout {
     property bool collapsible: false
     signal collapseRequested
     signal expansionRequested
+    property int recentIndex: -1
+    function reuseSearch(index: int): void {
+        const query = SettingsUsage.recent[index];
+        if (!query) return;
+        searchField.text = query;
+        searchField.forceActiveFocus();
+        searchField.cursorPosition = query.length;
+    }
     function focusSearch(): void { searchField.forceActiveFocus(); }
     readonly property var searchResults: {
         Tr.language;
@@ -91,15 +99,32 @@ ColumnLayout {
         }
 
         onTextChanged: {
+            root.recentIndex = -1;
             root.nState.searchQuery = text;
             root.nState.searchResultIdx = 0;
         }
-        onAccepted: root.choose(root.searchResults[root.nState.searchResultIdx])
+        onActiveFocusChanged: root.recentIndex = -1
+        onAccepted: {
+            if (history.visible) root.reuseSearch(root.recentIndex);
+            else root.choose(root.searchResults[root.nState.searchResultIdx]);
+        }
         Keys.onDownPressed: event => {
+            if (history.visible) {
+                const count = SettingsUsage.recent.length;
+                root.recentIndex = (root.recentIndex+1)%count;
+                event.accepted = true;
+                return;
+            }
             root.nState.searchResultIdx = Math.max(0, Math.min(root.searchResults.length - 1, root.nState.searchResultIdx + 1));
             event.accepted = true;
         }
         Keys.onUpPressed: event => {
+            if (history.visible) {
+                const count = SettingsUsage.recent.length;
+                root.recentIndex = root.recentIndex<0 ? count-1 : (root.recentIndex+count-1)%count;
+                event.accepted = true;
+                return;
+            }
             root.nState.searchResultIdx = Math.max(0, root.nState.searchResultIdx - 1);
             event.accepted = true;
         }
@@ -111,24 +136,23 @@ ColumnLayout {
     }
 
     ColumnLayout {
+        id: history
         Layout.fillWidth: true
         visible: !root.compact && searchField.activeFocus && !searchField.text.length && SettingsUsage.recent.length>0
         spacing: Tokens.spacing.extraSmall
         StyledText { text: Tr.tr("Recent searches"); font: Tokens.font.label.medium }
         Repeater {
-            model: parent.visible ? SettingsUsage.recent : []
+            model: history.visible ? SettingsUsage.recent : []
             TextButton {
                 required property string modelData
                 Layout.fillWidth: true
+                required property int index
+                type: root.recentIndex === index ? TextButton.Filled : TextButton.Tonal
                 text: modelData
                 label.textFormat: Text.PlainText
                 label.elide: Text.ElideRight
                 label.maximumLineCount: 1
-                onClicked: {
-                    searchField.text=modelData;
-                    searchField.forceActiveFocus();
-                    searchField.cursorPosition=searchField.text.length;
-                }
+                onClicked: root.reuseSearch(index)
             }
         }
     }

@@ -22,7 +22,7 @@ ShellRoot {
     NexusState { id: state }
     Item {
         width: 940; height: 700
-        NavPane { nState:state; width:220; height:700 }
+        NavPane { id:nav; nState:state; width:220; height:700 }
         Pages { id: pages; nState:state; width:700; height:700 }
     }
     Timer {
@@ -34,15 +34,17 @@ ShellRoot {
                 if (Quickshell.env("REOPEN")==="yes") {
                     if (SettingsUsage.recent.length!==5 || SettingsUsage.recent[0]!=="display 2"
                         || SettingsUsage.frequent[0].id!=="display" || SettingsUsage.visits.display!==2) throw Error("daily persistence");
+                    nav.reuseSearch(0);
+                    if (state.searchQuery!=="display 2") throw Error("history replay");
                     SettingsUsage.clear();
                     if (SettingsUsage.frequent.length || SettingsUsage.recent.length) throw Error("clear");
                     if (SettingsNews.has("settings-workbench") || !SettingsNews.has("panels")) throw Error("bad persisted news");
-                    console.log("NEWS_OK"); Qt.quit(); return;
+                    phase=3; return;
                 }
                 if (SettingsNews.unread.length!==3 || !SettingsNews.inSection("maintenance")) throw Error("unexpected baseline");
                 phase=1;
                 state.openPage("settings-workbench");
-            } else if (phase===1 && !SettingsNews.has("settings-workbench")) {
+            } else if (phase===3) { console.log("NEWS_OK"); Qt.quit(); } else if (phase===1 && !SettingsNews.has("settings-workbench")) {
                 if (!SettingsNews.has("plugins") || SettingsNews.inSection("maintenance")) throw Error("wrong group");
                 SettingsUsage.record("never store this");
                 if (SettingsUsage.recent.length) throw Error("opt in");
@@ -78,4 +80,6 @@ ShellRoot {
             known=json.loads(marker.read_text())
             known.remove("key/bar.persistent")
             marker.write_text(json.dumps(known))
+    usage=json.loads((base/"hics/settings-usage.json").read_text())
+    assert usage["recent"]==[] and usage["visits"]=={}
     print("PASS: news, new schema key, daily navigation, visits, search opt-in, limit, restart and clear")
