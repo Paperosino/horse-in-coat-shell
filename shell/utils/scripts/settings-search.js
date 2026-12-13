@@ -4333,3 +4333,24 @@ catalogue.push(
     {page:7, subpages:[2], path:["Panels","Taskbar"], label:"Reveal edge (pixels)", context:"", target:"taskbarBehaviour", match:"", keywords:"ширина край края панели зона вызова"}
 );
 catalogue.push({page:5,subpages:[],path:["Audio"],label:"Equalizer",context:"",target:"playbackEqualizer",match:"",keywords:"эквалайзер звук бас частоты пресеты bass treble playback sound profile"});
+
+var audioComfort = [
+    {key:"safeAudioSwitch", ctl:"sw", label:"Limit starting volume after an output switch",
+     desc:"Applies once when a different output becomes active; you can increase the volume afterwards."},
+    {key:"switchVolumePercent", ctl:"step", label:"Starting volume limit (%)", lo:5, hi:100, step:5,
+     when: source => source.safeAudioSwitch},
+    {key:"quietDuringCalls", ctl:"sw", label:"Silence notifications while the microphone is in use",
+     desc:"Applies to every recording stream, including voice notes. Your usual quiet-mode setting is preserved."}
+];
+var audioVolume = [
+    {key:"audioIncrement", ctl:"step", label:"Volume step", desc:"Amount the volume changes per scroll (%)",
+     pct:true, lo:1, hi:50, step:1},
+    {key:"maxVolume", ctl:"step", label:"Max volume", desc:"Upper limit for output volume (%)",
+     pct:true, lo:50, hi:200, step:5, adv:true}
+];
+for (const row of audioComfort.concat(audioVolume)) {
+    const existing = catalogue.find(item => item.page === 5 && item.label === row.label);
+    if (existing) existing.target = row.key;
+    else catalogue.push({page:5, subpages:[], path:["Audio"], label:row.label, context:"",
+                         target:row.key, match:"", keywords:row.desc ?? ""});
+}

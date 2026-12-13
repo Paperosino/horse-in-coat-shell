@@ -22,6 +22,14 @@ import qs.modules.nexus.common
 ShellRoot {
     Item {
         NexusState { id: nexus }
+        SchemaGroup {
+            id: group
+            stateModel: nexus
+            source: QtObject { property real gain: 0.1; property bool active: false }
+            rows: [{ctl:"step", key:"gain", label:"Volume step", pct:true, adv:true,
+                    when:s=>s.active, caps:["sound"], hostCaps:["supported"]}]
+            hostCapabilities: ({supported:true})
+        }
         AudioPage { nState:nexus; width:620; height:460 }
         EqualizerSection {id: section; width:360}
     }
@@ -31,6 +39,17 @@ ShellRoot {
         onTriggered: {
             if (!Equalizer.ready || Equalizer.writing || Equalizer.dirty) return;
             if (phase++===0) {
+                const row=group.children.find(c=>c.objectName==="gain");
+                if (!row || row.visible) throw Error("schema gates");
+                group.source.active=true;
+                group.capabilities={sound:true};
+                if (row.visible) throw Error("advanced");
+                nexus.searchTarget="gain";
+                if (!row.visible || row.value!==10) throw Error("search");
+                row.edited(25);
+                if (group.source.gain!==0.25) throw Error("write");
+                group.source.active=false;
+                if (row.visible) throw Error("when");
                 section.editing=true;
                 Equalizer.selectPreset(1);
                 Equalizer.setBand(5,4.25);

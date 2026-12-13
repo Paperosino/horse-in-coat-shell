@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Hyprstack.Services
 import Hyprstack.Config
 import Hyprstack.I18n
+import "../../../utils/scripts/settings-search.js" as Schema
 import qs.services
 import qs.utils
 import qs.modules.nexus.common
@@ -25,9 +26,11 @@ PageBase {
 
         SettingsCard {
             title:Tr.tr("Safer output switching and calls");icon:"hearing"
-            ToggleRow {text:Tr.tr("Limit starting volume after an output switch");subtext:Tr.tr("Applies once when a different output becomes active; you can increase the volume afterwards.");checked:GlobalConfig.utilities.comfort.safeAudioSwitch;onToggled:GlobalConfig.utilities.comfort.safeAudioSwitch=checked}
-            StepperRow {label:Tr.tr("Starting volume limit (%)");from:5;to:100;stepSize:5;value:GlobalConfig.utilities.comfort.switchVolumePercent;onMoved:value=>GlobalConfig.utilities.comfort.switchVolumePercent=value}
-            ToggleRow {text:Tr.tr("Silence notifications while the microphone is in use");subtext:Tr.tr("Applies to every recording stream, including voice notes. Your usual quiet-mode setting is preserved.");checked:GlobalConfig.utilities.comfort.quietDuringCalls;onToggled:GlobalConfig.utilities.comfort.quietDuringCalls=checked}
+            SchemaGroup {
+                stateModel: root.nState
+                source: GlobalConfig.utilities.comfort
+                rows: Schema.audioComfort
+            }
         }
         SettingsCard {
             title: Tr.trCtx("Output", "audio output")
@@ -110,26 +113,10 @@ PageBase {
             title: Tr.tr("Volume")
             icon: "volume_up"
 
-            StepperRow {
-                first: true
-                label: Tr.tr("Volume step")
-                subtext: Tr.tr("Amount the volume changes per scroll (%)")
-                value: Math.round(GlobalConfig.services.audioIncrement * 100)
-                from: 1
-                to: 50
-                stepSize: 1
-                onMoved: v => GlobalConfig.services.audioIncrement = v / 100
-            }
-
-            StepperRow {
-                last: true
-                label: Tr.tr("Max volume")
-                subtext: Tr.tr("Upper limit for output volume (%)")
-                value: Math.round(GlobalConfig.services.maxVolume * 100)
-                from: 50
-                to: 200
-                stepSize: 5
-                onMoved: v => GlobalConfig.services.maxVolume = v / 100
+            SchemaGroup {
+                stateModel: root.nState
+                source: GlobalConfig.services
+                rows: Schema.audioVolume
             }
 
             NavRow {

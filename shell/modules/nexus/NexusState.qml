@@ -5,6 +5,7 @@ import qs.modules.nexus
 
 QtObject {
     property ShellScreen screen
+    property bool showAdvanced
     property bool isWindow
     property bool animatingContainer
     property var pageHistory: []
