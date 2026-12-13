@@ -31,6 +31,7 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        CastPrivacyCard {}
         SettingsCard {
             objectName:"screenRecognition"
             title:Tr.tr("Screen recognition")

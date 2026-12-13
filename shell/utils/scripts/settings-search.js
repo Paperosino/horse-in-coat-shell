@@ -4358,3 +4358,4 @@ catalogue.push({page:36,subpages:[],path:["Settings workbench"],label:"Import Hy
 catalogue.push({page:16,subpages:[],path:["About"],label:"Machine dossier",context:"",target:"machineDossier",match:"",keywords:"досье штрихкод процессор память GPU экспорт"});
 for (const label of ["Circle to Search","Copy text from screen","Copy QR code from screen"])
     catalogue.push({page:19,subpages:[],path:["Screen capture & sharing"],label,context:"",target:"screenRecognition",match:"",keywords:"OCR QR Lens распознать текст поиск по экрану"});
+catalogue.push({page:19,subpages:[],path:["Screen capture & sharing"],label:"Screen sharing privacy",context:"",target:"castPrivacy",match:"",keywords:"скрыть приложение трансляция запись демонстрация окон"});

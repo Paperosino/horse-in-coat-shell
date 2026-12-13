@@ -31,6 +31,35 @@ local function file_exists(path)
     return true
 end
 
+-- Only change hics-owned rules. Session exceptions never enter the saved file.
+do
+    local rules = {}
+    hl.layer_rule({match={namespace="^hyprstack-area-picker$"}, no_screen_share=true})
+    function hics_cast_sync(shown)
+        local data = read(config_dir .. "/cast-privacy.json")
+        local active = {}
+        for class, enabled in pairs(data.apps or {}) do
+            if enabled and data.enabled and shown ~= class then
+                active[class] = true
+                if not rules[class] then
+                    local literal = class:gsub("([^%w_ ])", "\\%1")
+                    rules[class] = hl.window_rule({match={class="^" .. literal .. "$"}, no_screen_share=true})
+                    rules[class]:set_enabled(true)
+                elseif not rules[class]:is_enabled() then
+                    rules[class]:set_enabled(true)
+                end
+            end
+        end
+        for class, handle in pairs(rules) do
+            if not active[class] and handle:is_enabled() then handle:set_enabled(false) end
+            if handle:is_enabled() ~= (active[class] == true) then return false end
+        end
+        hics_cast_shown = shown ~= "" and shown or nil
+        return true
+    end
+    hics_cast_sync("")
+end
+
 local preferences = read(config_dir .. "/layouts.json")
 local requested_mode = preferences.mode or preferences.default_mode or "scrolling"
 if requested_mode ~= "tiling" and requested_mode ~= "scrolling" and requested_mode ~= "stacking" and requested_mode ~= "canvas" then requested_mode = "scrolling" end

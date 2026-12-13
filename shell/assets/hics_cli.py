@@ -578,6 +578,8 @@ def parser():
     clip.add_argument("-d", "--delete", action="store_true")
     from hypr_import import register as register_import
     register_import(sub)
+    from cast_privacy import arguments
+    arguments(sub.add_parser("cast-privacy",help="Control application visibility during screen sharing"))
     workspace = sub.add_parser("workspace", help=_("Save and restore workspace sessions"))
     workspace.add_argument("workspace_args", nargs=argparse.REMAINDER)
     emoji = sub.add_parser("emoji", help=_("Open emoji picker"))
@@ -627,6 +629,9 @@ def main():
         elif args.command == "emoji": emoji_command(args)
         elif args.command in ("materialize","reset"):
             from config_materialize import command
+            return command(args)
+        elif args.command == "cast-privacy":
+            from cast_privacy import command
             return command(args)
         elif args.command == "import-hyprland":
             from hypr_import import command
