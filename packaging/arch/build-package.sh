@@ -25,10 +25,45 @@ done
 # Build the compositor first: the official hyprland package also satisfies the
 # virtual hyprland dependency but does not contain our pinned patches.
 hyprland_dir="$here/hics-hyprland"
+check_shell_dependencies() {
+    mapfile -t dependencies < <(bash -c 'source "$1"; printf "%s\n" "${depends[@]}" "${makedepends[@]}"' _ "$here/PKGBUILD")
+    missing=()
+    if output=$(pacman -T "${dependencies[@]}"); then
+        :
+    else
+        status=$?
+        if ((status != 127)); then
+            printf 'pacman could not check dependencies (status %s).\n' "$status" >&2
+            exit "$status"
+        fi
+        mapfile -t missing <<< "$output"
+    fi
+}
 if ((dry_run)); then
     printf "Offline OCR includes Tesseract and English and Russian language data.\n"
     printf 'Plan: build/install hics-hyprland if needed; install missing dependencies; build the shell.\n'
     if ((install_requested)); then printf 'Install both packages with pacman and log out before using the new compositor.\n'; fi
+    printf 'No changes made. Estimate excludes source downloads, compositor build tools and cache reuse.\n'
+    check_shell_dependencies
+    targets=()
+    for dependency in "${missing[@]}"; do
+        if [[ $dependency == hics-hyprland* || $dependency == hyprland ]]; then
+            printf 'Local compositor build: %s\n' "$dependency"
+        else
+            targets+=("$dependency")
+        fi
+    done
+    total=0
+    if ((${#targets[@]})); then
+        plan=$(pacman -Sp --needed --print-format '%n %s' -- "${targets[@]}")
+        while read -r dependency bytes; do
+            [[ -n $dependency ]] || continue
+            [[ $bytes =~ ^[0-9]+$ ]] || { printf 'Cannot determine size for %s.\n' "$dependency" >&2; exit 1; }
+            printf '  %s (%s bytes)\n' "$dependency" "$bytes"
+            total=$((total + bytes))
+        done <<< "$plan"
+    fi
+    printf 'Dependency archives: %s bytes before cache reuse.\n' "$total"
     exit 0
 fi
 if ! pacman -Q 'hics-hyprland' >/dev/null 2>&1 || ! pacman -T 'hics-hyprland=0.57.2' >/dev/null 2>&1; then
@@ -64,18 +99,7 @@ if ! pacman -Q 'hics-hyprland' >/dev/null 2>&1 || ! pacman -T 'hics-hyprland=0.5
         exit 1
     }
 fi
-mapfile -t dependencies < <(bash -c 'source "$1"; printf "%s\n" "${depends[@]}" "${makedepends[@]}"' _ "$here/PKGBUILD")
-missing=()
-if output=$(pacman -T "${dependencies[@]}"); then
-    :
-else
-    status=$?
-    if ((status != 127)); then
-        printf 'pacman could not check dependencies (status %s).\n' "$status" >&2
-        exit "$status"
-    fi
-    mapfile -t missing <<< "$output"
-fi
+check_shell_dependencies
 if ((${#missing[@]})); then
     printf 'Installing missing runtime/build dependencies: %s\n' "${missing[*]}"
     sudo -- pacman -S --needed -- "${missing[@]}"

@@ -24,15 +24,17 @@ if name=='pacman':
    raise SystemExit(0)
   if os.environ.get('HICS_TEST_NO_COMPOSITOR') and not (base/'compositor-installed').exists():sys.exit(1)
  elif args[0]=='-T':
-  if any(a in ('hyprwayland-scanner','glaze','hyprland-protocols','meson','cmake','xorgproto') for a in args):
+  if 'libsecret' not in args and any(a in ('hyprwayland-scanner','glaze','hyprland-protocols','meson','cmake','xorgproto') for a in args):
    # The compositor's own build tools; already present in this fixture.
    raise SystemExit(0)
   if args[1:]==['hics-hyprland=0.57.2']:
    if os.environ.get('HICS_TEST_NO_COMPOSITOR') and not (base/'compositor-installed').exists():print(args[1]);sys.exit(127)
   elif not (base/'dependencies-installed').exists():print('rsync\\nlibsecret');sys.exit(127)
- elif args[0]=='-S':(base/'dependencies-installed').touch()
+ elif args[0]=='-Sp':print('libsecret 2048')
+ elif args[0]=='-S' and '--print' not in args:(base/'dependencies-installed').touch()
  elif args[0]=='-R':(base/'shell-removed').touch()
  elif args[0] in ('-Q','-Qi','-Qu'):pass
+ elif args[0]=='-Up':print('hic-shell 123456\\nhyprsunset 1234')
  elif args[0]=='-Qqp':print('hic-shell')
  elif args[0]=='-U':
   targets=[arg for arg in args[2:] if not arg.startswith('-')]
@@ -54,7 +56,7 @@ elif name=='rsync':
  # The real source staging is covered by package tests; avoid copying 400MB.
  pass
 elif name=='makepkg':
- _pkg=(Path.cwd()/'PKGBUILD');is_compositor=_pkg.is_file() and 'hics-hyprland' in _pkg.read_text()
+ _pkg=(Path.cwd()/'PKGBUILD');is_compositor=_pkg.is_file() and 'pkgname=hics-hyprland' in _pkg.read_text()
  target=(Path.cwd()/'hics-hyprland-0.57.2-5-x86_64.pkg.tar.zst' if is_compositor else Path(os.environ['PKGDEST'])/'hic-shell-1.1.1-67-x86_64.pkg.tar.zst')
  if '--packagelist' in args:print(target)
  else:
@@ -115,12 +117,12 @@ elif name=='makepkg':
   self.assertIn('hics-hyprland-',upgrades[0][-1])
   self.assertIn('hic-shell-',upgrades[1][-1])
   self.assertIn('.pkg.tar.zst',upgrades[2][-1])
-  install=next(c for c in commands if c[:2]==['pacman','-S'])
+  install=next(c for c in commands if c[:2]==['pacman','-S'] and '--print' not in c)
   self.assertNotIn('hyprland=0.57.2',install)
   # The shell that pins the old compositor is removed before the coordinated
   # library move, and the compositor package goes in after it.
   remove=next(i for i,c in enumerate(commands) if c[0]=='pacman' and '-R' in c)
-  libraryMove=next(i for i,c in enumerate(commands) if c[:2]==['pacman','-S'])
+  libraryMove=next(i for i,c in enumerate(commands) if c[:2]==['pacman','-S'] and '--print' not in c)
   self.assertLess(remove,libraryMove)
   self.assertEqual(commands[remove][-1],'hic-shell')
   for package in ('aquamarine','hyprgraphics','hyprlock','hyprland-guiutils'):
@@ -156,7 +158,7 @@ package() { install -Dm644 "$startdir/src/hics/source-sentinel" "$pkgdir/usr/sha
   self.assertIn('usr/share/hics/source-sentinel',listing)
  def test_dry_run_never_installs_or_builds(self):
   result,commands=self.run_script('--dry-run','--install');self.assertEqual(result.returncode,0,result.stderr)
-  self.assertEqual(commands,[]);self.assertIn('hics-hyprland',result.stdout)
+  self.assertEqual([c[:2] for c in commands],[['pacman','-T'],['pacman','-Sp']]);self.assertIn('2048 bytes',result.stdout);self.assertIn('hics-hyprland',result.stdout)
  def test_build_only_does_not_install_artifact(self):
   # Only meaningful once the pinned compositor is installed: otherwise the
   # build-only run stops and asks for the coordinated switch.
@@ -174,7 +176,7 @@ package() { install -Dm644 "$startdir/src/hics/source-sentinel" "$pkgdir/usr/sha
   self.assertEqual([c[0] for c in commands],['pacman','sudo','pacman']);self.assertEqual(commands[-1],['pacman','-U','--',str(package)])
  def test_prebuilt_dry_run_is_read_only(self):
   package=self.base/'binary.pkg.tar.zst';package.touch()
-  result,commands=self.run_script('--package',str(package),'--dry-run',entry='install.sh');self.assertEqual(result.returncode,0,result.stderr);self.assertEqual(len(commands),1)
+  result,commands=self.run_script('--package',str(package),'--dry-run',entry='install.sh');self.assertEqual(result.returncode,0,result.stderr);self.assertEqual([c[:2] for c in commands],[['pacman','-Qqp'],['pacman','-Up']]);self.assertIn('Dependency archives: 1234 bytes',result.stdout)
 
  def test_failed_authentication_never_reports_a_successful_install(self):
   (self.base/'dependencies-installed').touch();self.env['HICS_INSTALL_DENY_SUDO']='1'

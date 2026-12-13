@@ -19,6 +19,16 @@ case "${1:-}" in
         [[ $name == hic-shell ]] || { printf 'Expected hic-shell package, got %s\n' "$name" >&2; exit 1; }
         if [[ ${3:-} == --dry-run ]]; then
             printf 'Plan: sudo pacman -U -- %q\nRuntime dependencies and hics service hooks are handled by pacman.\n' "$package"
+            printf 'No changes made. Checking the local package database.\n'
+            plan=$(pacman -Up --print-format '%n %s' -- "$package")
+            total=0
+            while read -r dependency bytes; do
+                [[ -n $dependency && $dependency != hic-shell ]] || continue
+                [[ $bytes =~ ^[0-9]+$ ]] || { printf 'Unknown archive size for %s.\n' "$dependency" >&2; exit 1; }
+                printf '  %s (%s bytes)\n' "$dependency" "$bytes"
+                total=$((total + bytes))
+            done <<< "$plan"
+            printf 'Dependency archives: %s bytes before cache reuse. The local package is excluded.\n' "$total"
             exit 0
         fi
         sudo -- pacman -U -- "$package"
