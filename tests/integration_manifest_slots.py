@@ -39,6 +39,7 @@ QtObject {
 import Quickshell
 import qs.modules.extensions
 import qs.modules.launcher
+import qs.components.controls
 import qs.services
 ShellRoot {
     id: root
@@ -50,30 +51,32 @@ ShellRoot {
         PluginSlot {id:menu;pluginId:"fixture";slot:"menuComponent";menuHost:QtObject {function close(){root.closed=true;}}}
         PluginSlot {id:bar;pluginId:"fixture";slot:"barWidget"}
         PluginSlot {id:side;pluginId:"fixture";slot:"sidebarWidget"}
-        ExtensionSearch {id:search;text:"demo alpha";searching:true}
+        SearchBar {id:field;text:"demo alpha"}
+        AppList {id:search;search:field;screenState:ShellState.forScreen(host.screen);active:true;width:300;height:120}
     }
     Timer {
         interval:80;running:true;repeat:true
         property int phase:0
         onTriggered:{
-            if (!phase && search.rows.length && menu.item && bar.item && side.item) {
-                if (bar.item.barWindow!==host || !side.item.screenName || search.rows[0].name!=="alpha" || search.rows[0].desc!=="true") throw Error("properties");
+            if (!phase && search.extensionRows.length && menu.item && bar.item && side.item) {
+                if (search.requestedState!=="actions" || search.count!==1) throw Error("launcher model");
+                if (bar.item.barWindow!==host || !side.item.screenName || search.extensionRows[0].name!=="alpha" || search.extensionRows[0].desc!=="true") throw Error("properties");
                 if (menu.item.plugin.skin.ms(0)!==0) throw Error("skin");
                 menu.item.menu.close();
-                search.rows[0].onClicked({screenState:{launcher:true}});
+                search.extensionRows[0].onClicked({screenState:{launcher:true}});
                 if (!root.closed || Plugins.providers[0].activated!=="fixturealpha") throw Error("activate");
-                search.text="beta"; phase=1;
-            } else if (phase===1 && search.rows[0]?.name==="beta") {
-                if (search.rows[0].desc!=="false") throw Error("global");
+                field.text="beta"; phase=1;
+            } else if (phase===1 && search.extensionRows[0]?.name==="beta") {
+                if (search.extensionRows[0].desc!=="false") throw Error("global");
                 Plugins.reloadCode();phase=2;
-            } else if (phase===2 && !Plugins.busy && search.rows.length && Plugins.providers[0]?.activated==="") {
+            } else if (phase===2 && !Plugins.busy && search.extensionRows.length && Plugins.providers[0]?.activated==="") {
                 Plugins.setEnabled("fixture",false);phase=3;
-            } else if (phase===3 && !Plugins.busy && !Plugins.providers.length && !menu.item && !search.rows.length) {
+            } else if (phase===3 && !Plugins.busy && !Plugins.providers.length && !menu.item && !search.extensionRows.length) {
                 console.log("SLOTS_OK");Qt.quit();
             }
         }
     }
-    Timer {interval:6000;running:true;onTriggered:{console.error("SLOTS_TIMEOUT",Plugins.error,JSON.stringify(Plugins.runtimeErrors),Plugins.providers.length,search.rows.length);Qt.exit(1)}}
+    Timer {interval:6000;running:true;onTriggered:{console.error("SLOTS_TIMEOUT",Plugins.error,JSON.stringify(Plugins.runtimeErrors),Plugins.providers.length,search.extensionRows.length);Qt.exit(1)}}
 }""")
     env=dict(os.environ,HOME=directory,XDG_CONFIG_HOME=directory,XDG_STATE_HOME=directory,XDG_DATA_HOME=directory,
         XDG_CACHE_HOME=directory,XDG_RUNTIME_DIR=directory,QT_QPA_PLATFORM="wayland",
