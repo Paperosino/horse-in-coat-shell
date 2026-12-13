@@ -205,7 +205,7 @@ QtObject {
         resident = notification.resident;
         hasActionIcons = notification.hasActionIcons;
         // qmllint disable unresolved-type
-        liveActions = notification.actions.map(a => ({
+        liveActions = Array.from(notification.actions).map(a => ({
                     // qmllint enable unresolved-type
                     identifier: a.identifier,
                     text: a.text,

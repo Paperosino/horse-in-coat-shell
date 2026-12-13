@@ -152,7 +152,7 @@ Item {
                         id: copyTimer
 
                         interval: 3000
-                        onTriggered: actionInner.item.text = "content_copy"
+                        onTriggered: (actionInner.item as Text).text = "content_copy"
                     }
 
                     transform: ButtonPress { input: actionStateLayer; down: actionStateLayer.motionPressed }
@@ -164,7 +164,7 @@ Item {
                                 root.notif.close();
                             } else if (action.modelData.isCopy) {
                                 Quickshell.clipboardText = root.notif.body;
-                                actionInner.item.text = "inventory";
+                                (actionInner.item as Text).text = "inventory";
                                 copyTimer.start();
                             } else if (action.modelData.invoke) {
                                 action.modelData.invoke();

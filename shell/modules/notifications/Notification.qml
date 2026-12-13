@@ -7,6 +7,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import Hyprstack.Components
 import Hyprstack.Config
+import Hyprstack.I18n
 import qs.components
 import qs.components.controls
 import qs.components.effects
