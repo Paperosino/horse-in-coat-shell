@@ -31,17 +31,14 @@ case "${1:-}" in
         fi
         printf 'Plan: sudo pacman -U -- %q\nRuntime dependencies and hics service hooks are handled by pacman.\n' "$package"
         printf 'No changes made. Checking the local package database.\n'
-        plan=$(pacman -Up --print-format '%n %s' -- "$package")
-        total=0
-        while read -r dependency bytes; do
-            [[ -n $dependency && $dependency != hic-shell ]] || continue
-            [[ $bytes =~ ^[0-9]+$ ]] || { printf 'Unknown archive size for %s.\n' "$dependency" >&2; exit 1; }
-            printf '  %s (%s bytes)\n' "$dependency" "$bytes"
-            total=$((total + bytes))
-        done <<< "$plan"
-        printf 'Dependency archives: %s bytes before cache reuse. The local package is excluded.\n' "$total"
-        printf 'Estimated dependency archives: %d.%02d MiB\n' "$((total / 1048576))" "$((total % 1048576 * 100 / 1048576))"
-        if [[ ${3:-} == --dry-run ]]; then exit 0; fi
+        plan=$(pacman -Up --print-format '%n %s %l' -- "$package")
+        source "$root/packaging/arch/review.sh"
+        while true; do
+            review_archives "$plan" 0
+            if [[ ${3:-} == --dry-run ]]; then exit 0; fi
+            if review_confirm; then break; fi
+            plan=$(pacman -Up --print-format '%n %s %l' -- "$package")
+        done
         previous=$(pacman -Q hic-shell 2>/dev/null || true)
         checksum=$(sha256sum < "$package")
         started=$(date +%s)

@@ -73,7 +73,7 @@ elif name=='makepkg':
   # Run a source copy of scripts in a path with spaces. Only installer artifacts
   # may be written to this private repository, never to the real checkout.
   self.repo=self.base/'repo with spaces';(self.repo/'packaging/arch').mkdir(parents=True);(self.repo/'distribution').mkdir();(self.repo/'packaging/arch/hics-hyprland').mkdir(parents=True)
-  for relative in ('packaging/arch/build-package.sh','packaging/arch/upgrade-hyprland.sh','packaging/arch/PKGBUILD','packaging/arch/hic-shell.install','packaging/arch/hics-hyprland/PKGBUILD','install.sh'):
+  for relative in ('packaging/arch/review.sh','packaging/arch/build-package.sh','packaging/arch/upgrade-hyprland.sh','packaging/arch/PKGBUILD','packaging/arch/hic-shell.install','packaging/arch/hics-hyprland/PKGBUILD','install.sh'):
    target=self.repo/relative;target.write_bytes((ROOT/relative).read_bytes());target.chmod(0o755)
   # upgrade-hyprland.sh reinstalls the shell it removed; the fixture supplies one.
   (self.repo/'hic-shell-1.1.1-141-x86_64.pkg.tar.zst').write_text('fixture shell')
@@ -160,7 +160,7 @@ package() { install -Dm644 "$startdir/src/hics/source-sentinel" "$pkgdir/usr/sha
   self.assertIn('usr/share/hics/source-sentinel',listing)
  def test_dry_run_never_installs_or_builds(self):
   result,commands=self.run_script('--dry-run','--install');self.assertEqual(result.returncode,0,result.stderr)
-  self.assertEqual([c[:2] for c in commands],[['pacman','-T'],['pacman','-Sp']]);self.assertIn('2048 bytes',result.stdout);self.assertIn('hics-hyprland',result.stdout)
+  self.assertEqual([c[:2] for c in commands],[['pacman','-T'],['pacman','-Q'],['pacman','-T'],['pacman','-Sp']]);self.assertIn('2048 bytes',result.stdout);self.assertIn('hics-hyprland',result.stdout)
  def test_build_only_does_not_install_artifact(self):
   # Only meaningful once the pinned compositor is installed: otherwise the
   # build-only run stops and asks for the coordinated switch.
@@ -201,3 +201,10 @@ package() { install -Dm644 "$startdir/src/hics/source-sentinel" "$pkgdir/usr/sha
   # its own build must not start while the dependency install is refused.
   self.assertNotEqual(result.returncode,0);self.assertFalse(any(c[0]=='rsync' for c in commands))
   self.assertFalse(any(c[0]=='makepkg' and '--packagelist' not in c and '--nocheck' not in c for c in commands))
+
+ def test_compositor_source_size(self):
+  self.env['HICS_TEST_NO_COMPOSITOR']='1'
+  result,commands=self.run_script('--dry-run')
+  self.assertEqual(result.returncode,0,result.stderr)
+  self.assertIn('Estimated download: 55860235 bytes',result.stdout)
+  self.assertFalse(any(c[0]=='sudo' for c in commands))

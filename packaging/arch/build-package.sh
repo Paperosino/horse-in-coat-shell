@@ -39,13 +39,28 @@ check_shell_dependencies() {
         mapfile -t missing <<< "$output"
     fi
 }
+source "$here/review.sh"
 show_install_plan() {
+    local plan="" assets=0 tools status
+    local -a targets=() build_deps=()
     printf "Offline OCR includes Tesseract and English and Russian language data.\n"
     printf 'Plan: build/install hics-hyprland if needed; install missing dependencies; build the shell.\n'
     if ((install_requested)); then printf 'Install the shell with pacman. Log out if the compositor changes.\n'; fi
-    printf 'No changes made. Estimate excludes source downloads, compositor build tools and cache reuse.\n'
+    printf 'No changes made.\n'
     check_shell_dependencies
-    targets=()
+    if ! pacman -Q hics-hyprland >/dev/null 2>&1 || ! pacman -T hics-hyprland=0.57.2 >/dev/null 2>&1; then
+        mapfile -t build_deps < <(bash -c 'source "$1"; printf "%s\n" "${makedepends[@]}"' _ "$hyprland_dir/PKGBUILD")
+        if tools=$(pacman -T "${build_deps[@]}"); then :
+        else
+            status=$?
+            ((status == 127)) || exit "$status"
+            mapfile -t targets <<< "$tools"
+        fi
+        # Size of the checksum-pinned upstream release in hics-hyprland/PKGBUILD.
+        assets=55858187
+        if [[ -f ${SRCDEST:-$hyprland_dir}/Hyprland-0.57.2.tar.gz ]]; then assets=0; fi
+        printf 'Local compositor build: hics-hyprland 0.57.2\n'
+    fi
     for dependency in "${missing[@]}"; do
         if [[ $dependency == hics-hyprland* || $dependency == hyprland ]]; then
             printf 'Local compositor build: %s\n' "$dependency"
@@ -53,27 +68,16 @@ show_install_plan() {
             targets+=("$dependency")
         fi
     done
-    total=0
     if ((${#targets[@]})); then
-        if ! plan=$(pacman -Sp --needed --print-format '%n %s' -- "${targets[@]}"); then
-            printf 'Dependency size unavailable before the compositor upgrade.\n' >&2
-            if ((dry_run)); then exit 1; fi
-            return 0
-        fi
-        while read -r dependency bytes; do
-            [[ -n $dependency ]] || continue
-            [[ $bytes =~ ^[0-9]+$ ]] || { printf 'Cannot determine size for %s.\n' "$dependency" >&2; exit 1; }
-            printf '  %s (%s bytes)\n' "$dependency" "$bytes"
-            total=$((total + bytes))
-        done <<< "$plan"
+        plan=$(pacman -Sp --needed --print-format '%n %s %l' -- "${targets[@]}")
     fi
-    printf 'Dependency archives: %s bytes before cache reuse.\n' "$total"
-    printf 'Estimated dependency archives: %d.%02d MiB\n' "$((total / 1048576))" "$((total % 1048576 * 100 / 1048576))"
+    review_archives "$plan" "$assets"
 }
-show_install_plan
-if ((dry_run)); then
-    exit 0
-fi
+while true; do
+    show_install_plan
+    if ((dry_run)); then exit 0; fi
+    if ((!install_requested)) || review_confirm; then break; fi
+done
 if ! pacman -Q 'hics-hyprland' >/dev/null 2>&1 || ! pacman -T 'hics-hyprland=0.57.2' >/dev/null 2>&1; then
     [[ -f $hyprland_dir/PKGBUILD ]] || { printf 'Missing hics-hyprland PKGBUILD.\n' >&2; exit 1; }
     printf 'Building the pinned hics-hyprland compositor.\n'
