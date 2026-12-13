@@ -13176,3 +13176,158 @@ msgstr "Портал рабочего стола не может провери�
 
 msgid "Unable to open the screenshot editor. Install pig-stump and try again."
 msgstr "Не удалось открыть редактор снимков. Установите pig-stump и попробуйте снова."
+
+#: modules/nexus/pages/bluetooth/BluetoothPairing.qml
+msgid "Bluetooth pairing"
+msgstr "Сопряжение Bluetooth"
+
+#: modules/nexus/pages/bluetooth/BluetoothPairing.qml
+msgid "Starting Bluetooth authentication…"
+msgstr "Запуск подтверждения Bluetooth…"
+
+#: modules/nexus/pages/bluetooth/BluetoothPairing.qml
+msgid "Pairing… Confirm any request on your devices."
+msgstr "Сопряжение… Подтвердите запрос на устройствах, если он появится."
+
+#: modules/nexus/pages/bluetooth/BluetoothPairing.qml
+msgid "Saving the paired device…"
+msgstr "Сохранение сопряжённого устройства…"
+
+#: modules/nexus/pages/bluetooth/BluetoothPairing.qml
+msgid "Connecting…"
+msgstr "Подключение…"
+
+#: modules/nexus/pages/bluetooth/BluetoothPairing.qml
+msgid "Cancelling…"
+msgstr "Отмена…"
+
+#: modules/nexus/pages/bluetooth/BluetoothPairing.qml
+msgid "Could not finish pairing or connecting. Make sure the device is on and nearby, then try again."
+msgstr "Не удалось завершить сопряжение или подключение. Убедитесь, что устройство включено и находится рядом, и повторите попытку."
+
+#: modules/nexus/pages/bluetooth/BluetoothPairing.qml
+msgid "Done"
+msgstr "Готово"
+
+#: modules/nexus/pages/bluetooth/BluetoothPairing.qml
+msgid "Try again"
+msgstr "Повторить"
+
+#: modules/nexus/pages/bluetooth/BluetoothPairing.qml
+msgid "Working…"
+msgstr "Выполняется…"
+
+#: modules/nexus/pages/bluetooth/BluetoothPairing.qml
+msgid "Could not start Bluetooth authentication. Check that Blueman is installed and running."
+msgstr "Не удалось запустить подтверждение Bluetooth. Проверьте, что Blueman установлен и запущен."
+
+#: modules/nexus/pages/bluetooth/BluetoothPairing.qml
+msgid "The device is paired, but could not connect. Make sure it is on and nearby, then try again."
+msgstr "Устройство сопряжено, но подключиться не удалось. Убедитесь, что оно включено и находится рядом, и повторите попытку."
+
+msgid "Fill"
+msgstr "Заполнить"
+
+msgid "Fit"
+msgstr "Вписать"
+
+msgid "Stretch"
+msgstr "Растянуть"
+
+msgid "Video"
+msgstr "Видео"
+
+msgid "Copy text from screen"
+msgstr "Скопировать текст с экрана"
+
+msgid "Text copied to clipboard"
+msgstr "Текст скопирован в буфер обмена"
+
+msgid "No text found in the selection"
+msgstr "В выделенной области текст не найден"
+
+msgid "Select a smaller area for text recognition"
+msgstr "Выделите область поменьше для распознавания текста"
+
+msgid "Unable to copy recognized text"
+msgstr "Не удалось скопировать распознанный текст"
+
+msgid "Text recognition timed out"
+msgstr "Превышено время распознавания текста"
+
+msgid "Text recognition is already running"
+msgstr "Распознавание текста уже запущено"
+
+msgid "Text recognition failed. Check Tesseract and its Russian and English language data."
+msgstr "Ошибка распознавания. Проверьте Tesseract и языковые пакеты rus и eng."
+
+#: services/Overview.qml
+msgid "Open workspace"
+msgstr "Открыть рабочий стол"
+
+#: services/Overview.qml
+msgid "Remove workspace"
+msgstr "Убрать рабочий стол"
+
+msgid "Cannot launch application"
+msgstr "Не удалось запустить приложение"
+
+msgid "Cannot launch on the selected workspace"
+msgstr "Не удалось запустить приложение на выбранном столе"
+
+msgid "Run command"
+msgstr "Выполнить команду"
+
+msgid "Add to favourites"
+msgstr "Добавить в избранное"
+
+msgid "Remove from favourites"
+msgstr "Убрать из избранного"
+
+msgid "Grid"
+msgstr "Сетка"
+
+msgid "Tiles"
+msgstr "Плитки"
+
+msgid "List"
+msgstr "Список"
+
+msgid "Application layout"
+msgstr "Вид меню приложений"
+
+msgid "Grid columns"
+msgstr "Столбцы сетки"
+
+msgid "Show application names"
+msgstr "Показывать названия приложений"
+
+msgid "Start with favourites"
+msgstr "Открывать избранное первым"
+
+msgid "Recognise calculations automatically"
+msgstr "Распознавать вычисления автоматически"
+
+msgid "Suggest indexed files"
+msgstr "Предлагать файлы из индекса"
+
+msgid "Search selected folders after three characters"
+msgstr "Искать в выбранных папках после ввода трёх символов"
+
+msgid "Workspace %1 of %2"
+msgstr "Рабочий стол %1 из %2"
+
+msgid "Files · %1"
+msgstr "Файлы · %1"
+
+msgid "Right-click an application to add it to favourites"
+msgstr "Чтобы добавить приложение в избранное, нажмите на него правой кнопкой мыши"
+
+msgid "Search apps · = calculate · ! run"
+msgstr "Поиск · = вычислить · ! выполнить"
+
+msgid "Choose folders and build the index"
+msgstr "Выберите папки и создайте индекс"
+
+msgid "Searching…"
+msgstr "Поиск…"
