@@ -145,6 +145,12 @@ Region {
 
     R {
         panel: root.panels.popoutsWrapper
+        readonly property var popup: root.panels.popoutsWrapper
+        width: popup.heldOpen ? popup.heldWidth : 0
+        height: popup.heldOpen ? popup.heldHeight : 0
+        x: root.panels.x + popup.heldX
+        y: root.panels.y + (popup.detached ? (root.panels.height-height)/2 :
+            popup.atBottom ? root.panels.height-height : 0)
     }
 
     component R: Region {

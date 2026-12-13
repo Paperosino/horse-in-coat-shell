@@ -15,23 +15,44 @@ Item {
 
     readonly property alias content: content
     readonly property bool hovered: hover.hovered
-    property real offsetScale: content.isDetached || content.hasCurrent ? 0 : 1
+    readonly property bool heldOpen: content.isDetached || content.hasCurrent
+    property real offsetScale: heldOpen ? 0 : 1
+    property real heldWidth: 0
+    property real heldHeight: 0
+    property real heldX: 0
+    property bool detached: false
+    function measure() {
+        if (!heldOpen) return;
+        detached=content.isDetached;
+        heldWidth=content.nonAnimWidth;
+        heldHeight=content.nonAnimHeight;
+        heldX=detached ? (parent.width-heldWidth)/2 :
+            Math.max(0, Math.min(content.currentCenter-borderThickness-heldWidth/2,parent.width-heldWidth));
+    }
+    onHeldOpenChanged: measure()
+    onBorderThicknessChanged: measure()
+    Component.onCompleted: measure()
+    Connections {
+        target: root.parent
+        function onWidthChanged() { root.measure(); }
+    }
+    Connections {
+        target: content
+        function onNonAnimWidthChanged() { root.measure(); }
+        function onNonAnimHeightChanged() { root.measure(); }
+        function onCurrentCenterChanged() { root.measure(); }
+        function onIsDetachedChanged() { root.measure(); }
+    }
 
     visible: width > 0 && height > 0
     clip: true
 
     HoverHandler { id: hover }
 
-    implicitWidth: content.implicitWidth
-    implicitHeight: Math.max(0, content.implicitHeight * (1 - offsetScale))
-
-    x: {
-        if (content.isDetached)
-            return (parent.width - width) / 2;
-        return Math.max(0, Math.min(content.currentCenter - borderThickness - content.nonAnimWidth / 2,
-            parent.width - content.nonAnimWidth));
-    }
-    y: content.isDetached ? (parent.height - height) / 2 : atBottom ? parent.height - height : 0
+    implicitWidth: heldOpen ? content.implicitWidth : heldWidth
+    implicitHeight: Math.max(0, (heldOpen ? content.implicitHeight : heldHeight) * (1 - offsetScale))
+    x: heldX
+    y: detached ? (parent.height - height) / 2 : atBottom ? parent.height - height : 0
 
     Behavior on offsetScale {
         Anim { type: Anim.DefaultSpatial }

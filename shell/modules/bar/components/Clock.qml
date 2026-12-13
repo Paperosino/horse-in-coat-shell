@@ -29,7 +29,11 @@ StyledRect {
         id: pressTarget
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.screenState.dashboard = !root.screenState.dashboard
+        onClicked: {
+            const manager=ShellState.componentsFor(root.screenState.modelData)?.rootWindow?.surfaceManager;
+            if (manager) manager.fromTrigger("dashboard",root);
+            else root.screenState.dashboard=!root.screenState.dashboard;
+        }
     }
 
     RowLayout {

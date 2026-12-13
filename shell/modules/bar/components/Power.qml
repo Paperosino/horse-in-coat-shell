@@ -20,7 +20,11 @@ Item {
         implicitWidth: implicitHeight
         implicitHeight: icon.implicitHeight + Tokens.padding.small
         radius: Tokens.rounding.full
-        onClicked: root.screenState.session = !root.screenState.session
+        onClicked: {
+            const manager=ShellState.componentsFor(root.screenState.modelData)?.rootWindow?.surfaceManager;
+            if (manager) manager.fromTrigger("session",root);
+            else root.screenState.session=!root.screenState.session;
+        }
     }
 
     MaterialIcon {

@@ -165,9 +165,12 @@ Item {
         id: dashboard
 
         screenState: root.screenState
-        atBottom: !root.bar.atBottom
-
-        anchors.horizontalCenter: parent.horizontalCenter
+        readonly property var manager: root.QsWindow.window?.surfaceManager
+        readonly property point origin: manager?.dashboardAnchor ?? Qt.point(-1,-1)
+        atBottom: origin.y<0 ? !root.bar.atBottom : origin.y>root.height/2
+        x: origin.x<0 ? (root.width-width)/2 : Math.max(0,Math.min(root.width-width,origin.x-root.x-width/2))
+        onVisibleChanged: if (!visible && manager && !root.screenState.dashboard)
+            manager.dashboardAnchor=Qt.point(-1,-1)
     }
 
     ClipboardDrawer.Wrapper {

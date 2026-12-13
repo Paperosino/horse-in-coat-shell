@@ -16,6 +16,7 @@ StyledWindow {
     id: root
 
     readonly property alias bar: bar
+    readonly property alias surfaceManager: surfaces
     readonly property alias interactionWrapper: interactions
 
     required property ShellScreen targetScreen
@@ -77,13 +78,16 @@ StyledWindow {
         return Math.max(...thresholds);
     }
 
-    onHasFullscreenChanged: {
-        screenState.launcher = false;
-        screenState.session = false;
-        screenState.dashboard = false;
-        screenState.clipboard = false;
-        panels.popouts.close();
+    SurfaceManager {
+        id: surfaces
+        drawers: root.screenState
+        dock: panels.dock
+        popup: panels.popouts
+        contextMenu: bar.settingsMenu
+        titleMenu: titlebarMenu
     }
+    onHasFullscreenChanged: if (hasFullscreen) surfaces.closeAll()
+    onBackingWindowVisibleChanged: if (!backingWindowVisible) surfaces.closeAll()
 
     name: "drawers"
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
@@ -199,14 +203,8 @@ StyledWindow {
         }
         windows: [root]
         onCleared: {
-            titlebarMenu.request = null;
-            panels.dock.closePopups();
-            root.screenState.launcher = false;
-            root.screenState.session = false;
-            root.screenState.sidebar = false;
-            root.screenState.dashboard = false;
-            root.screenState.clipboard = false;
-            panels.popouts.hasCurrent = false;
+            if (surfaces.owner!=="context" && !panels.popouts.isDetached)
+                surfaces.closeAll();
             bar.closeTray();
         }
     }
