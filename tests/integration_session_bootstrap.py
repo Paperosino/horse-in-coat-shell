@@ -33,6 +33,7 @@ with tempfile.TemporaryDirectory(prefix='hics session bootstrap ') as directory:
   assert instance,'Nested HICS compositor did not start'
   def ctl(*args):return subprocess.check_output(['hyprctl','-i',instance['instance'],*args],env=env,text=True,timeout=8).strip()
   assert not ctl('configerrors'),ctl('configerrors')
+  assert ctl('deprecated-config')=='all good!',ctl('deprecated-config')
   binding_source=(ROOT/'shell/services/KeyboardStateBindings.js').read_text()
   binding_command=ast.literal_eval(next(line for line in binding_source.splitlines() if line.startswith('var luaCommand = ')).split(' = ',1)[1].rstrip(';'))
   def keyboard_state_check(disabled=False):
