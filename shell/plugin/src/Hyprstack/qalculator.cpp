@@ -1,5 +1,7 @@
 #include "qalculator.hpp"
 
+#include <QCache>
+#include <QRegularExpression>
 #include <qstringlist.h>
 #include <qtconcurrentrun.h>
 
@@ -69,6 +71,17 @@ bool Qalculator::busy() const {
 QPair<QString, QString> Qalculator::evaluate(const QString& expr) {
     const QMutexLocker locker(&s_calculatorMutex);
 
+    // Cache only pure arithmetic. Rates, variables and time-dependent functions
+    // must be evaluated again. The calculator mutex also protects the LRU.
+    using Answer = QPair<QString, QString>;
+    static QCache<QString, Answer> cache(64);
+    static const QRegularExpression arithmetic(u"^[0-9. +*/()^%-]+$"_s);
+    const bool reusable = expr.size() <= 512 && arithmetic.match(expr).hasMatch();
+    if (reusable) {
+        if (const auto* hit = cache.object(expr))
+            return *hit;
+    }
+
     const EvaluationOptions eo;
     PrintOptions po;
     po.interval_display = INTERVAL_DISPLAY_SIGNIFICANT_DIGITS;
@@ -82,7 +95,7 @@ QPair<QString, QString> Qalculator::evaluate(const QString& expr) {
     while (CALCULATOR->message()) {
         const auto* msg = CALCULATOR->message();
         if (!msg->message().empty()) {
-            hasError = hasError || msg->type() == MESSAGE_ERROR;
+            hasError = hasError || msg->type() == MESSAGE_ERROR || msg->category() == MESSAGE_CATEGORY_PARSING;
             messages << QString::fromStdString(msg->message());
         }
         CALCULATOR->nextMessage();
@@ -99,7 +112,10 @@ QPair<QString, QString> Qalculator::evaluate(const QString& expr) {
         return {mark(u"%1 — warning: %2"_s, {value, joined}), value};
     }
 
-    return { u"%1 = %2"_s.arg(parsed).arg(result), QString::fromStdString(result) };
+    Answer answer{u"%1 = %2"_s.arg(parsed).arg(result), QString::fromStdString(result)};
+    if (reusable && !answer.second.isEmpty() && answer.first.size() <= 2048)
+        cache.insert(expr, new Answer(answer));
+    return answer;
 }
 
 void Qalculator::applyResult(quint64 gen, const QPair<QString, QString>& result) {

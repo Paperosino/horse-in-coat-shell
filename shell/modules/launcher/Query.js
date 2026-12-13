@@ -29,6 +29,17 @@ function normalizeMath(input) {
         .replace(/([a-z])\s+in\s+(?=[a-z])/gi, "$1 to ");
 }
 
+function completeMath(expr) {
+    if (!expr || /[+*/^,(-]$/.test(expr) || /^(sqrt|abs|sin|cos|tan|log|ln|round|exp)$/i.test(expr))
+        return false;
+    let depth = 0;
+    for (const ch of expr) {
+        if (ch === "(") ++depth;
+        if (ch === ")" && --depth < 0) return false;
+    }
+    return depth === 0;
+}
+
 function math(text) {
     if (text.length > 512) return false;
     const expr = normalizeMath(text);
@@ -60,4 +71,57 @@ function quicklink(pattern, query) {
     if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?(?:[/?#]|$)/i.test(pattern)
         || /[\s\\]/.test(pattern) || pattern.includes("{clipboard}")) return "";
     return pattern.split("{query}").join(encodeURIComponent(query));
+}
+
+// Small numeric grammar for failed calculator requests. No script execution,
+// identifiers outside the allowlist, unbounded recursion or arbitrary precision.
+function numericFallback(input) {
+    if (!input || input.length > 512) return "";
+    const tokens = input.match(/(?:\d+\.?\d*|\.\d+)|[a-z]+|\*\*|\S/gi) || [];
+    const functions = {sqrt:Math.sqrt, abs:Math.abs, ln:Math.log, log:Math.log10,
+        round:Math.round, exp:Math.exp};
+    let i = 0;
+    function parse(min, depth) {
+        if (depth > 32) throw Error();
+        const token = tokens[i++];
+        let value;
+        if (token === "-" || token === "+") {
+            value = (token === "-" ? -1 : 1) * parse(3, depth + 1);
+        } else if (token === "(" || Object.prototype.hasOwnProperty.call(functions, token)) {
+            if (token !== "(" && tokens[i++] !== "(") throw Error();
+            value = parse(0, depth + 1);
+            if (tokens[i++] !== ")") throw Error();
+            if (token !== "(") value = functions[token](value);
+        } else if (/^[\d.]/.test(token)) value = Number(token);
+        else throw Error();
+        while (i < tokens.length) {
+            const op = tokens[i];
+            const power = op === "^" || op === "**";
+            const rank = power ? 3 : ["*", "/", "%"].includes(op) ? 2
+                : op === "+" || op === "-" ? 1 : 0;
+            if (!rank || rank < min) break;
+            if (op === "%" && !/^[\d.(]/.test(tokens[i+1] || "")) {
+                if (min > 0 && min <= 2) break;
+                ++i;
+                value /= 100;
+                continue;
+            }
+            ++i;
+            let rhs = parse(power ? rank : rank + 1, depth + 1);
+            if (rank === 1 && tokens[i] === "%" && !/^[\d.(]/.test(tokens[i+1] || "")) {
+                ++i;
+                rhs = value * rhs / 100;
+            }
+            value = power ? Math.pow(value, rhs) : op === "+" ? value + rhs
+                : op === "-" ? value - rhs : op === "*" ? value * rhs
+                : op === "/" ? value / rhs : value % rhs;
+            if (!Number.isFinite(value)) throw Error();
+        }
+        if (!Number.isFinite(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER) throw Error();
+        return value;
+    }
+    try {
+        const result = parse(0, 0);
+        return i === tokens.length ? String(Number(result.toPrecision(15))) : "";
+    } catch (_) { return ""; }
 }

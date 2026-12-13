@@ -44,3 +44,15 @@ console.log("PASS schedule, calculator, links, snippets and settings search");
 const retries = load("modules/lock/RetryPolicy.js");
 assert.deepEqual([1,2,3,4,5,6,7].map(retries.fingerprintDelay),[800,800,5000,10000,20000,30000,30000]);
 assert.deepEqual([1,2,3,4,5].map(retries.delay),[5000,10000,20000,30000,30000]);
+
+for (const [expr,value] of [["2^3^2","512"],["-2^2","-4"],["2^-3","0.125"],
+    ["10% of 200","20"],["100 + 12%","112"],["7 % 3","1"],["sqrt(9)+abs(-5)","8"],
+    ["2×(3+4)","14"],["0.1+0.2","0.3"]])
+    assert.equal(q.numericFallback(q.normalizeMath(expr)),value,expr);
+for (const expr of ["1+","sqrt","2e","1/0","sqrt(-1)","eval('1+1')","constructor(1)",
+    "(".repeat(40)+"1"+")".repeat(40),"2^50000","1 2","2+3)"])
+    assert.equal(q.numericFallback(expr),"",expr);
+for (const incomplete of ["1+", "sqrt", "sqrt(3", "2)(", "2^"])
+    assert.equal(q.completeMath(incomplete),false);
+for (const complete of ["sqrt(2)", "7 % 3", "3!", "5 ft to cm"])
+    assert.equal(q.completeMath(complete),true);

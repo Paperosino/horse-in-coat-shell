@@ -15,11 +15,13 @@ Item {
     required property var list
     readonly property string input: list.displayText.replace(GlobalConfig.launcher.actionPrefix+"calc ","").replace(/^=/,"").trim()
     readonly property string math: input.length <= 512 ? Query.normalizeMath(input) : ""
-    readonly property bool validResult: !!Qalculator.rawResult
+    readonly property bool ready: math.length > 0 && !delay.running && !Qalculator.busy
+    readonly property string answer: ready && Query.completeMath(math) ? (Qalculator.rawResult || Query.numericFallback(math)) : ""
+    readonly property bool validResult: !!answer
 
     function onClicked(): void {
         if (!math || delay.running || Qalculator.busy || !validResult) return;
-        CUtils.execDetached(["wl-copy", "--", Qalculator.rawResult]);
+        CUtils.execDetached(["wl-copy", "--", answer]);
         root.list.screenState.launcher = false;
     }
 
@@ -27,7 +29,7 @@ Item {
     Timer {
         id: delay
         interval: 60
-        onTriggered: if (root.list.active) Qalculator.evalAsync(root.math)
+        onTriggered: if (root.list.active) Qalculator.evalAsync(Query.completeMath(root.math) ? root.math : "")
     }
 
     implicitHeight: Tokens.sizes.launcher.itemHeight
@@ -67,7 +69,7 @@ Item {
                 return Colours.palette.m3onSurface;
             }
 
-            text: root.math.length > 0 ? (!delay.running && !Qalculator.busy && Qalculator.result ? Tr.trMarked(Qalculator.result) : Tr.tr("Calculating...")) : Tr.tr("Type an expression to calculate")
+            text: root.math.length > 0 ? (!root.ready ? Tr.tr("Calculating...") : root.validResult && Qalculator.rawResult ? Tr.trMarked(Qalculator.result) : root.answer || Tr.tr("No results")) : Tr.tr("Type an expression to calculate")
             textFormat: Text.PlainText
             elide: Text.ElideRight
 
