@@ -417,10 +417,16 @@ def state():
   warning=bounded_object(STATE/'configuration-recovery-warning.json').get('warning','')
   if not isinstance(warning,str):raise ValueError('Invalid warning')
  except (OSError,ValueError):warning='Configuration recovery warning could not be read safely.'
- return {'startupCheckpoint':startup_checkpoint(),'statePath':str(runtime()/'state.json'),'settings':settings,'settingsValid':valid,'history':history(),'profiles':profiles(),'presets':[{k:v for k,v in p.items() if k!='files'} for p in presets()], 'pending':{k:v for k,v in pending.items() if k in ('token','deadline','name')},'pendingValid':pending_valid,'directory':str(HISTORY),'recoveryWarning':'; '.join(filter(None,[policy_warning,preview_warning,ROLLBACK_FAILURE,warning,*WARNING_IO_FAILURES.values()]))}
+ try:notice=bounded_object(STATE/'configuration-repair-notice.json')
+ except (OSError,ValueError):notice={}
+ return {'repairNotice':notice,'startupCheckpoint':startup_checkpoint(),'statePath':str(runtime()/'state.json'),'settings':settings,'settingsValid':valid,'history':history(),'profiles':profiles(),'presets':[{k:v for k,v in p.items() if k!='files'} for p in presets()], 'pending':{k:v for k,v in pending.items() if k in ('token','deadline','name')},'pendingValid':pending_valid,'directory':str(HISTORY),'recoveryWarning':'; '.join(filter(None,[policy_warning,preview_warning,ROLLBACK_FAILURE,warning,*WARNING_IO_FAILURES.values()]))}
 
 def dispatch(op,p,shell_pid=None):
  if op=='status':return state()
+ if op=='ack-repair':
+  path=STATE/'configuration-repair-notice.json'
+  if p.get('id') and bounded_object(path).get('id')==p['id']:path.unlink(missing_ok=True)
+  return state()
  if op=='configure':
   if not isinstance(p,dict) or set(p)-{'enabled','keep','maxMiB','captureOnLogin'}:raise ValueError('Unknown history setting')
   previous=read_preferences();old={**previous,**p};validate_preferences(old)
@@ -492,6 +498,7 @@ def repair_invalid_json():
  # Keep the original privately before restoring the latest valid checkpoint.
  names=(FILES|APPEARANCE)-{'widgets.json'}
  latest=None
+ restored=[];defaults=[]
  for name in sorted(names):
   if not name.endswith('.json'):continue
   path=target(name)
@@ -512,7 +519,9 @@ def repair_invalid_json():
    try:write_text(path,latest.get(name,'{}'))
    except BaseException:
     os.replace(saved,path);raise
-   atomic_json(STATE/'configuration-recovery-warning.json',{'warning':'Invalid configuration restored: '+name,'original':str(saved)},private=True)
+   (restored if name in latest else defaults).append(name)
+   atomic_json(STATE/'configuration-recovery-warning.json',{'warning':'Invalid configuration restored: '+', '.join(restored+defaults),'original':str(saved)},private=True)
+   atomic_json(STATE/'configuration-repair-notice.json',dict(id=uuid.uuid4().hex,restored=restored,defaults=defaults),private=True)
 
 def process_start(pid):
  try:

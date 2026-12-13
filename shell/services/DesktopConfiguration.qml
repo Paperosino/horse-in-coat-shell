@@ -1,5 +1,8 @@
 pragma Singleton
 import QtQuick
+import Hyprstack
+import Hyprstack.I18n
+import Hyprstack.Services
 import Quickshell
 import Quickshell.Io
 import qs.components
@@ -11,6 +14,24 @@ Singleton {
  readonly property bool busy:backend.busy
  readonly property var pending:data.pending?.token?data.pending:null
  property int secondsLeft:0
+ property string shownRepair: ""
+ function announceRepair():void {
+  const notice=data.repairNotice;
+  if (!notice?.id || notice.id===shownRepair || ShellState.privateInput
+      || !Array.isArray(notice.restored) || !Array.isArray(notice.defaults)) return;
+  const lines=[];
+  if (notice.restored.length) lines.push(Tr.tr("Restored from a checkpoint: %1").arg(notice.restored.join(", ")));
+  if (notice.defaults.length) lines.push(Tr.tr("Reset to defaults: %1").arg(notice.defaults.join(", ")));
+  if (!lines.length) return;
+  shownRepair=notice.id;
+  Toaster.toast(Tr.tr("Settings repaired"),lines.join("\n"),"settings_backup_restore",Toast.Warning);
+  backend.call(["ack-repair"],{id:notice.id});
+ }
+ onDataChanged: Qt.callLater(announceRepair)
+ Connections {
+  target: ShellState
+  function onPrivateInputChanged():void { root.announceRepair(); }
+ }
  function accept(d:var):void {if(d.error)return;data=d;if(d.preview)preview=d.preview;countdown();}
  function call(op:string,value=null,callback=null):void {backend.call([op],value,d=>{accept(d);if(callback)callback(d);});}
  function confirm():void {if(pending)call("confirm",{token:pending.token});}

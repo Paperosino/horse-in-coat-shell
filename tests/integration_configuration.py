@@ -71,6 +71,10 @@ with tempfile.TemporaryDirectory(prefix='hics-configuration-test-') as directory
   wait(lambda:(cfg/'shell.json').read_text()!='{broken JSON')
   assert json.loads((cfg/'shell.json').read_text())['appearance']['scale']==1
   assert list((base/'state/hics/configuration-recovery').glob('*.invalid'))
+  notice=call('configuration_manager.py','status')['repairNotice']
+  assert notice['restored']==['shell.json'] and not notice['defaults'],notice
+  assert call('configuration_manager.py','ack-repair',{'id':'stale'})['repairNotice']==notice
+  assert not call('configuration_manager.py','ack-repair',{'id':notice['id']})['repairNotice']
   print('PASS: malformed JSON is quarantined and restored without crashing the guard',flush=True)
   shell_process=subprocess.Popen(['sleep','60'])
   try:

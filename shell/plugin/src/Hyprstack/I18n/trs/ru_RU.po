@@ -13496,3 +13496,12 @@ msgstr "Отключение USB · громкость"
 
 msgid "USB disconnected · audio file"
 msgstr "Отключение USB · аудиофайл"
+
+msgid "Settings repaired"
+msgstr "Настройки восстановлены"
+
+msgid "Restored from a checkpoint: %1"
+msgstr "Из сохранённой копии восстановлены файлы %1"
+
+msgid "Reset to defaults: %1"
+msgstr "Сброшены к исходным значениям файлы %1"
