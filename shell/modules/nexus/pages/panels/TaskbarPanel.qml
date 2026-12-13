@@ -27,45 +27,17 @@ PageBase {
             title: Tr.tr("Behaviour")
             icon: "tune"
 
-            ToggleRow {
-                first: true
-                text: Tr.tr("Persistent")
-                subtext: Tr.tr("Keep the bar visible at all times")
-                checked: Config.bar.persistent
-                onToggled: GlobalConfig.bar.persistent = checked
-            }
-
-            ToggleRow {
-                visible: !Config.bar.persistent
-                text: Tr.tr("Show the bar on empty desktops")
-                checked: Config.bar.smartHide
-                onToggled: GlobalConfig.bar.smartHide = checked
-            }
-            StepperRow {
-                visible: !Config.bar.persistent
-                label: Tr.tr("Reveal edge (pixels)")
-                from: 1
-                to: 5
-                stepSize: 1
-                value: Config.bar.revealPixels
-                onMoved: value => GlobalConfig.bar.revealPixels = value
-            }
-            ToggleRow {
-                text: Tr.tr("Show on hover")
-                subtext: Tr.tr("Reveal the bar when the cursor reaches the screen edge")
-                checked: Config.bar.showOnHover
-                onToggled: GlobalConfig.bar.showOnHover = checked
-            }
-
-            StepperRow {
-                last: true
-                label: Tr.tr("Drag threshold")
-                subtext: Tr.tr("Pixels dragged before the bar reveals")
-                value: Config.bar.dragThreshold
-                from: 0
-                to: 200
-                stepSize: 5
-                onMoved: v => GlobalConfig.bar.dragThreshold = v
+            SchemaGroup {
+                stateModel: root.nState
+                source: GlobalConfig.bar
+                rows: [
+                    {key:"persistent", ctl:"sw", label:"Persistent", desc:"Keep the bar visible at all times"},
+                    {key:"smartHide", ctl:"sw", label:"Show the bar on empty desktops", when:bar=>!bar.persistent},
+                    {key:"revealPixels", ctl:"step", label:"Reveal edge (pixels)", lo:1, hi:5, when:bar=>!bar.persistent},
+                    {key:"showOnHover", ctl:"sw", label:"Show on hover", desc:"Reveal the bar when the cursor reaches the screen edge"},
+                    {key:"dragThreshold", ctl:"step", label:"Drag threshold",
+                     desc:"Pixels dragged before the bar reveals", lo:0, hi:200, step:5}
+                ]
             }
 
             // Components
