@@ -38,7 +38,7 @@ ShellRoot {
         property int phase:0
         onTriggered: {
             if (!Equalizer.ready || Equalizer.writing || Equalizer.dirty) return;
-            if (phase++===0) {
+            if (phase===0) {
                 const row=group.children.find(c=>c.objectName==="gain");
                 if (!row || row.visible) throw Error("schema gates");
                 group.source.active=true;
@@ -54,6 +54,7 @@ ShellRoot {
                 Equalizer.selectPreset(1);
                 Equalizer.setBand(5,4.25);
                 Equalizer.setBypass(true);
+                ++phase;
                 return;
             }
             if (Equalizer.preset!==-1 || Equalizer.gains[5]!==4.5) throw Error("gain");
