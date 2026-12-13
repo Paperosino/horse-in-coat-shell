@@ -4332,3 +4332,4 @@ catalogue.push(
     {page:7, subpages:[2], path:["Panels","Taskbar"], label:"Show the bar on empty desktops", context:"", target:"taskbarBehaviour", match:"", keywords:"умное скрытие панели smart hide"},
     {page:7, subpages:[2], path:["Panels","Taskbar"], label:"Reveal edge (pixels)", context:"", target:"taskbarBehaviour", match:"", keywords:"ширина край края панели зона вызова"}
 );
+catalogue.push({page:5,subpages:[],path:["Audio"],label:"Equalizer",context:"",target:"playbackEqualizer",match:"",keywords:"эквалайзер звук бас частоты пресеты bass treble playback sound profile"});

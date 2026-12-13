@@ -21,6 +21,8 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.large
 
+        EqualizerSection {}
+
         SettingsCard {
             title:Tr.tr("Safer output switching and calls");icon:"hearing"
             ToggleRow {text:Tr.tr("Limit starting volume after an output switch");subtext:Tr.tr("Applies once when a different output becomes active; you can increase the volume afterwards.");checked:GlobalConfig.utilities.comfort.safeAudioSwitch;onToggled:GlobalConfig.utilities.comfort.safeAudioSwitch=checked}

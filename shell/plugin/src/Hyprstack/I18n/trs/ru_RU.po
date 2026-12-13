@@ -13643,3 +13643,60 @@ msgstr "Настройка изменилась в другом месте. Пр
 
 msgid "Could not apply this setting"
 msgstr "Не удалось применить настройку"
+
+msgid "Equalizer"
+msgstr "Эквалайзер"
+
+msgid "Equalize playback"
+msgstr "Включить эквалайзер"
+
+msgid "Adjust ten frequency bands without changing the output device."
+msgstr "Настройте десять частотных полос без смены устройства вывода."
+
+msgid "Sound profile"
+msgstr "Профиль звука"
+
+msgid "Preset"
+msgstr "Предустановка"
+
+msgid "Bypass for comparison"
+msgstr "Слушать без обработки для сравнения"
+
+msgid "Bypassed"
+msgstr "Без обработки"
+
+msgid "Waiting for audio service"
+msgstr "Ожидание аудиослужбы"
+
+msgid "Unable to save equalizer settings"
+msgstr "Не удалось сохранить настройки эквалайзера"
+
+msgid "Cannot read equalizer.json. The file was preserved."
+msgstr "Не удалось прочитать equalizer.json. Файл оставлен без изменений."
+
+msgid "Equalizer unavailable. Check PipeWire and WirePlumber."
+msgstr "Эквалайзер недоступен. Проверьте PipeWire и WirePlumber."
+
+msgid "Flat"
+msgstr "Ровный"
+
+msgid "Bass"
+msgstr "Низкие частоты"
+
+msgid "Treble"
+msgstr "Высокие частоты"
+
+msgid "Vocal"
+msgstr "Вокал"
+
+msgid "Pop"
+msgstr "Поп"
+
+msgid "Rock"
+msgstr "Рок"
+
+msgid "Jazz"
+msgstr "Джаз"
+
+msgid "Classical"
+msgstr "Классика"
