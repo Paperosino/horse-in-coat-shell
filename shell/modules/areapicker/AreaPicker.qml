@@ -13,9 +13,14 @@ import qs.utils
 Scope {
     id: pickerScope
 
-    function openPicker(frozen: bool, clipboardOnly: bool): void {
+    function openPicker(frozen: bool, clipboardOnly: bool, recognize: bool): void {
+        if (recognize && recognition.running) {
+            Notifs.lastError = Tr.tr("Text recognition is already running");
+            return;
+        }
         if (root.active || clipboardCopy.running)
             return;
+        root.ocr = recognize;
         root.freeze = frozen;
         root.closing = false;
         root.clipboardOnly = clipboardOnly;
@@ -48,14 +53,43 @@ Scope {
         }
     }
 
+    Process {
+        id: recognition
+        onExited: (code, status) => {
+            if (code === 0 && status === 0) {
+                CUtils.execDetached(["notify-send", "-a", "hics", "-i", "edit-copy",
+                    Tr.tr("Text copied to clipboard")]);
+                return;
+            }
+            Notifs.lastError = code === 3 ? Tr.tr("No text found in the selection")
+                : code === 4 ? Tr.tr("Select a smaller area for text recognition")
+                : code === 5 ? Tr.tr("Unable to copy recognized text")
+                : code === 6 ? Tr.tr("Text recognition timed out")
+                : code === 7 ? Tr.tr("Text recognition is already running")
+                : Tr.tr("Text recognition failed. Check Tesseract and its Russian and English language data.");
+        }
+    }
+
+    CustomShortcut {
+        name: "screenOcr"
+        description: "Copy text from screen"
+        onPressed: pickerScope.openPicker(true, true, true)
+    }
+
     LazyLoader {
         id: root
 
+        property bool ocr
         property bool freeze
         property bool closing
         property bool clipboardOnly
 
         function completeCapture(path: string): void {
+            if (ocr) {
+                recognition.command = ["python3", Paths.toLocalFile(Qt.resolvedUrl("../../assets/ocr.py")), path];
+                recognition.running = true;
+                return;
+            }
             clipboardCopy.imagePath = path;
             clipboardCopy.clipboardOnly = clipboardOnly;
             clipboardCopy.command = ["python3", Notifs.imageHelper, "action", "copy", path, path];
@@ -95,20 +129,22 @@ Scope {
     }
 
     IpcHandler {
+        function ocr(): void { pickerScope.openPicker(true, true, true) }
+
         function open(): void {
-            pickerScope.openPicker(false, false);
+            pickerScope.openPicker(false, false, false);
         }
 
         function openFreeze(): void {
-            pickerScope.openPicker(true, false);
+            pickerScope.openPicker(true, false, false);
         }
 
         function openClip(): void {
-            pickerScope.openPicker(false, true);
+            pickerScope.openPicker(false, true, false);
         }
 
         function openFreezeClip(): void {
-            pickerScope.openPicker(true, true);
+            pickerScope.openPicker(true, true, false);
         }
 
         target: "picker"
@@ -119,7 +155,7 @@ Scope {
         // qmllint enable unresolved-type
         name: "screenshot"
         description: "Open screenshot tool"
-        onPressed: pickerScope.openPicker(false, false)
+        onPressed: pickerScope.openPicker(false, false, false)
     }
 
     // qmllint disable unresolved-type
@@ -127,7 +163,7 @@ Scope {
         // qmllint enable unresolved-type
         name: "screenshotFreeze"
         description: "Open screenshot tool (freeze mode)"
-        onPressed: pickerScope.openPicker(true, false)
+        onPressed: pickerScope.openPicker(true, false, false)
     }
 
     // qmllint disable unresolved-type
@@ -135,7 +171,7 @@ Scope {
         // qmllint enable unresolved-type
         name: "screenshotClip"
         description: "Open screenshot tool (clipboard)"
-        onPressed: pickerScope.openPicker(false, true)
+        onPressed: pickerScope.openPicker(false, true, false)
     }
 
     // qmllint disable unresolved-type
@@ -143,6 +179,6 @@ Scope {
         // qmllint enable unresolved-type
         name: "screenshotFreezeClip"
         description: "Open screenshot tool (freeze mode, clipboard)"
-        onPressed: pickerScope.openPicker(true, true)
+        onPressed: pickerScope.openPicker(true, true, false)
     }
 }

@@ -23,8 +23,9 @@ Notes:
   the temporary build directory for inspection.
 - `sudo` prompts for a password normally; installation failures are reported
   as failures, while the built artifact remains available.
-- Updating the package rebuilds the bundled runtime against the then-current
-  system Qt; see `MAINTENANCE.md`.
+- The patched runtime is built against the exact Qt patch version pinned by
+  the project. Updating system Qt may require a corresponding runtime port;
+  the build rejects mismatched versions.
 
 After installation and upgrades, the package reloads running systemd user
 managers and activates/restarts `hic-session`, `hics-desktop`, `hics-displays`

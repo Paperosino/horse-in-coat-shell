@@ -2338,6 +2338,10 @@ hl.bind("SUPER + O", hl.dsp.global("hyprstack:overview"), { description = "Shell
 hl.unbind("SUPER + G")
 hl.bind("SUPER + G", layouts.toggle_gaps, { description = "Windows: Toggle window gaps" })
 hl.unbind("SUPER + SUPER_L")
+-- Register with the shortcut editor even on upgrades that keep a user's
+-- older keybinds.lua and variables.lua. The editor owns overrides and reset.
+hl.bind(require("variables").kbScreenOcr or "SUPER + SHIFT + T",
+    hl.dsp.global("hyprstack:screenOcr"), { description = "Capture: Copy text from screen" })
 hl.unbind("SUPER + D")
 -- Wrap the global action so Hyprland can shadow the modifier-only shortcut
 -- when another key in a Super chord has already been used.

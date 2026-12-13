@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Hyprstack
+import Hyprstack.I18n
 import qs.components
 import qs.components.effects
 import qs.services
@@ -83,8 +84,15 @@ MouseArea {
     function save(): void {
         if (saving || loader.closing || sw < 1 || sh < 1)
             return;
+        if (loader.ocr && sw * sh * Screen.devicePixelRatio ** 2 > 4096 * 2160) {
+            Notifs.lastError = Tr.tr("Select a smaller area for text recognition");
+            closeAnim.start();
+            return;
+        }
         saving = true;
-        const tmpfile = Qt.resolvedUrl(`/tmp/hics-picker-${Quickshell.processId}-${Date.now()}.png`);
+        const tmpfile = loader.ocr
+            ? Qt.resolvedUrl(Quickshell.env("XDG_RUNTIME_DIR") + "/hics-ocr-" + Quickshell.processId + "-" + Date.now() + ".png")
+            : Qt.resolvedUrl(`/tmp/hics-picker-${Quickshell.processId}-${Date.now()}.png`);
         CUtils.saveItem(screencopy, tmpfile, Qt.rect(Math.ceil(rsx), Math.ceil(rsy), Math.floor(sw), Math.floor(sh)), path => {
             // Release exclusive input before another application is mapped.
             closeAnim.start();
@@ -223,6 +231,7 @@ MouseArea {
 
         sourceComponent: ScreencopyView {
             captureSource: root.screen
+            paintCursor: !root.loader.ocr
 
             onHasContentChanged: {
                 if (hasContent && !root.loader.freeze) {

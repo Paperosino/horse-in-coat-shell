@@ -26,6 +26,7 @@ done
 # virtual hyprland dependency but does not contain our pinned patches.
 hyprland_dir="$here/hics-hyprland"
 if ((dry_run)); then
+    printf "Offline OCR includes Tesseract and English and Russian language data.\n"
     printf 'Plan: build/install hics-hyprland if needed; install missing dependencies; build the shell.\n'
     if ((install_requested)); then printf 'Install both packages with pacman and log out before using the new compositor.\n'; fi
     exit 0

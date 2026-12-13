@@ -8,7 +8,7 @@ if ((EUID == 0)); then
 fi
 case "${1:-}" in
     --help|-h)
-        printf 'Usage:\n  ./install.sh [--dry-run] [makepkg options]\n  ./install.sh --package FILE [--dry-run]\n\nSource installation builds a package and installs all required runtime/build dependencies.\nA prebuilt package needs runtime dependencies only, resolved by pacman.\n'
+        printf 'Usage:\n  ./install.sh [--dry-run] [makepkg options]\n  ./install.sh --package FILE [--dry-run]\n\nOffline screen OCR uses Tesseract with English and Russian data from the package dependencies.\nSource installation builds a package and installs all required runtime/build dependencies.\nA prebuilt package needs runtime dependencies only, resolved by pacman.\n'
         exit 0 ;;
     --package)
         [[ $# == 2 || ( $# == 3 && $3 == --dry-run ) ]] || { printf 'Usage: ./install.sh --package FILE [--dry-run]\n' >&2; exit 2; }

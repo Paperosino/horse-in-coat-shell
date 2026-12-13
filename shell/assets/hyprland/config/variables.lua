@@ -123,6 +123,7 @@ return {
     -- Utilities
     kbScreenshot               = "Print",
     kbScreenshotFreeze         = "SUPER + SHIFT + S",
+    kbScreenOcr                = "SUPER + SHIFT + T",
     kbScreenshotRegion         = "SUPER + SHIFT + ALT + S",
     kbRecord                   = "CTRL + ALT + R",
     kbRecordSound              = "SUPER + ALT + R",
