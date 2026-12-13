@@ -134,7 +134,7 @@ PageBase {
     }
     onRecordingChanged: recordMap(recording)
     Component.onDestruction: if (recording) recordMap(false)
-    Timer { interval:15000; running:root.recording; onTriggered:root.recording=false }
+    readonly property Timer recordingTimeout: Timer { interval:15000; running:root.recording; onTriggered:root.recording=false }
     onVisibleChanged:if(!visible)recording=false
     readonly property ShortcutInhibitor inhibitor:ShortcutInhibitor {window:root.QsWindow.window;enabled:root.recording;onCancelled:root.recording=false}
     function forceRecorderFocus():void {Qt.callLater(()=>recorder.forceActiveFocus())}
