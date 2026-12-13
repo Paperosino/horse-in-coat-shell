@@ -414,7 +414,14 @@ local function set_geometry(window, value)
     assert(value.width > 0 and value.height > 0, "Invalid floating geometry for " .. window.title .. ": " .. json.encode(value))
     local plugin = hl.plugin.hyprbars
     if plugin and plugin.animate_window and plugin.animate_window(window.address,
-        windowIdentity.hex(window.stable_id), "geometry", value.x, value.y, value.width, value.height) then return end
+        windowIdentity.hex(window.stable_id), "geometry", value.x, value.y, value.width, value.height) then
+        -- setPositionGlobal updates the target but not DefaultFloatingAlgorithm's
+        -- lastBox. Commit the same position for native fullscreen restoration.
+        if window.floating and window.fullscreen == 0 then
+            hl.dispatch(hl.dsp.window.move({ window = window, x = 0, y = 0, relative = true }))
+        end
+        return
+    end
     hl.dispatch(hl.dsp.window.resize({ window = window, x = value.width, y = value.height, relative = false }))
     hl.dispatch(hl.dsp.window.move({ window = window, x = value.x, y = value.y, relative = false }))
 end
@@ -1804,8 +1811,13 @@ function layouts.action(operation, address, stable_id)
         end
     elseif operation == "minimize" and not record.minimized and layout_workspace(window.workspace) then
         local monitor = window.monitor
+        local internal, client = window.fullscreen, window.fullscreen_client
+        if record.fullscreen_space then
+            hl.dispatch(hl.dsp.window.fullscreen_state({ window = window, internal = 0, client = 0, action = "set" }))
+            layouts.fullscreen_space(window)
+        end
         record.minimized = { workspace = key(window.workspace), monitor = monitor.name,
-            internal = window.fullscreen, client = window.fullscreen_client,
+            internal = internal, client = client,
             pinned = window.pinned, geometry = geometry(window), animating = true }
         if window.pinned then hl.dispatch(hl.dsp.window.pin({ window = window, action = "disable" })) end
         -- An ordinary maximized client stays maximized while its image moves.
@@ -2509,6 +2521,7 @@ hl.on("window.open", function(window)
     schedule_float_center(window)
     place_telegram_media(window)
     sync_window(window)
+    if window.fullscreen == 2 then layouts.fullscreen_space(window) end
     schedule_telegram_media(window)
 end)
 hl.on("window.title", schedule_telegram_media)
@@ -2551,6 +2564,35 @@ end
 -- fullscreen_state updates its internal and client flags sequentially. Public
 -- fullscreen callbacks can observe the old client flag during that dispatch.
 -- Read the settled pair once, outside the controller's state transaction.
+-- Keep the home workspace across reloads. Hyprland retains the pre-fullscreen
+-- floating rectangle when moving a fullscreen window with follow enabled.
+function layouts.fullscreen_space(window)
+    if changing or not eligible(window) or telegram_media(window) then return end
+    local record = record_for(window)
+    if not record and window.fullscreen == 2 and layouts.mode() ~= "canvas" then
+        record = { id = window.stable_id }
+        records[window.address] = record
+    end
+    if not record or record.minimized then return end
+    local space = record.fullscreen_space
+    if window.fullscreen == 2 then
+        if space or layouts.mode() == "canvas" then return end
+        if window.workspace.name:match("^hics%-fullscreen%-") then return end
+        local target = "name:hics-fullscreen-" .. tostring(window.workspace.id) .. "-" .. windowIdentity.hex(window.stable_id)
+        if key(window.workspace) == target then return end
+        record.fullscreen_space = { home = key(window.workspace), target = target }
+        hl.dispatch(hl.dsp.window.move({ window = window, workspace = target, follow = true }))
+        if key(window.workspace) ~= target then record.fullscreen_space = nil end
+        save()
+    elseif space then
+        record.fullscreen_space = nil
+        if key(window.workspace) == space.target then
+            hl.dispatch(hl.dsp.window.move({ window = window, workspace = space.home,
+                follow = hl.get_active_window() == window }))
+        end
+        save()
+    end
+end
 local fullscreen_state_timers = {}
 hl.on("window.fullscreen", function(window)
     -- Preserve even a fullscreen round trip completed within one IPC request.
@@ -2562,10 +2604,19 @@ hl.on("window.fullscreen", function(window)
     if fullscreen_state_timers[address] then fullscreen_state_timers[address]:set_enabled(false) end
     fullscreen_state_timers[address] = hl.timer(function()
         fullscreen_state_timers[address] = nil
-        if window.mapped then sync_stacking_fullscreen(window) end
+        if window.mapped then
+            layouts.fullscreen_space(window)
+            sync_stacking_fullscreen(window)
+        end
     end, {timeout = 1, type = "oneshot"})
 end)
 hl.on("window.close", function(window)
+    local record = record_for(window)
+    local space = record and record.fullscreen_space
+    local monitor = window.monitor
+    if space and monitor and monitor.active_workspace and key(monitor.active_workspace) == space.target then
+        hl.dispatch(hl.dsp.focus({ workspace = space.home }))
+    end
     local timer = fullscreen_state_timers[window.address]
     if timer then timer:set_enabled(false); fullscreen_state_timers[window.address] = nil end
 end)
@@ -2742,6 +2793,9 @@ for _, window in ipairs(hl.get_windows()) do
     -- minimized record, so its native transformer must be cleared explicitly.
     visual_animation(window, "clear")
     if eligible(window) then
+        if layouts.mode() == "stacking" and window.floating and window.fullscreen == 0 then
+            hl.dispatch(hl.dsp.window.move({ window = window, x = 0, y = 0, relative = true }))
+        end
         if layouts.mode() == "scrolling" and visual_animation(window, "normalize-tiled-maximize") then
             local record = record_for(window)
             if record then record.scroll = scroll_position(window) end
