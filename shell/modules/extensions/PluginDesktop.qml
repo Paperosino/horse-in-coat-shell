@@ -48,9 +48,11 @@ Item {
         radius:Tokens.rounding.full;color:Colours.tPalette.m3surfaceContainerHigh
         Row {
             id:tools;anchors.centerIn:parent;spacing:Tokens.spacing.small
+            TextMetrics { id: titleMeasure; text: layoutTitle.text; font: layoutTitle.font }
             StyledText {
+                id: layoutTitle
                 anchors.verticalCenter:parent.verticalCenter
-                width: Math.min(implicitWidth, Math.max(0,root.width-180*Tokens.scale))
+                width: Math.min(Math.ceil(titleMeasure.advanceWidth), Math.max(0,root.width-180*Tokens.scale))
                 elide: Text.ElideRight
                 text: Plugins.error || Tr.tr("Desktop widget layout")
             }
