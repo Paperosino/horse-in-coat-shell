@@ -60,13 +60,14 @@ Scope {
         property string mode
         onExited: (code, status) => {
             if (code === 0 && status === 0) {
-                if (mode==="search") return;
+                if (mode==="search" || mode==="upload") return;
                 CUtils.execDetached(["notify-send", "-a", "hics", "-i", "edit-copy",
                     mode==="lens" ? Tr.tr("Image copied. Paste it in Google Lens with Ctrl+V.") :
                     mode==="qr" ? Tr.tr("QR code copied to clipboard") : Tr.tr("Text copied to clipboard")]);
                 return;
             }
-            Notifs.lastError = code===9 ? Tr.tr("Unable to open the browser")
+            Notifs.lastError = code===10 ? Tr.tr("Google Lens did not return results. Try Copy for Lens.")
+                : code===9 ? Tr.tr("Unable to open the browser")
                 : code===8 ? Tr.tr("This QR code contains binary data")
                 : mode==="qr" && code===3 ? Tr.tr("No QR code found in the selection")
                 : mode==="qr" && code===2 ? Tr.tr("Unable to read QR code")

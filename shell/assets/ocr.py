@@ -19,11 +19,53 @@ def limits():
     os.nice(8)
 
 
+def lens_upload(path):
+    """Explicit one-shot upload. Never follow a redirect with the image body."""
+    import http.client
+    import secrets
+    from urllib.parse import urljoin, urlsplit
+
+    if path.stat().st_size > 20 * 1024 * 1024:
+        return 4
+    boundary = secrets.token_hex(20)
+    header = (f"--{boundary}\r\n"
+              'Content-Disposition: form-data; name="encoded_image"; filename="selection.png"\r\n'
+              'Content-Type: image/png\r\n\r\n').encode()
+    footer = f"\r\n--{boundary}--\r\n".encode()
+    conn = http.client.HTTPSConnection("lens.google.com", timeout=12)
+    try:
+        conn.putrequest("POST", "/upload?ep=ccm")
+        conn.putheader("Content-Type", f"multipart/form-data; boundary={boundary}")
+        conn.putheader("Content-Length", str(len(header) + path.stat().st_size + len(footer)))
+        conn.endheaders()
+        conn.send(header)
+        with path.open("rb") as image:
+            conn.send(image)
+        conn.send(footer)
+        response = conn.getresponse()
+        location = response.getheader("Location")
+        if response.status not in (301, 302, 303) or not location or len(location)>16384:
+            return 10
+        url = urljoin("https://lens.google.com/", location)
+        target = urlsplit(url)
+        if (target.scheme != "https" or target.netloc not in ("lens.google.com","www.google.com")
+                or target.path not in ("/search", "/search/", "/lens/search", "/v3/upload")
+                or not target.query):
+            return 10
+        return open_browser(url)
+    except (OSError, ValueError, http.client.HTTPException):
+        return 10
+    finally:
+        conn.close()
+
+
 def recognize(path, mode="ocr"):
     from PIL import Image
     with Image.open(path) as image:
         if image.format != "PNG" or image.width * image.height > MAX_PIXELS:
             return 4
+    if mode == "upload":
+        return lens_upload(path)
     if mode == "lens":
         with path.open("rb") as data:
             if subprocess.run(["wl-copy", "--type", "image/png"], stdin=data, timeout=5,

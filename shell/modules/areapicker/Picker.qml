@@ -309,7 +309,7 @@ MouseArea {
             StyledText {
                 width:parent.width
                 wrapMode:Text.Wrap
-                text:root.choosing ? Tr.tr("Text search sends recognized text to Google. For image search, paste the copy into Lens.") :
+                text:root.choosing ? Tr.tr("Send to Lens uploads the outlined rectangle to Google. Text search sends recognized text.") :
                     Tr.tr("Circle an area or drag diagonally. Escape cancels.")
             }
             Flow {
@@ -317,6 +317,7 @@ MouseArea {
                 visible:root.choosing
                 spacing:Tokens.spacing.small
                 TextButton {text:Tr.tr("Search text");onClicked:root.choose("search")}
+                TextButton {text:Tr.tr("Send to Lens");onClicked:root.choose("upload")}
                 TextButton {text:Tr.tr("Copy for Lens");onClicked:root.choose("lens")}
                 TextButton {text:Tr.tr("Copy text");onClicked:root.choose("ocr")}
                 TextButton {text:Tr.tr("Read QR");onClicked:root.choose("qr")}
