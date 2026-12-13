@@ -14099,3 +14099,9 @@ msgstr "Убрать передний план с этого экрана"
 
 msgid "Current wallpaper or first video frame. Downloads U²-Net once (4.6 MB). Requires python-onnxruntime-cpu and python-numpy."
 msgstr "Текущие обои или первый кадр видео. Модель U²-Net (4,6 МБ) скачивается один раз. Нужны python-onnxruntime-cpu и python-numpy."
+
+msgid "Disable local palette sharing"
+msgstr "Отключить доступ к палитре"
+
+msgid "Share palette with local apps"
+msgstr "Открыть палитру для локальных приложений"

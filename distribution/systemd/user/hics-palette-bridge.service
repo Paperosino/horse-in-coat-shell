@@ -1,0 +1,13 @@
+[Unit]
+Description=hics local colour palette
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/python3 /usr/share/hics/shell/assets/palette_bridge.py serve
+TimeoutStartSec=6
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+MemoryMax=64M
+
+[Install]
+WantedBy=default.target

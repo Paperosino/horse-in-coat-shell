@@ -12,6 +12,17 @@ import qs.modules.nexus.common
 
 PageBase {
     id: root
+    readonly property FeatureBackend bridge: FeatureBackend {
+        helper: "palette_bridge.py"
+        property bool active: false
+        function sync(action: string): void {
+            call([action], null, result => {
+                if (result.enabled !== undefined) active = result.enabled;
+                else if (action !== "status") sync("status");
+            });
+        }
+        Component.onCompleted: sync("status")
+    }
     pageIcon: "wallpaper"
     title: Tr.tr("Customisation")
     ColumnLayout {
@@ -103,6 +114,14 @@ PageBase {
                 icon: "schedule"
                 onClicked: root.nState.openSubPage(4)
             }
+            RowButton {
+                icon: "palette"
+                text: root.bridge.active ? Tr.tr("Disable local palette sharing") : Tr.tr("Share palette with local apps")
+                subtext: "http://127.0.0.1:47831/v1/palette"
+                disabled: root.bridge.busy
+                onClicked: root.bridge.sync(root.bridge.active ? "disable" : "enable")
+            }
+            FeatureError { error: root.bridge.error }
             ToggleRow {
                 first: true
                 last: true
