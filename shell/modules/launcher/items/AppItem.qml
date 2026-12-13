@@ -114,8 +114,8 @@ Item {
             anchors.leftMargin: Tokens.spacing.medium
             anchors.verticalCenter: icon.verticalCenter
 
-            implicitWidth: parent.width - icon.width - favouriteIcon.width
-            implicitHeight: name.implicitHeight + comment.implicitHeight
+            implicitWidth: Math.max(0, parent.width - icon.width - favouriteIcon.width - 2 * Tokens.spacing.medium)
+            implicitHeight: name.implicitHeight
 
             StyledText {
                 id: name
@@ -127,18 +127,6 @@ Item {
                 font: Tokens.font.body.medium
             }
 
-            StyledText {
-                id: comment
-
-                text: (root.modelData?.comment || root.modelData?.genericName || root.modelData?.name) ?? ""
-                font: Tokens.font.body.small
-                color: Colours.palette.m3outline
-
-                elide: Text.ElideRight
-                width: root.width - icon.width - favouriteIcon.width - Tokens.rounding.extraLargeIncreased
-
-                anchors.top: name.bottom
-            }
         }
 
         Loader {
@@ -173,7 +161,7 @@ Item {
             id: label
             visible: !parent.grid || LauncherPrefs.labels
             x: parent.grid ? Tokens.spacing.small : picture.x+picture.width+Tokens.spacing.medium
-            y: parent.grid ? picture.y+picture.height+Tokens.spacing.small : (parent.height-height)/2
+            y: parent.grid ? picture.y+picture.height+Tokens.spacing.small : (parent.height-height-(description.text ? description.implicitHeight : 0))/2
             width: Math.max(0,parent.width-x-(parent.grid ? Tokens.spacing.small : 28*Tokens.scale))
             horizontalAlignment: parent.grid ? Text.AlignHCenter : Text.AlignLeft
             text: root.modelData?.name ?? ""
@@ -181,6 +169,19 @@ Item {
             font: Tokens.font.body.medium
             elide: Text.ElideRight
             color: root.highlighted ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+        }
+        StyledText {
+            id: description
+            readonly property string detail: root.modelData?.comment || root.modelData?.genericName || ""
+            text: root.presentation === "list" && detail !== label.text ? detail : ""
+            visible: text.length > 0
+            x: label.x
+            y: label.y + label.height
+            width: label.width
+            textFormat: Text.PlainText
+            font: Tokens.font.body.small
+            color: root.highlighted ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
+            elide: Text.ElideRight
         }
         MaterialIcon {
             visible: root.starred

@@ -173,7 +173,7 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         cellWidth: width/root.columns
-        cellHeight: (LauncherPrefs.size+(root.grid && LauncherPrefs.labels ? 48 : root.tiles ? 36 : 24))*Tokens.scale
+        cellHeight: Math.max(root.grid || root.tiles ? 0 : 62, LauncherPrefs.size+(root.grid && LauncherPrefs.labels ? 48 : root.tiles ? 36 : 24))*Tokens.scale
         model: ScriptModel {
             values: root.active && root.custom ? results.applicationsFor(root.search.text) : []
             onValuesChanged: icons.currentIndex=0
