@@ -13634,3 +13634,12 @@ msgstr "Отпускание кнопки мыши во всех приложе�
 
 msgid "Global sounds need an updated hics session. Sign out and back in."
 msgstr "Для глобальных звуков нужен обновлённый сеанс hics. Выйдите из сеанса и войдите снова."
+
+msgid "These overrides will be removed. Other settings will be kept."
+msgstr "Эти параметры вернутся к значениям по умолчанию. Остальные настройки сохранятся."
+
+msgid "The setting changed elsewhere. Review the current value."
+msgstr "Настройка изменилась в другом месте. Проверьте текущее значение."
+
+msgid "Could not apply this setting"
+msgstr "Не удалось применить настройку"

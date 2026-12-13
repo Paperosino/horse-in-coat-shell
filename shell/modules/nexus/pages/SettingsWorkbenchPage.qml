@@ -14,17 +14,90 @@ PageBase {
  property string query:""
  property bool changedOnly:true
  property string section:""
- function refresh():void {rows=GlobalConfig.settingsRows();}
+ property var undo: null
+ property var resetPreview: null
+ property string failure: ""
+ function refresh():void { rows=GlobalConfig.settingsRows(); }
+ function same(a:var,b:var):bool {
+  return !!a && !!b && a.overridden===b.overridden && JSON.stringify(a.value)===JSON.stringify(b.value);
+ }
+ function changedElsewhere():void {
+  failure=Tr.tr("The setting changed elsewhere. Review the current value.");
+  refresh();
+ }
+ function change(before:var, value:var, reset:bool):void {
+  if (!same(before,GlobalConfig.settingsRows().find(r=>r.path===before.path))) {
+   changedElsewhere();
+   return;
+  }
+  failure="";
+  const ok=reset ? GlobalConfig.resetSetting(before.path) : GlobalConfig.editSetting(before.path,value);
+  if (!ok) { failure=Tr.tr("Could not apply this setting"); return; }
+  const after=GlobalConfig.settingsRows().find(r=>r.path===before.path);
+  if (!same(before,after)) undo=before.type==="json" ? null : {before,after};
+  Qt.callLater(refresh);
+ }
+ function revert():void {
+  const item=undo;
+  if (!item) return;
+  undo=null;
+  change(item.after,item.before.value,!item.before.overridden);
+  undo=null;
+ }
+ function previewReset(path:string):void {
+  const entries=GlobalConfig.settingsRows().filter(r=>r.overridden && (r.path===path || r.path.startsWith(path+".")));
+  resetPreview={path,entries};
+ }
+ function confirmReset():void {
+  const request=resetPreview;
+  resetPreview=null;
+  if (!request || !request.entries.length) return;
+  const current=GlobalConfig.settingsRows().filter(r=>r.overridden && (r.path===request.path || r.path.startsWith(request.path+".")));
+  if (current.length!==request.entries.length || current.some((r,i)=>r.path!==request.entries[i].path || !same(r,request.entries[i]))) {
+   changedElsewhere();
+   return;
+  }
+  if (current.length===1 && current[0].path===request.path) change(current[0],null,true);
+  else {
+   undo=null;
+   failure=GlobalConfig.resetSetting(request.path) ? "" : Tr.tr("Could not apply this setting");
+   Qt.callLater(refresh);
+  }
+ }
  Component.onCompleted:refresh()
  ColumnLayout {
   width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
+  FeatureError { error:root.failure }
+  RowButton {
+   visible:!!root.undo
+   text:Tr.tr("Restore previous settings")
+   subtext:root.undo?.before.path ?? ""
+   icon:"undo"
+   onClicked:root.revert()
+  }
+  SettingsSheet {
+   title:Tr.tr("Reset to default")
+   requested:!!root.resetPreview
+   onDismissed:root.resetPreview=null
+   SettingsCard {
+    title:root.resetPreview?.path ?? ""
+    icon:"restart_alt"
+    description:Tr.tr("These overrides will be removed. Other settings will be kept.")
+    Repeater {
+     model:root.resetPreview?.entries ?? []
+     InfoRow {required property var modelData;label:modelData.path;value:JSON.stringify(modelData.default??null)}
+    }
+   }
+   RowButton {text:Tr.tr("Confirm");icon:"check";disabled:!root.resetPreview?.entries.length;onClicked:root.confirmReset()}
+   RowButton {text:Tr.tr("Cancel");icon:"close";onClicked:root.resetPreview=null}
+  }
   SettingsCard {
    title:Tr.tr("Every setting has a way back");description:Tr.tr("Inspect effective values, defaults and explicit overrides. Reset a single setting or its entire section using the same native schema as the shell.");icon:"settings_backup_restore"
    TextFieldRow {label:Tr.tr("Find a setting");value:root.query;onValueEdited:value=>root.query=value}
    ToggleRow {text:Tr.tr("Show changed settings only");checked:root.changedOnly;onToggled:root.changedOnly=checked}
    GenericSettingRow {spec:({label:"Section",type:"choice",choices:["",...new Set(root.rows.map(r=>r.path.split('.')[0]))]});value:root.section;onEdited:value=>root.section=value}
    RowButton {text:Tr.tr("Refresh values");icon:"refresh";onClicked:root.refresh()}
-   RowButton {visible:!!root.section;text:Tr.tr("Reset this section");icon:"restart_alt";onClicked:{GlobalConfig.resetSetting(root.section);Qt.callLater(root.refresh);}}
+   RowButton {visible:!!root.section;text:Tr.tr("Reset this section");icon:"restart_alt";onClicked:root.previewReset(root.section)}
   }
   RowButton {text:Tr.tr("Show more settings");icon:"expand_more";onClicked:root.limit+=40}
   Repeater {
@@ -34,8 +107,8 @@ PageBase {
     title:modelData.path;icon:modelData.overridden?"edit":"settings";badge:modelData.overridden?Tr.tr("Changed"):""
     InfoRow {label:Tr.tr("Current value");value:JSON.stringify(entry.modelData.value)}
     InfoRow {label:Tr.tr("Default value");value:JSON.stringify(entry.modelData.default??null)}
-    GenericSettingRow {visible:["bool","int","double","float","QString","string"].includes(entry.modelData.type);spec:({label:"Value",type:entry.modelData.type==="bool"?"bool":["int","double","float"].includes(entry.modelData.type)?"number":"string",value:entry.modelData.value});onEdited:value=>{const num=["int","double","float"].includes(entry.modelData.type)?Number(value):value;if(GlobalConfig.editSetting(entry.modelData.path,num))Qt.callLater(root.refresh);}}
-    RowButton {text:Tr.tr("Reset to default");icon:"restart_alt";onClicked:{GlobalConfig.resetSetting(entry.modelData.path);Qt.callLater(root.refresh);}}
+    GenericSettingRow {visible:["bool","int","double","float","QString","string"].includes(entry.modelData.type);spec:({label:"Value",type:entry.modelData.type==="bool"?"bool":["int","double","float"].includes(entry.modelData.type)?"number":"string",value:entry.modelData.value});onEdited:value=>{const num=["int","double","float"].includes(entry.modelData.type)?Number(value):value;root.change(entry.modelData,num,false);}}
+    RowButton {text:Tr.tr("Reset to default");icon:"restart_alt";disabled:!entry.modelData.overridden;onClicked:root.previewReset(entry.modelData.path)}
    }
   }
  }
