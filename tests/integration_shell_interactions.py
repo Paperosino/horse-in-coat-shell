@@ -204,15 +204,22 @@ ShellRoot {
     wait(lambda:settled(source) and len(state()['buttons'])>=3,'Drag source did not settle')
     w=window(source);sx,sy=w['at'][0]+80,w['at'][1]+100
     target=next(b for b in state()['buttons'] if b['key']=='org.hics.Context')['box'];tx,ty=target['x']+target['w']/2,target['y']+target['h']/2
-    focus(source);move(sx,sy);send(pointer,'button 272 1')
-    for step in range(1,16):move(sx+(tx-sx)*step/15,sy+(ty-sy)*step/15);time.sleep(.02)
+    def drag_to_dock():
+        # Crossing the target window focuses its drop surface in Hyprland,
+        # independently of the dock timer. Approach along the desktop edge.
+        focus(source);move(sx,sy);send(pointer,'button 272 1')
+        x,y=sx,sy
+        for dx,dy in ((1190,sy),(1190,810),(tx,810),(tx,ty)):
+            for step in range(1,6):
+                move(x+(dx-x)*step/5,y+(dy-y)*step/5);time.sleep(.02)
+            x,y=dx,dy
+    drag_to_dock()
     assert active()!=a.pid,'File drag activated without its hover delay'
     wait(lambda:state()['draggingFiles'] and state()['fileDragTarget']=='org.hics.Context',lambda:'Real file drag did not enter dock: '+json.dumps(state()),4)
     wait(lambda:active()==a.pid,lambda:'Hovering a dragged file did not reveal the application: '+json.dumps(state()),4)
     send(pointer,'button 272 0')
     wait(lambda:not state()['draggingFiles'],'File drag did not finish')
-    focus(source);move(sx,sy);send(pointer,'button 272 1')
-    for step in range(1,16):move(sx+(tx-sx)*step/15,sy+(ty-sy)*step/15);time.sleep(.02)
+    drag_to_dock()
     wait(lambda:state()['fileDragTarget']=='org.hics.Context','Second file drag did not enter dock')
     move(100,720);send(pointer,'button 272 0');time.sleep(1.2)
     assert active()!=a.pid,'Leaving dock did not cancel pending file activation'
