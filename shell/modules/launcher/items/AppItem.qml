@@ -15,6 +15,9 @@ Item {
     required property var modelData
     required property ScreenState screenState
 
+    property string presentation: "minimal"
+    property bool highlighted: false
+    readonly property bool starred: !!modelData && Strings.testRegexList(GlobalConfig.launcher.favouriteApps, modelData.id)
     property bool selectionOnly: false
     signal chosen(var entry)
     signal launched()
@@ -25,6 +28,16 @@ Item {
     anchors.left: parent?.left
     anchors.right: parent?.right
 
+    StyledRect {
+        anchors.fill: parent
+        visible: root.presentation!=="minimal"
+        radius: appMouse.motionPressed ? Tokens.rounding.medium : Tokens.rounding.large
+        color: root.highlighted ? Colours.palette.m3primaryContainer : root.presentation==="tiles" ? Colours.tPalette.m3surfaceContainerHigh : "transparent"
+        Behavior on color { CAnim {} }
+        Behavior on radius { Anim {type: Anim.StandardSmall} }
+    }
+
+    transform: ButtonPress { input: appMouse; down: appMouse.motionPressed }
     StateLayer {
         id: appMouse
         property point pressPoint
@@ -42,7 +55,7 @@ Item {
         onReleased: if (dragged) root.dock()?.dropApplication(root.modelData)
         onCanceled: root.dock()?.cancelDrag()
         radius: Tokens.rounding.large
-        acceptedButtons: DockConf.enabled && !root.selectionOnly ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+        acceptedButtons: !root.selectionOnly ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
         onClicked: event => {
             if (dragged) return;
             if (event.button === Qt.RightButton) {
@@ -52,7 +65,7 @@ Item {
             if (root.selectionOnly) { root.chosen(root.modelData); return; }
             Apps.launch(root.modelData);
             root.launched();
-            root.screenState.launcher = false;
+            if (!Overview.active) root.screenState.launcher = false;
         }
     }
 
@@ -61,6 +74,13 @@ Item {
         attachTo: root
         updateActiveOnSelection: false
         items: [MenuItem {
+            text: root.starred ? Tr.tr("Remove from favourites") : Tr.tr("Add to favourites")
+            icon: root.starred ? "star_half" : "star"
+            onClicked: {
+                const ids=GlobalConfig.launcher.favouriteApps;
+                GlobalConfig.launcher.favouriteApps=root.starred ? ids.filter(id=>id!==root.modelData.id) : [...ids,root.modelData.id];
+            }
+        }, MenuItem {
             text: Taskbar.pinned.includes(root.modelData?.id) ? Tr.tr("Unpin from dock") : Tr.tr("Pin to dock")
             icon: Taskbar.pinned.includes(root.modelData?.id) ? "keep_off" : "keep"
             onClicked: if (DockConf.enabled && root.modelData) Taskbar.togglePin(root.modelData.id)
@@ -73,6 +93,7 @@ Item {
 
     Item {
         anchors.fill: parent
+        visible: root.presentation==="minimal"
         anchors.leftMargin: Tokens.padding.medium
         anchors.rightMargin: Tokens.padding.medium
         anchors.margins: Tokens.padding.small
@@ -81,7 +102,7 @@ Item {
             id: icon
 
             asynchronous: true
-            source: Icons.themeIcon(root.modelData?.icon ?? "", "image-missing")
+            source: parent.visible ? Icons.themeIcon(root.modelData?.icon ?? "", "image-missing") : ""
             backer.cache: false
             implicitSize: parent.height * 0.8
 
@@ -100,6 +121,9 @@ Item {
                 id: name
 
                 text: root.modelData?.name ?? ""
+                width: parent.width
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
                 font: Tokens.font.body.medium
             }
 
@@ -130,6 +154,42 @@ Item {
                 fill: 1
                 color: Colours.palette.m3primary
             }
+        }
+    }
+
+    Item {
+        anchors.fill: parent
+        visible: root.presentation!=="minimal"
+        readonly property bool grid: root.presentation==="grid"
+        IconImage {
+            id: picture
+            asynchronous: true
+            source: parent.visible ? Icons.themeIcon(root.modelData?.icon ?? "", "image-missing") : ""
+            implicitSize: LauncherPrefs.size*Tokens.scale
+            x: parent.grid ? (parent.width-width)/2 : Tokens.padding.medium
+            y: (parent.height-height-(parent.grid && LauncherPrefs.labels ? label.height+Tokens.spacing.small : 0))/2
+        }
+        StyledText {
+            id: label
+            visible: !parent.grid || LauncherPrefs.labels
+            x: parent.grid ? Tokens.spacing.small : picture.x+picture.width+Tokens.spacing.medium
+            y: parent.grid ? picture.y+picture.height+Tokens.spacing.small : (parent.height-height)/2
+            width: Math.max(0,parent.width-x-(parent.grid ? Tokens.spacing.small : 28*Tokens.scale))
+            horizontalAlignment: parent.grid ? Text.AlignHCenter : Text.AlignLeft
+            text: root.modelData?.name ?? ""
+            textFormat: Text.PlainText
+            font: Tokens.font.body.medium
+            elide: Text.ElideRight
+            color: root.highlighted ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+        }
+        MaterialIcon {
+            visible: root.starred
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: Tokens.spacing.small
+            text: "star"
+            fill: 1
+            color: Colours.palette.m3primary
         }
     }
 }

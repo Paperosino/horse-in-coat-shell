@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.modules.nexus.common
+import qs.services
 
 PageBase {
     id: root
@@ -65,8 +66,53 @@ PageBase {
             title: Tr.tr("Display")
             icon: "tune"
 
+            GenericSettingRow {
+                spec: ({label:"Application layout",type:"choice",value:LauncherPrefs.layout,choices:[
+                    {value:"minimal",label:"Minimal"}, {value:"grid",label:"Grid"},
+                    {value:"tiles",label:"Tiles"}, {value:"list",label:"List"}]})
+                onEdited: value=>LauncherPrefs.set("layout",value)
+            }
             StepperRow {
-                first: true
+                visible: LauncherPrefs.layout==="grid"
+                label: Tr.tr("Grid columns")
+                from: 2
+                to: 10
+                stepSize: 1
+                value: LauncherPrefs.columns
+                onMoved: value=>LauncherPrefs.set("columns",value)
+            }
+            StepperRow {
+                visible: LauncherPrefs.layout!=="minimal"
+                label: Tr.tr("Icon size")
+                from: 28
+                to: 72
+                stepSize: 4
+                value: LauncherPrefs.size
+                onMoved: value=>LauncherPrefs.set("iconSize",value)
+            }
+            ToggleRow {
+                visible: LauncherPrefs.layout==="grid"
+                text: Tr.tr("Show application names")
+                checked: LauncherPrefs.labels
+                onToggled: LauncherPrefs.set("labels",checked)
+            }
+            ToggleRow {
+                text: Tr.tr("Start with favourites")
+                checked: LauncherPrefs.favoritesFirst
+                onToggled: LauncherPrefs.set("favoritesFirst",checked)
+            }
+            ToggleRow {
+                text: Tr.tr("Suggest indexed files")
+                subtext: Tr.tr("Search selected folders after three characters")
+                checked: LauncherPrefs.suggestFiles
+                onToggled: LauncherPrefs.set("suggestFiles",checked)
+            }
+            ToggleRow {
+                text: Tr.tr("Recognise calculations automatically")
+                checked: LauncherPrefs.autoCalc
+                onToggled: LauncherPrefs.set("autoCalc",checked)
+            }
+            StepperRow {
                 label: Tr.tr("Max items shown")
                 value: Config.launcher.maxShown
                 from: 1

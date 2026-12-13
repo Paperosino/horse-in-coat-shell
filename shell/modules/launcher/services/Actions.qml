@@ -27,7 +27,11 @@ Searcher {
         {name:Tr.tr("Find my pointer now"),desc:Tr.tr("Highlight the pointer without moving it"),icon:"my_location",onClicked:list=>{CursorLocator.show();list.screenState.launcher=false;}},
         {name:Tr.tr("Remove clipboard formatting"),desc:Tr.tr("Prepare the current text for Ctrl+V"),icon:"format_clear",onClicked:list=>{Comfort.plainText();list.screenState.launcher=false;}}
     ] : []
-    list: [...variants.instances, ...integratedActions]
+    list: variants.instances
+    function results(text: string): var {
+        const queryText=transformSearch(text).trim().toLowerCase();
+        return [...query(text), ...integratedActions.filter(a=>a.name.toLowerCase().includes(queryText))];
+    }
     useFuzzy: GlobalConfig.launcher.useFuzzy.actions
 
     Variants {
@@ -61,8 +65,7 @@ Searcher {
                 Colours.setMode(command[1]);
             } else {
                 list.screenState.launcher = false;
-                if (!SessionManager.exec(command))
-                    CUtils.execDetached(command);
+                if (!SessionManager.exec(command)) Apps.launchHere([...command],"");
             }
         }
     }

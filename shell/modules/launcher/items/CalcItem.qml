@@ -6,21 +6,25 @@ import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
 import qs.services
+import qs.modules.launcher.services
 
 Item {
     id: root
 
     required property var list
-    readonly property string math: list.search.text.slice(`${GlobalConfig.launcher.actionPrefix}calc `.length)
+    readonly property string math: list.displayText.replace(GlobalConfig.launcher.actionPrefix+"calc ","").replace(/^=/,"").trim().slice(0,512)
 
     function onClicked(): void {
-        CUtils.execDetached(["wl-copy", Qalculator.rawResult]);
+        if (!math || delay.running || Qalculator.busy || !Qalculator.rawResult) return;
+        CUtils.execDetached(["wl-copy", "--", Qalculator.rawResult]);
         root.list.screenState.launcher = false;
     }
 
-    onMathChanged: {
-        if (math.length > 0)
-            Qalculator.evalAsync(math);
+    onMathChanged: delay.restart()
+    Timer {
+        id: delay
+        interval: 90
+        onTriggered: if (root.list.active) Qalculator.evalAsync(root.math)
     }
 
     implicitHeight: Tokens.sizes.launcher.itemHeight
@@ -28,7 +32,9 @@ Item {
     anchors.left: parent?.left
     anchors.right: parent?.right
 
+    transform: ButtonPress { input: pressArea2; down: pressArea2.motionPressed }
     StateLayer {
+        id: pressArea2
         radius: Tokens.rounding.large
         onClicked: root.onClicked()
     }
@@ -58,7 +64,7 @@ Item {
                 return Colours.palette.m3onSurface;
             }
 
-            text: root.math.length > 0 ? (Qalculator.result ? Tr.trMarked(Qalculator.result) : Tr.tr("Calculating...")) : Tr.tr("Type an expression to calculate")
+            text: root.math.length > 0 ? (!delay.running && !Qalculator.busy && Qalculator.result ? Tr.trMarked(Qalculator.result) : Tr.tr("Calculating...")) : Tr.tr("Type an expression to calculate")
             elide: Text.ElideLeft
 
             Layout.fillWidth: true
@@ -75,11 +81,12 @@ Item {
 
             Layout.alignment: Qt.AlignVCenter
 
+            transform: ButtonPress { input: stateLayer; down: stateLayer.motionPressed }
             StateLayer {
                 id: stateLayer
 
                 onClicked: {
-                    CUtils.execDetached([...GlobalConfig.general.apps.terminal, "qalc", "-i", root.math]);
+                    Apps.launchHere([...GlobalConfig.general.apps.terminal, "qalc", "-i", root.math],"");
                     root.list.screenState.launcher = false;
                 }
 

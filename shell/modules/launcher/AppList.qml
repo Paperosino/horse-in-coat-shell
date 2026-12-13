@@ -4,6 +4,10 @@ import QtQuick
 import Quickshell
 import Hyprstack
 import Hyprstack.Config
+import Hyprstack.I18n
+import qs.utils
+import qs.modules.nexus
+import "Query.js" as Query
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -18,22 +22,48 @@ StyledListView {
     required property ScreenState screenState
 
     property bool active: screenState.launcher
-    property bool appsOnly: false
+    property bool favoritesOnly: false
+    property bool suppressApps: false
+    property string fileMessage: Tr.tr("No results")
+    function applicationsFor(text: string): var {
+        const apps=Apps.search(text);
+        return favoritesOnly ? apps.filter(a=>Strings.testRegexList(GlobalConfig.launcher.favouriteApps,a.id)) : apps;
+    }
     signal appLaunched()
 
     property var fileResults:[]
     property int fileRequest:0
+    property bool retrySearch:false
     property DesktopBackend filesBackend:DesktopBackend{}
     Timer {
         id:fileSearchDelay;interval:180
         onTriggered:{
+            if (!root.active) return;
+            if (root.filesBackend.busy) { root.retrySearch=true; return; }
             const mode=root.stateForText(root.search.text);
-            const query=root.search.text.slice((GlobalConfig.launcher.actionPrefix+mode+" ").length).trim();
+            const query=(mode==="apps" ? root.search.text : root.search.text.slice((GlobalConfig.launcher.actionPrefix+mode+" ").length)).trim();
             const generation=++root.fileRequest;
             const op=mode==="symbols"?"input.symbols":query?"search.query":"search.recent";
             root.filesBackend.call(op,mode==="symbols"?{query,category:query?"all":"emoji"}:query?{query}: {},value=>{
+                if(root.retrySearch){root.retrySearch=false;if(root.active)fileSearchDelay.restart();}
                 if(generation!==root.fileRequest||root.stateForText(root.search.text)!==mode)return;
-                root.fileResults=(value.items??[]).map(item=>mode==="symbols"?({name:`${item.text}  ${item.name}`,desc:item.code??"",icon:"mood",onClicked:list=>{root.filesBackend.call("input.copy",{text:item.text});list.screenState.launcher=false;}}):({name:item.name,desc:item.path,icon:"description",onClicked:list=>{CUtils.execDetached(["gio","open",item.path]);list.screenState.launcher=false;}}));
+                if (!root.active) return;
+                root.fileMessage=value.error || Tr.tr("No results");
+                const rows=(value.items??[]).map(item=>mode==="symbols" ?
+                    {name:item.text+"  "+item.name,desc:item.code??"",icon:"mood",onClicked:list=>{
+                        root.filesBackend.call("input.copy",{text:item.text});
+                        list.screenState.launcher=false;
+                    }} :
+                    {name:item.name,desc:item.path,icon:"description",onClicked:list=>{
+                        Apps.launchHere(["gio","open",item.path],"");
+                        if (!Overview.active) list.screenState.launcher=false;
+                    }});
+                if (mode==="files" && !rows.length)
+                    rows.push({name:Tr.tr("File search"),desc:value.error || Tr.tr("Choose folders and build the index"),icon:"manage_search",onClicked:list=>{
+                        list.screenState.launcher=false;
+                        WindowFactory.openPage("file-search");
+                    }});
+                root.fileResults=rows;
             });
         }
     }
@@ -48,7 +78,8 @@ StyledListView {
     }
 
     function stateForText(text: string): string {
-        if (appsOnly) return "apps";
+        if (text.startsWith("!")) return "run";
+        if (text.startsWith("=") || (LauncherPrefs.autoCalc && Query.math(text))) return "calc";
         const prefix = GlobalConfig.launcher.actionPrefix;
         if (text.startsWith(prefix)) {
             for (const action of ["calc", "scheme", "variant", "files", "symbols"])
@@ -63,11 +94,19 @@ StyledListView {
 
     function resultsForText(text: string): var {
         switch (stateForText(text)) {
+        case "run": {
+            const args=Query.argv(text.slice(1));
+            if (!args.length) return [];
+            return [{name:Tr.tr("Run command"),desc:text.slice(1).trim(),icon:"terminal",onClicked:list=>{
+                Apps.launchHere(args,"");
+                if (!Overview.active) list.screenState.launcher=false;
+            }}];
+        }
         case "symbols":
         case "files":
             return fileResults;
         case "actions":
-            return Actions.query(text);
+            return Actions.results(text);
         case "calc":
             return [0];
         case "scheme":
@@ -75,7 +114,7 @@ StyledListView {
         case "variant":
             return M3Variants.query(text);
         default:
-            return Apps.search(text);
+            return active && !suppressApps ? applicationsFor(text) : [];
         }
     }
 
@@ -114,10 +153,14 @@ StyledListView {
             Schemes.reload();
     }
 
-    onActiveChanged: if (active) displayText = search.text
+    onActiveChanged: {
+        if (active) displayText = search.text;
+        else { ++fileRequest; fileSearchDelay.stop(); fileResults=[]; }
+    }
     Component.onCompleted: displayText = search.text
 
     states: [
+        State {name:"run";PropertyChanges {root.delegate:actionItem}},
         State {name:"files";PropertyChanges {root.delegate:actionItem}},
         State {name:"symbols";PropertyChanges {root.delegate:actionItem}},
         State {
@@ -319,7 +362,13 @@ StyledListView {
     Connections {
         function onTextChanged() {
             ++root.fileRequest;
-            if(["files","symbols"].includes(root.stateForText(root.search.text)))fileSearchDelay.restart();
+            root.retrySearch=false;
+            root.fileResults=[];
+            const mode=root.stateForText(root.search.text);
+            if(root.active && (["files","symbols"].includes(mode) || (LauncherPrefs.suggestFiles && mode==="apps" && !root.favoritesOnly && root.search.text.trim().length>=3))){
+                root.fileMessage=Tr.tr("Searching…");
+                fileSearchDelay.restart();
+            }
             else {fileSearchDelay.stop();root.fileResults=[];}
             root.syncDisplayText();
         }
