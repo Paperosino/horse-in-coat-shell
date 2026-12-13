@@ -87,14 +87,15 @@ StyledWindow {
 
     name: "drawers"
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: screenState.session || GameMode.enabled || (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (hasSpecialWorkspace && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
-    WlrLayershell.keyboardFocus: titlebarMenu.visible || screenState.sidebar || screenState.dashboard || screenState.launcher || screenState.session || screenState.clipboard || panels.dock.listOpen || panels.dock.menuOpen
+    readonly property bool inOverview: Overview.active && Overview.monitorName === targetScreen?.name
+    WlrLayershell.layer: inOverview || screenState.session || GameMode.enabled || (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (hasSpecialWorkspace && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.keyboardFocus: inOverview && screenState.launcher ? WlrKeyboardFocus.Exclusive : titlebarMenu.visible || screenState.sidebar || screenState.dashboard || screenState.launcher || screenState.session || screenState.clipboard || panels.dock.listOpen || panels.dock.menuOpen
         ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     // Open popups receive the dismissing click even over client
     // windows. The normal shaped input region resumes as soon as it closes.
-    mask: titlebarMenu.visible || screenState.session || screenState.clipboard || panels.dock.menuOpen || panels.dock.listOpen ? null
-        : hasFullscreen && !((contentItem.Config.general.showOverFullscreen || GameMode.quietOn(targetScreen)) && focusGrab.active)
+    mask: (inOverview && screenState.launcher) || titlebarMenu.visible || screenState.session || screenState.clipboard || panels.dock.menuOpen || panels.dock.listOpen ? null
+        : hasFullscreen && !inOverview && !((contentItem.Config.general.showOverFullscreen || GameMode.quietOn(targetScreen)) && focusGrab.active)
             ? emptyRegion : regions
 
     anchors.top: true
@@ -154,6 +155,10 @@ StyledWindow {
         parent: root.contentItem
         acceptedButtons: Qt.AllButtons
         onPressedChanged: if (pressed) {
+            if (root.inOverview && panels.launcher.shouldBeActive) {
+                const p=panels.launcher.mapFromItem(root.contentItem,point.position.x,point.position.y);
+                if (!panels.launcher.contains(p)) root.screenState.launcher=false;
+            }
             panels.dock.dismissOutside(root.contentItem, point.position.x, point.position.y);
             panels.clipboard.dismissOutside(root.contentItem, point.position.x, point.position.y);
         }
@@ -177,6 +182,9 @@ StyledWindow {
         id: focusGrab
 
         active: {
+            // Overview already owns input. A second compositor grab can be
+            // cleared as soon as the drawer receives its keyboard focus.
+            if (root.inOverview && (root.screenState.launcher || panels.dock.listOpen || panels.dock.menuOpen)) return false;
             if (!root.backingWindowVisible) return false;
             if (titlebarMenu.visible || panels.dock.listOpen || panels.dock.menuOpen) return true;
             const s = root.screenState;

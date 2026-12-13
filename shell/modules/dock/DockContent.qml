@@ -318,7 +318,7 @@ Item {
     }
     readonly property real offsetScale: 0
 
-    readonly property real listNaturalWidth: Tokens.sizes.launcher.itemWidth + Tokens.padding.large * 2
+    readonly property real listNaturalWidth: Math.max(Tokens.sizes.launcher.itemWidth,LauncherPrefs.layout==="grid" ? LauncherPrefs.columns*96*Tokens.scale : LauncherPrefs.layout==="tiles" ? 604*Tokens.scale : 0) + Tokens.padding.large * 2
     readonly property int popupGap: Math.round(8 * Tokens.scale)
     readonly property var appEntries: ApplicationCatalogue.applications.values
     property bool listOpen: false
@@ -728,7 +728,7 @@ Item {
                         function activate(button: int): void {
                                 if (button === Qt.RightButton) {
                                     task.showMenu();
-                                } else if (task.windows.length === 0) {
+                                } else if (task.windows.length === 0 || (Overview.active && button === Qt.LeftButton && task.entry)) {
                                     task.launch();
                                 } else if (button === Qt.MiddleButton) {
                                     const window = task.windows.find(w => w === Hypr.activeToplevel) ?? task.windows[0];
@@ -796,26 +796,20 @@ Item {
                 Keys.onEscapePressed: root.listOpen = false
                 Keys.onUpPressed: apps.decrementCurrentIndex()
                 Keys.onDownPressed: apps.incrementCurrentIndex()
-                onAccepted: {
-                    if (apps.currentItem?.modelData) {
-                        Apps.launch(apps.currentItem.modelData);
-                        root.listOpen = false;
-                    }
-                }
+                placeholderText: Tr.tr("Search apps · = calculate · ! run")
+                onAccepted: apps.accept()
             }
-            Launcher.AppList {
+            Launcher.Browser {
                 id: apps
                 search: search
                 screenState: root.screenState
                 active: root.listOpen
-                appsOnly: true
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.bottom: search.top
                 anchors.margins: Tokens.padding.medium
                 clip: true
-                onAppLaunched: root.listOpen = false
             }
         }
     }

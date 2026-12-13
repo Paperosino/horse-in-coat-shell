@@ -104,8 +104,8 @@ Scope {
             if (Onboarding.running) return;
             // A chord can lose its release when a layer surface takes focus.
             // Open on the compositor's press, before requesting keyboard focus.
-            if (!root.hasFullscreen) {
-                const screenState = ShellState.forActive();
+            if (!root.hasFullscreen || Overview.active) {
+                const screenState = Overview.active ? ShellState.forScreen(Overview.screen) : ShellState.forActive();
                 if (screenState)
                     ShellState.setLauncher(screenState, !screenState.launcher);
             }
@@ -152,7 +152,7 @@ Scope {
         function toggle(drawer: string): void {
             if (Onboarding.running) return;
             if (list().split("\n").includes(drawer)) {
-                if (root.hasFullscreen && ["launcher", "session", "dashboard"].includes(drawer))
+                if (root.hasFullscreen && !(Overview.active && drawer==="launcher") && ["launcher", "session", "dashboard"].includes(drawer))
                     return;
                 const screenState = ShellState.forActive();
                 if (drawer === "launcher")

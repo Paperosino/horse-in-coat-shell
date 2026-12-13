@@ -1468,6 +1468,49 @@ function layouts.overview_scene(action, value)
     return renderer(action, value)
 end
 
+-- Hyprland associates each rule with its own exec token and process tree.
+-- Only the numeric home is used for temporary fullscreen workspaces.
+function layouts.overview_launch(payload)
+    local request = json.decode(payload)
+    local monitor = hl.get_monitor(request.monitor)
+    local id = tonumber(request.workspace)
+    if not monitor or not monitor.active_workspace or not id or not request.argv[1] then return false end
+    local ids = layouts.desktop_state(monitor)
+    local found = false
+    for _,candidate in ipairs(ids) do if candidate == id then found = true end end
+    if not found then return false end
+    if id < 0 then
+        for _,ws in ipairs(hl.get_workspaces()) do
+            if ws.monitor == monitor and layouts.workspace_id(ws) == id then id = layouts.fullscreen_home(ws); break end
+        end
+    end
+    if not id or id < 1 then return false end
+    -- hl.exec_cmd accepts a shell string. Encode each individual argument,
+    -- including empty strings, as a single literal before crossing that API.
+    local function quote(value)
+        assert(type(value)=="string" and not value:find("%z"))
+        return "'" .. value:gsub("'", "'\\''") .. "'"
+    end
+    local parts = {}
+    for _,arg in ipairs(request.argv) do parts[#parts+1] = quote(arg) end
+    local cwd = request.cwd or ""
+    local cmd = (cwd ~= "" and "cd -- " .. quote(cwd) .. " && " or "") .. "exec " .. table.concat(parts," ")
+    local token = layouts.overview_scene("launchToken",id)
+    if type(token) == "string" then
+        cmd = "export HL_INITIAL_WORKSPACE_TOKEN=" .. quote(token) .. "; " .. cmd
+    end
+    hl.exec_cmd(cmd,{workspace=tostring(id) .. " silent", no_initial_focus=true})
+    if launching[id] then launching[id].timer:set_enabled(false) end
+    local pending = {monitor=monitor.name}
+    launching[id] = pending
+    pending.timer = hl.timer(function()
+        if launching[id] ~= pending then return end
+        launching[id] = nil
+        if overview_active then hl.dispatch(hl.dsp.global("hyprstack:overviewPointer")) end
+    end,{timeout=60000,type="oneshot"})
+    return true
+end
+
 function layouts.merge_desktop(monitor, source, destination)
     if not overview_active or changing or not source or not destination then return false end
     local _, _, roots, targets = layouts.desktop_state(monitor)

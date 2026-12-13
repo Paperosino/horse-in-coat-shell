@@ -12,7 +12,6 @@ Singleton {
     function setLauncher(state: ScreenState, open: bool): void {
         if (!state)
             return;
-        Overview.close(false);
         for (const other of states.instances)
             if (other !== state)
                 other.launcher = false;

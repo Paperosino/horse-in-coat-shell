@@ -24,6 +24,7 @@ with tempfile.TemporaryDirectory(prefix='hics-dock-pointer-') as directory:
     probe=probe.replace('required property string modelData','required property string modelData\n                        property int testIdentity:0',1)
     probe=probe.replace('Component.onCompleted: Qt.callLater(()=>{previousMinimized=', 'Component.onCompleted: {root.testCreated++;testIdentity=root.testCreated;Qt.callLater(()=>{previousMinimized=',1)
     probe=probe.replace('motionReady=true;})','motionReady=true;});}',1)
+    probe=probe.replace('id: apps\n                search: search', 'id: apps\n                objectName:"browserFixture"\n                search: search')
     dock_source.write_text(probe)
     (base/'config/hics').mkdir(parents=True)
     (base/'config/hics/dock.json').write_text(json.dumps(dict(enabled=True, position='bottom', iconSize=44)))
@@ -31,6 +32,11 @@ with tempfile.TemporaryDirectory(prefix='hics-dock-pointer-') as directory:
     (base/'config/hics/workspace.json').write_text(json.dumps({'clipboard': {'enabled':False}}))
     entries=base/'data/applications';entries.mkdir(parents=True)
     (entries/'fixture-dock.desktop').write_text('[Desktop Entry]\nType=Application\nName=Fixture dock application\nExec=kitty\nIcon=utilities-terminal\nStartupWMClass=org.hics.DockPointerFixture\n')
+    check_overview=bool(os.environ.get("HICS_DOCK_OVERVIEW"))
+    if check_overview:
+        (base/'config/hics/launcher-view.json').write_text(json.dumps(dict(layout=os.environ.get('HICS_LAUNCH_LAYOUT','minimal'))))
+        path=entries/'fixture-dock.desktop'
+        path.write_text(path.read_text().replace('Exec=kitty','Exec=kitty --class hics.launched sleep 30'))
     state = base/'pointer-state.json'
     control = base/'control.txt';control.write_text('')
     badge_flags=shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs','Qt6Core','Qt6DBus'],text=True))
@@ -58,6 +64,8 @@ ShellRoot {
  function box(item) {const p=item.mapToItem(win.contentItem,0,0);return {x:p.x,y:p.y,w:item.width,h:item.height,text:item.text??""};}
  FileView {id:status;path:STATE;printErrors:false}
  FileView {path:CONTROL;watchChanges:true;printErrors:false;onFileChanged:reload();onLoaded:{
+  if(text()==="overview")Overview.toggle();
+  if(text()==="second")Overview.selectWorkspace(2);
   if(text()==="badges")badgeEmitter.running=true;
   if(text()==="badge-history")badgeNotification.running=true;
   if(text()==="badge-read")Notifs.markAllRead();
@@ -72,7 +80,9 @@ ShellRoot {
   const dock=ShellState.componentsFor(win.screen)?.panels?.dock;
   if(!dock)return;
   let buttons=[],appsButtons=[],titles=[],clocks=[],captures=[];root.find(dock,"dockAppsButton",appsButtons);root.find(dock.previewSurface,"dockWindowCapture",captures);root.find(win.contentItem,"taskbarClock",clocks);root.find(dock,"dockTaskButton",buttons);root.find(dock,"dockWindowTitle",titles);
-  status.setText(JSON.stringify({screenSize:{w:win.width,h:win.height},key:dock.testKey,clicks:dock.testClicks,presses:dock.testPresses,cancels:dock.testCancels,dockWidth:dock.width,wavePosition:dock.wavePosition,hoverAmount:dock.hoverAmount,dockBox:root.box(dock),membraneShapes:dock.membraneShapes,membraneBounds:dock.membraneBounds,clipboard:win.screenState.clipboard,clipboardBox:root.box(ShellState.componentsFor(win.screen).panels.clipboard),listOpen:dock.listOpen,open:dock.menuOpen,warm:dock.previewWarm,hover:!!dock.hoveredWindow,preview:dock.previewSurface.visible,
+  const browsers=[];root.find(dock,"browserFixture",browsers);
+  const choice=browsers[0]?.currentItem;
+  status.setText(JSON.stringify({choice:choice ? root.box(choice) : null,query:browsers[0]?.search.text,overview:Overview.active,started:Overview.nativeStarted,selected:Overview.selectedWorkspace,screenSize:{w:win.width,h:win.height},key:dock.testKey,clicks:dock.testClicks,presses:dock.testPresses,cancels:dock.testCancels,dockWidth:dock.width,wavePosition:dock.wavePosition,hoverAmount:dock.hoverAmount,dockBox:root.box(dock),membraneShapes:dock.membraneShapes,membraneBounds:dock.membraneBounds,clipboard:win.screenState.clipboard,clipboardBox:root.box(ShellState.componentsFor(win.screen).panels.clipboard),listOpen:dock.listOpen,open:dock.menuOpen,warm:dock.previewWarm,hover:!!dock.hoveredWindow,preview:dock.previewSurface.visible,
    captureGeometry:captures[0]?root.box(captures[0]):null,hasContent:captures[0]?.hasContent??false,sourceSize:captures[0]?.sourceSize??null,source:!!dock.previewWindow?.wayland,previewReveal:dock.previewSurface.reveal,previewTitle:dock.previewWindow?.title??"",clocks:clocks.map(c=>root.box(c)),previewBox:root.box(dock.previewSurface),menu:root.box(dock.menuSurface),
    appsButtons:appsButtons.map(b=>Object.assign(root.box(b),{wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),
    buttons:buttons.map(b=>Object.assign(root.box(b),{visualInfo:root.visualInfo(b),badgeCount:b.badgeCount,key:b.modelData,identity:b.testIdentity,windowCount:b.windows.length,wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),titles:titles.map(t=>root.box(t))}));
@@ -87,6 +97,13 @@ ShellRoot {
     config.write_text('hl.monitor({output="WAYLAND-1",mode="1280x900@60",position="0x0",scale=1})\n')
     env=dict(os.environ,AQ_BACKEND='wayland',XDG_CONFIG_HOME=str(base/'config'),XDG_STATE_HOME=str(base/'state'),XDG_DATA_HOME=str(base/'data'),XDG_CACHE_HOME=str(base/'cache'))
     env.pop('HYPRLAND_INSTANCE_SIGNATURE',None)
+    if check_overview:
+        native=base/'data/native'
+        native.mkdir()
+        for f in ['hics-bars.so','libhics-render-dispatch.so']: shutil.copy(ROOT/'build'/f,native/f)
+        env['HYPRSTACK_DATA_DIR']=str(base/'data')
+        (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
+        config.write_text(config.read_text()+'package.path='+json.dumps(str(ROOT/'shell/assets/hyprland/config/?.lua')+';')+'..package.path\npackage.preload["scheme.current"]=function()return require("scheme.default")end\ndofile('+json.dumps(str(ROOT/'shell/assets/hyprland/layouts.lua'))+')\n')
     processes=[];pointer=None
     try:
         compositor_log=(base/'compositor.log').open('w')
@@ -130,6 +147,60 @@ ShellRoot {
             assert next(b for b in reopened['buttons'] if b['key']=='fixture-dock')['identity']==pinned['identity'],'Reopening an app replaced its pinned dock delegate'
             print('PASS: pinned app keeps one dock delegate through close and reopen',flush=True)
         wait_for(lambda s:len(s.get('buttons',[]))==1)
+        if check_overview:
+            def ctl(lua):
+                return subprocess.check_output(['hyprctl','-i',instance['instance'],'repl',lua],text=True).strip()
+            ctl('hyprstack_layouts.desktop_state(hl.get_active_monitor(),{action="add"})')
+            control.write_text('overview')
+            wait_for(lambda s:s.get('started'))
+            control.write_text('second')
+            wait_for(lambda s:s.get('selected')==2)
+            snap=read()
+            pointer_env=dict(env,HYPRSTACK_POINTER_WIDTH=str(snap['screenSize']['w']),HYPRSTACK_POINTER_HEIGHT=str(snap['screenSize']['h']))
+            pointer=subprocess.Popen([str(base/'pointer')],env=pointer_env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
+            assert pointer.stdout.readline().strip()=="ready"
+            def command(value):
+                pointer.stdin.write(value+"\n")
+                pointer.stdin.flush()
+                assert pointer.stdout.readline().strip()=="ok"
+            def press(which):
+                b=read()[which][0] if which!="choice" else read()[which]
+                command(f"move {round(b['x']+b['w']/2)} {round(b['y']+b['h']/2)}")
+                time.sleep(.2)
+                if which!="choice":
+                    c=read()[which][0]["center"]
+                    command(f"move {round(c['x'])} {round(c['y'])}")
+                command("button 272 1")
+                command("button 272 0")
+            press('buttons')
+            wait_for(lambda s:s.get('clicks',0)>0)
+            wait_for(lambda s:'hics.launched' in ctl('return hyprstack_layouts.overview_snapshot("WAYLAND-1")'))
+            scene=json.loads(ctl('return hyprstack_layouts.overview_snapshot("WAYLAND-1")'))
+            assert next(w for w in scene['windows'] if w['appId']=='hics.launched')['workspace']==2,scene
+            wait_for(lambda s:len(s.get('buttons',[]))==2)
+            time.sleep(.6)
+            press('appsButtons')
+            wait_for(lambda s:s.get('listOpen') and s.get('overview'))
+            assert read()['selected']==2
+            for flag,filename in [('client-header','virtual-keyboard.h'),('private-code','virtual-keyboard.c')]:
+                subprocess.run(['wayland-scanner',flag,fixtures/'virtual-keyboard.xml',base/filename],check=True)
+            subprocess.run(['cc',fixtures/'virtual-keyboard-stream.c',base/'virtual-keyboard.c','-I',base,'-lwayland-client','-lxkbcommon','-o',base/'keyboard'],check=True)
+            def keys(codes):
+                events="".join(f"key {k} 1\nkey {k} 0\n" for k in codes)
+                subprocess.run([base/'keyboard'],env=env,input=events,text=True,capture_output=True,timeout=3,check=True)
+            keys([33,23,45,20,22,19,18])
+            wait_for(lambda s:s.get("query")=="fixture" and s["choice"])
+            time.sleep(.5)
+            if os.getenv("HICS_MENU_SCREENSHOT"):
+                subprocess.run(["grim",os.environ["HICS_MENU_SCREENSHOT"]],env=env,timeout=5)
+            for wanted in (2,3):
+                press("choice")
+                wait_for(lambda s:ctl('return hyprstack_layouts.overview_snapshot("WAYLAND-1")').count("hics.launched")>=wanted)
+                assert read()["overview"] and read()["listOpen"]
+            keys([1])
+            wait_for(lambda s:not s.get('listOpen') and s.get("overview"))
+            print('PASS overview dock and menu')
+            raise SystemExit(0)
         # Flatpak music players commonly live in a special workspace. Their
         # unpinned running windows must remain visible and grouped in the dock.
         for process in (terminal,terminal2):
@@ -227,6 +298,16 @@ ShellRoot {
             wait_for(lambda s:s.get('open') and len(s.get('titles',[]))==2)
             time.sleep(.7)
             return read()
+        # Exercise the same private workspace and state used by layouts.lua.
+        records = {}
+        runtime = Path(env['XDG_RUNTIME_DIR']) / ('hics-layouts-'+instance['instance']+'.json')
+        for w in json.loads(subprocess.check_output(['hyprctl','-i',instance['instance'],'clients','-j'])):
+            if w['pid'] not in (terminal.pid, terminal2.pid): continue
+            records[w['address']] = {'minimized':{'monitor':'WAYLAND-1'}}
+        runtime.write_text(json.dumps({'windows':records}))
+        for addr in records:
+            script='hl.dispatch(hl.dsp.window.move({window=hl.get_window('+json.dumps('address:'+addr)+'),workspace="special:hyprstack-minimized-WAYLAND-1",follow=false}))'
+            subprocess.run(['hyprctl','-i',instance['instance'],'eval',script],check=True,capture_output=True)
         menu=open_menu();title=menu['titles'][0];send('move',title['x']+30,title['y']+title['h']/2)
         time.sleep(.3);assert not read()['preview'],'Preview appeared before the one-second hover delay'
         snapshot=wait_for(lambda s:s.get('preview') and 0<s.get('previewReveal',0)<1,3)
@@ -244,6 +325,11 @@ ShellRoot {
         send('move',title['x']+30,title['y']+title['h']/2)
         wait_for(lambda s:s.get('previewTitle')==title['text'],.7)
         print('PASS: moving to another real window title switches the preview immediately',flush=True)
+        for addr in records:
+            script='hl.dispatch(hl.dsp.window.move({window=hl.get_window('+json.dumps('address:'+addr)+'),workspace="1",follow=false}))'
+            subprocess.run(['hyprctl','-i',instance['instance'],'eval',script],check=True,capture_output=True)
+        runtime.write_text('{"windows":{}}')
+        runtime.unlink(missing_ok=True)
         click(100,300)
         wait_for(lambda s:s.get('open') is False,3)
         print('PASS: clicking the application outside the menu dismisses the dock popup',flush=True)

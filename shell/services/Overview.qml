@@ -14,6 +14,8 @@ Singleton {
     id: root
 
     property bool active: false
+    readonly property bool launcherOpen: active && !!screen && !!ShellState.forScreen(screen)?.launcher
+    onLauncherOpenChanged: if (active && nativeStarted) applyScene()
     property bool nativeStarted: false
     property string monitorName: ""
     property string selectedAddress: ""
@@ -92,7 +94,7 @@ Singleton {
         const scene = {dragMs: LayoutModes.config.overviewDragMs ?? 35, motionMs: LayoutModes.config.overviewMotionMs ?? 320, monitor: monitorName, mode: snapshot.mode, selected: selectedAddress,
             workspace: selectedWorkspace, originalWorkspace: originalWorkspace,
             camera: layout.camera ?? {zoom: 1, x: 0, y: 0}, originCamera: layout.originCamera ?? {zoom: 1, x: 0, y: 0},
-            openLabel: Tr.tr("Open workspace"), removeLabel: Tr.tr("Remove workspace"),
+            launcherOpen: launcherOpen, openLabel: Tr.tr("Open workspace"), removeLabel: Tr.tr("Remove workspace"),
             desktops: strip.cards, addButton: strip.addButton, reducedMotion: GlobalConfig.appearance.reducedMotion,
             worldRows: layout.worldRows ?? [], colour: [colour.r, colour.g, colour.b], wallpaper: Wallpapers.current,
             windows: snapshot.windows.map(w => Object.assign({}, w, {
@@ -115,6 +117,7 @@ Singleton {
         const activate = activateSelection
             ? `hyprstack_layouts.overview_activate(${JSON.stringify(selectedAddress)}, ${JSON.stringify(selected?.identity ?? "")}, ${selectedWorkspace}, ${JSON.stringify(monitorName)}); ` : "";
         Hypr.extras.message(`eval ${activate}hyprstack_layouts.overview_scene("close", ${activateSelection}); hyprstack_layouts.set_overview(false)`);
+        if (launcherOpen) ShellState.setLauncher(ShellState.forScreen(screen),false);
         active = false;
         nativeStarted = false;
     }

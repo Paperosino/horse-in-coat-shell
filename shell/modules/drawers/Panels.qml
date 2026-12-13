@@ -131,7 +131,7 @@ Item {
         id: dock
         screen: root.screen
         screenState: root.screenState
-        panelVisible: !root.bar.fullscreen && !root.bar.disabled
+        panelVisible: (Overview.active && Overview.monitorName === screen.name) || (!root.bar.fullscreen && !root.bar.disabled)
         readonly property real dashboardDepth: dashboard.visible ? Math.max(0, Math.min(dashboard.height, dashboard.atBottom ? root.height - dashboard.y : dashboard.y + dashboard.height)) : 0
         readonly property real rightDepth: Math.max(sidebar.visible ? sidebar.width * (1 - sidebar.offsetScale) : 0,
             session.visible ? sessionWrapper.width : 0, osd.visible ? osdWrapper.width : 0)

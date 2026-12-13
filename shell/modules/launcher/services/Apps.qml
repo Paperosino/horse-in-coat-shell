@@ -1,11 +1,13 @@
 pragma Singleton
 
 import Hyprstack
+import Hyprstack.I18n
 import Quickshell
 import Hyprstack.Services
 import Hyprstack.Config
 import Hyprstack.Models
 import qs.utils
+import qs.services
 
 Searcher {
     id: root
@@ -13,6 +15,11 @@ Searcher {
     function launch(entry: var): void {
         appDb.incrementFrequency(entry.id);
 
+        if (Overview.active && entry.command?.length) {
+            const command = entry.runInTerminal ? [...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command] : [...entry.command];
+            launchHere(command,entry.workingDirectory ?? "");
+            return;
+        }
         if (entry.runInTerminal)
             CUtils.execDetached({
                 command: [...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command],
@@ -20,6 +27,20 @@ Searcher {
             });
         else
             entry.execute();
+    }
+
+    function launchHere(command: var, directory: string): void {
+        if (!Overview.active) {
+            if (!CUtils.execDetached({command,workingDirectory:directory})) Quickshell.execDetached(["notify-send","hics",Tr.tr("Cannot launch application")]);
+            return;
+        }
+        // Capture the selection before the next navigation or IPC response.
+        const request = JSON.stringify({argv:command,cwd:directory,monitor:Overview.monitorName,workspace:Overview.selectedWorkspace});
+        Hypr.extras.request(`j/repl return hyprstack_layouts.overview_launch(${Hypr.luaJsonText(request)})`, (ok,result) => {
+            if (!ok || result.trim() !== "true")
+                Quickshell.execDetached(["notify-send","hics", Tr.tr("Cannot launch on the selected workspace")]);
+            else Overview.refresh();
+        });
     }
 
     function search(search: string): var {
