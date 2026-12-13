@@ -587,7 +587,13 @@ def parser():
     shell.add_argument("message", nargs="*")
     recovery = sub.add_parser("recovery", help=_("Safe shell startup and configuration recovery"))
     recovery.add_argument("action", choices=["status","on","resume","restore","mark"], nargs="?", default="status")
-    sub.add_parser("doctor", help=_("Check the installation"))
+    owner = sub.add_parser("owner", help=_("Show configuration ownership and edit locations"))
+    owner.add_argument("paths", nargs="*")
+    owner.add_argument("--map", action="store_true")
+    owner.add_argument("--json", action="store_true")
+    doctor = sub.add_parser("doctor", help=_("Check the installation"))
+    from diagnostics import arguments
+    arguments(doctor)
     return p
 
 
@@ -608,8 +614,12 @@ def main():
         elif args.command == "clipboard": clipboard_command(args)
         elif args.command == "workspace": return run(["hics-workspace", *(args.workspace_args or ["--help"])]).returncode
         elif args.command == "emoji": emoji_command(args)
+        elif args.command == "owner":
+            from config_owner import command
+            return command(args)
         elif args.command == "doctor":
-            return run(["hics-doctor"]).returncode
+            from diagnostics import run_checks
+            return run_checks(args)
         elif args.message:
             return ipc(*args.message).returncode
         else:
