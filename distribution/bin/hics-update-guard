@@ -1,0 +1,210 @@
+#!/usr/bin/python3 -I
+"""Arch-only rollback of hic-shell. Never execute user files or change the bootloader."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path("/var/lib/hics/updates")
+PENDING = ROOT/"pending.json"
+ARCHIVE = ROOT/"current.pkg.tar.zst"
+PREVIOUS = ROOT/"previous.pkg.tar.zst"
+LIMIT = 1024**3
+
+
+def command(*args, timeout=15):
+    return subprocess.run(args, check=True, stdout=subprocess.PIPE, text=True,
+                          timeout=timeout, env={"PATH":"/usr/bin", "LC_ALL":"C"}).stdout.strip()
+
+
+def version(text):
+    name, value = text.split()
+    if name != "hic-shell" or not re.fullmatch(r"[0-9A-Za-z_.:+~-]{1,96}", value):
+        raise ValueError("Expected one hic-shell package")
+    return value
+
+
+def installed():
+    return version(command("/usr/bin/pacman", "-Q", "hic-shell"))
+
+
+def boot():
+    return Path("/proc/sys/kernel/random/boot_id").read_text().strip().replace("-", "")
+
+
+def save(path, data):
+    fd, name = tempfile.mkstemp(dir=ROOT)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            json.dump(data, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, path)
+        sync()
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def sync():
+    fd = os.open(ROOT, os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def digest(path):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022 or info.st_size > LIMIT:
+        raise ValueError("Untrusted rollback archive")
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def package(path):
+    return version(command("/usr/bin/pacman", "-Qp", "--", str(path)))
+
+
+def remember(expected, old, uid, seed=False):
+    # Copy stdin (opened by the installing user) once. No root reads from HOME.
+    fd, name = tempfile.mkstemp(dir=ROOT)
+    incoming = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as out:
+            while block := sys.stdin.buffer.read(1024**2):
+                if out.tell() + len(block) > LIMIT:
+                    raise ValueError("Archive exceeds 1 GiB")
+                out.write(block)
+            out.flush()
+            os.fsync(out.fileno())
+        if digest(incoming) != expected:
+            raise ValueError("Archive changed during installation")
+        new = installed()
+        if seed:
+            if package(incoming) != old or int(command("/usr/bin/vercmp",new,old)) <= 0:
+                raise ValueError("Unexpected prior archive")
+            os.replace(incoming, ARCHIVE)
+            sync()
+            return
+        if package(incoming) != new:
+            raise ValueError("Archive and installed release differ")
+        candidate = None
+        if old and re.fullmatch(r"[0-9a-zA-Z_.:+~-]{1,96}", old) and int(command("/usr/bin/vercmp",new,old)) > 0:
+            cache = Path("/var/cache/pacman/pkg")/f"hic-shell-{old}-x86_64.pkg.tar.zst"
+            for source in (ARCHIVE, cache):
+                if source.exists() and digest(source) and package(source) == old:
+                    candidate = source
+                    break
+        PENDING.unlink(missing_ok=True)
+        if candidate:
+            # Keep a private copy even when pacman cleans its cache.
+            if candidate == ARCHIVE:
+                os.replace(ARCHIVE, PREVIOUS)
+            else:
+                import shutil
+                shutil.copyfile(candidate, PREVIOUS)
+                PREVIOUS.chmod(0o600)
+            save(PENDING, {"from":old, "to":new, "sha256":digest(PREVIOUS),
+                           "armedBoot":boot(), "uid":uid, "failures":0})
+        else:
+            PREVIOUS.unlink(missing_ok=True)
+            print("hics: no previous trusted archive. Saving this release as the next rollback base.")
+        os.replace(incoming, ARCHIVE)
+        sync()
+    finally:
+        incoming.unlink(missing_ok=True)
+
+
+def outcome(record, previous):
+    rows = command("/usr/bin/journalctl", "--quiet", "--no-pager", "--boot="+previous,
+                   "_SYSTEMD_USER_UNIT=hic-session.service", "_UID="+str(record["uid"]),
+                   "--grep=^hics-health ", "-n", "64", "-o", "cat").splitlines()
+    prefix = "hics-health " + record["to"] + " "
+    if prefix+"ready" in rows:
+        return "ready"
+    return "failed" if prefix+"failed" in rows else "unknown"
+
+
+def check():
+    if not PENDING.exists():
+        return
+    record = json.loads(PENDING.read_text())
+    current = boot()
+    previous = record.get("checkedBoot")
+    if previous == current or record["armedBoot"] == current:
+        return
+    if installed() != record["to"]:
+        PENDING.unlink()
+        return
+    if previous and record["failures"] < 2:
+        try:
+            result = outcome(record, previous)
+        except subprocess.SubprocessError:
+            result = "unknown"
+        if result == "ready":
+            PENDING.unlink()
+            sync()
+            return
+        if result == "failed":
+            record["failures"] += 1
+    record["checkedBoot"] = current
+    save(PENDING, record)
+    if record["failures"] < 2:
+        return
+    if digest(PREVIOUS) != record["sha256"] or package(PREVIOUS) != record["from"]:
+        raise ValueError("Rollback package changed")
+    if int(command("/usr/bin/vercmp", record["to"], record["from"])) <= 0:
+        raise ValueError("Not a rollback")
+    # Refuse dependency churn. Leave the marker for retry on a later boot.
+    plan = command("/usr/bin/pacman", "-Up", "--print-format", "%n %v", "--", str(PREVIOUS))
+    if plan != "hic-shell " + record["from"]:
+        raise ValueError("Rollback requires changes outside hic-shell")
+    subprocess.run(["/usr/bin/pacman", "-U", "--noconfirm", "--", str(PREVIOUS)],
+                   check=True, env={"PATH":"/usr/bin","LC_ALL":"C"})
+    if installed() != record["from"]:
+        raise ValueError("Rollback transaction not confirmed")
+    os.replace(PREVIOUS, ARCHIVE)
+    PENDING.unlink(missing_ok=True)
+    save(ROOT/"last-rollback.json", record)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    op = parser.add_mutually_exclusive_group(required=True)
+    op.add_argument("--remember", nargs=2, metavar=("SHA256","OLD_VERSION"))
+    op.add_argument("--seed", nargs=2, metavar=("SHA256","OLD_VERSION"))
+    op.add_argument("--check-boot", action="store_true")
+    op.add_argument("--status", action="store_true")
+    op.add_argument("--disarm", action="store_true")
+    args = parser.parse_args()
+    if os.geteuid():
+        parser.error("Root required")
+    os.umask(0o077)
+    ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if ROOT.is_symlink() or ROOT.stat().st_uid or ROOT.stat().st_mode & 0o077:
+        raise ValueError("Unsafe update state directory")
+    with (ROOT/"lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if args.remember or args.seed:
+            remember(*(args.remember or args.seed), int(os.environ.get("SUDO_UID", "0")), seed=bool(args.seed))
+        elif args.disarm:
+            PENDING.unlink(missing_ok=True)
+            sync()
+        elif args.status:
+            print(PENDING.read_text() if PENDING.exists() else "disarmed")
+        else:
+            check()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        sys.exit("hics update guard: " + str(error))

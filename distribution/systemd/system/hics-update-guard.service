@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the preceding hics startup before graphical login
+After=local-fs.target systemd-journal-flush.service
+Before=display-manager.service graphical.target
+ConditionPathExists=/var/lib/hics/updates/pending.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/hics-update-guard --check-boot
+TimeoutStartSec=10min
+UMask=0077

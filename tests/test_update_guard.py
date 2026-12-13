@@ -1,0 +1,111 @@
+"""Exercise real archive rotation and boot accounting with a fake package manager."""
+import hashlib
+import io
+import json
+from pathlib import Path
+import runpy
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+SCRIPT = Path(__file__).resolve().parents[1]/"distribution/bin/hics-update-guard"
+
+
+class UpdateGuard(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.pending = self.root/"pending.json"
+        self.previous = self.root/"previous.pkg.tar.zst"
+        self.archive = self.root/"current.pkg.tar.zst"
+        self.current = "1.0-1"
+        self.boot = "one"
+        self.messages = ""
+        self.plan = "hic-shell 1.0-1"
+        self.guard = runpy.run_path(str(SCRIPT))["check"].__globals__
+        self.guard.update(ROOT=self.root, PENDING=self.pending, ARCHIVE=self.archive,
+                          PREVIOUS=self.previous, installed=lambda:self.current,
+                          package=lambda path:path.read_text(), boot=lambda:self.boot,
+                          command=self.command)
+        self.install = patch.object(subprocess,"run",side_effect=self.transaction)
+        self.pacman = self.install.start()
+        self.addCleanup(self.install.stop)
+        self.remember("")
+        self.assertFalse(self.pending.exists())
+        self.current = "1.0-2"
+        self.remember("1.0-1")
+
+    def command(self, program, *args):
+        if program.endswith("/journalctl"):
+            self.assertIn("_UID=1000",args)
+            return self.messages
+        if program.endswith("/vercmp"):
+            return "1"
+        self.assertEqual(args[:3],("-Up","--print-format","%n %v"))
+        return self.plan
+
+    def transaction(self, argv, **kwargs):
+        self.assertEqual(argv,["/usr/bin/pacman","-U","--noconfirm","--",str(self.previous)])
+        self.current="1.0-1"
+
+    def remember(self, old):
+        raw=self.current.encode()
+        with patch("sys.stdin") as stream:
+            stream.buffer=io.BytesIO(raw)
+            self.guard["remember"](hashlib.sha256(raw).hexdigest(), old, 1000)
+
+    def step(self, boot, messages=""):
+        self.boot=boot
+        self.messages=messages
+        self.guard["check"]()
+
+    def failures(self):
+        self.step("one")
+        self.step("two")
+        self.step("three","hics-health 1.0-2 failed")
+        self.step("three","hics-health 1.0-2 failed")
+        self.assertEqual(json.loads(self.pending.read_text())["failures"],1)
+        self.pacman.assert_not_called()
+
+    def test_two_failed_boots_then_single_rollback(self):
+        self.failures()
+        self.step("four","hics-health 1.0-2 failed")
+        self.step("five")
+        self.pacman.assert_called_once()
+        self.assertEqual(self.archive.read_text(),"1.0-1")
+        self.assertFalse(self.pending.exists())
+
+    def test_unrelated_or_missing_journal_and_success_after_recovery(self):
+        self.step("two")
+        self.step("three","hics-health 0.9 failed")
+        self.step("four")
+        self.assertEqual(json.loads(self.pending.read_text())["failures"],0)
+        self.step("five","hics-health 1.0-2 failed\nhics-health 1.0-2 ready")
+        self.pacman.assert_not_called()
+        self.assertFalse(self.pending.exists())
+
+    def test_tampered_archive_is_never_installed(self):
+        self.failures()
+        self.previous.write_bytes(b"altered")
+        with self.assertRaises(ValueError):
+            self.step("four","hics-health 1.0-2 failed")
+        self.assertTrue(self.pending.exists())
+        self.pacman.assert_not_called()
+
+    def test_extra_dependency_aborts_and_retries_later(self):
+        self.failures()
+        self.plan+="\nother 2"
+        with self.assertRaises(ValueError):
+            self.step("four","hics-health 1.0-2 failed")
+        self.pacman.assert_not_called()
+        self.plan="hic-shell 1.0-1"
+        self.step("five")
+        self.pacman.assert_called_once()
+
+    def test_manual_upgrade_invalidates_pending(self):
+        self.current="1.0-3"
+        self.step("two")
+        self.assertFalse(self.pending.exists())
+        self.pacman.assert_not_called()

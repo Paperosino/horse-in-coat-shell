@@ -212,6 +212,14 @@ def run_session(force_safe=False):
             # The native shell service owns clipboard capture and its privacy policy.
             # The independent safe entrypoint never loads extensions. Avoid
             # mutating their preferences (or requiring writable storage) here.
+            # Read once so a live upgrade cannot relabel an older running session.
+            release = ""
+            if not safe_mode and not os.environ.get("HYPRSTACK_NESTED"):
+                try:
+                    marker = Path(__file__).with_name("package-version")
+                    release = marker.read_text().strip()
+                except OSError:
+                    pass
             shell = subprocess.Popen(["hics-shell"], start_new_session=True)
             children.append(shell)
             with selectors.DefaultSelector() as selector:
@@ -221,11 +229,13 @@ def run_session(force_safe=False):
                 next_theme_sync = time.monotonic() + (86400 if safe_mode else 30)
                 capture_load_at = time.monotonic() + 3
                 capture_loaded = safe_mode
-                health_at = time.monotonic() + 30 if startup_candidate is not None else None
+                health_at = time.monotonic() + 45 if not safe_mode else None
                 while not done:
                     if termination_requested:break
                     if shell.poll() is not None:
                         result = shell.returncode
+                        if release and health_at is not None and result not in (0, 75, 76, -signal.SIGTERM, -signal.SIGINT, -signal.SIGHUP):
+                            print("hics-health", release, "failed", flush=True)
                         if result in (75,76):
                             transition=result
                             try:record=shell_recovery.read(shell_recovery.RECORD)
@@ -247,7 +257,11 @@ def run_session(force_safe=False):
                         data = Path(os.environ.get('HICS_DATA_DIR', os.environ.get('HYPRSTACK_DATA_DIR','/usr/share/hics')))
                         try:
                             reply = subprocess.run([str(data/'qs/bin/hics-qs'),'ipc','-p',os.environ.get('HICS_SHELL_DIR',os.environ.get('HYPRSTACK_SHELL_DIR',str(data/'shell'))),'call','sessionHealth','ready'],capture_output=True,text=True,timeout=2)
-                            if reply.returncode == 0 and reply.stdout.strip() == 'true': shell_recovery.healthy(startup_candidate)
+                            if reply.returncode == 0 and reply.stdout.strip() == 'true':
+                                if release:
+                                    print("hics-health", release, "ready", flush=True)
+                                if startup_candidate is not None:
+                                    shell_recovery.healthy(startup_candidate)
                         except (OSError,ValueError,subprocess.SubprocessError) as error:
                             print('Unable to record startup checkpoint:',error,file=sys.stderr)
                     if not capture_loaded and time.monotonic() >= capture_load_at:
