@@ -200,7 +200,12 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             assert reply==name,reply
             wait(lambda:any(b["description"]==label for b in json.loads(ctl("-j","binds"))),name+" not loaded")
             assert not ctl("configerrors"),ctl("configerrors")
+        settings.write_text(json.dumps({"shortcuts":{"overrides":{"Shell: Open launcher\n":{"keys":["SUPER + L"]}}}}))
         profile("windows","Windows: Show desktop")
+        launcher_key(38)
+        settings.write_text(json.dumps({"shortcuts":{"overrides":{}}}))
+        profile("windows","Windows: Show desktop")
+        wait(lambda:any(b["key"]=="Space" and b["description"]=="Shell: Open launcher" for b in json.loads(ctl("-j","binds"))),"profile default missing")
         launcher_key(57)
         profile("macos","Windows: Hide application")
         previous=active();shortcut(125)

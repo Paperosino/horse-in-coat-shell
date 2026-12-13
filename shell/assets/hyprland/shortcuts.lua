@@ -58,9 +58,10 @@ function M.install()
             ["SUPER+RETURN"]="SUPER + T", ["SUPER+O"]="SUPER + F3",
         }
     }
-    local map=mappings[M.profile] or {}
+    local map={}
+    for key,value in pairs(mappings[M.profile] or {}) do map[canonical(key)]=value end
     local function remap(key)
-        local name=key:upper():gsub("%s","")
+        local name=canonical(key)
         if map[name]~=nil then return map[name] end
         return key
     end
@@ -69,7 +70,8 @@ function M.install()
         hl.unbind=function(key,...)
             local mapped=key
             if current=="" and type(key)=="string" then mapped=remap(key) end
-            if not mapped then return end
+            -- A later layout refresh must not erase an earlier personal binding.
+            if not mapped or (type(mapped)=="string" and occupied[current.."\n"..canonical(mapped)]) then return end
             return unbind(mapped,...)
         end
     end
