@@ -17,14 +17,14 @@ import tempfile
 import urllib.request
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION='6.12.0'
+VERSION='6.12.1'
 SOURCES={
- 'qtbase':('https://github.com/qt/qtbase/archive/refs/tags/v6.12.0.tar.gz','dff6570582c272cbe744d2e460700318262af505460f4215276459970ae31b46'),
- 'qtdeclarative':('https://github.com/qt/qtdeclarative/archive/refs/tags/v6.12.0.tar.gz','0b71aa358703de8217177dbb620c86af9e9804482e607bb2cadbf116a65bd9c6'),
- 'qtmultimedia':('https://github.com/qt/qtmultimedia/archive/refs/tags/v6.12.0.tar.gz','896543478b9dcdc1811e2960f74d926572cf5d97ce9ad7a53b6ea335cafe8561'),
+ 'qtbase':('https://github.com/qt/qtbase/archive/refs/tags/v6.12.1.tar.gz','70407e008298e9c5f2be993bc380ee7753774ed206aab31cf727d0e3c6dbe380'),
+ 'qtdeclarative':('https://github.com/qt/qtdeclarative/archive/refs/tags/v6.12.1.tar.gz','6378c7427d618f61c2ee2f6f848bf65f0ff38cb5319de6ed86eb35566c7baa9e'),
+ 'qtmultimedia':('https://github.com/qt/qtmultimedia/archive/refs/tags/v6.12.1.tar.gz','77086e87a06f358ab37207279e94787750445b9029ff48a9fdf6e8b808a493a4'),
  'renderdoc':('https://raw.githubusercontent.com/baldurk/renderdoc/v1.43/renderdoc/api/app/renderdoc_app.h','b7005e7dc34c3635046868bbd76d81b9b055aede0f56daa0bd39fedee0639ffb'),
 }
-PATCHES={'qtbase':['qtbase-6.12.0-portal-registration.patch','qtbase-6.12.0-text-input-focus.patch',
+PATCHES={'qtbase':['qtbase-6.12.0-portal-registration.patch',
     'qtbase-6.12.0-maximized-decoration-geometry.patch','qtbase-6.12.0-lazy-wayland-decorations.patch',
     'qtbase-6.12.0-egl-context-adoption.patch'],
  'qtmultimedia':['qtmultimedia-6.12.0-lazy-hw-diagnostics.patch'],
@@ -83,11 +83,8 @@ def main():
     a=p.parse_args();work=a.work.resolve();stage=a.stage.resolve()
     if not 1<=a.jobs<=16:p.error('Use 1..16 build jobs')
     version=subprocess.check_output(['qmake6','-query','QT_VERSION'],text=True).strip()
-    # The runtime is built from the sources pinned above; the system Qt only
-    # provides the toolchain and headers for configuration. A distribution may
-    # already carry a newer patch release in the same series.
-    series='.'.join(VERSION.split('.')[:2])
-    if not version.startswith(series+'.'):raise SystemExit('Qt runtime patches require Qt '+series+'.x, found '+version)
+    # Other bundled modules and QS use private symbols tied to the exact patch.
+    if version != VERSION:raise SystemExit('Qt runtime patches require Qt '+VERSION+' exactly, found '+version)
     headers=Path(subprocess.check_output(['qmake6','-query','QT_INSTALL_HEADERS'],text=True).strip())
     patch_hashes={name:sha(ROOT/'distribution/patches'/name) for names in PATCHES.values() for name in names}
     fingerprint={'quickEffectsBuild':sha(ROOT/'distribution/qtquickeffects/CMakeLists.txt'),'builder':sha(__file__),'patches':patch_hashes,'qtVersion':version,

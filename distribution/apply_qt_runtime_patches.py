@@ -18,7 +18,7 @@ def relative(name):
     return Path(*path.parts)
 
 def verify(root,metadata):
-    if not isinstance(metadata,dict) or metadata.get('qtVersion')!='6.12.0' or not isinstance(metadata.get('files'),dict) or len(metadata['files'])>100 or not isinstance(metadata.get('symlinks',{}),dict) or len(metadata.get('symlinks',{}))>100:
+    if not isinstance(metadata,dict) or metadata.get('qtVersion')!='6.12.1' or not isinstance(metadata.get('files'),dict) or len(metadata['files'])>100 or not isinstance(metadata.get('symlinks',{}),dict) or len(metadata.get('symlinks',{}))>100:
         raise ValueError('Invalid Qt overlay manifest')
     for name,digest in metadata['files'].items():
         file=root/relative(name)
@@ -37,6 +37,19 @@ def read(root):
         raw=stream.read(1024*1024+1)
     if len(raw)>1024*1024:raise ValueError('Qt manifest is too large')
     metadata=json.loads(raw);verify(root,metadata);return metadata
+
+def verify_runtime(root, version):
+    # Qt's private ABI is patch-specific, including unpatched modules copied
+    # from the host. A valid overlay alone does not validate the whole bundle.
+    lib=root/'lib'
+    aliases=list(lib.glob('libQt6*.so.6'))
+    if not (lib/'libQt6Core.so.6').exists() or not aliases:
+        raise ValueError('Qt runtime is missing Core')
+    for alias in aliases:
+        if (not alias.is_symlink() or not alias.resolve().is_file()
+                or not alias.resolve().is_relative_to(lib.resolve())
+                or not alias.resolve().name.endswith('.so.'+version)):
+            raise ValueError('Qt runtime version mismatch: '+str(alias))
 
 def destination(name):
     path=relative(name)
@@ -76,8 +89,11 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--overlay',type=Path)
     p.add_argument('--root',type=Path,required=True)
+    p.add_argument('--check-runtime',action='store_true')
     a=p.parse_args()
     if a.overlay:apply(a.overlay,a.root)
-    else:read(a.root)
+    else:
+        metadata=read(a.root)
+        if a.check_runtime:verify_runtime(a.root,metadata['qtVersion'])
 
 if __name__=='__main__':main()

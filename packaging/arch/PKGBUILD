@@ -22,7 +22,7 @@ depends=(gnome-keyring 'ffmpeg' 'hics-hyprland=0.57.2' libqalculate lm_sensors p
     orca python-atspi at-spi2-core speech-dispatcher espeak-ng
     xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-hyprland python-dbus python-gobject sdbus-cpp)
 makedepends=(base-devel git rsync cmake ninja pkgconf python gettext nlohmann-json jemalloc libfbclient mariadb-libs postgresql-libs unixodbc
-    'qt6-base>=6.12.0' 'qt6-base<6.13' qt6-declarative qt6-shadertools qt6-wayland qt6-svg
+    'qt6-base=6.12.1' qt6-declarative qt6-shadertools qt6-wayland qt6-svg
     qt6-imageformats qt6-multimedia spirv-tools wayland wayland-protocols mesa vulkan-headers
     libpipewire pam polkit glib2 cli11 hyprland lua hyprgraphics patch)
 # The package is self-contained: the pinned quickshell v0.3.2 and the Qt
@@ -67,7 +67,7 @@ package() {
         [[ -s "$pkgdir/$hics_payload" ]] || { error "Missing packaged administrative GUI integration: $hics_payload"; return 1; }
     done
     [[ -x "$pkgdir/usr/share/hics/xwayland/Xwayland" ]] || { error "Packaged XWayland launcher is not executable"; return 1; }
-    python distribution/apply_qt_runtime_patches.py --root "$pkgdir/usr/share/hics/qs"
+    python distribution/apply_qt_runtime_patches.py --root "$pkgdir/usr/share/hics/qs" --check-runtime
     python distribution/apply_quickshell_patches.py verify --root "$pkgdir/usr/share/hics/qs" --require-jemalloc
     python distribution/quickshell_allocator/verify.py "$pkgdir/usr/share/hics/qs/bin/hics-qs"
     python distribution/native_plugins.py "$pkgdir/usr/share/hics/native" build

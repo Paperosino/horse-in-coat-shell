@@ -1,6 +1,6 @@
 # Build-time ELF dependency closure; caller supplies qs_bin and lib_dir.
 # Shared glibc/toolchain libraries are always taken from the system.
-toolchain_re='^(ld-linux|libc\.so|libm\.so|libpthread|librt|libdl|libresolv|libstdc\+\+\.so|libgcc_s\.so|libatomic\.so)'
+toolchain_re='^(ld-linux|libc\.so|libm\.so|libpthread|librt|libdl|libresolv|libstdc\+\+\.so|libgcc_s\.so|libatomic\.so|libfakeroot)'
 
 is_excluded() {
     [[ $1 =~ $toolchain_re ]]
