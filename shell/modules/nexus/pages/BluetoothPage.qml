@@ -21,8 +21,7 @@ PageBase {
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter // qmllint disable unresolved-type
     readonly property bool btEnabled: adapter?.enabled ?? false
 
-    FeatureBackend {
-        id: audioProfile
+    readonly property FeatureBackend audioProfile: FeatureBackend {
         helper: "bluetooth_audio.py"
         property bool applied: false
         function change(action: string): void {
