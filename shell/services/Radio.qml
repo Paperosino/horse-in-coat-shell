@@ -38,7 +38,7 @@ Singleton {
     }
     function stop(keep): void {
         aside=keep;
-        if (!keep) selected=null;
+        if (!keep) { selected=null; failed=false; }
         grace.stop();
         restart();
     }
@@ -49,7 +49,7 @@ Singleton {
             stopping=true;
             if (player.running) player.signal(15);
             forceStop.restart();
-        } else launch();
+        } else { current=null; launch(); }
     }
     function launch(): void {
         if (!wanted || stopping || player.running) return;
@@ -101,11 +101,13 @@ Singleton {
     function results(text):var {
         const q=text.slice(1).trim().toLowerCase();
         const rows=[];
-        if(selected) {
+        if(selected && !q) {
             const status=failed?Tr.tr("Radio stream unavailable"):aside?Tr.tr("Resume radio"):
                 live?(fellBack?Tr.tr("Fallback station"):Tr.tr("On air")):Tr.tr("Connecting…");
             rows.push({name:wanted?Tr.tr("Stop radio"):Tr.tr("Resume radio"),desc:status+" · "+(wanted?current??selected:selected).name,
                 icon:wanted?"stop":"play_arrow",onClicked:list=>{if(wanted)stop(false);else play(selected);list.screenState.launcher=false}});
+            if(!wanted) rows.push({name:Tr.tr("Stop radio"),desc:selected.name,icon:"stop",
+                onClicked:list=>{stop(false);list.screenState.launcher=false}});
         }
         for(const station of stations) {
             if(!(station.name+" "+station.genre).toLowerCase().includes(q))continue;

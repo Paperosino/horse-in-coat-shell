@@ -48,10 +48,15 @@ ShellRoot {
             } else if (phase===2 && Radio.aside && !Radio.current) {
                 Radio.results("@")[0].onClicked({screenState:{launcher:true}});phase=3;
             } else if (phase===3 && Radio.live) {
-                Radio.play(Radio.stations[1]); phase=4;
+                const found=Radio.results("@FIP");
+                if(found.length!==1 || found[0].name!=="FIP") throw Error("Station hidden by controls");
+                found[0].onClicked({screenState:{launcher:true}}); phase=4;
             } else if (phase===4 && Radio.live && Radio.current.name==="FIP") {
-                Radio.stop(false);phase=5;
-            } else if (phase===5 && !Radio.current && !Radio.selected) {
+                Radio.stop(true);phase=5;
+            } else if (phase===5 && Radio.aside && !Radio.current) {
+                Radio.results("@")[1].onClicked({screenState:{launcher:true}});
+                phase=6;
+            } else if (phase===6 && !Radio.current && !Radio.selected) {
                 console.log("RADIO_OK");Qt.quit();
             }
         }
