@@ -1,0 +1,7 @@
+system	system	enable-once	hics-system.service	preserve
+memory	system	enable-once	hics-memory.service	preserve
+session	global	enable-once	hic-session.service	preserve
+displays	global	enable-once	hics-displays.service	preserve
+configuration	global	enable-once	hics-configuration.service	preserve
+desktop	global	enable-once	hics-desktop.service	preserve
+screen-reader	global	on-demand	hics-screen-reader.service	preserve

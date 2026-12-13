@@ -54,32 +54,6 @@ hics_systemd_running() {
     [ -d /run/systemd/system ]
 }
 
-# Each entry is recorded only after successful activation. The six original
-# services were already enabled by the old package on every installation.
-hics_activate_once() {
-    local directory=$1 mode=$2 scope unit marker
-    mkdir -p -m755 "$directory" || return 1
-    while read -r scope unit; do
-        marker="$directory/$scope-$unit"
-        [ ! -f "$marker" ] || continue
-        if [ "$mode" != migrate ]; then
-            case "$scope" in
-                system) systemctl enable "$unit" || return 1 ;;
-                global) systemctl --global enable "$unit" || return 1 ;;
-                *) return 1 ;;
-            esac
-        fi
-        printf '%s\n' "$mode" > "$marker" || return 1
-    done <<'UNITS'
-system hics-system.service
-system hics-memory.service
-global hic-session.service
-global hics-displays.service
-global hics-configuration.service
-global hics-desktop.service
-UNITS
-}
-
 post_install() {
     if ! grep -Eq '^session[[:space:]]+include[[:space:]]+hics-root-appearance$' /etc/pam.d/system-auth; then
         printf '\nsession include hics-root-appearance\n' >> /etc/pam.d/system-auth || return 1
@@ -93,7 +67,11 @@ post_install() {
         systemctl stop hyprstack-system.service 2>/dev/null || true
         systemctl daemon-reload || return 1
     fi
-    hics_activate_once /etc/hics/activation.d "${1:-install}" || return 1
+    if [ "${1:-}" = migrate ]; then
+        /usr/bin/hics-svc-reconcile --migrate || return 1
+    else
+        /usr/bin/hics-svc-reconcile --apply || return 1
+    fi
     # Screen reader is user-controlled, never enabled as a side effect.
     if [ ! -L /usr/share/hyprstack ]; then
         if [ -e /usr/share/hyprstack ]; then

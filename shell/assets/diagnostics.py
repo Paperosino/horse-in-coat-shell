@@ -121,6 +121,12 @@ def checks():
             count = sum(bool(v.get(field)) for v in payload if isinstance(v,dict)) if isinstance(payload,list) else 0
             result.append(dict(check=name,ok=count > 0,value=str(count),optional=True,
                                remedy=_("Check connected devices in Settings")))
+    if (data/"hics-services.tsv").is_file():
+        tool = data.parent.parent/"bin/hics-svc-reconcile"
+        checked = capture([str(tool), "--check"])
+        result.append(dict(check="Service activation markers", optional=True, ok=checked == "",
+                           value="complete" if checked == "" else "incomplete",
+                           remedy=_("Run hics-svc-reconcile --check to inspect pending units")))
     result.extend(boot_checks())
     return result
 

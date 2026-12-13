@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Arch package activation only. Never start a session or re-enable a processed unit.
+set -eu
+manifest=/usr/share/hics/hics-services.tsv
+if [[ ${BASH_SOURCE[0]} != /usr/bin/hics-svc-reconcile && -f ${BASH_SOURCE[0]%/*}/../share/hics/hics-services.tsv ]]; then
+    manifest=${BASH_SOURCE[0]%/*}/../share/hics/hics-services.tsv
+fi
+directory=/etc/hics/activation.d
+scope=all
+mode=
+for arg in "$@"; do
+    case "$arg" in
+        --system) scope=system ;;
+        --user) scope=global ;;
+        --check|--apply|--migrate)
+            [[ -z $mode ]] || { echo 'Select only one operation' >&2; exit 2; }
+            mode=${arg#--} ;;
+        *) printf 'Usage: hics-svc-reconcile [--system|--user] [--check|--apply|--migrate]\n' >&2; exit 2 ;;
+    esac
+done
+mode=${mode:-check}
+[[ -s $manifest ]] || { echo 'Missing service manifest' >&2; exit 1; }
+declare -A seen=()
+entries=()
+while IFS=$'\t' read -r id kind activation unit policy; do
+    if [[ ! $id =~ ^[a-z0-9-]+$ || ! $kind =~ ^(system|global)$ ||
+          ! $activation =~ ^(enable-once|on-demand)$ || ! $unit =~ ^hics?-[a-z0-9-]+\.service$ ||
+          $policy != preserve || -n ${seen[$kind-$unit]:-} || -n ${seen[$id]:-} ]]; then
+        echo 'Invalid service manifest' >&2
+        exit 1
+    fi
+    seen[$kind-$unit]=1
+    seen[$id]=1
+    if [[ $activation == enable-once && ($scope == all || $scope == "$kind") ]]; then
+        entries+=("$kind:$unit")
+    fi
+done < "$manifest"
+
+pending=0
+for entry in "${entries[@]}"; do
+    kind=${entry%%:*}
+    unit=${entry#*:}
+    marker=$directory/$kind-$unit
+    [[ ! -f $marker ]] || continue
+    if [[ $mode == check ]]; then
+        printf 'pending %s %s\n' "$kind" "$unit"
+        pending=1
+        continue
+    fi
+    mkdir -p -m755 "$directory"
+    if [[ $mode == apply ]]; then
+        if [[ $kind == global ]]; then systemctl --global enable "$unit"
+        else systemctl enable "$unit"; fi
+    fi
+    printf '%s\n' "$mode" > "$marker"
+done
+exit "$pending"

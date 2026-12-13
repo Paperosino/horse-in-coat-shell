@@ -34,8 +34,11 @@ class ArchSessionRestart(unittest.TestCase):
   import os, sys
   self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
   self.directory=Path(self.temp.name);self.log=self.directory/'systemctl.jsonl'
+  self.reconcile=self.directory/'hics-svc-reconcile'
+  self.reconcile.write_text((ROOT/'distribution/bin/hics-svc-reconcile').read_text().replace('/usr/share/hics/hics-services.tsv',str(ROOT/'distribution/hics-services.tsv')).replace('/etc/hics/activation.d',str(self.directory/'activation.d')))
+  self.reconcile.chmod(0o755)
   self.hook=self.directory/'package.install'
-  self.hook.write_text((ROOT/'packaging/arch/hic-shell.install').read_text().replace('/etc/hics/activation.d',str(self.directory/'activation.d')))
+  self.hook.write_text((ROOT/'packaging/arch/hic-shell.install').read_text().replace('/etc/hics/activation.d',str(self.directory/'activation.d')).replace('/usr/bin/hics-svc-reconcile',str(self.reconcile)))
   command=self.directory/'systemctl'
   command.write_text('#!'+sys.executable+'\n'+'''import json, os, sys
 args=sys.argv[1:]
@@ -146,17 +149,16 @@ elif os.environ.get('HICS_TEST_FAIL_MACHINE') in args and args[-1]==os.environ.g
   self.assertFalse(any('restart' in command or 'daemon-reload' in command for command in commands))
   self.assertFalse(any('hics-screen-reader.service' in command for command in commands))
 
-class ActivationManifest(unittest.TestCase):
  def test_first_install_migration_and_disabled_units(self):
-  with tempfile.TemporaryDirectory() as tmp:
-   script = '''
-   source "$1"
-   systemctl() { echo "$@"; }
-   hics_activate_once "$2/fresh" install || exit 1
-   hics_activate_once "$2/fresh" upgrade || exit 1
-   hics_activate_once "$2/old" migrate || exit 1
-   hics_activate_once "$2/old" upgrade || exit 1
-   '''
-   run=subprocess.run(['bash','-c',script,'test',str(ROOT/'packaging/arch/hic-shell.install'),tmp],capture_output=True,text=True,check=True)
-   self.assertEqual(len(run.stdout.splitlines()),6)
-   self.assertEqual(len(list((Path(tmp)/'old').iterdir())),6)
+  def run(*args,code=0):
+   result=subprocess.run([self.reconcile,*args],env=self.env,text=True,capture_output=True)
+   self.assertEqual(result.returncode,code,result.stderr)
+   return result.stdout.splitlines()
+  self.assertEqual(len(run('--check','--system',code=1)),2)
+  self.assertFalse((self.directory/'activation.d').exists())
+  run('--user','--migrate')
+  run('--apply')
+  run('--apply')
+  self.assertEqual(run('--check'),[])
+  self.assertEqual(len(self.log.read_text().splitlines()),2)
+  self.assertEqual(len(list((self.directory/'activation.d').iterdir())),6)

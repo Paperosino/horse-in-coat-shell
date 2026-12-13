@@ -55,7 +55,7 @@ def main():
     for path in sorted((ROOT / "shell/assets/hyprland").rglob("*.lua")):
         run("luac", "-p", path)
     for path in ("install.sh", "packaging/arch/PKGBUILD", "packaging/arch/hic-shell.install",
-                 "distribution/bin/hics", "distribution/bin/hics-shell", "distribution/bin/hics-doctor"):
+                 "distribution/bin/hics", "distribution/bin/hics-svc-reconcile", "distribution/bin/hics-shell", "distribution/bin/hics-doctor"):
         run("bash", "-n", path)
     run("node", "tests/test_desktop_wave.js")
     run(sys.executable, "-m", "unittest", *["tests.test_" + name for name in (

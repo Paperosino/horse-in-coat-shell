@@ -43,6 +43,7 @@
 !/distribution/
 /distribution/*
 !/distribution/bin/
+!/distribution/hics-services.tsv
 !/distribution/bundle-qt.sh
 !/distribution/runtime-dependencies.sh
 !/distribution/build_qt_runtime_patches.py

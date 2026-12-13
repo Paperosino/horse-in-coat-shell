@@ -20,6 +20,9 @@ class PackagePayload(unittest.TestCase):
   shutil.copy2(ROOT/'distribution/apply_qt_runtime_patches.py',helper/'apply_qt_runtime_patches.py')
   shutil.copy2(ROOT/'distribution/apply_quickshell_patches.py',helper/'apply_quickshell_patches.py')
   shutil.copytree(ROOT/'distribution/patches',helper/'patches')
+  (helper/'bin').mkdir()
+  for name in ('bin/hics-svc-reconcile','hics-services.tsv'):
+   shutil.copy2(ROOT/'distribution'/name,helper/name)
   native=self.source/'usr/share/hics/native'
   native.mkdir()
   shutil.copy2('/usr/lib/libm.so.6',native/'fixture.so')
