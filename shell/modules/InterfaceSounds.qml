@@ -57,6 +57,16 @@ Item {
         }
     }
 
+    IpcHandler {
+        target: "installerSounds"
+        function notify(stage:string): void {
+            const event=({start:"installStart",done:"installDone",fail:"installFail"})[stage];
+            if (typeof event!=="string") return;
+            if (startup.running) root.pendingInstall=event;
+            else root.play(event);
+        }
+    }
+    property string pendingInstall: ""
     function play(event: string): void {
         if (startup.running || suppressed || !options[event]) return;
         const today = new Date();
@@ -69,7 +79,7 @@ Item {
         const elapsed = today.getTime() - (lastSound[event] ?? 0);
         if (elapsed >= 0 && elapsed < (event === "globalKey" ? 25 : event === "click" || event === "globalClick" ? 45 : 140)) return;
         const paths = String(options[event + "File"] ?? "").split("|").slice(0,16);
-        const index = (variants[event] ?? 0) % paths.length;
+        const index = (variants[event] ?? (event.startsWith("install") ? Math.floor(Math.random()*paths.length) : 0)) % paths.length;
         const path = paths[index].trim();
         variants[event] = index + 1;
         if (typeof path !== "string" || !path.startsWith("/") || !/\.(ogg|oga|wav|flac|mp3)$/i.test(path)) {
@@ -88,7 +98,10 @@ Item {
         id: startup
         interval: 1500
         running: true
-        onTriggered: if (ShellState.greetingPending) {
+        onTriggered: if (root.pendingInstall) {
+            root.play(root.pendingInstall);
+            root.pendingInstall="";
+        } else if (ShellState.greetingPending) {
             ShellState.greetingPending = false;
             root.play("login");
         }

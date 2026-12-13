@@ -36,7 +36,7 @@ ShellRoot {
         onTriggered: {
             if (!DesktopFeedback.ready || DesktopFeedback.writing || DesktopFeedback.pending) return;
             if (step===0) {
-                if (audio.soundChoices.length!==51 || audio.options.globalClickVolume!==42 ||
+                if (audio.soundChoices.length!==54 || audio.options.globalClickVolume!==42 ||
                     !audio.options.enabled || night.options.temperature!==4100 || !night.options.enabled) throw Error("migration");
                 night.opened=true;
                 DesktopFeedback.update("night",{temperature:3900});

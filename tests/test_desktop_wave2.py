@@ -45,7 +45,9 @@ class DesktopIntegrations(unittest.TestCase):
         schema = {row["key"]: row for row in rows}
         self.assertEqual(len(schema), len(rows))
         events = [k for k in schema if schema[k]["type"] == "bool" and k != "quiet"]
-        self.assertEqual(len(events), 51)
+        self.assertEqual(len(events), 54)
+        for key in ("installStart","installDone","installFail"):
+            self.assertGreater(len(set(schema[key+"File"]["default"].split("|"))),1)
         qml = (ROOT/"shell/modules/InterfaceSounds.qml").read_text()
         for event in events:
             self.assertIn('"'+event+'"', qml)

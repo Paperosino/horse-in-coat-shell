@@ -163,5 +163,14 @@ var InterfaceSounds = [
     {"key": "globalKeyFile", "label": "Audio file", "type": "string", "default": "/usr/share/sounds/freedesktop/stereo/audio-volume-change.oga"},
     {"key": "globalClick", "type": "bool", "label": "Mouse release in all applications", "default": false},
     {"key": "globalClickVolume", "type": "int", "label": "Volume", "default": 15, "min": 0, "max": 100, "step": 5},
-    {"key": "globalClickFile", "label": "Audio file", "type": "string", "default": "/usr/share/sounds/freedesktop/stereo/audio-volume-change.oga"}
+    {"key": "globalClickFile", "label": "Audio file", "type": "string", "default": "/usr/share/sounds/freedesktop/stereo/audio-volume-change.oga"},
+    {"key": "installStart", "type": "bool", "label": "Installation started", "default": true},
+    {"key": "installStartVolume", "type": "int", "label": "Volume", "default": 35, "min": 0, "max": 100, "step": 5},
+    {"key": "installStartFile", "label": "Audio file", "type": "string", "default": "/usr/share/sounds/freedesktop/stereo/dialog-information.oga|/usr/share/sounds/freedesktop/stereo/device-added.oga"},
+    {"key": "installDone", "type": "bool", "label": "Installation completed", "default": true},
+    {"key": "installDoneVolume", "type": "int", "label": "Volume", "default": 35, "min": 0, "max": 100, "step": 5},
+    {"key": "installDoneFile", "label": "Audio file", "type": "string", "default": "/usr/share/sounds/freedesktop/stereo/complete.oga|/usr/share/sounds/freedesktop/stereo/service-login.oga"},
+    {"key": "installFail", "type": "bool", "label": "Installation failed", "default": true},
+    {"key": "installFailVolume", "type": "int", "label": "Volume", "default": 35, "min": 0, "max": 100, "step": 5},
+    {"key": "installFailFile", "label": "Audio file", "type": "string", "default": "/usr/share/sounds/freedesktop/stereo/dialog-error.oga|/usr/share/sounds/freedesktop/stereo/dialog-warning.oga"}
 ];

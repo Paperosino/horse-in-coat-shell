@@ -6,6 +6,13 @@ if ((EUID == 0)); then
     printf 'Run ./install.sh as your regular user; it invokes sudo when needed.\n' >&2
     exit 1
 fi
+# Only the active user's shell decides whether sound is allowed. No audio
+# process in the elevated transaction or on dry runs / headless installs.
+installer_sound() {
+    local qs=/usr/share/hics/qs/bin/hics-qs
+    [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} && -x $qs && ${HICS_INSTALL_SILENT:-0} != 1 ]] || return 0
+    timeout 1s "$qs" ipc -p /usr/share/hics/shell call installerSounds notify "$1" >/dev/null 2>&1 || :
+}
 case "${1:-}" in
     --help|-h)
         printf 'Usage:\n  ./install.sh [--dry-run] [makepkg options]\n  ./install.sh --package FILE [--previous TRUSTED_FILE] [--dry-run]\n\nOffline screen OCR uses Tesseract with English and Russian data from the package dependencies.\nStage Depth uses NumPy and ONNX Runtime from package dependencies since 1.1.1-172. The model downloads only on first use.\nSource installation builds a package and installs all required runtime/build dependencies.\nA prebuilt package needs runtime dependencies only, resolved by pacman.\n'
@@ -45,7 +52,13 @@ case "${1:-}" in
         previous=$(pacman -Q hic-shell 2>/dev/null || true)
         checksum=$(sha256sum < "$package")
         started=$(date +%s)
-        sudo -- pacman -U -- "$package"
+        installer_sound start
+        sudo -- pacman -U -- "$package" || {
+            status=$?
+            installer_sound fail
+            exit "$status"
+        }
+        installer_sound done
         if [[ -x /usr/bin/hics-update-guard ]]; then
             if [[ -n $prior ]] && ! sudo -- /usr/bin/hics-update-guard --seed "${prior_checksum%% *}" "${previous#hic-shell }" < "$prior"; then
                 echo 'hics: could not import the previous package; checking the system cache.' >&2

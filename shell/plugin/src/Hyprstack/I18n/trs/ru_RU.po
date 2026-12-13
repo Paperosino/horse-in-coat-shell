@@ -14300,3 +14300,12 @@ msgstr "Отменить последний штрих"
 
 msgid "Clear drawing"
 msgstr "Очистить рисунок"
+
+msgid "Installation started"
+msgstr "Начало установки"
+
+msgid "Installation completed"
+msgstr "Установка завершена"
+
+msgid "Installation failed"
+msgstr "Ошибка установки"
