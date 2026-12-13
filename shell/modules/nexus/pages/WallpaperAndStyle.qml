@@ -72,6 +72,41 @@ PageBase {
             }
         }
         SettingsCard {
+            title: Tr.tr("Colours & themes")
+            icon: "palette"
+
+            NavRow {
+                first: true
+                text: Tr.tr("Colours")
+                subtext: Tr.tr("Accent, light and dark palettes")
+                icon: "colors"
+                onClicked: root.nState.openSubPage(3)
+            }
+            NavRow {
+                last: true
+                text: Tr.tr("Themes & automation")
+                subtext: Tr.tr("Import themes, day and night schedule")
+                icon: "schedule"
+                onClicked: root.nState.openSubPage(4)
+            }
+            RowButton {
+                icon: "palette"
+                text: root.bridge.active ? Tr.tr("Disable local palette sharing") : Tr.tr("Share palette with local apps")
+                subtext: "http://127.0.0.1:47831/v1/palette"
+                disabled: root.bridge.busy
+                onClicked: root.bridge.sync(root.bridge.active ? "disable" : "enable")
+            }
+            FeatureError { error: root.bridge.error }
+            ToggleRow {
+                first: true
+                last: true
+                text: Tr.tr("Smart colour scheme")
+                subtext: Tr.tr("Derive theme mode and variant from the wallpaper")
+                checked: GlobalConfig.services.smartScheme
+                onToggled: GlobalConfig.services.smartScheme = checked
+            }
+        }
+        SettingsCard {
             id: widgetSettings
             objectName: "desktopWidgets"
             readonly property var output: root.nState.screen ?? Quickshell.screens[0]
@@ -118,41 +153,6 @@ PageBase {
             RowButton {visible:GlobalConfig.background.desktopIcons.enabled;text:Tr.tr("Arrange desktop icons");icon:"grid_view";onClicked:DesktopFiles.tidy()}
         }
         SettingsCard {
-            title: Tr.tr("Colours & themes")
-            icon: "palette"
-
-            NavRow {
-                first: true
-                text: Tr.tr("Colours")
-                subtext: Tr.tr("Accent, light and dark palettes")
-                icon: "colors"
-                onClicked: root.nState.openSubPage(3)
-            }
-            NavRow {
-                last: true
-                text: Tr.tr("Themes & automation")
-                subtext: Tr.tr("Import themes, day and night schedule")
-                icon: "schedule"
-                onClicked: root.nState.openSubPage(4)
-            }
-            RowButton {
-                icon: "palette"
-                text: root.bridge.active ? Tr.tr("Disable local palette sharing") : Tr.tr("Share palette with local apps")
-                subtext: "http://127.0.0.1:47831/v1/palette"
-                disabled: root.bridge.busy
-                onClicked: root.bridge.sync(root.bridge.active ? "disable" : "enable")
-            }
-            FeatureError { error: root.bridge.error }
-            ToggleRow {
-                first: true
-                last: true
-                text: Tr.tr("Smart colour scheme")
-                subtext: Tr.tr("Derive theme mode and variant from the wallpaper")
-                checked: GlobalConfig.services.smartScheme
-                onToggled: GlobalConfig.services.smartScheme = checked
-            }
-        }
-        SettingsCard {
             title: Tr.tr("Application appearance")
             icon: "apps"
 
@@ -172,6 +172,21 @@ PageBase {
             }
         }
         SettingsCard {
+            title: Tr.tr("Shell & windows")
+            icon: "window"
+
+            NavRow {
+                first: true
+                last: true
+                text: Tr.tr("Shell appearance")
+                subtext: Tr.tr("Transparency, blur, window edges, shadows and scale")
+                icon: "blur_on"
+                onClicked: root.nState.openSubPage(8)
+            }
+        }
+        SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Stacking window transitions")
             description: Tr.tr("Animate overlapping windows when switching focus. Reduce motion uses the classic immediate switch.")
             icon: "animation"
@@ -189,18 +204,5 @@ PageBase {
             }
         }
 
-        SettingsCard {
-            title: Tr.tr("Shell & windows")
-            icon: "window"
-
-            NavRow {
-                first: true
-                last: true
-                text: Tr.tr("Shell appearance")
-                subtext: Tr.tr("Transparency, blur, window edges, shadows and scale")
-                icon: "blur_on"
-                onClicked: root.nState.openSubPage(8)
-            }
-        }
     }
 }

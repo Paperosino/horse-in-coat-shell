@@ -112,55 +112,6 @@ PageBase {
         spacing: Tokens.spacing.large
 
         SettingsCard {
-            objectName: "shortcutHints"
-            title:Tr.tr("Show shortcut hints")
-            icon:"keyboard"
-            description:Tr.tr("Toggle with Super+F2. Shows registered shortcuts and common Ctrl combinations.")
-            ToggleRow {
-                text:Tr.tr("Toggle shortcut hints")
-                checked:ShellState.hintsEnabled
-                onToggled:{if(ShellState.hintsEnabled!==checked) Hypr.extras.message("eval if hics_shortcuts and hics_shortcuts.toggleHints then hics_shortcuts.toggleHints() end")}
-            }
-            StepperRow {
-                label:Tr.tr("Shortcut text size (%)")
-                from:75;to:200;stepSize:25
-                value:GlobalConfig.utilities.comfort.hintTextPercent
-                onMoved:value=>GlobalConfig.utilities.comfort.hintTextPercent=value
-            }
-            ToggleRow {
-                text:Tr.tr("Show shortcut hints on all monitors")
-                checked:GlobalConfig.utilities.comfort.hintAllOutputs
-                onToggled: GlobalConfig.utilities.comfort.hintAllOutputs=checked
-            }
-        }
-        SettingsCard {
-            title:Tr.tr("A keyboard layout for each application");icon:"keyboard"
-            description:Tr.tr("Remember layout choices per application during this session. Changing the configured layout list clears incompatible choices; at most 128 applications are kept.")
-            ToggleRow {text:Tr.tr("Restore the layout when switching applications");checked:GlobalConfig.utilities.comfort.applicationLayouts;onToggled:GlobalConfig.utilities.comfort.applicationLayouts=checked}
-            RowButton {text:Tr.tr("Forget remembered layouts");icon:"restart_alt";onClicked:ApplicationLayouts.clear()}
-        }
-        SettingsCard {
-            title: Tr.tr("Pointing devices")
-            icon: "keyboard"
-
-            NavRow {
-                first: true
-                text: Tr.tr("Cursor")
-                icon: "arrow_selector_tool"
-                subtext: Tr.tr("Visibility, movement and zoom")
-                onClicked: root.nState.openSubPage(4)
-            }
-            NavRow {
-                last: true
-                text: Tr.tr("Gestures")
-                icon: "swipe"
-                subtext: Tr.tr("Workspace swipes")
-                onClicked: root.nState.openSubPage(5)
-            }
-
-            // Layouts
-        }
-        SettingsCard {
             objectName: "keyboardLayouts"
             title: Tr.tr("Layouts")
             icon: "keyboard"
@@ -278,7 +229,6 @@ PageBase {
                 onClicked: root.nState.openSubPage(1)
             }
 
-            // Switching
         }
         SettingsCard {
             title: Tr.tr("Switching")
@@ -295,43 +245,34 @@ PageBase {
                 onSelected: item => KeyboardConf.setSwitchOption(item.value)
             }
 
-            // Caps Lock
         }
         SettingsCard {
-            title: Tr.tr("Caps Lock")
-            icon: "keyboard"
-
-            SelectRow {
-                first: true
-                last: true
-                label: Tr.tr("Caps Lock behaviour")
-                subtext: Tr.tr("What the Caps Lock key does")
-                fallbackText: Tr.tr("Custom")
-                menuItems: root.capsItems
-                active: root.capsItems.find(item => item.value === KeyboardConf.capsOption)
-                onSelected: item => KeyboardConf.setCapsOption(item.value)
+            objectName: "shortcutHints"
+            title:Tr.tr("Show shortcut hints")
+            icon:"keyboard"
+            description:Tr.tr("Toggle with Super+F2. Shows registered shortcuts and common Ctrl combinations.")
+            headerAction: StyledSwitch {
+                Accessible.name:Tr.tr("Toggle shortcut hints")
+                checked:ShellState.hintsEnabled
+                onToggled:{if(ShellState.hintsEnabled!==checked) Hypr.extras.message("eval if hics_shortcuts and hics_shortcuts.toggleHints then hics_shortcuts.toggleHints() end")}
             }
-
-            // Compose key
+            StepperRow {
+                label:Tr.tr("Shortcut text size (%)")
+                from:75;to:200;stepSize:25
+                value:GlobalConfig.utilities.comfort.hintTextPercent
+                onMoved:value=>GlobalConfig.utilities.comfort.hintTextPercent=value
+            }
+            ToggleRow {
+                text:Tr.tr("Show shortcut hints on all monitors")
+                checked:GlobalConfig.utilities.comfort.hintAllOutputs
+                onToggled: GlobalConfig.utilities.comfort.hintAllOutputs=checked
+            }
         }
-        CharacterPicker {}
-        InputMethods {}
         SettingsCard {
-            title: Tr.tr("Compose key")
-            icon: "keyboard"
-
-            SelectRow {
-                first: true
-                last: true
-                label: Tr.tr("Compose key")
-                subtext: Tr.tr("Typing this key followed by a sequence, e.g. Compose then \" then a, produces accented characters")
-                fallbackText: Tr.tr("Custom")
-                menuItems: root.composeItems
-                active: root.composeItems.find(item => item.value === KeyboardConf.composeOption)
-                onSelected: item => KeyboardConf.setComposeOption(item.value)
-            }
-
-            // Typing
+            title:Tr.tr("A keyboard layout for each application");icon:"keyboard"
+            description:Tr.tr("Remember layout choices per application during this session. Changing the configured layout list clears incompatible choices; at most 128 applications are kept.")
+            headerAction: StyledSwitch {Accessible.name:Tr.tr("Restore the layout when switching applications");checked:GlobalConfig.utilities.comfort.applicationLayouts;onToggled:GlobalConfig.utilities.comfort.applicationLayouts=checked}
+            RowButton {text:Tr.tr("Forget remembered layouts");icon:"restart_alt";onClicked:ApplicationLayouts.clear()}
         }
         SettingsCard {
             title: Tr.tr("Typing")
@@ -367,9 +308,70 @@ PageBase {
                 onMoved: value => KeyboardConf.setRepeatRate(Math.round(value))
             }
 
-            // Configuration
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
+            title: Tr.tr("Caps Lock")
+            icon: "keyboard"
+
+            SelectRow {
+                first: true
+                last: true
+                label: Tr.tr("Caps Lock behaviour")
+                subtext: Tr.tr("What the Caps Lock key does")
+                fallbackText: Tr.tr("Custom")
+                menuItems: root.capsItems
+                active: root.capsItems.find(item => item.value === KeyboardConf.capsOption)
+                onSelected: item => KeyboardConf.setCapsOption(item.value)
+            }
+
+            // Compose key
+        }
+        CharacterPicker {}
+        InputMethods {}
+        SettingsCard {
+            collapsible: true
+            expanded: false
+            title: Tr.tr("Compose key")
+            icon: "keyboard"
+
+            SelectRow {
+                first: true
+                last: true
+                label: Tr.tr("Compose key")
+                subtext: Tr.tr("Typing this key followed by a sequence, e.g. Compose then \" then a, produces accented characters")
+                fallbackText: Tr.tr("Custom")
+                menuItems: root.composeItems
+                active: root.composeItems.find(item => item.value === KeyboardConf.composeOption)
+                onSelected: item => KeyboardConf.setComposeOption(item.value)
+            }
+
+            // Typing
+        }
+        SettingsCard {
+            collapsible: true
+            expanded: false
+            title: Tr.tr("Pointing devices")
+            icon: "keyboard"
+
+            NavRow {
+                first: true
+                text: Tr.tr("Cursor")
+                icon: "arrow_selector_tool"
+                subtext: Tr.tr("Visibility, movement and zoom")
+                onClicked: root.nState.openSubPage(4)
+            }
+            NavRow {
+                last: true
+                text: Tr.tr("Gestures")
+                icon: "swipe"
+                subtext: Tr.tr("Workspace swipes")
+                onClicked: root.nState.openSubPage(5)
+            }
+
+        }
+        SettingsForm {
             title: Tr.tr("Configuration")
             icon: "keyboard"
 

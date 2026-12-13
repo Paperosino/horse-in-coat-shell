@@ -28,6 +28,36 @@ PageBase {
         FeatureError {
             error: ThemeSchemes.error
         }
+        SettingsCard {
+            title: Tr.tr("Installed themes")
+            icon: "tune"
+
+            Repeater {
+                model: ThemeSchemes.themes
+                delegate: ColumnLayout {
+                    id: theme
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.extraSmall
+                    InfoRow {
+                        label: theme.modelData.name
+                        value: theme.modelData.custom ? Tr.tr("Imported") : Tr.tr("Built in")
+                    }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignRight
+                        Repeater {
+                            model: theme.modelData.variants.filter(v => v.accent === "default")
+                            delegate: TextButton {
+                                required property var modelData
+                                text: modelData.mode === "dark" ? Tr.tr("Dark") : Tr.tr("Light")
+                                enabled: !ThemeSchemes.busy
+                                onClicked: ThemeSchemes.apply(theme.modelData.id, modelData.mode)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         RowButton {
             text: Tr.tr("Import a colour scheme")
             subtext: Tr.tr("Hyprstack, Noctalia JSON or a three-color palette")
@@ -35,6 +65,8 @@ PageBase {
             onClicked: root.importDialog.open()
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Theme schedule")
             icon: "tune"
 
@@ -100,36 +132,6 @@ PageBase {
                 onEdited: v => ThemeAutomation.save({
                         nightTheme: v
                     })
-            }
-        }
-        SettingsCard {
-            title: Tr.tr("Installed themes")
-            icon: "tune"
-
-            Repeater {
-                model: ThemeSchemes.themes
-                delegate: ColumnLayout {
-                    id: theme
-                    required property var modelData
-                    Layout.fillWidth: true
-                    spacing: Tokens.spacing.extraSmall
-                    InfoRow {
-                        label: theme.modelData.name
-                        value: theme.modelData.custom ? Tr.tr("Imported") : Tr.tr("Built in")
-                    }
-                    RowLayout {
-                        Layout.alignment: Qt.AlignRight
-                        Repeater {
-                            model: theme.modelData.variants.filter(v => v.accent === "default")
-                            delegate: TextButton {
-                                required property var modelData
-                                text: modelData.mode === "dark" ? Tr.tr("Dark") : Tr.tr("Light")
-                                enabled: !ThemeSchemes.busy
-                                onClicked: ThemeSchemes.apply(theme.modelData.id, modelData.mode)
-                            }
-                        }
-                    }
-                }
             }
         }
     }

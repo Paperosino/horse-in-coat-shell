@@ -80,6 +80,8 @@ PageBase {
             }
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Set time manually")
             icon: "schedule"
 

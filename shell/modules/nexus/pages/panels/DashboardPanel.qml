@@ -96,6 +96,8 @@ PageBase {
             // Performance widgets
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Performance widgets")
             icon: "tune"
 

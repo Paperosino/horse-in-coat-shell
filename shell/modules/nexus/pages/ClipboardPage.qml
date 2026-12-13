@@ -63,6 +63,8 @@ PageBase {
             StyledText {visible:!root.backend.entries.length;text:Tr.tr("Copy something to start your history");color:Colours.palette.m3onSurfaceVariant}
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title:Tr.tr("What to remember");description:Tr.tr("Choose content types and how much ordinary history to keep.");icon:"inventory_2"
             ColumnLayout {Layout.fillWidth:true;ToggleRow {text:Tr.tr("Text");checked:root.config.text??true;onToggled: root.set("text",checked)} ToggleRow {text:Tr.tr("Images");checked:root.config.images??true;onToggled: root.set("images",checked)}}
             GenericSettingRow {spec:({label:"Maximum history entries",type:"int",min:1,max:10000,step:50});value:root.config.maxEntries??500;onEdited:v=>root.set("maxEntries",v)}

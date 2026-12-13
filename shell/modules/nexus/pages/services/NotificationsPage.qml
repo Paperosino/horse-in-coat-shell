@@ -78,45 +78,6 @@ PageBase {
             }
         }
         SettingsCard {
-            title: Tr.tr("Application rules")
-            icon: "tune"
-
-            Repeater {
-                model: NotificationPolicy.applications
-                SelectRow {
-                    id: appRule
-                    required property var modelData
-                    first: true
-                    last: true
-                    label: modelData.name || modelData.id
-                    subtext: modelData.id
-                    menuItems: [allRule, silentRule, blockedRule]
-                    active: modelData.mode === "blocked" ? blockedRule : modelData.mode === "silent" ? silentRule : allRule
-                    onSelected: item => NotificationPolicy.setRule(modelData.id, item.value)
-                    MenuItem {
-                        id: allRule
-                        text: Tr.tr("Popups and history")
-                        value: "all"
-                    }
-                    MenuItem {
-                        id: silentRule
-                        text: Tr.tr("History only")
-                        value: "silent"
-                    }
-                    MenuItem {
-                        id: blockedRule
-                        text: Tr.tr("Block new notifications")
-                        value: "blocked"
-                    }
-                }
-            }
-            FeatureError {
-                error: NotificationPolicy.error
-            }
-
-            // Notifications
-        }
-        SettingsCard {
             title: Tr.tr("Notifications")
             icon: "notifications"
 
@@ -175,6 +136,45 @@ PageBase {
             // Toasts
         }
         SettingsCard {
+            title: Tr.tr("Application rules")
+            icon: "tune"
+
+            Repeater {
+                model: NotificationPolicy.applications
+                SelectRow {
+                    id: appRule
+                    required property var modelData
+                    first: true
+                    last: true
+                    label: modelData.name || modelData.id
+                    subtext: modelData.id
+                    menuItems: [allRule, silentRule, blockedRule]
+                    active: modelData.mode === "blocked" ? blockedRule : modelData.mode === "silent" ? silentRule : allRule
+                    onSelected: item => NotificationPolicy.setRule(modelData.id, item.value)
+                    MenuItem {
+                        id: allRule
+                        text: Tr.tr("Popups and history")
+                        value: "all"
+                    }
+                    MenuItem {
+                        id: silentRule
+                        text: Tr.tr("History only")
+                        value: "silent"
+                    }
+                    MenuItem {
+                        id: blockedRule
+                        text: Tr.tr("Block new notifications")
+                        value: "blocked"
+                    }
+                }
+            }
+            FeatureError {
+                error: NotificationPolicy.error
+            }
+
+            // Notifications
+        }
+        SettingsCard {
             title: Tr.tr("Toasts")
             icon: "tune"
 
@@ -201,6 +201,8 @@ PageBase {
             // Toast events
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Toast events")
             icon: "tune"
 

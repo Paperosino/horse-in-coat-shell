@@ -42,37 +42,6 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.large
 
-        SettingsCard {
-            title:Tr.tr("Device battery reminders");icon:"battery_alert"
-            ToggleRow {text:Tr.tr("Warn when Bluetooth devices need charging");checked:GlobalConfig.utilities.comfort.bluetoothBatteryAlerts;onToggled:GlobalConfig.utilities.comfort.bluetoothBatteryAlerts=checked}
-            StepperRow {label:Tr.tr("Low battery threshold (%)");from:5;to:50;stepSize:5;value:GlobalConfig.utilities.comfort.bluetoothBatteryThreshold;onMoved:value=>GlobalConfig.utilities.comfort.bluetoothBatteryThreshold=value}
-        }
-        SettingsCard {
-            title: Tr.tr("Bluetooth audio")
-            icon: "headphones"
-            ToggleRow {
-                first: true
-                last: true
-                enabled: !root.audioProfile.busy
-                objectName: "bluetoothCodecs"
-                text: Tr.tr("Prefer high quality codecs")
-                subtext: "LDAC · aptX HD · aptX · SBC XQ · AAC · SBC · mSBC — " + Tr.tr("Apply on next sign-in")
-                checked: root.audioProfile.applied
-                onToggled: root.audioProfile.change(checked ? "enable" : "disable")
-            }
-            FeatureError { error: root.audioProfile.error }
-        }
-        SettingsCard {
-            title:Tr.tr("Send & receive files")
-            icon:"send"
-            Repeater {model:root.adapter?.devices.values.filter(device=>device.paired)??[];RowButton {required property var modelData;text:Tr.tr("Send a file to %1").arg(modelData.name||modelData.address);icon:"send";disabled:root.transfers.busy||!root.btEnabled;onClicked:{root.sendAddress=modelData.address;root.sender.open();}}}
-            FeatureError {error:root.transfers.error}
-            RowButton {first:true;text:Tr.tr("Send files over Bluetooth");icon:"bluetooth";disabled:!root.btEnabled;onClicked:DesktopConveniences.launch("bluetooth")}
-            RowButton {text:Tr.tr("Receive files over Bluetooth");subtext:Tr.tr("Opens the Bluetooth transfer assistant; approve incoming transfers in notifications");icon:"download";disabled:!root.btEnabled;onClicked:DesktopConveniences.launch("bluetooth-receive")}
-            RowButton {text:Tr.tr("LocalSend");subtext:Tr.tr("Share with phones and computers on the same network");icon:"devices";onClicked:DesktopConveniences.launch("localsend")}
-            RowButton {last:true;text:Tr.tr("KDE Connect");subtext:Tr.tr("Pair a phone for file transfers and device integration");icon:"smartphone";onClicked:DesktopConveniences.launch("kdeconnect")}
-            FeatureError {error:DesktopConveniences.error}
-        }
         ToggleRow {
             objectName: "bluetoothPowerToggle"
             first: true
@@ -87,7 +56,13 @@ PageBase {
                     root.adapter.enabled = checked;
             }
         }
-
+        RowButton {
+            last: true
+            icon: "add"
+            text: Tr.tr("Pair new device")
+            disabled: !root.btEnabled
+            onClicked: root.nState.openSubPage(2)
+        }
         ItemList {
             id: savedList
 
@@ -227,13 +202,40 @@ PageBase {
                 }
             }
         }
-
-        RowButton {
-            last: true
-            icon: "add"
-            text: Tr.tr("Pair new device")
-            disabled: !root.btEnabled
-            onClicked: root.nState.openSubPage(2)
+        SettingsCard {
+            collapsible: true
+            expanded: false
+            title:Tr.tr("Device battery reminders");icon:"battery_alert"
+            ToggleRow {text:Tr.tr("Warn when Bluetooth devices need charging");checked:GlobalConfig.utilities.comfort.bluetoothBatteryAlerts;onToggled:GlobalConfig.utilities.comfort.bluetoothBatteryAlerts=checked}
+            StepperRow {label:Tr.tr("Low battery threshold (%)");from:5;to:50;stepSize:5;value:GlobalConfig.utilities.comfort.bluetoothBatteryThreshold;onMoved:value=>GlobalConfig.utilities.comfort.bluetoothBatteryThreshold=value}
+        }
+        SettingsCard {
+            collapsible: true
+            expanded: false
+            title: Tr.tr("Bluetooth audio")
+            icon: "headphones"
+            ToggleRow {
+                first: true
+                last: true
+                enabled: !root.audioProfile.busy
+                objectName: "bluetoothCodecs"
+                text: Tr.tr("Prefer high quality codecs")
+                subtext: "LDAC · aptX HD · aptX · SBC XQ · AAC · SBC · mSBC — " + Tr.tr("Apply on next sign-in")
+                checked: root.audioProfile.applied
+                onToggled: root.audioProfile.change(checked ? "enable" : "disable")
+            }
+            FeatureError { error: root.audioProfile.error }
+        }
+        SettingsCard {
+            title:Tr.tr("Send & receive files")
+            icon:"send"
+            Repeater {model:root.adapter?.devices.values.filter(device=>device.paired)??[];RowButton {required property var modelData;text:Tr.tr("Send a file to %1").arg(modelData.name||modelData.address);icon:"send";disabled:root.transfers.busy||!root.btEnabled;onClicked:{root.sendAddress=modelData.address;root.sender.open();}}}
+            FeatureError {error:root.transfers.error}
+            RowButton {first:true;text:Tr.tr("Send files over Bluetooth");icon:"bluetooth";disabled:!root.btEnabled;onClicked:DesktopConveniences.launch("bluetooth")}
+            RowButton {text:Tr.tr("Receive files over Bluetooth");subtext:Tr.tr("Opens the Bluetooth transfer assistant; approve incoming transfers in notifications");icon:"download";disabled:!root.btEnabled;onClicked:DesktopConveniences.launch("bluetooth-receive")}
+            RowButton {text:Tr.tr("LocalSend");subtext:Tr.tr("Share with phones and computers on the same network");icon:"devices";onClicked:DesktopConveniences.launch("localsend")}
+            RowButton {last:true;text:Tr.tr("KDE Connect");subtext:Tr.tr("Pair a phone for file transfers and device integration");icon:"smartphone";onClicked:DesktopConveniences.launch("kdeconnect")}
+            FeatureError {error:DesktopConveniences.error}
         }
 
         ToggleRow {

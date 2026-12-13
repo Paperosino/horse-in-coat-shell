@@ -166,6 +166,8 @@ PageBase {
             // Fuzzy search
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Fuzzy search")
             icon: "tune"
 

@@ -50,6 +50,8 @@ PageBase {
         }
 
         SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Camera")
             icon: "tune"
 

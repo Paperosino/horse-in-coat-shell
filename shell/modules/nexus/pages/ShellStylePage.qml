@@ -24,6 +24,65 @@ PageBase {
         spacing: Tokens.spacing.large
 
         SettingsCard {
+            title: Tr.tr("Interface scale")
+            icon: "style"
+
+            StepperRow {
+                first: true
+                last: true
+                objectName: "appearanceShellScale"
+                label: Tr.tr("Shell scale")
+                subtext: Tr.tr("Panel, menus, text and desktop widgets, in percent")
+                value: Math.round(GlobalConfig.appearance.scale * 100)
+                from: 50
+                to: 200
+                stepSize: 5
+                onMoved: v => GlobalConfig.appearance.scale = v / 100
+            }
+        }
+        ToggleRow {
+            last: true
+            objectName: "appearanceDarkTheme"
+            text: Tr.tr("Dark theme")
+            checked: !Colours.light
+            onToggled: Colours.setMode(checked ? "dark" : "light")
+        }
+        ToggleRow {
+            first: true
+            text: Tr.tr("Display wallpaper")
+            checked: Config.background.wallpaperEnabled
+            onToggled: GlobalConfig.background.wallpaperEnabled = checked
+        }
+        ToggleRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+
+            text: Tr.tr("Transparency")
+            objectName: "appearanceTransparency"
+            // TRANSLATORS: %1/%2 = opacity values from 0 to 1 for the base surface and layered surfaces
+            subtext: Tr.tr("Base %1, layers %2").arg(Colours.transparency.base).arg(Colours.transparency.layers)
+            checked: Colours.transparency.enabled
+            onToggled: GlobalConfig.appearance.transparency.enabled = checked
+        }
+        SliderRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+            icon: "opacity"
+            objectName: "appearanceOpacity"
+            label: Tr.tr("Opacity")
+            valueLabel: `${Math.round(value * 100)}%`
+            value: GlobalConfig.appearance.transparency.base
+            enabled: Colours.transparency.enabled
+            onMoved: value => GlobalConfig.appearance.transparency.base = value
+        }
+        ToggleRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+            text: Tr.tr("Blur")
+            objectName: "appearanceBlur"
+            checked: Effects.blurEnabled
+            onToggled: Effects.setBlurEnabled(checked)
+        }
+        SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Font rendering")
             icon: "text_fields"
             description: Tr.tr("One preference for the shell, GTK, Qt, X11 and Flatpak applications")
@@ -64,44 +123,6 @@ PageBase {
         }
 
         ToggleRow {
-            first: true
-            text: Tr.tr("Display wallpaper")
-            checked: Config.background.wallpaperEnabled
-            onToggled: GlobalConfig.background.wallpaperEnabled = checked
-        }
-
-        ToggleRow {
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
-
-            text: Tr.tr("Transparency")
-            objectName: "appearanceTransparency"
-            // TRANSLATORS: %1/%2 = opacity values from 0 to 1 for the base surface and layered surfaces
-            subtext: Tr.tr("Base %1, layers %2").arg(Colours.transparency.base).arg(Colours.transparency.layers)
-            checked: Colours.transparency.enabled
-            onToggled: GlobalConfig.appearance.transparency.enabled = checked
-        }
-
-        SliderRow {
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
-            icon: "opacity"
-            objectName: "appearanceOpacity"
-            label: Tr.tr("Opacity")
-            valueLabel: `${Math.round(value * 100)}%`
-            value: GlobalConfig.appearance.transparency.base
-            enabled: Colours.transparency.enabled
-            onMoved: value => GlobalConfig.appearance.transparency.base = value
-        }
-
-        ToggleRow {
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
-            text: Tr.tr("Blur")
-            objectName: "appearanceBlur"
-            checked: Effects.blurEnabled
-            onToggled: Effects.setBlurEnabled(checked)
-        }
-
-        ToggleRow {
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             objectName: "appearanceDesktopFrame"
             text: Tr.tr("Desktop frame in tiling mode")
             checked: Tiling.desktopFrame
@@ -153,16 +174,9 @@ PageBase {
             onMoved: v => Tiling.set("windowRounding", v)
         }
 
-        ToggleRow {
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
-            last: true
-            objectName: "appearanceDarkTheme"
-            text: Tr.tr("Dark theme")
-            checked: !Colours.light
-            onToggled: Colours.setMode(checked ? "dark" : "light")
-        }
-
         SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Window gaps")
             icon: "style"
 
@@ -190,6 +204,8 @@ PageBase {
             }
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Shadows")
             icon: "style"
 
@@ -231,23 +247,6 @@ PageBase {
                 valueLabel: `${Math.round(value * 100)}%`
                 value: Effects.shadowOpacity
                 onMoved: v => Effects.set("shadowOpacity", v)
-            }
-        }
-        SettingsCard {
-            title: Tr.tr("Interface scale")
-            icon: "style"
-
-            StepperRow {
-                first: true
-                last: true
-                objectName: "appearanceShellScale"
-                label: Tr.tr("Shell scale")
-                subtext: Tr.tr("Panel, menus, text and desktop widgets, in percent")
-                value: Math.round(GlobalConfig.appearance.scale * 100)
-                from: 50
-                to: 200
-                stepSize: 5
-                onMoved: v => GlobalConfig.appearance.scale = v / 100
             }
         }
     }

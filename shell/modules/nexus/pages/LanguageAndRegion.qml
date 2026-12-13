@@ -210,6 +210,55 @@ PageBase {
             // Weather
         }
         SettingsCard {
+            title: Tr.tr("Units")
+            icon: "language"
+
+            SelectRow {
+                first: true
+                label: Tr.tr("Temperature")
+                subtext: Tr.tr("Units for weather temperatures")
+                menuItems: root.tempItems
+                active: root.tempItems.find(i => i.value === GlobalConfig.services.weatherUnits)
+                onSelected: item => GlobalConfig.services.weatherUnits = item.value
+            }
+
+            SelectRow {
+                label: Tr.tr("System temperatures")
+                subtext: Tr.tr("Units for CPU and GPU temperatures")
+                menuItems: root.tempItems
+                active: root.tempItems.find(i => i.value === GlobalConfig.services.sensorUnits)
+                onSelected: item => GlobalConfig.services.sensorUnits = item.value
+            }
+
+            SelectRow {
+                last: true
+                label: Tr.tr("Data sizes")
+                subtext: Tr.tr("Units for data sizes and network speeds")
+                menuItems: root.dataItems
+                active: root.dataItems.find(i => i.value === GlobalConfig.services.dataUnits)
+                onSelected: item => GlobalConfig.services.dataUnits = item.value
+            }
+
+            // Time & date
+        }
+        SettingsCard {
+            title: Tr.tr("Time & date")
+            icon: "language"
+
+            SelectRow {
+                first: true
+                last: true
+                label: Tr.tr("Clock format")
+                subtext: Tr.tr("How times are shown across the shell")
+                menuOnTop: true
+                menuItems: root.clockItems
+                active: root.clockItems.find(i => i.value === GlobalConfig.services.clockFormat)
+                onSelected: item => GlobalConfig.services.clockFormat = item.value
+            }
+        }
+        SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Weather")
             icon: "language"
 
@@ -314,53 +363,6 @@ PageBase {
             }
 
             // Units
-        }
-        SettingsCard {
-            title: Tr.tr("Units")
-            icon: "language"
-
-            SelectRow {
-                first: true
-                label: Tr.tr("Temperature")
-                subtext: Tr.tr("Units for weather temperatures")
-                menuItems: root.tempItems
-                active: root.tempItems.find(i => i.value === GlobalConfig.services.weatherUnits)
-                onSelected: item => GlobalConfig.services.weatherUnits = item.value
-            }
-
-            SelectRow {
-                label: Tr.tr("System temperatures")
-                subtext: Tr.tr("Units for CPU and GPU temperatures")
-                menuItems: root.tempItems
-                active: root.tempItems.find(i => i.value === GlobalConfig.services.sensorUnits)
-                onSelected: item => GlobalConfig.services.sensorUnits = item.value
-            }
-
-            SelectRow {
-                last: true
-                label: Tr.tr("Data sizes")
-                subtext: Tr.tr("Units for data sizes and network speeds")
-                menuItems: root.dataItems
-                active: root.dataItems.find(i => i.value === GlobalConfig.services.dataUnits)
-                onSelected: item => GlobalConfig.services.dataUnits = item.value
-            }
-
-            // Time & date
-        }
-        SettingsCard {
-            title: Tr.tr("Time & date")
-            icon: "language"
-
-            SelectRow {
-                first: true
-                last: true
-                label: Tr.tr("Clock format")
-                subtext: Tr.tr("How times are shown across the shell")
-                menuOnTop: true
-                menuItems: root.clockItems
-                active: root.clockItems.find(i => i.value === GlobalConfig.services.clockFormat)
-                onSelected: item => GlobalConfig.services.clockFormat = item.value
-            }
         }
     }
 }

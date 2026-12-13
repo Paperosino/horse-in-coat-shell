@@ -17,7 +17,6 @@ PageBase {
             icon: "dock_to_bottom"
             title: Tr.tr("Everything within reach")
             description: Tr.tr("Widgets and their order: left, centre and right")
-            badges: [Tr.tr("Widgets"), Tr.tr("Panels")]
         }
         SettingsCard {
             title: Tr.tr("Statusbar layout")

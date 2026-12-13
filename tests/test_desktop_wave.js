@@ -57,8 +57,11 @@ for (const incomplete of ["1+", "sqrt", "sqrt(3", "2)(", "2^"])
 for (const complete of ["sqrt(2)", "7 % 3", "3!", "5 ft to cm"])
     assert.equal(q.completeMath(complete),true);
 
-const russian = text => ({"Plugins":"Расширения","Night light":"Ночной свет",
+const russian = text => ({"Keyboard layouts":"Раскладки клавиатуры","Plugins":"Расширения","Night light":"Ночной свет",
     "Taskbar":"Панель задач","Battery warnings":"Предупреждения батареи"}[text] || text);
+assert.equal(search.find("раскладки клавиатуры",russian)[0].target,"keyboardLayouts");
+assert.equal(search.find("профили мониторов",russian)[0].target,"displayProfileName");
+assert.equal(search.find("confirmation timeout",russian)[0].target,"displayTimeout");
 assert.equal(search.find("ночной свет",russian)[0].score,0);
 assert.equal(search.find("ночной свет",russian)[0].target,"nightLight");
 assert.ok(search.find("звуки интерфейса",russian).some(row=>row.target==="interfaceSounds"));

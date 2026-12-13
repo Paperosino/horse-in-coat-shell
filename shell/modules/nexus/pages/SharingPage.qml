@@ -109,6 +109,8 @@ PageBase {
             }
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Video capture streams")
             icon: "screen_share"
 

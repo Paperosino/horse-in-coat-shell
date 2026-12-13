@@ -62,9 +62,13 @@ ShellRoot {
   interval:400;repeat:true;running:true
   onTriggered:{
    if(!root.hierarchyDone){
-    if(root.searchStep<4){
+    if(root.searchStep<10){
      const field=root.named(settings,"settingsSearchField");
      if(root.searchStep===0){
+      for(const page of PageRegistry.navigationPages){
+       const ids=PageRegistry.relatedPages[page.id]??[];
+       if(!root.check(ids.length===2 && ids[0]!==ids[1] && !ids.includes(page.id) && PageRegistry.entries(ids).length===2,"invalid related settings for "+page.id))return;
+      }
       field.forceActiveFocus();field.text="тшпре дшпре";
      }else if(root.searchStep===1){
       const list=root.named(settings,"settingsSearchResults");
@@ -72,6 +76,29 @@ ShellRoot {
       settings.grabToImage(result=>{result.saveToFile("/tmp/hics-settings-search.png");list.currentItem.clicked(null);});
      }else if(root.searchStep===2){
       if(!root.check(!settings.nState.searchOpen && !!root.named(settings,"nightLight"),"search failed to open display settings"))return;
+      const sections=root.named(settings,"settingsContents");
+      if(!root.check(sections?.visible,"missing page contents"))return;
+      sections.clicked();
+     }else if(root.searchStep===3){
+      const entry=root.named(settings.Controls.Overlay.overlay,"jump-displayProfiles");
+      if(!root.check(entry?.visible,"display profiles missing from page contents"))return;
+      entry.clicked(null);
+     }else if(root.searchStep===4){
+      const profiles=root.named(settings,"displayProfiles");
+      if(!root.check(profiles?.dialog.opened,"profiles dialog did not open"))return;
+      profiles.dialog.close();
+     }else if(root.searchStep===5){
+      if(!root.check(!root.named(settings,"displayProfiles").expanded,"profiles remained expanded"))return;
+      root.named(settings,"settingsContents").clicked();
+     }else if(root.searchStep===6){
+      const related=root.named(settings.Controls.Overlay.overlay,"related-colour-profiles");
+      if(!root.check(related?.visible,"missing monitor colour link"))return;
+      related.clicked(null);
+     }else if(root.searchStep===7){
+      if(!root.check(PageRegistry.pages[settings.nState.currentPageIdx].id==="colour-profiles","incorrect related page"))return;
+      settings.nState.goBack();
+     }else if(root.searchStep===8){
+      if(!root.check(!!root.named(settings,"nightLight"),"return from related page lost display"))return;
       settings.nState.goBack();
      }else if(!root.check(settings.nState.showingSection,"back after search did not restore home"))return;
      ++root.searchStep;
@@ -409,7 +436,7 @@ ShellRoot {
             assert ready.returncode==0,'Nested desktop daemon not ready'
             for operation in ['diagnostics.check','unknown.fixture']:
                 subprocess.run(['gdbus','call','--session','--dest','org.hics.Desktop1','--object-path','/org/hics/Desktop1','--method','org.hics.Desktop1.Start',operation,'{}'],env=env,capture_output=True,check=True)
-        result=run_snapshot_qml(['/usr/share/hics/qs/bin/hics-qs','-p',str(base/'shell')],env,ROOT/'build',65)
+        result=run_snapshot_qml(['/usr/share/hics/qs/bin/hics-qs','-p',str(base/'shell')],env,ROOT/'build',90)
         output=result.stdout+result.stderr
         (Path('/tmp/hics-settings-design-render.log')).write_text(output)
         assert result.returncode==0 and 'SETTINGS_DESIGN_OK' in output,output[-7000:]

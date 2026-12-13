@@ -27,6 +27,12 @@ PageBase {
  ColumnLayout {
   width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.large
   SettingsCard {
+   title:Tr.tr("Find a document");icon:"search"
+   TextFieldRow {label:Tr.tr("Words or filename");value:root.query;onValueEdited:value=>root.query=value}
+   RowButton {text:Tr.tr("Search");icon:"search";disabled:root.backend.busy||!root.query;onClicked:root.backend.call("search.query",{query:root.query},value=>root.results=value.items??[])}
+   Repeater {model:root.results;RowButton {required property var modelData;text:modelData.name;subtext:modelData.path;icon:"description";onClicked:CUtils.execDetached(["gio","open",modelData.path])}}
+  }
+  SettingsCard {
    title:Tr.tr("Private, bounded indexing");icon:"manage_search"
    description:Tr.tr("In the application menu, type the action prefix followed by files and a search query. Indexes selected folders without following symbolic links or entering hidden folders. Each run is limited to ten seconds; text extraction is limited to 8 MiB.")
    RowButton {text:Tr.tr("Add a search folder");icon:"create_new_folder";onClicked:root.folderPicker.open()}
@@ -50,12 +56,6 @@ PageBase {
    StepperRow {label:Tr.tr("Maximum indexed files");from:100;to:50000;stepSize:100;value:root.prefs.maxFiles??10000;onMoved:value=>root.save({maxFiles:value})}
    StepperRow {label:Tr.tr("Maximum content size (MiB)");from:1;to:64;stepSize:1;value:root.prefs.contentMiB??8;onMoved:value=>root.save({contentMiB:value})}
    StepperRow {label:Tr.tr("Pause above CPU load (%)");from:10;to:95;stepSize:5;value:root.prefs.maxCpuLoadPercent??70;onMoved:value=>root.save({maxCpuLoadPercent:value})}
-  }
-  SettingsCard {
-   title:Tr.tr("Find a document");icon:"search"
-   TextFieldRow {label:Tr.tr("Words or filename");value:root.query;onValueEdited:value=>root.query=value}
-   RowButton {text:Tr.tr("Search");icon:"search";disabled:root.backend.busy||!root.query;onClicked:root.backend.call("search.query",{query:root.query},value=>root.results=value.items??[])}
-   Repeater {model:root.results;RowButton {required property var modelData;text:modelData.name;subtext:modelData.path;icon:"description";onClicked:CUtils.execDetached(["gio","open",modelData.path])}}
   }
  }
 }

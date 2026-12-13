@@ -91,6 +91,8 @@ PageBase {
             }
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Service tuning")
             icon: "music_note"
 

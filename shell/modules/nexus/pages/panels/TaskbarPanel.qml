@@ -98,6 +98,8 @@ PageBase {
             // Scroll actions
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Scroll actions")
             icon: "tune"
 

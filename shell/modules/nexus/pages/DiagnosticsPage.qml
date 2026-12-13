@@ -31,6 +31,8 @@ PageBase {
    FeatureError {error:root.backend.error}
   }
   SettingsCard {
+      collapsible: true
+      expanded: false
    title:Tr.tr("Fallback shortcuts")
    icon:"keyboard"
    description:Tr.tr("Super+Ctrl+Alt+P switches to plain Hyprland shortcuts and back. Super+Enter opens a terminal. Super+Space starts Fuzzel.")

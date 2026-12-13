@@ -34,6 +34,8 @@ PageBase {
             }
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Local history")
             icon: "manage_history"
             enabled: SettingsUsage.ready

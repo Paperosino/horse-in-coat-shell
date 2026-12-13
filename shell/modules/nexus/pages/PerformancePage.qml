@@ -25,22 +25,6 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: Tokens.spacing.large
         FeatureError { error: root.live.error ?? "" }
-        SettingsForm {
-            objectName:"gameBarOptions"
-            title:Tr.tr("Game bar")
-            icon:"sports_esports"
-            description:Tr.tr("Drag cards by their headings. Pinned cards pass clicks to the game when the bar closes.")
-            FeatureError {error:GameBarSettings.error}
-            SettingsCard {
-                title:Tr.tr("Card movement")
-                enabled:GameBarSettings.ready
-                StepperRow {label:Tr.tr("Snap distance");from:0;to:48;value:GameBarSettings.prefs.snapReach;onMoved:v=>GameBarSettings.update("snapReach",v)}
-                StepperRow {label:Tr.tr("Grid spacing");from:8;to:96;value:GameBarSettings.prefs.snapGrid;onMoved:v=>GameBarSettings.update("snapGrid",v)}
-                StepperRow {label:Tr.tr("Spring strength");from:0.1;to:5;stepSize:0.1;value:GameBarSettings.prefs.spring;onMoved:v=>GameBarSettings.update("spring",v)}
-                StepperRow {label:Tr.tr("Damping");from:0.1;to:1;stepSize:0.01;value:GameBarSettings.prefs.damping;onMoved:v=>GameBarSettings.update("damping",v)}
-                RowButton {text:Tr.tr("Reset to default");icon:"restart_alt";onClicked:GameBarSettings.update("",0)}
-            }
-        }
         SettingsCard {
             title: Tr.tr("Ready when you play")
             description: Tr.tr("Recognise selected fullscreen games, pause background work and restore your desktop afterwards. Ordinary desktop quality stays unchanged.")
@@ -67,6 +51,22 @@ PageBase {
             GenericSettingRow { spec:({type:"choice",label:"Direct scanout",choices:[{value:0,label:"Keep compositor setting"},{value:1,label:"Automatic for game content"},{value:2,label:"Allow for fullscreen games"}]});value:root.prefs.directScanout;onEdited:value=>root.save("directScanout",value) }
             ToggleRow { text:Tr.tr("Allow tearing during games");subtext:Tr.tr("Requires a matching immediate window rule and compatible hardware; this does not guarantee direct scanout");checked:root.prefs.allowTearing;onToggled:root.save("allowTearing",checked) }
             RowButton { text:Tr.tr("Adaptive sync per display");subtext:Tr.tr("VRR is opt-in. Use display confirmation to check for flicker and keep a safe way back.");icon:"monitor";onClicked:root.nState.openPage("display") }
+        }
+        SettingsForm {
+            objectName:"gameBarOptions"
+            title:Tr.tr("Game bar")
+            icon:"sports_esports"
+            description:Tr.tr("Drag cards by their headings. Pinned cards pass clicks to the game when the bar closes.")
+            FeatureError {error:GameBarSettings.error}
+            SettingsCard {
+                title:Tr.tr("Card movement")
+                enabled:GameBarSettings.ready
+                StepperRow {label:Tr.tr("Snap distance");from:0;to:48;value:GameBarSettings.prefs.snapReach;onMoved:v=>GameBarSettings.update("snapReach",v)}
+                StepperRow {label:Tr.tr("Grid spacing");from:8;to:96;value:GameBarSettings.prefs.snapGrid;onMoved:v=>GameBarSettings.update("snapGrid",v)}
+                StepperRow {label:Tr.tr("Spring strength");from:0.1;to:5;stepSize:0.1;value:GameBarSettings.prefs.spring;onMoved:v=>GameBarSettings.update("spring",v)}
+                StepperRow {label:Tr.tr("Damping");from:0.1;to:1;stepSize:0.01;value:GameBarSettings.prefs.damping;onMoved:v=>GameBarSettings.update("damping",v)}
+                RowButton {text:Tr.tr("Reset to default");icon:"restart_alt";onClicked:GameBarSettings.update("",0)}
+            }
         }
         SettingsForm {
             title: Tr.tr("Power and process priority")
@@ -122,6 +122,8 @@ PageBase {
             RowButton {text:Tr.tr("Forget learned application transitions");icon:"delete_history";onClicked:RuntimePerformance.forgetHistory()}
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Reliability and diagnostics")
             description: Tr.tr("The broker has a main-loop watchdog. Crashes and timeouts produce bounded, private local reports in /var/lib/hics/crashes; reports are never uploaded. The kernel manages memory compaction and applications own their network socket options.")
             icon: "health_and_safety"

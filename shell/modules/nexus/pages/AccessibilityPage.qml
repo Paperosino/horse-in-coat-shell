@@ -25,14 +25,6 @@ PageBase {
         spacing: Tokens.spacing.large
 
         SettingsCard {
-            title:Tr.tr("Find the pointer");icon:"my_location"
-            description:Tr.tr("Show a high-contrast ring at the pointer's current position. Reduced motion uses a still ring, and clicks pass through it.")
-            ToggleRow {text:Tr.tr("Enable pointer locator");checked:GlobalConfig.utilities.comfort.cursorLocator;onToggled:GlobalConfig.utilities.comfort.cursorLocator=checked}
-            StepperRow {label:Tr.tr("Pointer highlight duration (seconds)");from:1;to:5;value:GlobalConfig.utilities.comfort.cursorLocatorSeconds;onMoved:value=>GlobalConfig.utilities.comfort.cursorLocatorSeconds=value}
-            RowButton {text:Tr.tr("Find my pointer now");icon:"my_location";onClicked:CursorLocator.show()}
-            InfoRow {label:Tr.tr("Custom shortcut");value:"hics-shell ipc call comfort findCursor"}
-        }
-        SettingsCard {
             title: Tr.tr("Interface")
             icon: "contrast"
 
@@ -60,7 +52,6 @@ PageBase {
                 onClicked: root.nState.openSetting("shell-style", "appearanceShellScale")
             }
         }
-
         SettingsCard {
             title:Tr.tr("Screen reader")
             description:Tr.tr("Orca reads focused controls through AT-SPI. Speech preferences are applied through Orca’s supported settings; its native dialog exposes additional voices and profiles.")
@@ -77,6 +68,15 @@ PageBase {
             StepperRow {visible:(root.readerState.supported??[]).includes("volume");label:Tr.tr("Speech volume");from:0;to:10;stepSize:0.1;value:root.readerState.values?.volume??10;onMoved:value=>root.configureReader({volume:value})}
             RowButton {text:Tr.tr("Advanced Orca preferences");icon:"settings_voice";disabled:!root.readerState.available;onClicked:root.reader.call(["preferences"])}
         }
+        SettingsCard {
+            title:Tr.tr("Find the pointer");icon:"my_location"
+            description:Tr.tr("Show a high-contrast ring at the pointer's current position. Reduced motion uses a still ring, and clicks pass through it.")
+            ToggleRow {text:Tr.tr("Enable pointer locator");checked:GlobalConfig.utilities.comfort.cursorLocator;onToggled:GlobalConfig.utilities.comfort.cursorLocator=checked}
+            StepperRow {label:Tr.tr("Pointer highlight duration (seconds)");from:1;to:5;value:GlobalConfig.utilities.comfort.cursorLocatorSeconds;onMoved:value=>GlobalConfig.utilities.comfort.cursorLocatorSeconds=value}
+            RowButton {text:Tr.tr("Find my pointer now");icon:"my_location";onClicked:CursorLocator.show()}
+            InfoRow {label:Tr.tr("Custom shortcut");value:"hics-shell ipc call comfort findCursor"}
+        }
+
         SettingsCard {
             title: Tr.tr("Keyboard navigation")
             icon: "keyboard"

@@ -73,6 +73,8 @@ PageBase {
    RowButton {text:Tr.tr("Restore selected snapshot");subtext:Tr.tr("Existing target directories are refused to protect current files");icon:"restore";disabled:root.backend.busy||!root.selected||!root.target;onClicked:root.backend.call("backup.restore",{snapshot:root.selected,target:root.target,include:include.value,literal:root.selectedFile===include.value})}
   }
   SettingsCard {
+      collapsible: true
+      expanded: false
    title:Tr.tr("System snapshots");icon:"history"
    description:Tr.tr("Timeshift manages system recovery separately from personal files. Its Btrfs mode requires a compatible @ and @home subvolume layout; other layouts can use its rsync mode. A snapshot on the same disk does not protect against disk failure.")
    RowButton {text:Tr.tr("Open existing Snapper snapshots");icon:"history";onClicked:root.backend.call("backup.snapper-manager",{})}

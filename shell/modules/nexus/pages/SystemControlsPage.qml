@@ -54,6 +54,40 @@ PageBase {
         }
 
         SettingsCard {
+            title: Tr.tr("Workspace navigation")
+            icon: "tune"
+
+            SystemSettingsSection {
+                keys: ["misc.close_special_on_empty", "binds.allow_workspace_cycles", "binds.workspace_back_and_forth"]
+            }
+        }
+        SettingsCard {
+            title: Tr.tr("Window focus")
+            icon: "tune"
+
+            ToggleRow {
+                text: Tr.tr("Switch windows on hover in tiling mode")
+                checked: Tiling.focusOnHover
+                onToggled: Tiling.set("focusOnHover", checked)
+            }
+
+            SystemSettingsSection {
+                keys: ["input.float_switch_override_focus", "misc.focus_on_activate", "misc.mouse_move_focuses_monitor", "misc.new_window_takes_over_fullscreen"]
+            }
+        }
+        SettingsCard {
+            collapsible: true
+            expanded: false
+            title: Tr.tr("Window resizing")
+            icon: "tune"
+
+            SystemSettingsSection {
+                keys: ["general.resize_on_border", "general.extend_border_grab_area", "general.hover_icon_on_border"]
+            }
+        }
+        SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Overview motion")
             icon: "tune"
 
@@ -86,37 +120,5 @@ PageBase {
             }
         }
 
-        SettingsCard {
-            title: Tr.tr("Window focus")
-            icon: "tune"
-
-            ToggleRow {
-                text: Tr.tr("Switch windows on hover in tiling mode")
-                checked: Tiling.focusOnHover
-                onToggled: Tiling.set("focusOnHover", checked)
-            }
-
-            SystemSettingsSection {
-                keys: ["input.float_switch_override_focus", "misc.focus_on_activate", "misc.mouse_move_focuses_monitor", "misc.new_window_takes_over_fullscreen"]
-            }
-        }
-
-        SettingsCard {
-            title: Tr.tr("Window resizing")
-            icon: "tune"
-
-            SystemSettingsSection {
-                keys: ["general.resize_on_border", "general.extend_border_grab_area", "general.hover_icon_on_border"]
-            }
-        }
-
-        SettingsCard {
-            title: Tr.tr("Workspace navigation")
-            icon: "tune"
-
-            SystemSettingsSection {
-                keys: ["misc.close_special_on_empty", "binds.allow_workspace_cycles", "binds.workspace_back_and_forth"]
-            }
-        }
     }
 }

@@ -25,6 +25,45 @@ PageBase {
 
         PowerProfilesSection {}
         SettingsCard {
+            title: Tr.tr("Lock screen")
+            icon: "lock"
+
+            IdleTimeoutChooser {
+                idleAction: "lock"
+                title: Tr.tr("Lock screen after")
+                subtext: Tr.tr("Lock the session after a period of inactivity")
+
+            }
+
+            // Screen
+        }
+        SettingsCard {
+            title: Tr.tr("Screen")
+            icon: "monitor"
+
+            IdleTimeoutChooser {
+                idleAction: "dpms off"
+                title: Tr.tr("Turn off screen after")
+                subtext: Tr.tr("Put displays to sleep; they wake on input")
+
+            }
+
+            // Suspend
+        }
+        SettingsCard {
+            title: Tr.tr("Power")
+            icon: "battery_charging_full"
+
+            IdleTimeoutChooser {
+                idleAction: ["suspend"]
+                title: Tr.tr("Suspend after")
+                subtext: Tr.tr("System sleeps after a period of inactivity")
+
+            }
+
+            // Idle behaviour
+        }
+        SettingsCard {
             id: alerts
             objectName: "batteryWarnings"
             title: Tr.tr("Battery warnings")
@@ -69,45 +108,8 @@ PageBase {
 
         // Lock
         SettingsCard {
-            title: Tr.tr("Lock screen")
-            icon: "lock"
-
-            IdleTimeoutChooser {
-                idleAction: "lock"
-                title: Tr.tr("Lock screen after")
-                subtext: Tr.tr("Lock the session after a period of inactivity")
-
-            }
-
-            // Screen
-        }
-        SettingsCard {
-            title: Tr.tr("Screen")
-            icon: "monitor"
-
-            IdleTimeoutChooser {
-                idleAction: "dpms off"
-                title: Tr.tr("Turn off screen after")
-                subtext: Tr.tr("Put displays to sleep; they wake on input")
-
-            }
-
-            // Suspend
-        }
-        SettingsCard {
-            title: Tr.tr("Power")
-            icon: "battery_charging_full"
-
-            IdleTimeoutChooser {
-                idleAction: ["suspend"]
-                title: Tr.tr("Suspend after")
-                subtext: Tr.tr("System sleeps after a period of inactivity")
-
-            }
-
-            // Idle behaviour
-        }
-        SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Idle behaviour")
             icon: "bedtime"
 

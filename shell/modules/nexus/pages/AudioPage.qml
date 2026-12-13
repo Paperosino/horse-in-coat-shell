@@ -157,6 +157,8 @@ PageBase {
         EqualizerSection {}
 
         SettingsCard {
+            collapsible: true
+            expanded: false
             title:Tr.tr("Safer output switching and calls");icon:"hearing"
             SchemaGroup {
                 stateModel: root.nState

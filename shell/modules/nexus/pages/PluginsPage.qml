@@ -37,36 +37,6 @@ PageBase {
             RowButton {text:Tr.tr("Resume all configured extensions");icon:"play_arrow";onClicked:Plugins.setRecovery(false)}
         }
         SettingsCard {
-            title:Tr.tr("Extension catalogue")
-            description:Tr.tr("Browse bundled extensions or load a compatible HTTPS catalogue. Installation does not enable third-party code automatically.")
-            icon:"extension"
-            TextFieldRow {id:catalogueSource;label:Tr.tr("Catalogue URL");subtext:Tr.tr("Optional HTTPS JSON catalogue");value:""}
-            RowButton {text:Tr.tr("Load catalogue");icon:"refresh";disabled:Plugins.busy;onClicked:Plugins.loadCatalogue(catalogueSource.field.text.trim())}
-            Repeater {
-                model:Plugins.catalogue
-                SettingsCard {
-                    id:catalogueEntry
-                    required property var modelData
-                    title:modelData.name||modelData.id
-                    description:modelData.description||""
-                    icon:modelData.icon||"extension"
-                    badge:modelData.version||""
-                    Image {Layout.fillWidth:true;Layout.preferredHeight:visible?150*Tokens.scale:0;visible:source.toString().length>0;source:catalogueEntry.modelData.preview??"";asynchronous:true;fillMode:Image.PreserveAspectFit;sourceSize.width:640;sourceSize.height:300}
-                    InfoRow {visible:!!catalogueEntry.modelData?.dependencies;label:Tr.tr("Dependencies");value:JSON.stringify(catalogueEntry.modelData?.dependencies??[])}
-                    RowButton {text:Plugins.byId(catalogueEntry.modelData.id)?Tr.tr("Settings and details"):Tr.tr("Install");icon:"extension";disabled:Plugins.busy;onClicked:{const item=catalogueEntry.modelData;if(Plugins.byId(item.id))Plugins.selectedId=item.id;else Plugins.install(item.source);}}
-                }
-            }
-        }
-        SettingsCard {
-            visible:!!Plugins.selectedId && (Plugins.faults[Plugins.selectedId]??[]).length>0
-            title:Tr.tr("Extension error log")
-            icon:"bug_report"
-            Repeater {
-                model:Plugins.faults[Plugins.selectedId]??[]
-                InfoRow {required property var modelData;label:new Date(modelData.time*1000).toLocaleString();value:modelData.error}
-            }
-        }
-        SettingsCard {
             title: Tr.tr("Installed extensions")
             icon: "extension"
 
@@ -97,6 +67,40 @@ PageBase {
             }
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
+            title:Tr.tr("Extension catalogue")
+            description:Tr.tr("Browse bundled extensions or load a compatible HTTPS catalogue. Installation does not enable third-party code automatically.")
+            icon:"extension"
+            TextFieldRow {id:catalogueSource;label:Tr.tr("Catalogue URL");subtext:Tr.tr("Optional HTTPS JSON catalogue");value:""}
+            RowButton {text:Tr.tr("Load catalogue");icon:"refresh";disabled:Plugins.busy;onClicked:Plugins.loadCatalogue(catalogueSource.field.text.trim())}
+            Repeater {
+                model:Plugins.catalogue
+                SettingsCard {
+                    id:catalogueEntry
+                    required property var modelData
+                    title:modelData.name||modelData.id
+                    description:modelData.description||""
+                    icon:modelData.icon||"extension"
+                    badge:modelData.version||""
+                    Image {Layout.fillWidth:true;Layout.preferredHeight:visible?150*Tokens.scale:0;visible:source.toString().length>0;source:catalogueEntry.modelData.preview??"";asynchronous:true;fillMode:Image.PreserveAspectFit;sourceSize.width:640;sourceSize.height:300}
+                    InfoRow {visible:!!catalogueEntry.modelData?.dependencies;label:Tr.tr("Dependencies");value:JSON.stringify(catalogueEntry.modelData?.dependencies??[])}
+                    RowButton {text:Plugins.byId(catalogueEntry.modelData.id)?Tr.tr("Settings and details"):Tr.tr("Install");icon:"extension";disabled:Plugins.busy;onClicked:{const item=catalogueEntry.modelData;if(Plugins.byId(item.id))Plugins.selectedId=item.id;else Plugins.install(item.source);}}
+                }
+            }
+        }
+        SettingsCard {
+            visible:!!Plugins.selectedId && (Plugins.faults[Plugins.selectedId]??[]).length>0
+            title:Tr.tr("Extension error log")
+            icon:"bug_report"
+            Repeater {
+                model:Plugins.faults[Plugins.selectedId]??[]
+                InfoRow {required property var modelData;label:new Date(modelData.time*1000).toLocaleString();value:modelData.error}
+            }
+        }
+        SettingsCard {
+            collapsible: true
+            expanded: false
             title: Tr.tr("Install an extension")
             icon: "extension"
 

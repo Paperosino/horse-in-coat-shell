@@ -53,12 +53,6 @@ PageBase {
         spacing: Tokens.spacing.large
 
         SettingsCard {
-            title: Tr.tr("Notification badges"); icon: "notifications"
-            description: Tr.tr("Applications can publish their unread count. Otherwise, the dock can show unread notifications kept by the shell. Counts are hidden on presentation screens.")
-            ToggleRow {text: Tr.tr("Show badges on application icons"); checked: DockConf.notificationBadges; onToggled: DockConf.setBadges(checked, DockConf.badgeSource)}
-            GenericSettingRow {spec: ({label: "Badge source", type: "choice", choices: [{value:"both",label:"Application count, with notification fallback"},{value:"applications",label:"Application integrations only"},{value:"notifications",label:"Unread shell notifications only"}],value:DockConf.badgeSource}); onEdited:value=>DockConf.setBadges(DockConf.notificationBadges,value)}
-        }
-        SettingsCard {
             title: Tr.tr("Behaviour")
             icon: "tune"
 
@@ -117,6 +111,12 @@ PageBase {
             }
         }
 
+        SettingsCard {
+            title: Tr.tr("Notification badges"); icon: "notifications"
+            description: Tr.tr("Applications can publish their unread count. Otherwise, the dock can show unread notifications kept by the shell. Counts are hidden on presentation screens.")
+            ToggleRow {text: Tr.tr("Show badges on application icons"); checked: DockConf.notificationBadges; onToggled: DockConf.setBadges(checked, DockConf.badgeSource)}
+            GenericSettingRow {spec: ({label: "Badge source", type: "choice", choices: [{value:"both",label:"Application count, with notification fallback"},{value:"applications",label:"Application integrations only"},{value:"notifications",label:"Unread shell notifications only"}],value:DockConf.badgeSource}); onEdited:value=>DockConf.setBadges(DockConf.notificationBadges,value)}
+        }
         SettingsCard {
             title: Tr.tr("Dock animations")
             description: Tr.tr("An elastic wave lifts neighbouring icons inside one liquid surface. Window transitions land on their application icon.")

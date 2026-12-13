@@ -36,6 +36,8 @@ PageBase {
             RowButton {text:Tr.tr("Show a file in its folder");icon:"find_in_page";onClicked:root.revealPicker.open()}
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title:Tr.tr("Archive applications");icon:"folder_zip"
             description:Tr.tr("Choose an installed archive manager. Creation, extraction and encrypted archives are handled by that application, not by the shell.")
             Repeater {
