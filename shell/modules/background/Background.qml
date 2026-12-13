@@ -24,7 +24,14 @@ Variants {
         // A restarted external renderer maps last on Background. Keep icons above it.
         WlrLayershell.layer: contentItem.Config.background.wallpaperEnabled && LiveWallpapers.forScreen(outputName).kind !== "engine"
             ? WlrLayer.Background : WlrLayer.Bottom
-        WlrLayershell.keyboardFocus: !Presentation.privateOn(win.screen) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        // Mapping an on-demand layer can take the seat from an existing client.
+        // Enable desktop keyboard interaction only after the layer has mapped.
+        property bool mappedOnce: false
+        Connections {
+            target: win.mappedOnce ? null : win.contentItem.Window.window
+            function onFrameSwapped(): void { win.mappedOnce = true; }
+        }
+        WlrLayershell.keyboardFocus: mappedOnce && !Presentation.privateOn(win.screen) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: contentItem.Config.background.wallpaperEnabled && LiveWallpapers.forScreen(outputName).kind !== "engine" ? "black" : "transparent"
         // The engine may be selected after mapping. The surface format is immutable.
         surfaceFormat.opaque: false

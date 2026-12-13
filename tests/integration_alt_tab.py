@@ -23,7 +23,11 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         path=shell/"modules/launcher/Content.qml"
         path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property bool searchFocused: search.activeFocus",1))
         path = shell/'shell.qml'; source = path.read_text().replace('ShortcutHelp { authenticationActive:', 'ShortcutHelp { id: hints; authenticationActive:').replace('SwitcherModule.WindowSwitcher {}', '''SwitcherModule.WindowSwitcher {}
-    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
+    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({ready:StartupPerformance.firstFrame,focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
+        function applyProfile(name: string): string {
+            ShortcutEditor.configure({profile:name});
+            return ShortcutEditor.error || ShortcutEditor.settings.profile;
+        }
         function resetLauncher(): string {
             ShortcutEditor.refresh();
             const action = ShortcutEditor.actions.find(a => a.description === "Shell: Open launcher");
@@ -70,6 +74,17 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         for address in addresses:
             ctl('eval','hl.dispatch(hl.dsp.focus({window=hl.get_window('+json.dumps('address:'+address)+')}))')
             wait(lambda:(s:=state()) and s['active']==address,'Shell did not observe focus')
+        for clear in (False,True):
+            qs.terminate();qs.wait(timeout=6)
+            if clear:
+                ctl("eval","hl.plugin.hyprbars.clear_focus()")
+                assert not json.loads(ctl("-j","activewindow")).get("address")
+            qs=subprocess.Popen([QS,"-p",str(shell)],env=qsenv,stdout=qlog,stderr=subprocess.STDOUT)
+            processes.append(qs)
+            wait(lambda:(s:=state()) and s["ready"],"not ready")
+            wait(lambda:(s:=state()) and s["active"]==addresses[-1] and s["ready"],lambda:"Focus lost on shell restart: "+(base/"shell.log").read_text()[-1500:])
+            assert json.loads(ctl("-j","activewindow"))["address"]==addresses[-1]
+            print("PASS: shell restart with simulated seat loss" if clear else "PASS: shell restart retains active client",flush=True)
         fixture=ROOT/'tests/fixtures';
         for flag,suffix in [('client-header','.h'),('private-code','.c')]: subprocess.run(['wayland-scanner',flag,str(fixture/'virtual-keyboard.xml'),str(base/('virtual-keyboard'+suffix))],check=True)
         code=(fixture/'virtual-keyboard-stream.c').read_text().replace('if(sscanf(command,"key %u %u",&key,&state)==2)zwp_virtual_keyboard_v1_key(keyboard,++time,key,state);', '''if(sscanf(command,"key %u %u",&key,&state)==2) {
@@ -181,8 +196,8 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         send(56,0);wait(lambda:(s:=state()) and not s['opened'],'Pointer activation did not close switcher')
         previous=active();shortcut();wait(lambda:active()!=previous,'Switcher did not reopen after pointer activation')
         def profile(name, label):
-            settings.write_text(json.dumps({"shortcuts":{"profile":name}}))
-            ctl("reload")
+            reply=subprocess.check_output([QS,"ipc","--pid",str(qs.pid),"call","switcherTest","applyProfile",name],env=qsenv,text=True,timeout=10).strip()
+            assert reply==name,reply
             wait(lambda:any(b["description"]==label for b in json.loads(ctl("-j","binds"))),name+" not loaded")
             assert not ctl("configerrors"),ctl("configerrors")
         profile("windows","Windows: Show desktop")

@@ -23,7 +23,23 @@ Singleton {
     function refreshMonitors(): void { Hyprland.refreshMonitors(); }
     readonly property bool usingLua: Hyprland.usingLua
 
+    // A client that retained focus across a restart emits no activewindowv2.
+    // Seed once from IPC, retiring the snapshot on the first real focus event.
+    property string initialFocus: ""
+    property bool focusObserved: false
+    function seedFocus(): void {
+        if (focusObserved) return;
+        extras.request("j/activewindow",(ok,text)=>{
+            if (!ok || root.focusObserved) return;
+            try { root.initialFocus=JSON.parse(text).address ?? ""; }
+            catch (e) { root.initialFocus=""; }
+        });
+    }
     readonly property HyprlandToplevel activeToplevel: {
+        if (initialFocus && !focusObserved) {
+            const client=toplevels.values.find(w=>w.lastIpcObject?.address===initialFocus);
+            if (client && !isMinimized(client)) return client;
+        }
         const t = Hyprland.activeToplevel;
         return t?.workspace?.name.startsWith("special:") || Hyprland.focusedWorkspace?.toplevels.values.length > 0 ? t : null;
     }
@@ -263,6 +279,10 @@ Singleton {
     Connections {
         function onRawEvent(event: HyprlandEvent): void {
             const n = event.name;
+            if (n==="activewindowv2" || n==="activewindow") {
+                root.focusObserved=true;
+                root.initialFocus="";
+            }
             if (n === "hics_wallpaper") {
                 const data = event.data;
                 const state = Object.assign({}, root.wallpaperCovered);
