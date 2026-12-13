@@ -144,6 +144,7 @@ PageBase {
         }
         // Arrangement
         SettingsCard {
+            objectName: "displayArrangement"
             title: Tr.tr("Arrangement")
             icon: "view_quilt"
             visible: Monitors.arranged.length > 0

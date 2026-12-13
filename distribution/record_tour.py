@@ -38,7 +38,7 @@ def record(language,only):
  function findDemo(item,name){if(item.objectName===name)return item;for(const child of item.children??[]){const found=findDemo(child,name);if(found)return found;}return null;}
  function reportSetup(){const win=onboardingWizard.instances.find(w=>w.primary);if(!win)return;const loader=findDemo(win.contentItem,"onboarding-body");const flick=loader?.item?.flickable;const skip=findDemo(win.contentItem,"onboarding-skip");const movie=findDemo(win.contentItem,"onboarding-demo");const point=flick?.mapToItem(win.contentItem,20,Math.min(flick.height-10,100));demoProbe.setText(JSON.stringify({width:win.width,height:win.height,scroll:flick?.contentY??0,content:flick?.contentHeight??0,viewport:flick?.height??0,x:point?.x,y:point?.y,movieFrames:movie?.renderedFrames()??0,movieError:movie?.playbackError??"",skipVisible:skip?.visible,skipForeground:skip?.onColour.toString(),skipBackground:skip?.color.toString(),skipX:skip?.mapToItem(win.contentItem,0,0).x,skipWidth:skip?.width,skipY:skip?.mapToItem(win.contentItem,0,0).y,skipHeight:skip?.height}));}
  FloatingWindow {
-  id:demoSettings;visible:false;title:Tr.tr("Settings");implicitWidth:940;implicitHeight:620;color:Colours.palette.m3surface
+  id:demoSettings;visible:false;title:Tr.tr("Settings");implicitWidth:1120;implicitHeight:620;minimumSize.width:1080;minimumSize.height:600;color:Colours.palette.m3surface
   contentItem.Config.screen:screen.name;contentItem.Tokens.screen:screen.name
   NexusModule.Nexus {id:demoNexus;anchors.fill:parent;nState.screen:demoSettings.screen;nState.isWindow:true;onClose:demoSettings.visible=false}
  }
@@ -71,9 +71,14 @@ def record(language,only):
    if(c.setupSkip){Onboarding.skip();console.log("ONBOARDING_SKIP_OK",Onboarding.running);}
    if(c.language)Tr.language=c.language;
    if(c.mode){demoSettings.visible=false;root.closeDemoDrawers();LayoutModes.select(c.mode);}
-   if(c.page){demoNexus.nState.openPage(c.page);demoSettings.visible=true;}
+   if(c.page){
+    const target=({keyboard:"keyboardLayouts",display:"displayArrangement"})[c.page];
+    if(target)demoNexus.nState.openSetting(c.page,target);
+    else demoNexus.nState.openPage(c.page);
+    demoSettings.visible=true;
+   }
    if(c.closeSettings)demoSettings.visible=false;
-   if(c.expandMemory){function visit(item){if(item.title===Tr.tr("Memory compression")&&item.collapsible!==undefined)item.expanded=true;for(const child of item.children??[])visit(child);}visit(demoNexus);}
+   if(c.expandMemory)demoNexus.nState.openSetting("storage","storage-memory-compression");
    if(c.layout)KeyboardConf.addLayout(c.layout);
    if(c.switchLayout)KeyboardConf.setSwitchOption(c.switchLayout);
    if(c.theme)Colours.setMode(c.theme);
@@ -90,7 +95,7 @@ def record(language,only):
   shell=shell[:shell.rfind('}')]+injection+'\n}';(source/'shell.qml').write_text(shell)
   lua=base/'hyprland.lua';lua.write_text('package.path='+json.dumps(str(ASSETS/'hyprland/config/?.lua')+';')+'..package.path\npackage.preload["scheme.current"]=function() return require("scheme.default") end\nhl.monitor({output="",mode="1280x720@60",position="auto",scale=1})\nhl.config({input={kb_layout="us",follow_mouse=0},misc={disable_watchdog_warning=true,disable_hyprland_logo=true,disable_splash_rendering=true}})\ndofile('+json.dumps(str(ASSETS/'hyprland/config/hyprland/animations.lua'))+')\ndofile('+json.dumps(str(ASSETS/'hyprland/config/hyprland/gestures.lua'))+')\ndofile('+json.dumps(str(ASSETS/'hyprland/layouts.lua'))+')\n')
   with lua.open('a') as output:output.write('local p='+json.dumps(str(cfg/'keyboard.lua'))+';local f=io.open(p);if f then f:close();dofile(p) end'+chr(10))
-  env=dict(os.environ,HOME=str(home),AQ_BACKEND='headless',XDG_CONFIG_HOME=str(base/'config'),XDG_STATE_HOME=str(base/'state'),XDG_DATA_HOME=str(base/'data'),XDG_CACHE_HOME=str(base/'cache'),XDG_CURRENT_DESKTOP='Hyprland',HYPRSTACK_DATA_DIR=str(base),HICS_DATA_DIR=str(base),HYPRSTACK_NESTED='1',HICS_NO_ONBOARDING='1',HICS_CONFIG_NO_SYSTEMD='1',HICS_DISPLAY_NO_SYSTEMD='1',QML_IMPORT_PATH=str(ROOT/'build/qml'),QML2_IMPORT_PATH=str(ROOT/'build/qml'),QT_QPA_PLATFORM='wayland',LANG='ru_RU.UTF-8' if language=='ru_RU' else 'en_US.UTF-8',HYPRSTACK_LANGUAGE=language,HICS_WORKSPACE_HELPER=str(ROOT/'build/lib/hics-workspace'))
+  env=dict(os.environ,USER="hics",LOGNAME="hics",HOME=str(home),AQ_BACKEND='headless',XDG_CONFIG_HOME=str(base/'config'),XDG_STATE_HOME=str(base/'state'),XDG_DATA_HOME=str(base/'data'),XDG_CACHE_HOME=str(base/'cache'),XDG_CURRENT_DESKTOP='Hyprland',HYPRSTACK_DATA_DIR=str(base),HICS_DATA_DIR=str(base),HYPRSTACK_NESTED='1',HICS_NO_ONBOARDING='1',HICS_CONFIG_NO_SYSTEMD='1',HICS_DISPLAY_NO_SYSTEMD='1',QML_IMPORT_PATH=str(ROOT/'build/qml'),QML2_IMPORT_PATH=str(ROOT/'build/qml'),QT_QPA_PLATFORM='wayland',LANG='ru_RU.UTF-8' if language=='ru_RU' else 'en_US.UTF-8',HYPRSTACK_LANGUAGE=language,HICS_WORKSPACE_HELPER=str(ROOT/'build/lib/hics-workspace'))
   env['HICS_RECORD_SYSTEM_BUS']=os.environ.get('DBUS_SYSTEM_BUS_ADDRESS','unix:path=/run/dbus/system_bus_socket')
   if 'interactions' in only:
    assert os.environ.get('HICS_TEST_REGION_PROXY'),'Provide the scoped privileged test proxy'

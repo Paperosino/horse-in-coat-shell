@@ -161,6 +161,7 @@ PageBase {
             // Layouts
         }
         SettingsCard {
+            objectName: "keyboardLayouts"
             title: Tr.tr("Layouts")
             icon: "keyboard"
 
