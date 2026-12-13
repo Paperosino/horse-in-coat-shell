@@ -104,3 +104,20 @@ class HyprImportTest(unittest.TestCase):
         with patch.object(config_materialize,"replace",fail), self.assertRaises(OSError):
             hypr_import.execute(*args, apply=plan["token"])
         self.assertEqual(backup.read_bytes(),b"{}")
+
+    def test_explicit_override_and_stale_profile(self):
+        self.local.write_text("hl.config({general={gaps_in=1}})\n")
+        args = [self.source, "--only", "general.gaps_in", "--prefer-import", "general.gaps_in"]
+        plan = self.cli(*args)
+        self.assertEqual(plan["overrides"], ["general.gaps_in"])
+        (self.config/"system.lua").write_text("-- modified")
+        self.cli(*args, "--apply", plan["token"], status=1)
+        self.cli(*args, "--apply", self.cli(*args)["token"])
+        self.assertIn("gaps_in = 8", self.local.read_text())
+        self.source.write_text("general:gaps_in=1\ngeneral:gaps_in=2\n")
+        self.cli(*args, status=1)
+
+    def test_extended_import(self):
+        values, _, _ = hypr_import.parse(b"decoration:blur:popups = yes\ninput:follow_mouse=1\nmisc:middle_click_paste = no")
+        self.assertEqual(values, {"decoration.blur.popups": True, "input.follow_mouse": 1,
+                                  "misc.middle_click_paste": False})

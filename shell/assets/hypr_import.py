@@ -8,6 +8,18 @@ from pathlib import Path
 
 # Only known options of the pinned compositor. Never interpolate source text.
 FIELDS = {
+    "general.gaps_workspaces": (0, 256, "workspaceGaps"),
+    "decoration.blur.xray": (None, None, "blurXray"),
+    "decoration.blur.special": (None, None, "blurSpecialWs"),
+    "decoration.blur.popups": (None, None, "blurPopups"),
+    "decoration.blur.input_methods": (None, None, "blurInputMethods"),
+    "decoration.shadow.render_power": (1, 4, "shadowRenderPower"),
+    "input.touchpad.disable_while_typing": (None, None, "touchpadDisableTyping"),
+    "input.numlock_by_default": (None, None, None),
+    "input.follow_mouse": (0, 3, None),
+    "misc.middle_click_paste": (None, None, None),
+    "misc.animate_manual_resizes": (None, None, None),
+    "misc.animate_mouse_windowdragging": (None, None, None),
     "general.gaps_in": (0, 128, "windowGapsIn"),
     "general.gaps_out": (0, 128, "windowGapsOut"),
     "general.border_size": (0, 32, "windowBorderSize"),
@@ -98,7 +110,7 @@ def existing(config, current, keys):
                 break
 
 
-def execute(config, state, source=None, only=(), apply=None):
+def execute(config, state, source=None, only=(), apply=None, prefer=()):
     from config_materialize import digest, read, replace, validate
     target = config/"local.lua"
     previous = read(target)
@@ -123,7 +135,13 @@ def execute(config, state, source=None, only=(), apply=None):
             if missing:
                 raise ValueError("Missing options: " + ", ".join(sorted(missing)))
             values = {key: values[key] for key in only}
-        conflicts.update(existing(config, previous, values))
+        ambiguous = conflicts.intersection(values)
+        local = set(existing(config, previous, values)) - ambiguous
+        if set(prefer) - local:
+            raise ValueError("Only explicit local conflicts may be overridden. Preview again.")
+        conflicts.update(local - set(prefer))
+        report.update(local={key: values[key] for key in sorted(local)}, ambiguous=sorted(ambiguous),
+                      overrides=sorted(set(prefer)))
         accepted = {k: v for k, v in values.items() if k not in conflicts}
         report.update(action="import", settings=accepted, skippedLines=ignored,
                       conflicts=sorted(conflicts.intersection(values)), sourceHash=digest(raw))
@@ -134,6 +152,11 @@ def execute(config, state, source=None, only=(), apply=None):
         entry = read(config/"hypr-user.lua") or b""
         if b"local.lua" not in entry:
             raise ValueError("This profile does not reference local.lua in hypr-user.lua")
+        # Also bind consent to changes made outside local.lua.
+        report["profileHash"] = digest(json.dumps([
+            digest(read(config/name) or b"") for name in
+            ("keyboard.lua", "system.lua", "rules.lua", "hypr-vars.lua", "hypr-user.lua")
+        ]).encode())
         result = (previous or b"") + render(accepted)
         pending = json.dumps({"before": previous.decode() if previous is not None else None,
                               "after": digest(result)}, ensure_ascii=False).encode()
@@ -175,21 +198,37 @@ def register(sub):
     mode.add_argument("file", type=Path, nargs="?")
     mode.add_argument("--undo", action="store_true")
     cli.add_argument("--only", action="append", choices=sorted(FIELDS), default=[])
+    cli.add_argument("--prefer-import", action="append", choices=sorted(FIELDS), default=[],
+                     help="Explicitly override this conflicting setting in local.lua")
     cli.add_argument("--apply", metavar="PREVIEW_TOKEN")
 
 
 def command(args):
-    if args.undo and args.only:
-        raise ValueError("--only requires a source file")
+    if args.undo and (args.only or args.prefer_import):
+        raise ValueError("Import options require a source file")
     from config_owner import roots
     config, state, _ = roots()
     if args.apply is None:
-        report = execute(config, state, args.file, args.only)
+        report = execute(config, state, args.file, args.only, prefer=args.prefer_import)
     else:
         directory = state/"materialized"
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         with (directory/"lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            report = execute(config, state, args.file, args.only, args.apply)
+            report = execute(config, state, args.file, args.only, args.apply, args.prefer_import)
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0 if "token" in report or not report["preview"] else 1
+
+if __name__ == "__main__":
+    import argparse
+    import subprocess
+    import sys
+
+    parser = argparse.ArgumentParser()
+    register(parser.add_subparsers())
+    try:
+        # The settings sheet needs the conflict list even for an empty plan.
+        command(parser.parse_args(["import-hyprland", *sys.argv[1:]]))
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        print(json.dumps({"error": str(error)}))
+        sys.exit(1)
