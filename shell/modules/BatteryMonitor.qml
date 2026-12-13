@@ -12,6 +12,29 @@ Scope {
 
     readonly property list<var> warnLevels: [...GlobalConfig.general.battery.warnLevels.values].sort((a, b) => a.level - b.level)
     property real lowestNotified: Infinity
+    property int retries: 0
+    Timer {
+        id: deliveryRetry
+        interval: 2000
+        onTriggered: if (UPower.displayDevice.ready) root.handleBatteryWarnings()
+    }
+    function clearRetry(): void {
+        deliveryRetry.stop();
+        retries = 0;
+    }
+    function enqueueWarning(level: var, percentage: real): bool {
+        try {
+            // Toaster prepends synchronously. Confirm queue admission, not display.
+            const previous = Toaster.toasts[0];
+            Toaster.toast(Tr.trMarked(level.title ?? Tr.tr("Battery warning")),
+                Tr.trMarked(level.message ?? Tr.tr("Battery level is low")).replace("%1", String(Math.round(percentage))),
+                level.icon ?? "battery_android_alert", level.critical ? Toast.Error : Toast.Warning);
+            return !!Toaster.toasts[0] && Toaster.toasts[0] !== previous;
+        } catch (error) {
+            console.warn("Unable to enqueue battery warning", error);
+            return false;
+        }
+    }
     Component.onCompleted: if (UPower.displayDevice.ready) handleBatteryWarnings()
 
     Connections {
@@ -27,14 +50,20 @@ Scope {
         if (!UPower.onBattery) {
             hibernateTimer.stop();
             root.lowestNotified = Infinity;
+            root.clearRetry();
             return;
         }
 
         if (!Notifs.dnd) {
             for (const level of root.warnLevels) {
                 if (level.enabled !== false && p <= level.level && level.level < lowestNotified) {
-                    Toaster.toast(Tr.trMarked(level.title ?? Tr.tr("Battery warning")), Tr.trMarked(level.message ?? Tr.tr("Battery level is low")).replace("%1", String(Math.round(p))), level.icon ?? "battery_android_alert", level.critical ? Toast.Error : Toast.Warning);
-                    lowestNotified = level.level;
+                    if (enqueueWarning(level, p)) {
+                        lowestNotified = level.level;
+                        clearRetry();
+                    } else if (!deliveryRetry.running && retries < 3) {
+                        deliveryRetry.interval = 2000 * (1 << retries++);
+                        deliveryRetry.start();
+                    }
                     break;
                 }
             }
@@ -52,6 +81,7 @@ Scope {
         function onOnBatteryChanged(): void {
             if (!UPower.onBattery) {
                 root.lowestNotified = Infinity;
+                root.clearRetry();
                 hibernateTimer.stop();
             }
             if (!UPower.displayDevice.ready) return;

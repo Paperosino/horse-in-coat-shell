@@ -9,12 +9,12 @@ with tempfile.TemporaryDirectory(prefix='hics-battery-countdown-') as directory:
     base=Path(directory)
     source=(ROOT/'shell/modules/BatteryMonitor.qml').read_text()
     source='\n'.join(l for l in source.splitlines() if not l.startswith('import Hyprstack') and l not in ('import Quickshell.Services.UPower','import qs.services'))
-    source=source.replace('interval: 5000','interval: 100')
+    source=source.replace('interval: 5000','interval: 100').replace('2000 *','40 *')
     (base/'BatteryMonitor.qml').write_text(source)
     fixtures={
         'UPower':'property bool onBattery:true; property QtObject displayDevice:QtObject {property bool ready:true;property real percentage:0.5}',
         'GlobalConfig':'property var general:({battery:{warnLevels:{values:[{level:20},{level:10,critical:true}]},criticalLevel:5}});property var utilities:({toasts:{chargingChanged:false}})',
-        'Toaster':'property int count:0;function toast(a,b,c,d){count++}',
+        'Toaster':'property int count:0;property bool reject:false;property var toasts:[];function toast(a,b,c,d){if(reject)return;count++;toasts=[{title:a},...toasts]}',
         'Notifs':'property bool dnd:false',
         'Tr':'function tr(s){return s} function trMarked(s){return s}',
         'Toast':'readonly property int error:1',
@@ -45,7 +45,14 @@ ShellRoot {
    UPower.displayDevice.percentage=0.01;UPower.onBattery=false}
   else if(phase===1){if(SessionManager.calls!==0)throw new Error("Hibernated while charging");UPower.onBattery=true;UPower.displayDevice.percentage=0.7}
   else if(phase===2){if(SessionManager.calls!==0)throw new Error("Hibernated after recovery");UPower.displayDevice.percentage=0.01}
-  else if(phase===3){if(SessionManager.calls!==1)throw new Error("Critical hibernation lost");console.log("BATTERY_COUNTDOWN_OK");Qt.quit()}
+  else if(phase===3){if(SessionManager.calls!==1)throw new Error("Critical hibernation lost");UPower.onBattery=false;UPower.displayDevice.percentage=0.15;Toaster.reject=true;UPower.onBattery=true
+   if(battery.lowestNotified!==Infinity)throw new Error("Rejected toast marked delivered")
+   Toaster.reject=false}
+  else if(phase===4){
+   if(battery.lowestNotified!==20)throw new Error("Lost delivery retry")
+   UPower.onBattery=false;Toaster.reject=true;UPower.onBattery=true;UPower.onBattery=false;Toaster.reject=false}
+  else if(phase===5){if(battery.lowestNotified!==Infinity)throw new Error("Retry after charging")
+   console.log("BATTERY_COUNTDOWN_OK");Qt.quit()}
   phase++
  }}
  Timer {interval:2500;running:true;onTriggered:Qt.exit(1)}
