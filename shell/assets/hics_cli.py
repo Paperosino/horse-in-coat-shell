@@ -587,6 +587,15 @@ def parser():
     shell.add_argument("message", nargs="*")
     recovery = sub.add_parser("recovery", help=_("Safe shell startup and configuration recovery"))
     recovery.add_argument("action", choices=["status","on","resume","restore","mark"], nargs="?", default="status")
+    for verb in ("materialize","reset"):
+        operation = sub.add_parser(verb)
+        target = operation.add_mutually_exclusive_group()
+        target.add_argument("path", nargs="?")
+        if verb == "reset":
+            target.add_argument("--all",action="store_true")
+        mode = operation.add_mutually_exclusive_group()
+        mode.add_argument("--preview",action="store_true")
+        mode.add_argument("--apply",action="store_true")
     owner = sub.add_parser("owner", help=_("Show configuration ownership and edit locations"))
     owner.add_argument("paths", nargs="*")
     owner.add_argument("--map", action="store_true")
@@ -614,6 +623,9 @@ def main():
         elif args.command == "clipboard": clipboard_command(args)
         elif args.command == "workspace": return run(["hics-workspace", *(args.workspace_args or ["--help"])]).returncode
         elif args.command == "emoji": emoji_command(args)
+        elif args.command in ("materialize","reset"):
+            from config_materialize import command
+            return command(args)
         elif args.command == "owner":
             from config_owner import command
             return command(args)

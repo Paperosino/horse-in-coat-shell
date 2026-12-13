@@ -41,8 +41,14 @@ def classify(path, config, state, data, seeds):
     row = dict(path=str(path), target=str(target), exists=path.exists(), owner="unmanaged")
     if target.is_relative_to(data.resolve()):
         row.update(owner="hics", edit=str(config))
+    elif target.is_relative_to((config/"user_edits").resolve()):
+        row.update(owner="overlay", edit=str(path))
     elif target in seeds:
         source = seeds[target]
+        overlay = config/"user_edits"/target.name
+        if target.parent == config.resolve() and overlay.is_file() and not overlay.is_symlink():
+            row.update(owner="overlay", edit=str(overlay))
+            return row
         if source is None:
             row.update(owner="generated", edit="hics scheme")
         elif not path.exists():
