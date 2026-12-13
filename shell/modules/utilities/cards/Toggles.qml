@@ -23,7 +23,10 @@ StyledRect {
     readonly property var quickToggles: {
         const seenIds = new Set();
 
-        return Config.utilities.quickToggles.values.filter(item => {
+        const entries=root.allowed ? ControlLayout.parts.switches.map(id=>({id,enabled:true})) : Config.utilities.quickToggles.values;
+        return entries.filter(item => {
+            if (item.id==="ethernet" && !Nmcli.ethernetDevices.length) return false;
+            if (item.id==="nightLight" && !Plugins.byId("night-light")) return false;
             if (!item.enabled || (root.allowed && !root.allowed(item.id)))
                 return false;
 
@@ -42,8 +45,10 @@ StyledRect {
             return true;
         });
     }
-    readonly property int splitIndex: Math.ceil(quickToggles.length / 2)
-    readonly property bool needExtraRow: quickToggles.length > 6
+    readonly property int capacity: allowed ? Math.max(1,Math.min(6,Math.floor(width/(54*Tokens.scale)))) : 6
+    readonly property int rows: Math.ceil(quickToggles.length/capacity)
+    readonly property int perRow: Math.ceil(quickToggles.length/Math.max(1,rows))
+    visible:quickToggles.length>0
 
     implicitHeight: layout.implicitHeight + Tokens.padding.extraLargeIncreased
 
@@ -62,13 +67,12 @@ StyledRect {
             font: Tokens.font.body.medium
         }
 
-        QuickToggleRow {
-            model: root.needExtraRow ? root.quickToggles.slice(0, root.splitIndex) : root.quickToggles
-        }
-
-        QuickToggleRow {
-            visible: root.needExtraRow
-            model: root.needExtraRow ? root.quickToggles.slice(root.splitIndex) : []
+        Repeater {
+            model:root.rows
+            QuickToggleRow {
+                required property int index
+                model:root.quickToggles.slice(index*root.perRow,(index+1)*root.perRow)
+            }
         }
     }
 
@@ -105,14 +109,44 @@ StyledRect {
                     }
                 }
                 DelegateChoice {
+                    roleValue:"nightLight"
+                    delegate:Toggle {
+                        readonly property var api:Plugins.apiFor("night-light")
+                        icon:"nightlight"
+                        Accessible.name:Tr.tr("Night light")
+                        checked:!!api && !api.settings.paused
+                        onClicked: {
+                            if (api) api.setSetting("paused",!api.settings.paused);
+                            else Plugins.setEnabled("night-light",true);
+                        }
+                    }
+                }
+                DelegateChoice {
+                    roleValue:"keepAwake"
+                    delegate:Toggle {
+                        icon:"bedtime_off"
+                        Accessible.name:Tr.tr("Keep awake")
+                        checked:IdleInhibitor.enabled
+                        onClicked:IdleInhibitor.enabled=!IdleInhibitor.enabled
+                    }
+                }
+                DelegateChoice {
+                    roleValue:"ethernet"
+                    delegate:Toggle {
+                        icon:"lan"
+                        isToggle:false
+                        Accessible.name:Tr.tr("Ethernet")
+                        onClicked:{root.screenState.session=false; WindowFactory.openPage("network");}
+                    }
+                }
+                DelegateChoice {
                     roleValue: "mic"
                     delegate: Toggle {
                         icon: "mic"
+                        enabled:!!Audio.source?.audio && !Audio.privacyMuted
                         checked: !Audio.sourceMuted
                         onClicked: {
-                            const audio = Audio.source?.audio;
-                            if (audio)
-                                audio.muted = !audio.muted;
+                            Audio.setStreamMuted(Audio.source,!Audio.sourceMuted);
                         }
                     }
                 }
@@ -124,7 +158,8 @@ StyledRect {
                         isToggle: false
                         onClicked: {
                             root.screenState.utilities = false;
-                            WindowFactory.create();
+                            if (root.allowed) {root.screenState.session=false;WindowFactory.openPage("panel-options");}
+                            else WindowFactory.create();
                         }
                     }
                 }

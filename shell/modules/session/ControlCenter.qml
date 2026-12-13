@@ -7,6 +7,8 @@ import Hyprstack.Config
 import Hyprstack.I18n
 import Hyprstack.Services
 import qs.services
+import qs.utils
+import qs.modules.extensions as Extensions
 import qs.components
 import qs.components.controls
 import qs.modules.nexus.common
@@ -74,7 +76,7 @@ FocusScope {
                     Layout.fillWidth:true
                     active:!root.editing && ControlLayout.shown(modelData)
                     visible:active && implicitHeight>0
-                    sourceComponent:({vitals:vitalsBlock, switches:switchesBlock, volume:volumeBlock,
+                    sourceComponent:({identity:identityBlock,pluginCards:pluginBlock,vitals:vitalsBlock, switches:switchesBlock, volume:volumeBlock,
                         mixer:mixerBlock, brightness:brightnessBlock, actions:actionsBlock, media:mediaBlock})[modelData]
                 }
             }
@@ -204,20 +206,75 @@ FocusScope {
         }
     }
     Component {
-        id:mediaBlock
-        ColumnLayout {
-            RowLayout {
-                visible:!!Players.active
+        id:identityBlock
+        RowLayout {
+            MaterialIcon {text:"person"}
+            StyledText {
                 Layout.fillWidth:true
-                StyledText {
+                Layout.minimumWidth:0
+                elide:Text.ElideRight
+                text:[SysInfo.user,SysInfo.hostname].filter(Boolean).join(" · ")
+                font:Tokens.font.body.large
+            }
+        }
+    }
+    Component {
+        id:pluginBlock
+        ColumnLayout {
+            Repeater {
+                model:ScriptModel { values:Plugins.enabled.filter(p=>!!p.entryPoints?.panel).map(p=>p.id) }
+                Extensions.PluginSlot {
+                    required property string modelData
                     Layout.fillWidth:true
                     Layout.minimumWidth:0
-                    text:Players.active?.trackTitle || Tr.tr("Unknown title")
-                    elide:Text.ElideRight
+                    objectName:"control-plugin-"+modelData
+                    pluginId:modelData
+                    slot:"panel"
+                    visible:status===Loader.Ready
+                    onLoaded: {
+                        if ("screen" in item) item.screen=root.screenState.modelData;
+                        if ("screenName" in item) item.screenName=root.screenState.modelData.name;
+                    }
                 }
-                IconButton {icon:"skip_previous";enabled:!!Players.active?.canGoPrevious;onClicked:Players.active?.previous()}
-                IconButton {icon:Players.active?.isPlaying ? "pause" : "play_arrow";enabled:!!Players.active?.canTogglePlaying;onClicked:Players.active?.togglePlaying()}
-                IconButton {icon:"skip_next";enabled:!!Players.active?.canGoNext;onClicked:Players.active?.next()}
+            }
+        }
+    }
+    Component {
+        id:mediaBlock
+        Loader {
+            active:!!Players.active && ControlLayout.parts.media.some(key=>ControlLayout.shown(key))
+            sourceComponent:GridLayout {
+                columns:width>420*Tokens.scale ? 2 : 1
+                RowLayout {
+                    visible:ControlLayout.shown("mediaArtwork") || ControlLayout.shown("mediaTrack")
+                    Layout.fillWidth:true
+                    Loader {
+                        active:ControlLayout.shown("mediaArtwork")
+                        visible:active && item?.status===Image.Ready
+                        sourceComponent:Image {
+                            source:Players.getArtUrl(Players.active)
+                            asynchronous:true
+                            sourceSize:Qt.size(144,144)
+                            width:56*Tokens.scale
+                            height:width
+                            fillMode:Image.PreserveAspectCrop
+                            clip:true
+                        }
+                    }
+                    StyledText {
+                        visible:ControlLayout.shown("mediaTrack")
+                        Layout.fillWidth:true
+                        Layout.minimumWidth:0
+                        text:[Players.active?.trackTitle || Tr.tr("Unknown title"),Players.active?.trackArtist].filter(Boolean).join(" · ")
+                        elide:Text.ElideRight
+                    }
+                }
+                RowLayout {
+                    visible:ControlLayout.shown("mediaTransport")
+                    IconButton {icon:"skip_previous";enabled:!!Players.active?.canGoPrevious;onClicked:Players.active?.previous()}
+                    IconButton {icon:Players.active?.isPlaying ? "pause" : "play_arrow";enabled:!!Players.active?.canTogglePlaying;onClicked:Players.active?.togglePlaying()}
+                    IconButton {icon:"skip_next";enabled:!!Players.active?.canGoNext;onClicked:Players.active?.next()}
+                }
             }
         }
     }

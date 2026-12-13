@@ -13790,3 +13790,18 @@ msgstr "Не удалось прочитать control-center.json"
 
 msgid "Cannot save control center layout"
 msgstr "Не удалось сохранить расположение блоков"
+
+msgid "User and computer"
+msgstr "Пользователь и компьютер"
+
+msgid "Plugin cards"
+msgstr "Карточки плагинов"
+
+msgid "Cover art"
+msgstr "Обложка"
+
+msgid "Track title"
+msgstr "Название трека"
+
+msgid "Playback controls"
+msgstr "Управление воспроизведением"

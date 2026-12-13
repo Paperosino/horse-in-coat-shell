@@ -30,6 +30,14 @@ ShellRoot {
         ScreenState {id:state; modelData:Quickshell.screens[0]}
         Session.ControlCenter {
             id:panel
+            function card(item) {
+                if (item.objectName==="control-plugin-fixture") return item;
+                for (const child of item.children) {
+                    const found=card(child);
+                    if (found) return found;
+                }
+                return null;
+            }
             maxWidth:360; maxHeight:420
             screenState:state
             running:state.session
@@ -40,6 +48,15 @@ ShellRoot {
         property int phase:0
         onTriggered: {
             if (phase===0) {
+                if (!ControlLayout.ready) return;
+                const ids="identity cpu cpuTemperature liveGraph memory gpu network disk battery wifi bluetooth ethernet vpn mediaArtwork mediaTrack mediaTransport volume brightness lock sleep logout restart powerOff nightLight keepAwake doNotDisturb micMute gamingMode panelSettings pluginCards".split(" ");
+                ControlLayout.load({order:["media","media","bad"],hidden:ids.concat(["unknown","graph"])});
+                if (ids.some(k=>ControlLayout.shown(k)) || ControlLayout.hidden.length!==ids.length ||
+                    ControlLayout.order.length!==ControlLayout.blocks.length || ControlLayout.shown("graph"))
+                    throw Error("normalization");
+                ControlLayout.reset();
+                Plugins.registerApi("fixture",{isolatedState:{slots:{panel:[{type:"heading",text:"Hello"}]}}});
+                Plugins.plugins=[{id:"fixture",enabled:true,entryPoints:{panel:{format:"declarative",url:"fixture"}}}];
                 state.toggleControlCenter();
                 probe.holding=true;
                 phase=1;
@@ -49,6 +66,8 @@ ShellRoot {
             } else if (phase===2) {
                 if (!Number.isFinite(ControlVitals.values.cpu)) return;
                 if (probe.confirmations) throw Error("premature confirmation");
+                if (!panel.card(panel)?.item) return;
+                ControlLayout.flip("pluginCards");
                 probe.holding=true;
                 if (!Number.isFinite(ControlVitals.values.memory) || panel.implicitHeight>420 || panel.implicitWidth>360)
                     throw Error("metrics or geometry");
@@ -62,7 +81,7 @@ ShellRoot {
                 panel.editing=false;
                 phase=4;
             } else if (phase===4) {
-                if (Object.keys(ControlVitals.values).length) throw Error("hidden vitals");
+                if (Object.keys(ControlVitals.values).length || panel.card(panel)) throw Error("hidden blocks");
                 state.toggleControlCenter();
                 phase=5;
             } else if (++phase>=8) {
@@ -86,5 +105,5 @@ ShellRoot {
     assert not any(error in output for error in ("TypeError:", "ReferenceError:", "Binding loop detected")),output[-3000:]
     assert result.returncode==0 and "CENTER_OK" in output,output[-3000:]
     saved=json.loads((base/"hics/control-center.json").read_text())
-    assert saved["order"][0]=="actions" and saved["hidden"]==["vitals"],saved
+    assert saved["order"][0]=="actions" and saved["hidden"]==["pluginCards","vitals"],saved
     print("PASS: control center, vitals, hold, cancel and release")
