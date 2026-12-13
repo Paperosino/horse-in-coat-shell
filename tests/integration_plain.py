@@ -22,6 +22,7 @@ for standalone in (True,False):
             entry.write_text('package.path='+json.dumps(str(lua/"config/?.lua;"))+'..package.path\n'
                 'hics_shortcuts=dofile('+json.dumps(str(lua/"shortcuts.lua"))+').install()\n'
                 'hl.bind("SUPER + D",hl.dsp.exec_cmd("true"),{description="Original"})\n'
+                'hl.define_submap("hyprstack-switcher",function() hl.bind("TAB",hl.dsp.exec_cmd("true")) end)\n'
                 'hics_shortcuts.finish()\n')
         env=dict(os.environ,HOME=home,XDG_CONFIG_HOME=home,XDG_CACHE_HOME=home,XDG_STATE_HOME=home,
                  HICS_DATA_DIR=str(DATA),AQ_BACKEND="wayland",DBUS_SESSION_BUS_ADDRESS="unix:path="+home+"/absent")
@@ -61,6 +62,8 @@ for standalone in (True,False):
                 assert mode("toggle")=="hics-plain"
                 assert mode("ready")=="hics-plain"
                 assert mode("off")==default
+                ctl("eval",'hl.dispatch(hl.dsp.submap("hyprstack-switcher"))')
+                assert ctl("submap")=="hyprstack-switcher"
                 subprocess.run([sys.executable,"-c","import session_runner;session_runner.activate_plain_shortcuts()"],
                                env=dict(env,PYTHONPATH=str(DATA/"shell/assets")),check=True,timeout=5)
                 assert ctl("submap")=="hics-plain"

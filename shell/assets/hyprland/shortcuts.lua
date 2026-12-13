@@ -169,7 +169,8 @@ function M.install()
                 elseif action=="ready" or action=="off" then
                     automatic=false
                     return
-                elseif currentMap=="" or currentMap=="reset" or currentMap=="default" then
+                elseif currentMap=="" or currentMap=="reset" or currentMap=="default"
+                    or (action=="crash" and currentMap=="hyprstack-switcher") then
                     automatic=action=="crash"
                     hl.dispatch(hl.dsp.submap(rescue))
                     hl.dispatch(hl.dsp.exec_cmd("hyprctl notify 0 7000 0 'Hyprland | Super+Enter: kitty | Super+Space: fuzzel | Ctrl+Alt+Super+P: hics'"))
