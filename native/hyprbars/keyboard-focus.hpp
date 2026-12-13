@@ -21,7 +21,7 @@
 namespace HicsKeyboardFocus {
 inline CHyprSignalListener seatChanged, workspaceChanged, key;
 inline UP<SEventLoopDoLaterLock> pendingRepair;
-inline void repairFocus();
+inline void repairFocus(bool shellReady = false);
 inline void scheduleRepair() {
     if (pendingRepair) return;
     pendingRepair = g_pEventLoopManager->doLaterLock([] {
@@ -56,18 +56,31 @@ inline void syncXwm() {
 
 }
 #endif
-inline void repairFocus() {
+inline void repairFocus(bool shellReady) {
     if (!g_pSeatManager || g_pSessionLockManager->isSessionLocked() || g_pSeatManager->m_seatGrab) return;
 #ifdef HICS_HYPRLAND_057
     if (!g_pInputManager->m_exclusiveKeyboardLSes.empty()) return;
 #else
     if (!g_pInputManager->m_exclusiveLSes.empty()) return;
 #endif
-    const auto window = Desktop::focusState()->window();
+    auto window = Desktop::focusState()->window();
+    // Only the first frame of a new shell may recover a cleared desktop
+    // selection. A deliberate click on the desktop must stay unfocused.
+    const bool recover = shellReady && !window && !g_pSeatManager->m_state.keyboardFocus.lock();
+    if (recover) {
+        const auto monitor = Desktop::focusState()->monitor();
+        if (!monitor || monitor->m_activeSpecialWorkspace || !monitor->m_activeWorkspace) return;
+        window = monitor->m_activeWorkspace->getLastFocusedWindow();
+        if (!window || window->m_workspace != monitor->m_activeWorkspace) return;
+    }
     if (!window || !Desktop::View::validMapped(window) || window->isHidden() || !window->m_workspace) return;
     if (!hics::window::workspaceVisible(window->m_workspace)) return;
     const auto target = window->resource();
     if (!target) return;
+    if (recover) {
+        Desktop::focusState()->fullWindowFocus(window, Desktop::FOCUS_REASON_DISPATCH_FOCUSWINDOW);
+        return;
+    }
     const auto current = g_pSeatManager->m_state.keyboardFocus.lock();
     if (current == target) return;
     if (current) {

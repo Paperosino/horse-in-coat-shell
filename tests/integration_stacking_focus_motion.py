@@ -75,6 +75,14 @@ with tempfile.TemporaryDirectory(prefix='hics-focus-motion-') as directory:
         assert pointer.stdout.readline().strip()=='ready'
         def point(op,x,y):
             pointer.stdin.write(f'{op} {x} {y}\n');pointer.stdin.flush();assert pointer.stdout.readline().strip()=='ok'
+        focus(1)
+        ctl("repl","hl.plugin.hyprbars.clear_focus()")
+        assert not json.loads(ctl("-j","activewindow")).get("address")
+        ctl("repl","hl.plugin.hyprbars.shell_ready()")
+        assert json.loads(ctl("-j","activewindow"))["address"] == window(1)["address"]
+        focus(0)
+        ctl("repl","hl.plugin.hyprbars.shell_ready()")
+        assert json.loads(ctl("-j","activewindow"))["address"] == window(0)["address"]
         for profile in ('expressive','standard','heavy','jelly'):
             ctl('repl','hyprstack_layouts.configure({stackFocusMotion='+json.dumps(profile)+'})')
             focus(1); time.sleep(.1); before=window(0); focus(0)

@@ -535,6 +535,10 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 #endif
     {
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "unresponsive", ::unresponsiveLua);
+        HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "shell_ready", +[](lua_State*) {
+            HicsKeyboardFocus::repairFocus(true);
+            return 0;
+        });
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "ready", +[](lua_State* L) {
             lua_pushboolean(L, g_pCompositor && g_pCompositor->m_initialized);
             return 1;
