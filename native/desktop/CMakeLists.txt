@@ -7,3 +7,9 @@ set_target_properties(hics-desktopd PROPERTIES AUTOMOC ON CXX_STANDARD 20 INSTAL
 target_include_directories(hics-desktopd PRIVATE ../../shell/plugin/include)
 target_link_libraries(hics-desktopd PRIVATE Qt6::Core Qt6::Gui Qt6::DBus Qt6::Concurrent Qt6::Network Qt6::Sql PkgConfig::DesktopSecret PkgConfig::DesktopIcu PkgConfig::DesktopGio)
 install(TARGETS hics-desktopd RUNTIME DESTINATION bin)
+
+pkg_check_modules(EqPipewire REQUIRED IMPORTED_TARGET libpipewire-0.3)
+add_executable(hics-equalizer equalizer.cpp)
+target_compile_features(hics-equalizer PRIVATE cxx_std_20)
+target_link_libraries(hics-equalizer PRIVATE PkgConfig::EqPipewire)
+install(TARGETS hics-equalizer RUNTIME DESTINATION bin)

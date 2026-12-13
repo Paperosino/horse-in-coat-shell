@@ -1,0 +1,19 @@
+[Unit]
+Description=hics playback equalizer
+PartOf=pipewire.service hic-session.service
+After=pipewire.service wireplumber.service
+ConditionPathExists=%E/hics/equalizer.json
+StartLimitBurst=3
+StartLimitIntervalSec=30
+
+[Service]
+Type=simple
+ExecStart=@HICS_BIN_DIR@/hics-equalizer
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=4
+NoNewPrivileges=yes
+ProtectSystem=full
+
+[Install]
+WantedBy=hic-session.service

@@ -33,6 +33,7 @@ Singleton {
     property string previousSinkName: ""
     property string previousSourceName: ""
 
+    property bool equalizerRunning: false
     property list<PwNode> sinks: []
     property list<PwNode> sources: []
     property list<PwNode> streams: []
@@ -173,7 +174,10 @@ Singleton {
         const newSources = [];
         const newStreams = [];
 
+        let eqInput=false, eqOutput=false;
         for (const node of Pipewire.nodes.values) {
+            if (node.name === "hics.eq.input") { eqInput=true; continue; }
+            if (node.name === "hics.eq.output") { eqOutput=true; continue; }
             if (!node.isStream) {
                 if (node.audio && (node.type & PwNodeType.Sink))
                     newSinks.push(node);
@@ -184,6 +188,7 @@ Singleton {
             }
         }
 
+        root.equalizerRunning = eqInput && eqOutput;
         root.sinks = newSinks;
         root.sources = newSources;
         root.streams = newStreams;

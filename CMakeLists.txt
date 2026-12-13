@@ -151,6 +151,8 @@ install(TARGETS hics-portal RUNTIME DESTINATION bin)
 
 add_subdirectory(native/desktop)
 add_subdirectory(native/app-launch)
+configure_file(distribution/systemd/user/hics-equalizer.service.in hics-equalizer.service @ONLY)
+install(FILES "${CMAKE_BINARY_DIR}/hics-equalizer.service" DESTINATION lib/systemd/user)
 configure_file(distribution/systemd/user/hics-desktop.service.in hics-desktop.service @ONLY)
 install(FILES "${CMAKE_BINARY_DIR}/hics-desktop.service" DESTINATION lib/systemd/user)
 configure_file(distribution/dbus/org.hics.Desktop1.service.in org.hics.Desktop1.service @ONLY)
