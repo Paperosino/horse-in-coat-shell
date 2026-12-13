@@ -64,7 +64,8 @@ Item {
         } else return;
         event.accepted = true;
     }
-    function relayout(): void { for(let i=0;i<widgets.count;i++) widgets.itemAt(i)?.applyGeometry(); }
+    function applyFrame(frame: var): void { frame?.applyGeometry(); }
+    function relayout(): void { for(let i=0;i<widgets.count;i++) applyFrame(widgets.itemAt(i)); }
     onWidthChanged: relayout()
     onHeightChanged: relayout()
     StyledRect {
@@ -117,8 +118,8 @@ Item {
             readonly property bool editing: DesktopWidgets.editing
             readonly property int grid: geometry.grid ?? 16
             readonly property bool selected: root.selected === modelData
-            readonly property real baseWidth: Math.max(64,((builtin ? card.item : widget.item)?.implicitWidth || 160)+2*Tokens.padding.medium)
-            readonly property real baseHeight: Math.max(48,((builtin ? card.item : widget.item)?.implicitHeight || 96)+2*Tokens.padding.medium)
+            readonly property real baseWidth: Math.max(64,((builtin ? card.item : widget.loadedWidget)?.implicitWidth || 160)+2*Tokens.padding.medium)
+            readonly property real baseHeight: Math.max(48,((builtin ? card.item : widget.loadedWidget)?.implicitHeight || 96)+2*Tokens.padding.medium)
             function resizeAxis(value, base, minimum, limit, free) {
                 const step = base / 20;
                 return Math.round(Math.max(minimum,Math.min(limit,free ? value : Math.round(value/step)*step)));
@@ -199,9 +200,9 @@ Item {
                 pluginId: frame.modelData
                 slot: "desktopWidget"
                 onLoaded: {
-                    if ("screenName" in item) item.screenName=root.screen.name;
-                    if ("width" in item) item.width=Qt.binding(() => widget.width);
-                    if ("height" in item) item.height=Qt.binding(() => widget.height);
+                    if ("screenName" in loadedWidget) loadedWidget.screenName=root.screen.name;
+                    if ("width" in loadedWidget) loadedWidget.width=Qt.binding(() => widget.width);
+                    if ("height" in loadedWidget) loadedWidget.height=Qt.binding(() => widget.height);
                     Qt.callLater(frame.applyGeometry);
                 }
             }

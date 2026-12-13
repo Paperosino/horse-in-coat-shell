@@ -14,13 +14,13 @@ Row {
             required property string modelData
             pluginId: modelData
             slot: "barWidget"
-            width: item?.implicitWidth ?? 0
-            height: item?.implicitHeight ?? 0
+            width: loadedWidget?.implicitWidth ?? 0
+            height: loadedWidget?.implicitHeight ?? 0
             anchors.verticalCenter: parent.verticalCenter
             onLoaded: {
-                if ("screenName" in item) item.screenName = root.screen.name;
-                if ("screen" in item) item.screen = root.screen;
-                if ("barWindow" in item) item.barWindow = QsWindow.window;
+                if ("screenName" in loadedWidget) loadedWidget.screenName = root.screen.name;
+                if ("screen" in loadedWidget) loadedWidget.screen = root.screen;
+                if ("barWindow" in loadedWidget) loadedWidget.barWindow = QsWindow.window;
             }
         }
     }

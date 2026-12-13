@@ -21,7 +21,7 @@ Item {
             id:part
             required property var modelData
             width:root.width
-            sourceComponent:modelData.type==="button"?button:modelData.type==="toggle"?toggle:modelData.type==="progress"?progress:label
+            sourceComponent:modelData.type==="button"?button:modelData.type==="toggle"?toggle:modelData.type==="progress"?progressObject:label
             Component {
                 id:label
                 StyledText {text:part.modelData.text??"";textFormat:Text.PlainText;wrapMode:Text.WordWrap;font:part.modelData.type==="heading"?Tokens.font.title.small:Tokens.font.body.medium}
@@ -42,7 +42,7 @@ Item {
                 }
             }
             Component {
-                id:progress
+                id:progressObject
                 Column {
                     spacing:Tokens.spacing.extraSmall
                     StyledText {text:part.modelData.text??"";textFormat:Text.PlainText}

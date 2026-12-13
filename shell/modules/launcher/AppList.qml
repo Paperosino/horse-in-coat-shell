@@ -156,7 +156,7 @@ StyledListView {
                     typeof row.text === "string" && row.text.length > 0 && row.text.length <= 16384))
                 .map(row => ({key:row.keyword, copyValue:link ? Query.quicklink(row.url, argument) : "", name:row.name, desc:row.keyword, icon:link ? "open_in_new" : "content_copy",
                     onClicked:list => {
-                        if (link) Quickshell.openUrlExternally(Query.quicklink(row.url, argument));
+                        if (link) Qt.openUrlExternally(Query.quicklink(row.url, argument));
                         else {
                             const clip = row.text.includes("{clipboard}") ? Quickshell.clipboardText : "";
                             Quickshell.clipboardText = Query.expandSnippet(row.text, new Date(), clip ?? "").text;

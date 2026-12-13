@@ -51,7 +51,7 @@ PageBase {
                     description:modelData.description||""
                     icon:modelData.icon||"extension"
                     badge:modelData.version||""
-                    Image {Layout.fillWidth:true;Layout.preferredHeight:visible?150*Tokens.scale:0;visible:!!source;source:catalogueEntry.modelData.preview??"";asynchronous:true;fillMode:Image.PreserveAspectFit;sourceSize.width:640;sourceSize.height:300}
+                    Image {Layout.fillWidth:true;Layout.preferredHeight:visible?150*Tokens.scale:0;visible:source.toString().length>0;source:catalogueEntry.modelData.preview??"";asynchronous:true;fillMode:Image.PreserveAspectFit;sourceSize.width:640;sourceSize.height:300}
                     InfoRow {visible:!!catalogueEntry.modelData?.dependencies;label:Tr.tr("Dependencies");value:JSON.stringify(catalogueEntry.modelData?.dependencies??[])}
                     RowButton {text:Plugins.byId(catalogueEntry.modelData.id)?Tr.tr("Settings and details"):Tr.tr("Install");icon:"extension";disabled:Plugins.busy;onClicked:{const item=catalogueEntry.modelData;if(Plugins.byId(item.id))Plugins.selectedId=item.id;else Plugins.install(item.source);}}
                 }
@@ -101,7 +101,7 @@ PageBase {
             icon: "extension"
 
             TextFieldRow {
-                id: source
+                id: sourceObject
                 label: Tr.tr("Plugin source")
                 subtext: Tr.tr("Folder, ZIP archive, HTTPS link or GitHub plugin folder")
                 value: ""
@@ -109,13 +109,13 @@ PageBase {
             RowLayout {
                 TextButton {
                     text: Tr.tr("Install")
-                    enabled: !!source.field.text.trim() && !Plugins.busy
-                    onClicked: Plugins.install(source.field.text.trim())
+                    enabled: !!sourceObject.field.text.trim() && !Plugins.busy
+                    onClicked: Plugins.install(sourceObject.field.text.trim())
                 }
                 TextButton {
                     text: Tr.tr("Update with backup")
-                    enabled: !!source.field.text.trim() && !Plugins.busy
-                    onClicked: Plugins.update(source.field.text.trim())
+                    enabled: !!sourceObject.field.text.trim() && !Plugins.busy
+                    onClicked: Plugins.update(sourceObject.field.text.trim())
                 }
                 TextButton {
                     text: Tr.tr("Reload plugins")
@@ -127,13 +127,13 @@ PageBase {
                 text: "AngelOS Community"
                 subtext: Tr.tr("Browse extension sources")
                 icon: "open_in_new"
-                onClicked: Quickshell.openUrlExternally("https://github.com/MixaDoDs/AngelOS-Dotfiles/tree/main/.config/quickshell/angelos/plugins")
+                onClicked: Qt.openUrlExternally("https://github.com/MixaDoDs/AngelOS-Dotfiles/tree/main/.config/quickshell/angelos/plugins")
             }
             RowButton {
                 text: "Noctalia Community"
                 subtext: Tr.tr("Compatibility is checked on import")
                 icon: "open_in_new"
-                onClicked: Quickshell.openUrlExternally("https://github.com/noctalia-dev/community-plugins")
+                onClicked: Qt.openUrlExternally("https://github.com/noctalia-dev/community-plugins")
             }
             SettingsSheet {
                 title: Plugins.title(root.selected)
@@ -220,7 +220,7 @@ PageBase {
                                 if (Array.isArray(modelData.command))
                                     CUtils.execDetached(modelData.command);
                                 else if (modelData.url)
-                                    Quickshell.openUrlExternally(modelData.url);
+                                    Qt.openUrlExternally(modelData.url);
                             }
                         }
                     }

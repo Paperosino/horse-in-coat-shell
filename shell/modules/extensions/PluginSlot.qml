@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import qs.services
@@ -8,6 +9,8 @@ import qs.Widgets
 
 Loader {
     id: root
+    readonly property var hostWindow: QsWindow.window
+    readonly property var loadedWidget: item
     required property string pluginId
     required property string slot
     property var menuHost: null
@@ -25,8 +28,8 @@ Loader {
         for (const property of entry.requiredProperties ?? []) {
             if (property === "barWindow" && slot==="barWidget") props.barWindow = QsWindow.window;
             if (property === "menu" && slot==="menuComponent") props.menu = menuHost;
-            if (property === "screen") props.screen = QsWindow.window?.screen ?? null;
-            if (property === "screenName") props.screenName = QsWindow.window?.screen?.name ?? "";
+            if (property === "screen") props.screen = root.hostWindow?.screen ?? null;
+            if (property === "screenName") props.screenName = root.hostWindow?.screen?.name ?? "";
             if (property === "pluginId") props.pluginId = pluginId;
         }
         setSource(entryUrl, props);
