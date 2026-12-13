@@ -34,6 +34,7 @@ qml_module(hyprstack-services
         tickingservice.cpp
         sensorslib.cpp
         cpu.cpp
+        controlvitals.cpp
         gpu.cpp
         memory.cpp
         diskinfo.cpp
