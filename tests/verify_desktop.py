@@ -63,7 +63,7 @@ def verify_delivery(root):
     }
     for source in (ROOT/"distribution/initcpio").rglob("*"):
         if source.is_file():
-            files[source.relative_to(ROOT)] = Path("usr/lib")/source.relative_to(ROOT/"distribution")
+            files[source.relative_to(ROOT)] = Path("etc")/source.relative_to(ROOT/"distribution")
     for source,destination in files.items():
         if (ROOT/source).read_bytes() != (root/destination).read_bytes():
             raise SystemExit(f"Stale package payload: {destination}")

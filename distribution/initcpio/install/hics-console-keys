@@ -4,8 +4,8 @@ build() {
     add_binary /usr/bin/setleds || return 1
     if declare -F add_systemd_unit >/dev/null; then
         add_binary /usr/bin/sh || return 1
-        add_file /usr/lib/initcpio/hooks/hics-console-keys /usr/lib/hics-console-keys
-        add_file /usr/lib/initcpio/hics-console-keys.service /usr/lib/systemd/system/hics-console-keys.service
+        add_file /etc/initcpio/hooks/hics-console-keys /usr/lib/hics-console-keys
+        add_file /etc/initcpio/hics-console-keys.service /usr/lib/systemd/system/hics-console-keys.service
         add_symlink /usr/lib/systemd/system/sysinit.target.wants/hics-console-keys.service ../hics-console-keys.service
     else
         add_runscript
