@@ -25,3 +25,15 @@ class EnergyCounters(unittest.TestCase):
         from tests.perf_baseline import exec_count
         self.assertEqual(exec_count("5 2 execve\n1 execveat\n6 2 total"),4)
         self.assertEqual(exec_count(""),0)
+
+    def test_short_lived_processes_under_tracing(self):
+        import shutil
+        import subprocess
+        from tests.perf_baseline import exec_count
+        if not shutil.which("strace"):
+            self.skipTest("strace unavailable")
+        proc = subprocess.run(["strace","-qq","-f","-c","-U","calls,errors,name",
+                               "-e","trace=execve,execveat","/bin/sh","-c",
+                               "/bin/true; /bin/true; /bin/true"],
+                              capture_output=True, text=True, timeout=4, check=True)
+        self.assertEqual(exec_count(proc.stderr),4)
