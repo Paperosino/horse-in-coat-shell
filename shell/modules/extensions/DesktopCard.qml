@@ -9,10 +9,10 @@ import qs.services
 
 Item {
     id: root
-    required property bool resources
+    required property bool showResources
     implicitWidth: 208 * Tokens.scale
     implicitHeight: 94 * Tokens.scale
-    ServiceRef { service: root.resources && root.visible && !ShellState.privateInput && !GameMode.effectsSuspended ? ControlVitals : null }
+    ServiceRef { service: root.showResources && root.visible && !ShellState.privateInput && !GameMode.effectsSuspended ? ControlVitals : null }
     function percent(value:var):string {
         return Number.isFinite(value) ? Math.round(value*100)+"%" : "—";
     }
@@ -27,14 +27,14 @@ Item {
             elide:Text.ElideRight
             font:Tokens.font.body.medium
             color:Colours.palette.m3primary
-            text:root.resources ? Tr.tr("System resources") : Time.format("ddd, d MMMM")
+            text:root.showResources ? Tr.tr("System resources") : Time.format("ddd, d MMMM")
         }
         StyledText {
             width:parent.width
             horizontalAlignment:Text.AlignHCenter
             font:Tokens.font.title.large
             fontSizeMode:Text.HorizontalFit
-            text:root.resources ? "CPU "+root.percent(ControlVitals.values.cpu)+"   RAM "+root.percent(ControlVitals.values.memory) : Time.timeStr
+            text:root.showResources ? "CPU "+root.percent(ControlVitals.values.cpu)+"   RAM "+root.percent(ControlVitals.values.memory) : Time.timeStr
         }
     }
 }

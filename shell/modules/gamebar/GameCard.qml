@@ -15,7 +15,7 @@ Loader {
     required property string kind
     required property ShellScreen screen
     required property var controller
-    sourceComponent:({capture,performance,resources,tasks:files,media,voice,audio,gallery:files})[kind]
+    sourceComponent:({capture,performance,resources:resourceCard,tasks:files,media,voice,audio,gallery:files})[kind]
 
     Component {
         id:performance
@@ -51,7 +51,7 @@ Loader {
         }
     }
     Component {
-        id:resources
+        id:resourceCard
         ColumnLayout {
             id:res
             property int tab:0

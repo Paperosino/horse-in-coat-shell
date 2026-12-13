@@ -39,8 +39,8 @@ StyledRect {
 
             Rectangle {
                 visible: !(root.modelData?.read ?? true)
-                width: 5 * Tokens.scale
-                height: 5 * Tokens.scale
+                Layout.preferredWidth: 5 * Tokens.scale
+                Layout.preferredHeight: 5 * Tokens.scale
                 radius: 3 * Tokens.scale
                 color: Colours.palette.m3primary
             }

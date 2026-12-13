@@ -189,7 +189,7 @@ Item {
                 active:frame.builtin
                 anchors.fill:parent
                 anchors.margins:Tokens.padding.medium
-                sourceComponent:DesktopCard {resources:frame.modelData===":resources"}
+                sourceComponent:DesktopCard {showResources:frame.modelData===":resources"}
             }
             PluginSlot {
                 id: widget
