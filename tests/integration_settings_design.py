@@ -96,7 +96,7 @@ ShellRoot {
     if(root.phase%2===0){
      if(index>0&&root.shots[index-1]==="keyboard"&&Quickshell.env("HICS_TEST_WIDGET")){
       const characters=root.named(settings,"desktopCharacterPicker"),methods=root.named(settings,"desktopInputMethods");
-      if(!root.check(characters?.items.length>0&&methods?.state.running&&methods.state.methods.length===2,"character picker or input method group controls did not load"))return;
+      if(!root.check(characters?.items.length>0&&methods?.snapshot.running&&methods.snapshot.methods.length===2,"character picker or input method group controls did not load"))return;
      }
      root.narrow=["keyboard","statusbar-layout"].includes(root.shots[index]);
      if(root.shots[index]==="app-info") {
