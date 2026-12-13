@@ -1010,13 +1010,13 @@ Item {
         readonly property var group: null
         readonly property var windows: []
         readonly property real impulseScale: Math.max(1, pressScale)
-        readonly property real wave: waveSpring.value
+        readonly property real wave: gridWaveSpring.value
         readonly property real hitScale: (1 + (DockConf.magnification - 1) * wave) * impulseScale
         property real pressScale: gridMouse.pressed || (raisedInput.pressed && root.raisedPressTask === gridButton) ? 0.85 : 1
         Behavior on pressScale { Anim { type: Anim.FastSpatial } }
         readonly property real visualScale: (1 + (DockConf.magnification - 1) * wave) * pressScale
         readonly property alias visual: gridVisual
-        MotionSpring { id: waveSpring; target: root.motionEnabled ? root.waveWeight(gridButton) : 0; enabled: root.motionEnabled; stiffness: 360; damping: DockConf.damping }
+        MotionSpring { id: gridWaveSpring; target: root.motionEnabled ? root.waveWeight(gridButton) : 0; enabled: root.motionEnabled; stiffness: 360; damping: DockConf.damping }
         width: root.iconSize
         height: root.iconSize
         function activate(button: int): void {
