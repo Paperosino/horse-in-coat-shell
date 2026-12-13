@@ -18,7 +18,7 @@ PageBase {
         function sync(action: string): void {
             call([action], null, result => {
                 if (result.enabled !== undefined) active = result.enabled;
-                else if (action !== "status") sync("status");
+
             });
         }
         Component.onCompleted: sync("status")

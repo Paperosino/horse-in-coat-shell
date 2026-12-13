@@ -44,6 +44,7 @@ class Bridge:
 
     async def handle(self, reader, writer):
         self.clients += 1
+        closed = update = None
         try:
             if self.clients > 32:
                 return
@@ -69,21 +70,30 @@ class Bridge:
                 writer.write(data)
                 await asyncio.wait_for(writer.drain(), 3)
                 return
-            while self.data and not reader.at_eof():
-                changed = self.changed
+            # A stream accepts no further requests. Release its slot on EOF
+            # even if the palette stays unchanged for hours.
+            closed = asyncio.create_task(reader.read(1))
+            while self.data and not closed.done():
+                update = asyncio.create_task(self.changed.wait())
                 writer.write(b"data: "+self.data+b"\n\n")
                 await asyncio.wait_for(writer.drain(), 3)
-                while not changed.is_set() and not reader.at_eof():
-                    try:
-                        await asyncio.wait_for(changed.wait(), 15)
-                    except TimeoutError:
-                        writer.write(b": keepalive\n\n")
-                        await asyncio.wait_for(writer.drain(), 3)
+                while True:
+                    done, _ = await asyncio.wait((closed, update), timeout=15,
+                                                 return_when=asyncio.FIRST_COMPLETED)
+                    if done:
+                        break
+                    writer.write(b": keepalive\n\n")
+                    await asyncio.wait_for(writer.drain(), 3)
         except (OSError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
             pass
         finally:
+            pending = [task for task in (closed, update) if task is not None]
+            for task in pending:
+                task.cancel()
             self.clients -= 1
             writer.close()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
 
 
 async def serve(path=SCHEME, port=47831):
@@ -116,13 +126,43 @@ async def serve(path=SCHEME, port=47831):
 def control(action):
     def run(*args):
         return subprocess.run(["systemctl","--user",*args,UNIT], capture_output=True, text=True, timeout=12)
-    if action in ("enable","disable"):
-        result = run(action,"--now")
+    def check(*args):
+        result = run(*args)
         if result.returncode:
             raise ValueError(result.stderr.strip() or "Palette service unavailable")
-    enabled = run("is-enabled","--quiet").returncode == 0
-    active = run("is-active","--quiet").returncode == 0
-    print(json.dumps(dict(enabled=enabled or active, error="Palette service not running" if enabled and not active else "")))
+
+    def state(flag):
+        result = run(flag)
+        if result.returncode and not result.stdout.strip():
+            raise ValueError(result.stderr.strip() or "Cannot query palette service")
+        return result.stdout.strip()
+
+    error = ""
+    if action == "enable":
+        running = state("is-active") == "active"
+        try:
+            # Type=notify confirms the port is bound before persisting autostart.
+            check("start")
+            check("enable")
+        except (ValueError, subprocess.TimeoutExpired) as exc:
+            if not running:
+                run("stop")
+            error = str(exc)
+    elif action == "disable":
+        try:
+            check("disable", "--now")
+        except ValueError as exc:
+            error = str(exc)
+    enabled = state("is-enabled") in ("enabled", "enabled-runtime")
+    active = state("is-active") == "active"
+    if active and not error:
+        try:
+            palette(SCHEME)
+        except (OSError, ValueError, KeyError, AttributeError, TypeError, RecursionError):
+            error = "Palette unavailable. Apply a colour scheme."
+    elif enabled and not error:
+        error = "Palette service not running"
+    print(json.dumps(dict(enabled=enabled or active, error=error)))
 
 
 if __name__ == "__main__":
