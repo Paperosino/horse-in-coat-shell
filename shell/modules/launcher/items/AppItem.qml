@@ -17,7 +17,8 @@ Item {
 
     property string presentation: "minimal"
     property bool highlighted: false
-    readonly property bool starred: !!modelData && Strings.testRegexList(GlobalConfig.launcher.favouriteApps, modelData.id)
+    readonly property bool tool: !!modelData?.shellAction
+    readonly property bool starred: !tool && !!modelData && Strings.testRegexList(GlobalConfig.launcher.favouriteApps, modelData.id)
     property bool selectionOnly: false
     signal chosen(var entry)
     signal launched()
@@ -45,7 +46,7 @@ Item {
         preventStealing: DockConf.enabled && !root.selectionOnly
         onPressed: event => { pressPoint = Qt.point(event.x, event.y); dragged = false; }
         onPositionChanged: event => {
-            if (root.selectionOnly || !DockConf.enabled || !(pressedButtons & Qt.LeftButton)) return;
+            if (root.tool || root.selectionOnly || !DockConf.enabled || !(pressedButtons & Qt.LeftButton)) return;
             if (!dragged && Math.hypot(event.x - pressPoint.x, event.y - pressPoint.y) > 8 * Tokens.scale)
                 dragged = true;
             const target = root.dock();
@@ -55,7 +56,7 @@ Item {
         onReleased: if (dragged) root.dock()?.dropApplication(root.modelData)
         onCanceled: root.dock()?.cancelDrag()
         radius: Tokens.rounding.large
-        acceptedButtons: !root.selectionOnly ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+        acceptedButtons: !root.tool && !root.selectionOnly ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
         onClicked: event => {
             if (dragged) return;
             if (event.button === Qt.RightButton) {
@@ -63,6 +64,7 @@ Item {
                 return;
             }
             if (root.selectionOnly) { root.chosen(root.modelData); return; }
+            if (root.tool) {root.modelData.onClicked(root);return;}
             Apps.launch(root.modelData);
             root.launched();
             if (!Overview.active) root.screenState.launcher = false;
@@ -98,11 +100,17 @@ Item {
         anchors.rightMargin: Tokens.padding.medium
         anchors.margins: Tokens.padding.small
 
+        MaterialIcon {
+            anchors.centerIn: icon
+            visible:root.tool
+            text:root.tool ? root.modelData.icon : ""
+            font.pixelSize:Math.round(icon.height*0.8)
+        }
         IconImage {
             id: icon
 
             asynchronous: true
-            source: parent.visible ? Icons.themeIcon(root.modelData?.icon ?? "", "image-missing") : ""
+            source: parent.visible && !root.tool ? Icons.themeIcon(root.modelData?.icon ?? "", "image-missing") : ""
             backer.cache: false
             implicitSize: parent.height * 0.8
 
@@ -135,7 +143,7 @@ Item {
             asynchronous: true
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
-            active: root.modelData && Strings.testRegexList(GlobalConfig.launcher.favouriteApps, root.modelData.id)
+            active: root.starred
 
             sourceComponent: MaterialIcon {
                 text: "favorite"
@@ -149,10 +157,16 @@ Item {
         anchors.fill: parent
         visible: root.presentation!=="minimal"
         readonly property bool grid: root.presentation==="grid"
+        MaterialIcon {
+            anchors.centerIn: picture
+            visible:root.tool
+            text:root.tool ? root.modelData.icon : ""
+            font.pixelSize:Math.round(picture.height*0.8)
+        }
         IconImage {
             id: picture
             asynchronous: true
-            source: parent.visible ? Icons.themeIcon(root.modelData?.icon ?? "", "image-missing") : ""
+            source: parent.visible && !root.tool ? Icons.themeIcon(root.modelData?.icon ?? "", "image-missing") : ""
             implicitSize: LauncherPrefs.size*Tokens.scale
             x: parent.grid ? (parent.width-width)/2 : Tokens.padding.medium
             y: (parent.height-height-(parent.grid && LauncherPrefs.labels ? label.height+Tokens.spacing.small : 0))/2

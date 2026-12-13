@@ -14309,3 +14309,12 @@ msgstr "Установка завершена"
 
 msgid "Installation failed"
 msgstr "Ошибка установки"
+
+msgid "Drawing mode"
+msgstr "Режим рисования"
+
+msgid "Pause recording"
+msgstr "Приостановить запись"
+
+msgid "Resume recording"
+msgstr "Продолжить запись"

@@ -5,6 +5,10 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.services
+import qs.components
+import qs.components.controls
+import Hyprstack.Config
+import Hyprstack.I18n
 
 Scope {
     id: root
@@ -18,7 +22,21 @@ Scope {
     property bool drawing: false
     property point last: Qt.point(0,0)
     ListModel { id: segments }
-    onBlockedChanged: if (blocked) clear()
+    property bool interactive:false
+    function finishDrawing():void {
+        drawing=false;
+        interactive=false;
+    }
+    Connections {
+        target:ShellState
+        function onLauncherTool(key:string):void {
+            if (root.blocked) return;
+            if (key==="draw") root.interactive=true;
+            else if (key==="undo") root.undo();
+            else if (key==="clear") root.clear();
+        }
+    }
+    onBlockedChanged: if (blocked) {finishDrawing();clear()}
     function clear(): void {
         drawing=false;
         segments.clear();
@@ -76,7 +94,7 @@ Scope {
         }
     }
     Variants {
-        model: root.count ? Quickshell.screens : []
+        model: root.count || root.interactive ? Quickshell.screens : []
         PanelWindow {
             id: overlay
             required property var modelData
@@ -86,8 +104,37 @@ Scope {
             WlrLayershell.exclusionMode:ExclusionMode.Ignore
             WlrLayershell.layer:WlrLayer.Overlay
             WlrLayershell.namespace:"hics-chalk"
-            WlrLayershell.keyboardFocus:WlrKeyboardFocus.None
-            mask:Region {}
+            WlrLayershell.keyboardFocus:root.interactive && screen.name===(Hypr.focusedMonitor?.name??Quickshell.screens[0]?.name)
+                ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            mask:root.interactive ? null : empty
+            Region {id:empty}
+            MouseArea {
+                id:pad
+                anchors.fill:parent
+                visible:root.interactive
+                focus:visible
+                cursorShape:Qt.CrossCursor
+                acceptedButtons:Qt.LeftButton|Qt.RightButton
+                function sample(kind:string,x:real,y:real):void {
+                    root.handle(kind+","+(overlay.screen.x+x)+","+(overlay.screen.y+y));
+                }
+                onPressed:event=>{
+                    if(event.button===Qt.RightButton) root.finishDrawing();
+                    else sample("start",event.x,event.y);
+                }
+                onPositionChanged:event=>{if(pressed)sample("move",event.x,event.y)}
+                onReleased:event=>sample("end",event.x,event.y)
+                onCanceled:root.drawing=false
+                onWheel:event=>{
+                    if (!event.angleDelta.y) return;
+                    if(root.drawing) sample(event.angleDelta.y>0?"prev":"next",event.x,event.y);
+                    else root.colour=(root.colour+(event.angleDelta.y>0?-1:1)+root.inks.length)%root.inks.length;
+                }
+                Keys.onEscapePressed:root.finishDrawing()
+                Keys.onPressed:event=>{
+                    if (event.key===Qt.Key_Z && event.modifiers&Qt.ControlModifier) {root.undo();event.accepted=true;}
+                }
+            }
             Item {
                 x:-overlay.screen.x
                 y:-overlay.screen.y
@@ -118,6 +165,38 @@ Scope {
                             PathSvg { path:chunk.line }
                         }
                     }
+                }
+            }
+            Rectangle {
+                visible:root.interactive
+                anchors.horizontalCenter:parent.horizontalCenter
+                anchors.top:parent.top
+                anchors.topMargin:Tokens.spacing.large
+                color:Colours.palette.m3surfaceContainer
+                radius:Tokens.rounding.large
+                width:Math.min(parent.width,tools.implicitWidth+Tokens.padding.medium*2)
+                height:tools.implicitHeight+Tokens.padding.small*2
+                scale:Math.min(1,(parent.width-Tokens.padding.medium*2)/Math.max(1,tools.implicitWidth))
+                Row {
+                    id:tools
+                    anchors.centerIn:parent
+                    spacing:Tokens.spacing.small
+                    Repeater {
+                        model:root.inks
+                        Rectangle {
+                            required property int index
+                            required property var modelData
+                            anchors.verticalCenter:parent.verticalCenter
+                            width:28*Tokens.scale;height:width;radius:width/2
+                            color:modelData
+                            border.color:Colours.palette.m3onSurface
+                            border.width:index===root.colour?3:0
+                            StateLayer {anchors.fill:parent;radius:parent.radius;onClicked:root.colour=parent.index}
+                        }
+                    }
+                    TextButton {text:Tr.tr("Undo stroke");onClicked:root.undo()}
+                    TextButton {text:Tr.tr("Clear drawing");onClicked:root.clear()}
+                    TextButton {text:Tr.tr("Done");onClicked:root.finishDrawing()}
                 }
             }
         }

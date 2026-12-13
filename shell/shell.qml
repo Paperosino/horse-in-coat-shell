@@ -72,6 +72,20 @@ ShellRoot {
     Chalk { blocked:lock.lock.locked || authentication.active || Onboarding.running }
     Drawers {}
     AreaPicker {id:areaPicker}
+    Connections {
+        target:ShellState
+        function onLauncherTool(key:string):void {
+            if (lock.lock.locked || authentication.active || Onboarding.running) return;
+            switch(key) {
+            case "region":case "freeze":areaPicker.openPicker(key==="freeze",false,false);break;
+            case "circle":case "qr":case "ocr":areaPicker.openPicker(true,true,true,key);break;
+            case "record":case "audio":case "area":case "areaAudio":
+                Recorder.start({record:[],audio:["-s"],area:["-r"],areaAudio:["-sr"]}[key]);break;
+            case "stop":if(Recorder.busy)Recorder.stop();break;
+            case "pause":Recorder.togglePause();break;
+            }
+        }
+    }
     GameBar {blocked:lock.lock.locked || authentication.active || Onboarding.running; selecting:areaPicker.selecting}
     Lock {
         id: lock

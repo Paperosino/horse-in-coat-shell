@@ -23,12 +23,14 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         path=shell/"modules/areapicker/RopeFrame.qml"
         grab='if(settling && visible)root.grabToImage(image=>{image.saveToFile('+json.dumps(str(base/"rope.png"))+');console.log("ROPE_SETTLED")});settling=false;'
         path.write_text(path.read_text().replace('settling=false;',grab))
+        path=shell/"services/Recorder.qml"
+        path.write_text(path.read_text().replace('function start(extraArgs = []): void {','function start(extraArgs = []): void {console.log("TEST_RECORD",extraArgs);return;'))
         path=shell/"modules/launcher/Wrapper.qml"
-        path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property bool searchFocused: content.item?.searchFocused ?? false",1))
+        path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property var tool: content.item?.tool ?? \"\"\n    readonly property bool searchFocused: content.item?.searchFocused ?? false",1))
         path=shell/"modules/launcher/Content.qml"
-        path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property bool searchFocused: search.activeFocus",1))
+        path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property var tool: list.currentList?.currentItem?.modelData?.key ?? \"\"\n    readonly property bool searchFocused: search.activeFocus",1))
         path = shell/'shell.qml'; source = path.read_text().replace("Chalk { blocked:", "Chalk { id: chalk; blocked:").replace('ShortcutHelp { authenticationActive:', 'ShortcutHelp { id: hints; authenticationActive:').replace('SwitcherModule.WindowSwitcher {}', '''SwitcherModule.WindowSwitcher {}
-    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({ink:chalk.count,colour:chalk.colour,drawing:chalk.drawing,ready:StartupPerformance.firstFrame,focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
+    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({interactive:chalk.interactive,tool:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.tool,ink:chalk.count,colour:chalk.colour,drawing:chalk.drawing,ready:StartupPerformance.firstFrame,focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
         function applyProfile(name: string): string {
             ShortcutEditor.configure({profile:name});
             return ShortcutEditor.error || ShortcutEditor.settings.profile;
@@ -172,11 +174,12 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             if hold: time.sleep(hold)
             send(alt,0);send(15,0)
         def active():return json.loads(ctl('-j','activewindow')).get('address')
-        def launcher_key(key):
+        def launcher_key(key,keep=False):
             send(125,1);send(key,1);send(key,0);send(125,0)
             wait(lambda:(s:=state()) and s['launcher'],lambda:'Launcher did not open: '+str(state()))
             wait(lambda: state()["launcherReady"], "Launcher did not become visible",4)
             wait(lambda: state()["focus"],lambda:"No focus "+str(state())+(base/"shell.log").read_text()[-1300:],4)
+            if keep:return
             send(1,1);send(1,0)
             wait(lambda:(s:=state()) and not s['launcher'],lambda:"Launcher did not close: "+str(state())+(base/"shell.log").read_text()[-1500:],3)
         send(125,1)
@@ -205,6 +208,28 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         launcher_key(57)
         wait(lambda:"SPACE" in state()["hint"].upper(),lambda:"No hint: "+str(state())+str([b for b in json.loads(ctl("-j","binds")) if b["key"].upper()=="SPACE"]),3)
         print("PASS: held Super and shortcut hints",flush=True)
+        def run_tool(keys,expected):
+            launcher_key(57,True)
+            for key in keys:
+                send(key,1);send(key,0)
+            wait(lambda:state().get("tool")==expected,lambda:"tool "+expected+" "+str(state())+(base/"shell.log").read_text()[-1300:],4)
+            send(28,1);send(28,0)
+            wait(lambda:not state()["launcher"],"Tool did not close launcher")
+        run_tool([46,35,30,38,37],"draw")
+        wait(lambda:"hics-chalk" in ctl("layers"),lambda:"No drawing overlay "+(base/"shell.log").read_text()[-1000:],4)
+        point("move",250,270);point("button",272,1);point("move",430,340);point("button",272,0)
+        wait(lambda:state()["ink"]>0,"Drawing through launcher failed")
+        send(1,1);send(1,0)
+        wait(lambda:not state()["interactive"],"Drawing still intercepts clicks")
+        run_tool([46,38,18,30,19],"clear")
+        wait(lambda:"hics-chalk" not in ctl("layers"),"Clear did not release drawing surface")
+        run_tool([31,46,19,18,18,49,31,35,24,20],"freeze")
+        wait(lambda:"hyprstack-area-picker" in ctl("layers"),"Screenshot picker not launched",5)
+        send(1,1);send(1,0)
+        wait(lambda:"hyprstack-area-picker" not in ctl("layers"),"Picker remained visible")
+        run_tool([19,18,46,24,19,32],"record")
+        wait(lambda:"TEST_RECORD" in (base/"shell.log").read_text(),"Recorder not invoked")
+        print("PASS: launch drawing, clear, screenshot and recording from ordinary search",flush=True)
         reset = subprocess.check_output([QS,'ipc','--pid',str(qs.pid),'call','switcherTest','resetLauncher'],env=qsenv,text=True,timeout=10).strip()
         assert reset=='ok', reset
         wait(lambda:any(b['key']=='D' and not b['release'] and b['description']=='Shell: Open launcher' for b in json.loads(ctl('-j','binds'))),'Launcher reset failed')

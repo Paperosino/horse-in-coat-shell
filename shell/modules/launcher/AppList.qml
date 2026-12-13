@@ -27,7 +27,9 @@ StyledListView {
     property string fileMessage: Tr.tr("No results")
     function applicationsFor(text: string): var {
         const apps=Apps.search(text);
-        return favoritesOnly ? apps.filter(a=>Strings.testRegexList(GlobalConfig.launcher.favouriteApps,a.id)) : apps;
+        if (favoritesOnly) return apps.filter(a=>Strings.testRegexList(GlobalConfig.launcher.favouriteApps,a.id));
+        const tools=Actions.matchTools(text);
+        return tools.length ? [...tools,...apps] : apps;
     }
     signal appLaunched()
 

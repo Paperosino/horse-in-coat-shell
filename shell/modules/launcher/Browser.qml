@@ -48,7 +48,7 @@ Item {
             icon:copies ? "content_copy" : "check",
             enabled:calc ? delegate.validResult : !!item,
             execute:() => {
-                if (type === "apps") Apps.launch(item);
+                if (type === "apps" && !item?.shellAction) Apps.launch(item);
                 else if (calc) delegate.onClicked();
                 else item?.onClicked(results);
             },

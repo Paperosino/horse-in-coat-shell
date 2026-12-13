@@ -14,6 +14,37 @@ Singleton {
     property bool greetingPending: Quickshell.env("HICS_FIRST_START") === "1"
     Timer { interval: 10000; running: ShellState.greetingPending; onTriggered: ShellState.greetingPending = false }
 
+    signal launcherTool(string key)
+    property ScreenState pendingScreen
+    property string pendingTool:""
+    readonly property var pendingPanels:pendingScreen ? componentsFor(pendingScreen.modelData)?.panels : null
+    readonly property bool menuVisible:!!(pendingPanels?.launcher?.visible || pendingPanels?.dock?.listSurface?.visible)
+    onMenuVisibleChanged:if(!menuVisible && pendingTool) Qt.callLater(finishLauncherTool)
+    function runLauncherTool(state:ScreenState,key:string):void {
+        if (!state || privateInput || Onboarding.running) return;
+        pendingScreen=state;
+        pendingTool=key;
+        setLauncher(state,false);
+        toolDeadline.restart();
+        Qt.callLater(finishLauncherTool);
+    }
+    function finishLauncherTool():void {
+        if (!pendingTool || menuVisible) return;
+        const key=pendingTool;
+        const allowed=pendingScreen && !pendingScreen.launcher && !privateInput && !Onboarding.running;
+        pendingTool="";
+        pendingScreen=null;
+        toolDeadline.stop();
+        if (allowed) launcherTool(key);
+    }
+    Timer {
+        id:toolDeadline
+        interval:3000
+        onTriggered:{
+            ShellState.pendingTool="";
+            ShellState.pendingScreen=null;
+        }
+    }
     function setLauncher(state: ScreenState, open: bool): void {
         if (!state)
             return;
