@@ -2,7 +2,7 @@
 
 pkgname=hic-shell
 pkgver=1.1.1
-pkgrel=160
+pkgrel=161
 pkgdesc="hics desktop shell for Hyprland, with a bundled private quickshell and Qt runtime"
 arch=(x86_64)
 # Preserve bundled runtime/plugin checksums generated during packaging.
@@ -71,5 +71,14 @@ package() {
     python distribution/apply_quickshell_patches.py verify --root "$pkgdir/usr/share/hics/qs" --require-jemalloc
     python distribution/quickshell_allocator/verify.py "$pkgdir/usr/share/hics/qs/bin/hics-qs"
     python distribution/native_plugins.py "$pkgdir/usr/share/hics/native" build
+    # A cached plugin can match the compositor hash but require a removed SONAME.
+    local plugin linkage
+    for plugin in "$pkgdir"/usr/share/hics/native/*.so; do
+        linkage=$(env -u LD_LIBRARY_PATH LC_ALL=C ldd "$plugin") || return 1
+        if [[ $linkage == *"not found"* ]]; then
+            printf 'Unresolved native dependencies for %s\n%s\n' "$plugin" "$linkage" >&2
+            return 1
+        fi
+    done
 
 }
