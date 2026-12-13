@@ -1,0 +1,164 @@
+{
+  "id": "ui-sounds",
+  "name": "Interface sounds",
+  "description": "Sound feedback for desktop events",
+  "version": "1.0.0",
+  "api": "hics-1",
+  "author": "hics",
+  "license": "GPL-3.0-or-later",
+  "entryPoints": {
+    "main": "Main.qml"
+  },
+  "settingsSchema": [
+    {
+      "key": "quiet",
+      "label": "Quiet hours",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "quietStart",
+      "label": "Quiet hours begin",
+      "type": "int",
+      "default": 23,
+      "min": 0,
+      "max": 23
+    },
+    {
+      "key": "quietEnd",
+      "label": "Quiet hours end",
+      "type": "int",
+      "default": 8,
+      "min": 0,
+      "max": 23
+    },
+    {
+      "key": "message",
+      "label": "Notification",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "messageVolume",
+      "label": "Notification · volume",
+      "type": "int",
+      "default": 35,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "messageFile",
+      "label": "Notification · audio file",
+      "type": "string",
+      "default": "/usr/share/sounds/freedesktop/stereo/message.oga"
+    },
+    {
+      "key": "capture",
+      "label": "Screenshot",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "captureVolume",
+      "label": "Screenshot · volume",
+      "type": "int",
+      "default": 35,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "captureFile",
+      "label": "Screenshot · audio file",
+      "type": "string",
+      "default": "/usr/share/sounds/freedesktop/stereo/camera-shutter.oga"
+    },
+    {
+      "key": "volume",
+      "label": "Volume change",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "volumeVolume",
+      "label": "Volume change · volume",
+      "type": "int",
+      "default": 35,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "volumeFile",
+      "label": "Volume change · audio file",
+      "type": "string",
+      "default": "/usr/share/sounds/freedesktop/stereo/audio-volume-change.oga"
+    },
+    {
+      "key": "microphone",
+      "label": "Microphone toggle",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "microphoneVolume",
+      "label": "Microphone toggle · volume",
+      "type": "int",
+      "default": 35,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "microphoneFile",
+      "label": "Microphone toggle · audio file",
+      "type": "string",
+      "default": "/usr/share/sounds/freedesktop/stereo/bell.oga"
+    },
+    {
+      "key": "plug",
+      "label": "Charger connected",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "plugVolume",
+      "label": "Charger connected · volume",
+      "type": "int",
+      "default": 35,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "plugFile",
+      "label": "Charger connected · audio file",
+      "type": "string",
+      "default": "/usr/share/sounds/freedesktop/stereo/power-plug.oga"
+    },
+    {
+      "key": "unplug",
+      "label": "Charger disconnected",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "unplugVolume",
+      "label": "Charger disconnected · volume",
+      "type": "int",
+      "default": 35,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "unplugFile",
+      "label": "Charger disconnected · audio file",
+      "type": "string",
+      "default": "/usr/share/sounds/freedesktop/stereo/power-unplug.oga"
+    }
+  ],
+  "actions": [],
+  "dependencies": []
+}

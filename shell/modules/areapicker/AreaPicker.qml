@@ -44,6 +44,7 @@ Scope {
                 }
                 return;
             }
+            Notifs.screenshotTaken();
             if (!clipboardOnly && !CUtils.execDetached(["pig-stump", "-f", imagePath])
                     && !CUtils.execDetached([`${Paths.home}/.local/bin/pig-stump`, "-f", imagePath]))
                 Notifs.lastError = Tr.tr("Unable to open the screenshot editor. Install pig-stump and try again.");
