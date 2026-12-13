@@ -17,7 +17,7 @@ StyledRect {
 
     implicitWidth: {
         const w = centerWidth * 0.8;
-        return lock.pam.buffer ? w : Math.min(w, inputField.placeholderWidth + iconWrapper.implicitWidth + enterButton.implicitWidth + input.spacing * 2 + Tokens.padding.medium * 2);
+        return lock.pam.buffer ? w : Math.min(w, inputField.placeholderWidth + iconWrapper.implicitWidth + enterButton.implicitWidth + input.spacing * 2 + (layoutBadge.visible ? layoutBadge.implicitWidth + input.spacing : 0) + Tokens.padding.medium * 2);
     }
     implicitHeight: input.implicitHeight + Tokens.padding.small
 
@@ -30,9 +30,20 @@ StyledRect {
             forceActiveFocus();
     }
 
+    function nextLayout(): void {
+        if (!lock.unlocking && layoutBadge.visible)
+            Hypr.extras.message("switchxkblayout all next");
+    }
+
     Keys.onPressed: event => {
         if (root.lock.unlocking)
             return;
+
+        if (event.key === Qt.Key_Space && event.modifiers === (Qt.ControlModifier | Qt.AltModifier)) {
+            event.accepted = true;
+            if (!event.isAutoRepeat) root.nextLayout();
+            return;
+        }
 
         if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return)
             inputField.placeholder.animate = false;
@@ -130,6 +141,14 @@ StyledRect {
 
             centerScale: root.centerScale
             pam: root.lock.pam
+        }
+
+        TextButton {
+            id: layoutBadge
+            visible: (Hypr.keyboard?.layout ?? "").includes(",")
+            text: Hypr.kbLayout.toUpperCase().slice(0, 4)
+            Accessible.name: Hypr.kbLayoutFull + " (Ctrl+Alt+Space)"
+            onClicked: root.nextLayout()
         }
 
         Item {
