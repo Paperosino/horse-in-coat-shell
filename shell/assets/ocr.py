@@ -19,57 +19,89 @@ def limits():
     os.nice(8)
 
 
-def lens_upload(path):
-    """Explicit one-shot upload. Never follow a redirect with the image body."""
-    import http.client
-    import secrets
-    import time
+def lens_form(path):
+    """Build the same multipart form in the browser that will display results."""
+    import base64
     import io
     from PIL import Image
-    from urllib.parse import urljoin, urlsplit
-
-    if path.stat().st_size > 20 * 1024 * 1024:
-        return 4
-    # Re-encode just the selected pixels. Never forward file metadata.
     with Image.open(path) as image:
         if image.width * image.height > MAX_PIXELS:
-            return 4
-        image.thumbnail((1200,1200),Image.Resampling.LANCZOS)
+            raise ValueError("Selection too large")
+        image.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
         width, height = image.size
         buffer = io.BytesIO()
         image.convert("RGB").save(buffer, format="JPEG", quality=88)
-    body = buffer.getvalue()
-    boundary = secrets.token_hex(20)
-    header = (f"--{boundary}\r\n"
-              'Content-Disposition: form-data; name="encoded_image"; filename="selection.jpg"\r\n'
-              'Content-Type: image/jpeg\r\n\r\n').encode()
-    footer = (f"\r\n--{boundary}\r\n"
-              'Content-Disposition: form-data; name="processed_image_dimensions"\r\n\r\n'
-              f"{width},{height}\r\n--{boundary}--\r\n").encode()
-    conn = http.client.HTTPSConnection("lens.google.com", timeout=12)
-    try:
-        conn.putrequest("POST", f"/upload?ep=fntpubb&st={time.time_ns()//1000000}&vpw={width}&vph={height}")
-        conn.putheader("Content-Type", f"multipart/form-data; boundary={boundary}")
-        conn.putheader("Content-Length", str(len(header) + len(body) + len(footer)))
-        conn.endheaders()
-        conn.send(header)
-        conn.send(body)
-        conn.send(footer)
-        response = conn.getresponse()
-        location = response.getheader("Location")
-        if response.status not in (301, 302, 303) or not location or len(location)>16384:
-            return 10
-        url = urljoin("https://lens.google.com/", location)
-        target = urlsplit(url)
-        if (target.scheme != "https" or target.netloc not in ("lens.google.com","www.google.com")
-                or target.path not in ("/search", "/search/", "/lens/search", "/v3/upload")
-                or not target.query):
-            return 10
-        return open_browser(url)
-    except (OSError, ValueError, http.client.HTTPException):
-        return 10
-    finally:
-        conn.close()
+    encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+    return f"""<!doctype html><meta charset="utf-8">
+<meta name="referrer" content="no-referrer"><title>hics · Google Lens</title>
+<form method="post" enctype="multipart/form-data" action="https://lens.google.com/upload">
+<input hidden type="file" name="encoded_image" id="image">
+<input type="hidden" name="processed_image_dimensions" value="{width},{height}">
+<button disabled id="send">Google Lens</button></form>
+<noscript>Enable JavaScript or use Copy for Lens.</noscript>
+<script>
+const form=document.forms[0], field=document.getElementById("image");
+const bytes=Uint8Array.from(atob("{encoded}"), c=>c.charCodeAt(0));
+const transfer=new DataTransfer();
+transfer.items.add(new File([bytes],"selection.jpg",{{type:"image/jpeg"}}));
+field.files=transfer.files;
+if(field.files.length===1 && field.files[0].size===bytes.length && bytes.length>0){{
+  form.action+="?ep=fntpubb&st="+Date.now()+"&vpw="+innerWidth+"&vph="+innerHeight;
+  document.getElementById("send").disabled=false;
+  form.submit();
+}}
+</script>""".encode()
+
+
+def lens_upload(path):
+    # Single-use navigation, no image files in browser history or public URLs.
+    from http.server import HTTPServer, BaseHTTPRequestHandler
+    import secrets
+    import time
+
+    if path.stat().st_size > 20 * 1024 * 1024:
+        return 4
+    page = lens_form(path)
+    path.unlink(missing_ok=True)
+    route = "/" + secrets.token_urlsafe(32)
+
+    class Form(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(2)
+
+        def do_GET(self):
+            if (self.path != route or self.headers.get("Host") != host
+                    or self.headers.get("Sec-Fetch-Dest", "document") != "document"):
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(page)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Frame-Options", "DENY")
+            self.end_headers()
+            self.wfile.write(page)
+            self.server.delivered = True
+
+    with HTTPServer(("127.0.0.1", 0), Form) as server:
+        server.delivered = False
+        host = f"127.0.0.1:{server.server_port}"
+        opener = subprocess.Popen(["xdg-open", f"http://{host}{route}"],
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        deadline = time.monotonic()+15
+        server.timeout = 0.25
+        while not server.delivered:
+            if opener.poll() not in (None, 0):
+                return 9
+            if time.monotonic() >= deadline:
+                return 10
+            server.handle_request()
+        return 0
 
 
 def recognize(path, mode="ocr"):

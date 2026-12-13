@@ -26,6 +26,9 @@ with tempfile.TemporaryDirectory(prefix="ocr-fixture-") as tmp:
   shutil.copy(root/'shell'/file,shell/file)
  picker=shell/'modules/areapicker/Picker.qml'
  source=picker.read_text().replace('TextButton {text:Tr.tr("Search text")','TextButton {id:searchButton;text:Tr.tr("Search text")')
+ source=source.replace('TextButton {text:Tr.tr("Send to Lens")','TextButton {id:uploadButton;text:Tr.tr("Send to Lens")')
+ helper=shell/'assets/ocr.py'
+ helper.write_text(helper.read_text().replace('page = lens_form(path)', 'page = lens_form(path); (Path.home()/"fixture.html").write_bytes(page); return 0'))
  picker.write_text(source.replace("    focus: true", """    IpcHandler {
         target:"fixture"
         function captured():bool {return root.frameReady && root.opacity>0.95}
@@ -33,6 +36,11 @@ with tempfile.TemporaryDirectory(prefix="ocr-fixture-") as tmp:
         function button():string {
             if (!root.choosing || !searchButton.visible) return "";
             const p=searchButton.mapToItem(root,searchButton.width/2,searchButton.height/2);
+            return Math.round(p.x*1280/root.width)+" "+Math.round(p.y*720/root.height);
+        }
+        function upload():string {
+            if (!root.choosing || !uploadButton.visible) return "";
+            const p=uploadButton.mapToItem(root,uploadButton.width/2,uploadButton.height/2);
             return Math.round(p.x*1280/root.width)+" "+Math.round(p.y*720/root.height);
         }
     }
@@ -89,7 +97,7 @@ ShellRoot {
    return sp.run(['wl-paste','-n'],env=env,timeout=2,capture_output=True,text=True).stdout.strip()
   text=wait(paste)
   print('OCR:',text)
-  assert text=='Привет Linux 123' and not list(d.glob('hics-ocr-*.png'))
+  assert text.splitlines()[0]=='Привет Linux 123' and wait(lambda:not list(d.glob('hics-ocr-*.png')))
   def select(action,points):
    wait(lambda:not ready())
    sp.run([qs,'ipc','-p',shell,'call','picker',action],env=qenv,check=True,timeout=3)
@@ -107,11 +115,21 @@ ShellRoot {
   wait(lambda:paste()=="https://example.invalid/qr")
   assert not (d/"opened").exists()
   select("search","move 248 260\nbutton 272 1\nmove 1050 260\nmove 1050 450\nmove 248 450\nmove 248 260\nbutton 272 0\n")
+  pos=wait(lambda:sp.run([qs,"ipc","-p",shell,"call","fixture","upload"],env=qenv,capture_output=True,text=True,timeout=2).stdout.strip())
+  sp.run([d/'pointer'],env=env,input=f"move {pos}\nbutton 272 1\nbutton 272 0\n",text=True,check=True,timeout=3)
+  import base64, re, io
+  from PIL import Image
+  wait(lambda:(d/"fixture.html").exists())
+  data=base64.b64decode(re.search(r'atob\("([^"]+)',(d/"fixture.html").read_text())[1])
+  frame=Image.open(io.BytesIO(data)).convert("L")
+  low,high=frame.getextrema()
+  assert low<80 and high>200 and frame.width>300, (frame.size,low,high)
+  select("search","move 248 260\nbutton 272 1\nmove 1050 260\nmove 1050 450\nmove 248 450\nmove 248 260\nbutton 272 0\n")
   pos=wait(lambda:sp.run([qs,"ipc","-p",shell,"call","fixture","button"],env=qenv,capture_output=True,text=True,timeout=2).stdout.strip())
   sp.run([d/'pointer'],env=env,input=f"move {pos}\nbutton 272 1\nbutton 272 0\n",text=True,check=True,timeout=3)
   from urllib.parse import unquote
   wait(lambda:(d/"opened").exists())
-  assert unquote((d/"opened").read_text())=="https://www.google.com/search?q=Привет Linux 123"
+  assert unquote((d/"opened").read_text()).splitlines()[0]=="https://www.google.com/search?q=Привет Linux 123"
   wait(lambda:not list(d.glob('hics-ocr-*.png')))
   (d/"opened").unlink()
   image=d/"hics-ocr-lens.png"

@@ -1,33 +1,29 @@
+import base64
+import io
+import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from PIL import Image
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"shell/assets"))
 import ocr
 
 
 class LensTest(unittest.TestCase):
-    @patch("ocr.open_browser",return_value=0)
-    @patch("http.client.HTTPSConnection")
-    def test_only_opens_results(self, connection, browser):
+    def test_browser_form_contains_selection(self):
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/"private-name.png"
-            from PIL import Image
-            Image.new("RGB",(2400,800)).save(path)
-            conn=connection.return_value
-            response=conn.getresponse.return_value
-            response.status=303
-            response.getheader.return_value="/search?p=example"
-            sent=[]
-            conn.send.side_effect=lambda obj: sent.append(obj if isinstance(obj,bytes) else obj.read())
-            self.assertEqual(ocr.lens_upload(path),0)
-            browser.assert_called_once_with("https://lens.google.com/search?p=example")
-            self.assertTrue(sent[1].startswith(b"\xff\xd8"))
-            self.assertIn(b"1200,400",sent[2])
-            self.assertNotIn(path.name.encode(),b"".join(sent))
-            for target in ("https://example.org/search?p=x","/consent",None):
-                response.getheader.return_value=target
-                self.assertEqual(ocr.lens_upload(path),10)
-            self.assertEqual(browser.call_count,1)
+            fixture=Image.new("RGB",(2400,800),"red")
+            fixture.paste("blue",(1200,0,2400,800))
+            fixture.save(path)
+            form=ocr.lens_form(path)
+            self.assertNotIn(path.name.encode(),form)
+            self.assertIn(b'encoded_image',form)
+            self.assertIn(b'1200,400',form)
+            data=base64.b64decode(re.search(rb'atob\("([^"]+)"',form)[1])
+            with Image.open(io.BytesIO(data)) as image:
+                self.assertEqual(image.size,(1200,400))
+                self.assertGreater(image.getpixel((100,100))[0],240)
+                self.assertGreater(image.getpixel((900,100))[2],240)
