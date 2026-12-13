@@ -15,6 +15,7 @@ Item {
     required property Brightness.Monitor monitor
     required property ScreenState screenState
 
+    property string adjustedControl: ""
     required property real volume
     required property bool muted
     required property real sourceVolume
@@ -47,6 +48,7 @@ Item {
                 anchors.fill: parent
 
                 icon: Icons.getVolumeIcon(value, root.muted)
+                showNumber: root.adjustedControl === "volume"
                 value: root.volume
                 to: GlobalConfig.services.maxVolume
                 onMoved: Audio.setVolume(value)
@@ -72,6 +74,7 @@ Item {
                     anchors.fill: parent
 
                     icon: Icons.getMicVolumeIcon(value, root.sourceMuted)
+                    showNumber: root.adjustedControl === "sourceVolume"
                     value: root.sourceVolume
                     to: GlobalConfig.services.maxVolume
                     onMoved: Audio.setSourceVolume(value)
@@ -102,6 +105,7 @@ Item {
 
                     objectName: "brightnessSlider"
                     icon: `brightness_${(Math.round(value * 6) + 1)}`
+                    showNumber: root.adjustedControl === "brightness"
                     value: root.brightness
                     onMoved: root.monitor?.setBrightness(value)
                 }

@@ -8,8 +8,7 @@ Slider {
     id: root
 
     required property string icon
-    property real oldValue
-    property bool initialized
+    property bool showNumber: false
 
     orientation: Qt.Vertical
 
@@ -32,9 +31,12 @@ Slider {
     handle: Item {
         id: handle
 
-        property alias moving: icon.moving
 
         y: root.visualPosition * (root.availableHeight - height)
+        Behavior on y {
+            enabled: !root.pressed
+            Anim { type: Anim.StandardLarge }
+        }
         implicitWidth: root.width
         implicitHeight: root.width
 
@@ -58,64 +60,28 @@ Slider {
             MaterialIcon {
                 id: icon
 
-                property bool moving
-
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: 1
-                text: moving ? Math.round(root.value * 100) : root.icon
+                visible: !number.visible
+                text: root.icon
                 color: Colours.palette.m3inverseOnSurface
-                font: moving ? Tokens.font.body.small : Tokens.font.icon.medium
-
-                Behavior on moving {
-                    SequentialAnimation {
-                        Anim {
-                            target: icon
-                            property: "scale"
-                            to: 0.3
-                            duration: Tokens.anim.durations.small / 2
-                            easing: Tokens.anim.standardAccel
-                        }
-                        PropertyAction {}
-                        Anim {
-                            target: icon
-                            property: "scale"
-                            to: 1
-                            duration: Tokens.anim.durations.normal / 2
-                            easing: Tokens.anim.standardDecel
-                        }
-                    }
-                }
+                fontStyle: Tokens.font.icon.medium
             }
-        }
-    }
-
-    onPressedChanged: handle.moving = pressed
-
-    onValueChanged: {
-        if (!initialized) {
-            initialized = true;
-            return;
-        }
-        if (Math.abs(value - oldValue) < 0.01)
-            return;
-        oldValue = value;
-        handle.moving = true;
-        stateChangeDelay.restart();
-    }
-
-    Timer {
-        id: stateChangeDelay
-
-        interval: 500
-        onTriggered: {
-            if (!root.pressed)
-                handle.moving = false;
-        }
-    }
-
-    Behavior on value {
-        Anim {
-            type: Anim.StandardLarge
+            Text {
+                id: number
+                objectName: "osdNumber"
+                anchors.fill: parent
+                anchors.leftMargin: 1
+                anchors.rightMargin: 1
+                visible: root.pressed || root.showNumber
+                text: String(Math.round(root.value * 100))
+                font: Tokens.font.body.small
+                scale: Math.min(1, width / Math.max(1, contentWidth), height / Math.max(1, contentHeight))
+                fontSizeMode: Text.Fit
+                maximumLineCount: 1
+                color: Colours.palette.m3inverseOnSurface
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
         }
     }
 }

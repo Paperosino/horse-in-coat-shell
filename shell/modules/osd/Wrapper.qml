@@ -28,8 +28,14 @@ Item {
     Timer { id: startup; interval: 700; running: true }
     onHoveredChanged: if (!hovered && screenState.osd && !timer.running) timer.restart()
 
-    function show(): void {
+    property string adjustedControl: ""
+    Timer { id: numeric; interval: 500; onTriggered: root.adjustedControl = "" }
+
+    function show(control = ""): void {
         if (startup.running || !Config.osd.enabled) return;
+        adjustedControl = control;
+        if (control) numeric.restart();
+        else numeric.stop();
         screenState.osd = true;
         timer.restart();
     }
@@ -59,7 +65,7 @@ Item {
 
         function onVolumeChanged(): void {
             root.volume = Audio.volume;
-            root.show();
+            root.show("volume");
         }
 
         function onSourceMutedChanged(): void {
@@ -69,7 +75,7 @@ Item {
 
         function onSourceVolumeChanged(): void {
             root.sourceVolume = Audio.sourceVolume;
-            root.show();
+            root.show("sourceVolume");
         }
 
         target: Audio
@@ -77,7 +83,7 @@ Item {
 
     Connections {
         function onAdjusted(): void {
-            root.show();
+            root.show("brightness");
         }
 
         target: root.monitor
@@ -103,6 +109,7 @@ Item {
         active: root.shouldBeActive || root.visible
 
         sourceComponent: Content {
+            adjustedControl: root.adjustedControl
             monitor: root.monitor
             screenState: root.screenState
             volume: root.volume
