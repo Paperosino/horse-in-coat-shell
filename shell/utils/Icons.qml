@@ -157,7 +157,7 @@ Singleton {
         const revision = ApplicationCatalogue.applications; // reactive invalidation after desktop/theme changes
         const entry = ApplicationCatalogue.heuristicLookup(name ?? "")
             ?? ApplicationCatalogue.heuristicLookup(shortName);
-        return root.themeIcon(entry?.icon ?? "", fallback || "application-x-executable");
+        return root.themeIcon((entry as DesktopApplication)?.icon ?? "", fallback || "application-x-executable");
     }
 
     function getAppCategoryIcon(name: string, fallback: string): string {
@@ -165,7 +165,7 @@ Singleton {
         if (match)
             return match;
 
-        const categories = ApplicationCatalogue.heuristicLookup(name)?.categories;
+        const categories = (ApplicationCatalogue.heuristicLookup(name) as DesktopApplication)?.categories;
         if (categories)
             for (const [key, value] of Object.entries(categoryIcons))
                 if (categories.includes(key))

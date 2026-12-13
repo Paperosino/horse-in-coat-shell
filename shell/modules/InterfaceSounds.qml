@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtMultimedia
 import Quickshell
@@ -183,13 +184,14 @@ Item {
     readonly property bool watchPanels: options.dashboardTab || ["session","launcher","dashboard","utilities","sidebar","clipboard"]
         .some(name => options[name+"Open"] || options[name+"Close"])
     Connections {
-        target: root.watchPanels ? ShellState.forActive() : null
-        function onSessionChanged() { root.play(target.session ? "sessionOpen" : "sessionClose"); }
-        function onLauncherChanged() { root.play(target.launcher ? "launcherOpen" : "launcherClose"); }
-        function onDashboardChanged() { root.play(target.dashboard ? "dashboardOpen" : "dashboardClose"); }
-        function onDashboardTabChanged() { if (target.dashboard) root.play("dashboardTab"); }
-        function onUtilitiesChanged() { root.play(target.utilities ? "utilitiesOpen" : "utilitiesClose"); }
-        function onSidebarChanged() { root.play(target.sidebar ? "sidebarOpen" : "sidebarClose"); }
-        function onClipboardChanged() { root.play(target.clipboard ? "clipboardOpen" : "clipboardClose"); }
+        readonly property var panelState: root.watchPanels ? ShellState.forActive() : null
+        target: panelState
+        function onSessionChanged() { root.play(panelState.session ? "sessionOpen" : "sessionClose"); }
+        function onLauncherChanged() { root.play(panelState.launcher ? "launcherOpen" : "launcherClose"); }
+        function onDashboardChanged() { root.play(panelState.dashboard ? "dashboardOpen" : "dashboardClose"); }
+        function onDashboardTabChanged() { if (panelState.dashboard) root.play("dashboardTab"); }
+        function onUtilitiesChanged() { root.play(panelState.utilities ? "utilitiesOpen" : "utilitiesClose"); }
+        function onSidebarChanged() { root.play(panelState.sidebar ? "sidebarOpen" : "sidebarClose"); }
+        function onClipboardChanged() { root.play(panelState.clipboard ? "clipboardOpen" : "clipboardClose"); }
     }
 }

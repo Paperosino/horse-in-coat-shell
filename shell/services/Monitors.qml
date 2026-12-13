@@ -28,7 +28,7 @@ Singleton {
 
     Connections {
         function onConfigReloaded(): void {
-            refreshModes();
+            root.refreshModes();
         }
 
         target: Hypr

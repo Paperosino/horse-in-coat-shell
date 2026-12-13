@@ -14,8 +14,9 @@ Singleton {
 
     Loader {
         id: engine
+        readonly property var backend: item
         source: root.list.length ? Qt.resolvedUrl(root.useFuzzy ? "FuzzySearchBackend.qml" : "FzfSearchBackend.qml") : ""
-        onLoaded: item.owner = root
+        onLoaded: backend.owner = root
     }
 
     function transformSearch(search: string): string {
@@ -32,6 +33,6 @@ Singleton {
         if (!search)
             return [...list];
 
-        return engine.item ? engine.item.query(search) : [];
+        return engine.backend ? engine.backend.query(search) : [];
     }
 }

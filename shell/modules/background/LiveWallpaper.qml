@@ -20,7 +20,7 @@ Item {
         onTriggered: root.occluded = root.covered
     }
     readonly property url videoSource: LiveWallpapers.videoSource(settings)
-    readonly property bool outputOff: Hypr.monitorFor(screen)?.lastIpcObject?.dpmsStatus === false
+    readonly property bool outputOff: Hypr.monitorFor(screen)?.lastIpcObject.dpmsStatus === false
     readonly property bool engineWanted: !!root.screen && root.visible && root.settings.kind === "engine" && !videoSource.toString() && !!root.settings.source && !root.paused
     property int failures: 0
     property double failureWindow: Date.now()
@@ -33,10 +33,11 @@ Item {
         anchors.fill: parent
         active: !!root.screen && root.visible && !!root.videoSource.toString()
         onLoaded: {
-            item.outputName = root.outputName;
-            item.settings = Qt.binding(() => root.settings);
-            item.paused = Qt.binding(() => root.paused);
-            item.restartSerial = Qt.binding(() => root.restartSerial);
+            const player = videoLoader.item as VideoWallpaper;
+            player.outputName = root.outputName;
+            player.settings = Qt.binding(() => root.settings);
+            player.paused = Qt.binding(() => root.paused);
+            player.restartSerial = Qt.binding(() => root.restartSerial);
         }
         // Required properties are supplied before construction.
         Component.onCompleted: if (active && !source) setSource("VideoWallpaper.qml", {settings: root.settings, paused: root.paused})

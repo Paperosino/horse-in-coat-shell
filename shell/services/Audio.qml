@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 pragma Singleton
 
 import QtQuick
@@ -11,7 +12,7 @@ import Hyprstack.Services
 
 Singleton {
     id: root
-    readonly property bool visualiserAvailable: cava.available
+    readonly property bool visualiserAvailable: cavaObject.available
 
     property string safetyLastSink: ""
     property string safetyTarget: ""
@@ -47,7 +48,7 @@ Singleton {
     readonly property bool sourceMuted: !!source?.audio?.muted
     readonly property real sourceVolume: source?.audio?.volume ?? 0
 
-    readonly property alias cava: cava
+    readonly property alias cava: cavaObject
     readonly property alias beatTracker: beatTracker
 
     readonly property bool privacyMuted: GlobalConfig.general.privacy.microphoneMuted
@@ -85,9 +86,9 @@ Singleton {
     Instantiator {
         model: root.sources
         delegate: QtObject {
-            required property var modelData
-            property Connections muteWatch: Connections {target:modelData.audio;function onMutedChanged():void{if(root.privacyMuted&&modelData.ready&&!modelData.audio.muted)root.enforceMicrophonePrivacy();}}
-            property Connections readyWatch: Connections {target:modelData;function onReadyChanged():void{root.enforceMicrophonePrivacy();}}
+            id: micWatcher; required property var modelData
+            property Connections muteWatch: Connections {target:micWatcher.modelData.audio;function onMutedChanged():void{if(root.privacyMuted&&micWatcher.modelData.ready&&!micWatcher.modelData.audio.muted)root.enforceMicrophonePrivacy();}}
+            property Connections readyWatch: Connections {target:micWatcher.modelData;function onReadyChanged():void{root.enforceMicrophonePrivacy();}}
         }
     }
     onSourcesChanged: enforceMicrophonePrivacy()
@@ -242,7 +243,7 @@ Singleton {
     }
 
     CavaProvider {
-        id: cava
+        id: cavaObject
 
         bars: GlobalConfig.services.visualiserBars
     }

@@ -13,6 +13,7 @@ import qs.components.misc
 
 Singleton {
     id: root
+    readonly property var commandEnvironment: ({LC_ALL:"C"})
 
     property var buses: ({})
     property bool detecting: false
@@ -87,7 +88,7 @@ Singleton {
         id: probe
         property string signature
         command: ["timeout","-k","1","6","ddcutil","detect","--brief"]
-        environment: ({LC_ALL:"C"})
+        environment: root.commandEnvironment
         stdout: StdioCollector { id: detected }
         function start(): void {
             signature = root.displaySignature;
@@ -188,7 +189,7 @@ Singleton {
         required property ShellScreen modelData
         readonly property string connector: modelData?.name ?? ""
         readonly property string bus: root.buses[connector] ?? ""
-        readonly property bool apple: root.appleDisplayPresent && (modelData?.model ?? "").replace(/ /g,"").startsWith("StudioDisplay")
+        readonly property bool apple: root.appleDisplayPresent && String(modelData?.model ?? "").replace(/ /g,"").startsWith("StudioDisplay")
         readonly property string backend: !connector ? "wait" : apple ? "apple" : root.internal(connector)
             ? "panel" : bus ? "ddc:" + bus : root.detecting ? "wait" : "software"
         property real brightness: 1
@@ -245,10 +246,10 @@ Singleton {
         }
         Component.onCompleted: Qt.callLater(initialize)
 
-        readonly property Process io: Process {
+        readonly property var io: Process {
             property bool reading
             property string owner
-            environment: ({LC_ALL:"C"})
+            environment: root.commandEnvironment
             stdout: StdioCollector { id: reply }
             function run(read: bool, args: var): void {
                 owner = monitor.backend;

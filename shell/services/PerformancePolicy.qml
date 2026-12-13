@@ -18,7 +18,7 @@ Singleton {
         const signature=JSON.stringify(window);
         if(signature===lastWindowSignature)return;
         lastWindowSignature=signature;
-        const entry = preferences.prefetch ? ApplicationCatalogue.heuristicLookup(window.class ?? "") : null;
+        const entry = preferences.prefetch ? (ApplicationCatalogue.heuristicLookup(window.class ?? "") as DesktopApplication) : null;
         const executable = entry?.command?.[0] ?? "";
         RuntimePerformance.observeWindow(window, entry?.id ?? "", executable);
     }

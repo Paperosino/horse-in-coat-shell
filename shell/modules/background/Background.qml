@@ -53,7 +53,7 @@ Variants {
             anchors.fill: parent
 
             Loader {
-                id: wallpaper
+                id: wallpaperObject
 
                 asynchronous: true
 
@@ -72,7 +72,7 @@ Variants {
             Visualiser {
                 anchors.fill: parent
                 screen: win.modelData
-                wallpaper: wallpaper
+                wallpaper: wallpaperObject
             }
         }
 

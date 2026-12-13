@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -54,12 +55,12 @@ Singleton {
     Instantiator {
         model: Bluetooth.defaultAdapter?.devices.values ?? []
         delegate: QtObject {
-            required property var modelData
+            id: deviceWatcher; required property var modelData
             property Connections observer: Connections {
-                target:modelData
-                function onBatteryChanged():void {root.checkBattery(modelData);}
-                function onBatteryAvailableChanged():void {root.checkBattery(modelData);}
-                function onConnectedChanged():void {root.checkBattery(modelData);}
+                target:deviceWatcher.modelData
+                function onBatteryChanged():void {root.checkBattery(deviceWatcher.modelData);}
+                function onBatteryAvailableChanged():void {root.checkBattery(deviceWatcher.modelData);}
+                function onConnectedChanged():void {root.checkBattery(deviceWatcher.modelData);}
             }
             Component.onCompleted:root.checkBattery(modelData)
         }
