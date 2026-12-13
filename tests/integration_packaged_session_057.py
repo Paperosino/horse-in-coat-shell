@@ -19,6 +19,16 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
  try:
   busconfig=b/'bus.conf';busconfig.write_text('<busconfig><type>session</type><listen>unix:path='+str(b/'bus')+'</listen><auth>EXTERNAL</auth><policy context="default"><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>')
   bus=subprocess.Popen(['dbus-daemon','--nofork','--print-address=1','--config-file='+str(busconfig)],stdout=subprocess.PIPE,text=True);processes.append(bus);env['DBUS_SESSION_BUS_ADDRESS']=bus.stdout.readline().strip()
+  source=b/'style.conf'
+  source.write_text("decoration {\n rounding = 17\n}\nexec-once = ignored\n")
+  def import_settings(*args):
+   return json.loads(subprocess.check_output([str(root/'usr/bin/hics'),'import-hyprland',*args],
+     env=dict(env,HICS_DATA_DIR=str(data)),text=True,timeout=10))
+  local=config/'hics/local.lua'
+  original=local.read_bytes() if local.exists() else None
+  plan=import_settings(source)
+  assert plan['settings']=={'decoration.rounding':17} and plan['skippedLines']==[4],plan
+  import_settings(source,'--apply',plan['token'])
   with (b/'compositor.log').open('w') as log:comp=subprocess.Popen(['Hyprland','--config',str(entry)],env=env,stdout=log,stderr=subprocess.STDOUT);processes.append(comp)
   for _ in range(120):
    if comp.poll() is not None:raise RuntimeError('compositor exited')
@@ -58,6 +68,12 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
   errors=ctl('configerrors')
   assert errors in ('','ok'),errors
   print('CONFIG_ERRORS',repr(errors),flush=True)
+  rounding=json.loads(ctl('-j','getoption','decoration:rounding'))
+  assert rounding['int']==17,rounding
+  undo=import_settings('--undo')
+  import_settings('--undo','--apply',undo['token'])
+  assert (local.read_bytes() if local.exists() else None)==original
+  print('PASS: imported rounding loaded by Hyprland and original local.lua restored',flush=True)
   for key in ("mouse_move_enables_dpms","key_press_enables_dpms","allow_session_lock_restore"):
    option=json.loads(ctl('-j','getoption','misc:'+key))
    assert option['bool'] and option['set'],option
