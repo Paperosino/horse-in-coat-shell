@@ -279,6 +279,7 @@ Item {
                 }
             }
 
+            transform: ButtonPress { input: mouse }
             MouseArea {
                 id: mouse
 

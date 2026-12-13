@@ -170,7 +170,9 @@ Item {
         z: GridView.isCurrentItem || implicitHeight !== nonAnimHeight ? 1 : 0
         clip: true
 
+        transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
         StateLayer {
+            id: pressArea1
             onClicked: view.currentIndex = item.index
             onDoubleClicked: {
                 if (item.modelData.isDir)

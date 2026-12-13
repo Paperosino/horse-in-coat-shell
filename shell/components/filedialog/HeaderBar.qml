@@ -27,7 +27,9 @@ StyledRect {
             implicitWidth: implicitHeight
             implicitHeight: upIcon.implicitHeight + Tokens.padding.small
 
+            transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
             StateLayer {
+                id: pressArea1
                 radius: Tokens.rounding.medium
                 disabled: root.dialog.cwd.length === 1
                 onClicked: root.dialog.cwd.pop()

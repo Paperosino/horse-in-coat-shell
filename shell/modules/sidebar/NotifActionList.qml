@@ -155,6 +155,7 @@ Item {
                         onTriggered: actionInner.item.text = "content_copy"
                     }
 
+                    transform: ButtonPress { input: actionStateLayer; down: actionStateLayer.motionPressed }
                     StateLayer {
                         id: actionStateLayer
 

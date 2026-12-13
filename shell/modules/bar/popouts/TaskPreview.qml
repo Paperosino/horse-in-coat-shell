@@ -72,7 +72,9 @@ Item {
                             color: Colours.palette.m3onSurfaceVariant
                         }
 
+                        transform: ButtonPress { input: pressTarget }
                         MouseArea {
+                            id: pressTarget
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.act("activate", card.modelData)
@@ -123,6 +125,7 @@ Item {
             color: parent.danger ? Colours.palette.m3error : Colours.palette.m3onSurface
         }
 
+        transform: ButtonPress { input: mouse }
         MouseArea {
             id: mouse
             anchors.fill: parent

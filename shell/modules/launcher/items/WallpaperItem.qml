@@ -25,7 +25,9 @@ Item {
     implicitWidth: image.width + Tokens.padding.medium * 2
     implicitHeight: image.height + label.height + Tokens.spacing.extraSmall + Tokens.padding.large + Tokens.padding.medium
 
+    transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
     StateLayer {
+        id: pressArea1
         radius: Tokens.rounding.large
         onClicked: {
             Wallpapers.setWallpaper(root.modelData.path);

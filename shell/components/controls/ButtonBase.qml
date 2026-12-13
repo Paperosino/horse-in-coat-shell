@@ -15,7 +15,7 @@ StyledRect {
     property bool checked
     property alias disabled: stateLayer.disabled
     property bool isToggle
-    property bool isRound
+    property bool isRound: true
 
     property bool radiusMorph: true
     property alias shapeMorph: stateLayer.shapeMorph
@@ -53,13 +53,9 @@ StyledRect {
     onCheckedChanged: internalChecked = checked
 
     radius: {
-        if (radiusMorph && pressed)
-            return pressedRadius;
-        if (internalChecked)
-            return checkedRadius;
-        if (isRound)
-            return (height || implicitHeight) / 2 * Math.min(1, Tokens.rounding.scale);
-        return defaultRadius;
+        const normal = internalChecked ? checkedRadius : isRound
+            ? (height || implicitHeight) / 2 * Math.min(1, Tokens.rounding.scale) : defaultRadius;
+        return radiusMorph ? normal + (pressedRadius - normal) * Math.max(0, feedback.amount) : normal;
     }
     color: type === ButtonBase.Text ? "transparent" : disabled ? disabledColour : internalChecked ? activeColour : inactiveColour
 
@@ -67,6 +63,7 @@ StyledRect {
     required implicitWidth
     required implicitHeight
 
+    transform: ButtonPress { id: feedback; input: stateLayer; down: stateLayer.motionPressed }
     StateLayer {
         id: stateLayer
         keyboardFocusable: true
@@ -81,6 +78,7 @@ StyledRect {
     }
 
     Behavior on radius {
+        enabled: feedback.amount === 0
         Anim {
             id: radiusAnim
 

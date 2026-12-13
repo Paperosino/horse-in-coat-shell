@@ -16,7 +16,9 @@ Item {
     Accessible.name: Tr.tr("Notification center")
     Accessible.description: Tr.tr("Unread notifications: %1").arg(Notifs.unreadCount)
 
+    transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
     StateLayer {
+        id: pressArea1
         anchors.fill: undefined
         anchors.centerIn: parent
         implicitWidth: implicitHeight

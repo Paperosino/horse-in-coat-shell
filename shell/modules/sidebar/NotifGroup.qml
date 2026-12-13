@@ -204,7 +204,9 @@ StyledRect {
                     color: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3error : Colours.layer(Colours.palette.m3surfaceContainerHigh, 3)
                     radius: Tokens.rounding.full
 
+                    transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                     StateLayer {
+                        id: pressArea1
                         color: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : Colours.palette.m3onSurface
                         onClicked: root.toggleExpand(!root.expanded)
                     }

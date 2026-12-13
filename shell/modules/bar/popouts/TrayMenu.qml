@@ -100,7 +100,9 @@ StackView {
                     sourceComponent: Item {
                         implicitHeight: label.implicitHeight
 
+                        transform: ButtonPress { input: pressArea2; down: pressArea2.motionPressed }
                         StateLayer {
+                            id: pressArea2
                             anchors.margins: -Tokens.padding.extraSmall / 2
                             anchors.leftMargin: -Tokens.padding.small
                             anchors.rightMargin: -Tokens.padding.small
@@ -199,7 +201,9 @@ StackView {
                         radius: Tokens.rounding.full
                         color: Colours.palette.m3secondaryContainer
 
+                        transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                         StateLayer {
+                            id: pressArea1
                             radius: parent.radius
                             color: Colours.palette.m3onSecondaryContainer
                             onClicked: root.pop()

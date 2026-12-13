@@ -23,6 +23,8 @@ ColumnLayout {
     spacing: 0
 
     WrapperMouseArea {
+        id: headerPress
+        transform: ButtonPress { input: headerPress; surface: headerPress }
         Layout.fillWidth: true
 
         cursorShape: Qt.PointingHandCursor

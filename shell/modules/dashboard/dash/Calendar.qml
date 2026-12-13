@@ -122,7 +122,9 @@ CustomMouseArea {
                 implicitWidth: monthYearDisplay.implicitWidth + Tokens.padding.large * 2
                 implicitHeight: monthYearDisplay.implicitHeight + Tokens.padding.extraSmall * 2
 
+                transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                 StateLayer {
+                    id: pressArea1
                     color: Colours.palette.m3primary
                     radius: pressed ? Tokens.rounding.small : height / 2
                     disabled: {

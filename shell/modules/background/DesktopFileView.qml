@@ -202,6 +202,7 @@ FocusScope {
         width:menu.availableWidth;height:42*Tokens.scale;radius:Tokens.rounding.medium
         color:hover.containsMouse?Colours.palette.m3secondaryContainer:"transparent"
         Row {anchors.verticalCenter:parent.verticalCenter;anchors.left:parent.left;anchors.leftMargin:12*Tokens.scale;spacing:12*Tokens.scale;MaterialIcon {text:action.icon;fontStyle:Tokens.font.icon.medium} StyledText {text:action.text;anchors.verticalCenter:parent.verticalCenter}}
+        transform: ButtonPress { input: hover }
         MouseArea {id:hover;anchors.fill:parent;hoverEnabled:true;onClicked:{menu.close();action.triggered();}}
     }
 }

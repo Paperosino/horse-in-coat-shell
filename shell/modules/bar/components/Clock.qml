@@ -24,7 +24,9 @@ StyledRect {
         color: Qt.alpha(Colours.tPalette.m3surfaceContainer, Config.bar.clock.background ? Colours.tPalette.m3surfaceContainer.a : 0)
     }
 
+    transform: ButtonPress { input: pressTarget }
     MouseArea {
+        id: pressTarget
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onClicked: root.screenState.dashboard = !root.screenState.dashboard

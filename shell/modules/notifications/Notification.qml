@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Notifications
 import Hyprstack.Components
 import Hyprstack.Config
@@ -362,7 +363,9 @@ StyledRect {
                 implicitWidth: expandIcon.implicitHeight
                 implicitHeight: expandIcon.implicitHeight
 
+                transform: ButtonPress { input: expandPress; down: expandPress.motionPressed }
                 StateLayer {
+                    id: expandPress
                     radius: Tokens.rounding.full
                     color: root.modelData?.urgency === NotificationUrgency.Critical ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                     onClicked: {
@@ -493,7 +496,9 @@ StyledRect {
                     color: Colours.palette.m3onSurfaceVariant
                 }
 
+                transform: ButtonPress { input: pressTarget; down: pressTarget.motionPressed }
                 StateLayer {
+                    id: pressTarget
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     color: Colours.palette.m3primary

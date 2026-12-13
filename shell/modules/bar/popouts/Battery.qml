@@ -242,7 +242,9 @@ Column {
         implicitWidth: icon.implicitHeight + Tokens.padding.small
         implicitHeight: icon.implicitHeight + Tokens.padding.small
 
+        transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
         StateLayer {
+            id: pressArea1
             radius: Tokens.rounding.full
             color: profiles.current === parent.icon ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
             onClicked: PowerProfiles.profile = parent.profile

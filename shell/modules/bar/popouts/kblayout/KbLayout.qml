@@ -93,6 +93,7 @@ ColumnLayout {
             ToolTip.visible: isDisabled && layer.containsMouse
             ToolTip.text: Tr.tr("XKB limitation: maximum 4 layouts allowed")
 
+            transform: ButtonPress { input: layer; down: layer.motionPressed }
             StateLayer {
                 id: layer
 

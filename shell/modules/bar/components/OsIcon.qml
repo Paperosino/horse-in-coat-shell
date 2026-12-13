@@ -11,7 +11,9 @@ Item {
     implicitWidth: Math.round(Tokens.font.body.large.pointSize * 1.2)
     implicitHeight: Math.round(Tokens.font.body.large.pointSize * 1.2)
 
+    transform: ButtonPress { input: pressTarget }
     MouseArea {
+        id: pressTarget
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onClicked: {

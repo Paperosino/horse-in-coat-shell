@@ -53,7 +53,9 @@ StyledRect {
             implicitWidth: cancelText.implicitWidth + Tokens.padding.medium * 2
             implicitHeight: cancelText.implicitHeight + Tokens.padding.medium * 2
 
+            transform: ButtonPress { input: pressArea2; down: pressArea2.motionPressed }
             StateLayer {
+                id: pressArea2
                 disabled: !root.dialog.selectionValid
                 onClicked: root.dialog.accepted(root.folder.currentItem.modelData.path)
             }
@@ -76,7 +78,9 @@ StyledRect {
             implicitWidth: cancelText.implicitWidth + Tokens.padding.medium * 2
             implicitHeight: cancelText.implicitHeight + Tokens.padding.medium * 2
 
+            transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
             StateLayer {
+                id: pressArea1
                 onClicked: {
                     root.dialog.rejected();
                 }

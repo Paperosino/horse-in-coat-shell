@@ -23,7 +23,9 @@ RadioButton {
         border.width: 2
         anchors.verticalCenter: parent.verticalCenter
 
+        transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
         StateLayer {
+            id: pressArea1
             anchors.margins: -Tokens.padding.small
             color: root.checked ? Colours.palette.m3onSurface : Colours.palette.m3primary
             z: -1

@@ -53,6 +53,7 @@ Item {
         implicitWidth: Math.max(root.minLeftWidth, textRow.implicitWidth + root.horizontalPadding * 2)
         implicitHeight: textRow.implicitHeight + root.verticalPadding * 2
 
+        transform: ButtonPress { input: stateLayer; down: stateLayer.motionPressed }
         StateLayer {
             id: stateLayer
 
@@ -112,6 +113,7 @@ Item {
         implicitWidth: expandIcon.implicitHeight + root.verticalPadding * 2
         implicitHeight: expandIcon.implicitHeight + root.verticalPadding * 2
 
+        transform: ButtonPress { input: expandStateLayer; down: expandStateLayer.motionPressed }
         StateLayer {
             id: expandStateLayer
 

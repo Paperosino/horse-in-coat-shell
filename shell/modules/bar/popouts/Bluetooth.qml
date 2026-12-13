@@ -130,7 +130,9 @@ ColumnLayout {
                     running: device.loading
                 }
 
+                transform: ButtonPress { input: pressArea2; down: pressArea2.motionPressed }
                 StateLayer {
+                    id: pressArea2
                     color: device.modelData.state === BluetoothDeviceState.Connected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface // qmllint disable unresolved-type
                     disabled: device.loading
                     onClicked: device.modelData.connected = !device.modelData.connected
@@ -162,7 +164,9 @@ ColumnLayout {
                     implicitWidth: connectBtn.implicitWidth
                     implicitHeight: connectBtn.implicitHeight
 
+                    transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                     StateLayer {
+                        id: pressArea1
                         radius: Tokens.rounding.full
                         onClicked: device.modelData.forget()
                     }

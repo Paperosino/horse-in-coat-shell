@@ -9,6 +9,16 @@ MouseArea {
 
     property bool disabled
     property bool showHoverBackground: true
+    property bool keyPressPulse
+    readonly property bool motionPressed: pressed || manualPressOverride || keyPressPulse
+
+    function activateButton(): void {
+        if (!enabled || !visible) return;
+        keyPressPulse = true;
+        keyPressPulse = false;
+        clicked(null);
+    }
+
     property bool manualPressOverride
     property bool manualHoverOverride
     readonly property alias rect: base
@@ -60,10 +70,10 @@ MouseArea {
     Accessible.name: root.parent?.Accessible.name || root.parent?.text || root.parent?.label?.text || ""
     Accessible.focusable: keyboardFocusable && !disabled
     Accessible.focused: activeFocus
-    Accessible.onPressAction: if (!disabled) root.clicked(null)
-    Keys.onReturnPressed: event => { root.clicked(null); event.accepted = true; }
-    Keys.onEnterPressed: event => { root.clicked(null); event.accepted = true; }
-    Keys.onSpacePressed: event => { root.clicked(null); event.accepted = true; }
+    Accessible.onPressAction: root.activateButton()
+    Keys.onReturnPressed: event => { root.activateButton(); event.accepted = true; }
+    Keys.onEnterPressed: event => { root.activateButton(); event.accepted = true; }
+    Keys.onSpacePressed: event => { root.activateButton(); event.accepted = true; }
 
     Rectangle {
         anchors.fill: parent

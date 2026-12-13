@@ -51,7 +51,9 @@ StyledRect {
                 radius: Tokens.rounding.full
                 color: Qt.alpha(Colours.palette.m3secondaryContainer, selected ? 1 : 0)
 
+                transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                 StateLayer {
+                    id: pressArea1
                     color: place.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                     onClicked: {
                         if (place.modelData === "Home")

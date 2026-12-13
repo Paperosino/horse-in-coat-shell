@@ -15,7 +15,9 @@ Item {
     anchors.left: parent?.left
     anchors.right: parent?.right
 
+    transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
     StateLayer {
+        id: pressArea1
         radius: Tokens.rounding.large
         onClicked: root.modelData?.onClicked(root.list)
     }

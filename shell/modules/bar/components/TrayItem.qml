@@ -3,12 +3,14 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Services.SystemTray
 import Hyprstack.Config
+import qs.components
 import qs.components.effects
 import qs.services
 import qs.utils
 
 MouseArea {
     id: root
+    transform: ButtonPress { input: root; surface: root }
 
     required property SystemTrayItem modelData
 

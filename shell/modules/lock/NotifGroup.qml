@@ -177,7 +177,9 @@ StyledRect {
                     opacity: root.notifs.length > Config.notifs.groupPreviewNum ? 1 : 0
                     Layout.preferredWidth: root.notifs.length > Config.notifs.groupPreviewNum ? implicitWidth : 0
 
+                    transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                     StateLayer {
+                        id: pressArea1
                         color: root.urgency === "critical" ? Colours.palette.m3onError : Colours.palette.m3onSurface
                         onClicked: root.expanded = !root.expanded
                     }

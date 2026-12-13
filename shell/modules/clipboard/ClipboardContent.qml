@@ -188,6 +188,7 @@ Item {
 
                     Behavior on color { CAnim {} }
 
+                    transform: ButtonPress { input: hoverArea }
                     MouseArea {
                         id: hoverArea
                         anchors.fill: parent

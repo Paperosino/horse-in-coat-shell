@@ -161,6 +161,7 @@ Item {
 
             onPressed: root.screenState.dashboardTab = tab.TabBar.index
 
+            transform: ButtonPress { input: stateLayer; down: stateLayer.motionPressed || mouse.pressed }
             StateLayer {
                 id: stateLayer
 

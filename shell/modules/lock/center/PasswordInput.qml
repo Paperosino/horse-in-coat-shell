@@ -92,7 +92,9 @@ StyledRect {
                     fontStyle: Tokens.font.icon.builders.medium.scale(root.centerScale).build()
                     fill: text === "face" || text === "visibility"
 
+                    transform: ButtonPress { input: revealPress; down: revealPress.motionPressed }
                     StateLayer {
+                        id: revealPress
                         anchors.fill: undefined
                         anchors.centerIn: parent
                         implicitWidth: {

@@ -23,5 +23,6 @@ Item {
         fontStyle: Tokens.font.icon.medium
         color: Colours.palette.m3primary
     }
-    StateLayer { onClicked: root.open() }
+    transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
+    StateLayer { id: pressArea1;  onClicked: root.open() }
 }

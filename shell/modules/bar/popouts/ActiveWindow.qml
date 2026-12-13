@@ -65,7 +65,9 @@ Item {
 
                 Layout.alignment: Qt.AlignVCenter
 
+                transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                 StateLayer {
+                    id: pressArea1
                     radius: Tokens.rounding.large
                     onClicked: root.popouts.detachRequested("winfo")
                 }

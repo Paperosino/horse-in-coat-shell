@@ -72,7 +72,8 @@ StyledRect {
                 color: Colours.palette.m3error
                 fontStyle: Tokens.font.icon.medium
             }
-            StateLayer { onClicked: WindowFactory.openPage("sharing") }
+            transform: ButtonPress { input: pressArea3; down: pressArea3.motionPressed }
+            StateLayer { id: pressArea3;  onClicked: WindowFactory.openPage("sharing") }
         }
 
         Item {
@@ -85,7 +86,8 @@ StyledRect {
                 MaterialIcon {text:Comfort.running||Comfort.focus.paused?"timer":"coffee";color:root.colour;fontStyle:Tokens.font.icon.medium}
                 StyledText {visible:Comfort.running||!!Comfort.focus.paused;text:Math.floor(Comfort.secondsLeft/60)+":"+String(Comfort.secondsLeft%60).padStart(2,"0");font:Tokens.font.mono.small;color:root.colour;anchors.verticalCenter:parent.verticalCenter}
             }
-            StateLayer {keyboardFocusable:true;Accessible.name:Tr.tr("Focus & breaks");onClicked:WindowFactory.openPage("focus")}
+            transform: ButtonPress { input: pressArea2; down: pressArea2.motionPressed }
+            StateLayer { id: pressArea2; keyboardFocusable:true;Accessible.name:Tr.tr("Focus & breaks");onClicked:WindowFactory.openPage("focus")}
         }
 
         Item {
@@ -107,7 +109,8 @@ StyledRect {
                 StyledText {text:String(BackgroundOperations.count);color:root.colour;font:Tokens.font.mono.small;anchors.verticalCenter:parent.verticalCenter}
             }
             Rectangle {visible:GlobalConfig.utilities.operations.showProgress&&BackgroundOperations.progress>=0;anchors.bottom:parent.bottom;anchors.bottomMargin:Tokens.padding.extraSmall;anchors.left:parent.left;implicitHeight:2*Tokens.scale;width:parent.width*BackgroundOperations.progress;color:Colours.palette.m3primary;radius:height/2}
-            StateLayer {onClicked:{BackgroundOperations.acknowledge();WindowFactory.openPage("operations");}}
+            transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
+            StateLayer { id: pressArea1; onClicked:{BackgroundOperations.acknowledge();WindowFactory.openPage("operations");}}
         }
 
         Repeater {

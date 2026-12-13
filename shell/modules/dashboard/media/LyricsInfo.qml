@@ -194,6 +194,7 @@ Item {
 
     MouseArea {
         id: btn
+        transform: ButtonPress { input: btn; surface: btn }
 
         anchors.centerIn: parent
         implicitWidth: implicitHeight

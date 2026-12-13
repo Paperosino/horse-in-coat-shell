@@ -11,7 +11,9 @@ Item {
     implicitWidth: icon.implicitHeight + Tokens.padding.small
     implicitHeight: icon.implicitHeight
 
+    transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
     StateLayer {
+        id: pressArea1
         // Cursed workaround to make the height larger than the parent
         anchors.fill: undefined
         anchors.centerIn: parent

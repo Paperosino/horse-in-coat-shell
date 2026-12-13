@@ -364,6 +364,7 @@ StyledClippingRect {
                         }
                     }
 
+                    transform: ButtonPress { input: mouse }
                     MouseArea {
                         id: mouse
                         anchors.fill: parent
@@ -593,6 +594,7 @@ StyledClippingRect {
             text: parent.text
             font: Tokens.font.body.small
         }
+        transform: ButtonPress { input: click }
         MouseArea {
             id: click
             anchors.fill: parent
@@ -615,6 +617,7 @@ StyledClippingRect {
             text: parent.icon
             color: parent.danger ? Colours.palette.m3error : Colours.palette.m3onSurface
         }
+        transform: ButtonPress { input: buttonMouse }
         MouseArea {
             id: buttonMouse
             anchors.fill: parent

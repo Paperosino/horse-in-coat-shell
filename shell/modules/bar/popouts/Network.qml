@@ -86,7 +86,9 @@ ColumnLayout {
             id:row
             required property var modelData
             width:ListView.view.width;height:root.rowHeight
+            transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
             StateLayer {
+                id: pressArea1
                 anchors.fill:parent
                 keyboardFocusable:true
                 disabled:row.modelData.kind==="vpn"?root.vpnBackend.busy:row.modelData.pending

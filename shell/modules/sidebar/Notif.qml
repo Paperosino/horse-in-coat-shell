@@ -49,7 +49,9 @@ StyledRect {
                 Layout.fillWidth: true
                 implicitHeight: summary.implicitHeight
 
+                transform: ButtonPress { input: pressTarget; down: pressTarget.motionPressed }
                 StateLayer {
+                    id: pressTarget
                     onClicked: {
                         if (GlobalConfig.notifs.actionOnClick && root.modelData?.activate())
                             root.screenState.sidebar = false;
@@ -134,7 +136,9 @@ StyledRect {
                 text: "broken_image"
                 color: Colours.palette.m3onSurfaceVariant
             }
+            transform: ButtonPress { input: previewHit }
             MouseArea {
+                id: previewHit
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.modelData?.imageAction("open")

@@ -202,7 +202,8 @@ Variants {
         StyledRect {
          id:wall;required property var modelData;objectName:"tour-wallpaper-"+modelData.name;Layout.fillWidth:true;implicitHeight:Math.max(120,wall.width*9/16);radius:Tokens.rounding.large;clip:true;color:Colours.palette.m3surfaceContainerHigh
          Image {anchors.fill:parent;source:Paths.fileUrl(wall.modelData.path);asynchronous:true;sourceSize.width:480;fillMode:Image.PreserveAspectCrop}
-         StateLayer {anchors.fill:parent;keyboardFocusable:true;Accessible.name:wall.modelData.name;onClicked:Wallpapers.setWallpaper(wall.modelData.path)}
+         transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
+         StateLayer { id: pressArea1; anchors.fill:parent;keyboardFocusable:true;Accessible.name:wall.modelData.name;onClicked:Wallpapers.setWallpaper(wall.modelData.path)}
         }
        }
       }

@@ -36,7 +36,9 @@ ColumnLayout {
             implicitWidth: moveToWsIcon.implicitWidth + Tokens.padding.small
             implicitHeight: moveToWsIcon.implicitHeight + Tokens.padding.extraSmall
 
+            transform: ButtonPress { input: pressArea2; down: pressArea2.motionPressed }
             StateLayer {
+                id: pressArea2
                 color: Colours.palette.m3onPrimary
                 onClicked: root.moveToWsExpanded = !root.moveToWsExpanded
             }
@@ -160,6 +162,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: label.implicitHeight + Tokens.padding.small
 
+        transform: ButtonPress { input: stateLayer; down: stateLayer.motionPressed }
         StateLayer {
             id: stateLayer
 
