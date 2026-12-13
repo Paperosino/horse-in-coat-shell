@@ -8,13 +8,14 @@ ROOT=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='hics-battery-countdown-') as directory:
     base=Path(directory)
     source=(ROOT/'shell/modules/BatteryMonitor.qml').read_text()
-    source='\n'.join(l for l in source.splitlines() if not l.startswith('import Hyprstack') and l!='import Quickshell.Services.UPower')
+    source='\n'.join(l for l in source.splitlines() if not l.startswith('import Hyprstack') and l not in ('import Quickshell.Services.UPower','import qs.services'))
     source=source.replace('interval: 5000','interval: 100')
     (base/'BatteryMonitor.qml').write_text(source)
     fixtures={
         'UPower':'property bool onBattery:true; property QtObject displayDevice:QtObject {property bool ready:true;property real percentage:0.5}',
-        'GlobalConfig':'property var general:({battery:{warnLevels:{values:[]},criticalLevel:5}});property var utilities:({toasts:{chargingChanged:false}})',
-        'Toaster':'function toast(a,b,c,d){}',
+        'GlobalConfig':'property var general:({battery:{warnLevels:{values:[{level:20},{level:10,critical:true}]},criticalLevel:5}});property var utilities:({toasts:{chargingChanged:false}})',
+        'Toaster':'property int count:0;function toast(a,b,c,d){count++}',
+        'Notifs':'property bool dnd:false',
         'Tr':'function tr(s){return s} function trMarked(s){return s}',
         'Toast':'readonly property int error:1',
         'SessionManager':'property int calls:0;function hibernate(){calls++}',
@@ -29,7 +30,19 @@ ShellRoot {
  BatteryMonitor {id:battery}
  property int phase:0
  Timer {interval:180;running:true;repeat:true;onTriggered:{
-  if(phase===0){UPower.displayDevice.percentage=0.01;UPower.onBattery=false}
+  if(phase===0){
+   UPower.displayDevice.percentage=0.09
+   UPower.displayDevice.percentage=0.25
+   UPower.displayDevice.percentage=0.19
+   UPower.displayDevice.percentage=0.09
+   if(Toaster.count!==1)throw new Error("Repeated threshold warning")
+   UPower.onBattery=false
+   Notifs.dnd=true
+   UPower.onBattery=true
+   if(Toaster.count!==1)throw new Error("DND ignored")
+   Notifs.dnd=false
+   if(Toaster.count!==2)throw new Error("Missing warning after DND")
+   UPower.displayDevice.percentage=0.01;UPower.onBattery=false}
   else if(phase===1){if(SessionManager.calls!==0)throw new Error("Hibernated while charging");UPower.onBattery=true;UPower.displayDevice.percentage=0.7}
   else if(phase===2){if(SessionManager.calls!==0)throw new Error("Hibernated after recovery");UPower.displayDevice.percentage=0.01}
   else if(phase===3){if(SessionManager.calls!==1)throw new Error("Critical hibernation lost");console.log("BATTERY_COUNTDOWN_OK");Qt.quit()}
