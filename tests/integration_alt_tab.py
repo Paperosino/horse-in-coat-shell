@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Exercise production Alt+Tab with actual keyboard events in nested Hyprland."""
+import json, os, shlex, shutil, signal, subprocess, tempfile, time
+from pathlib import Path
+from integration_support import require_wayland_session, resize_nested_compositor, snapshot_qml_runtime
+
+require_wayland_session()
+ROOT = Path(__file__).resolve().parents[1]
+QS = '/usr/share/hics/qs/bin/hics-qs'
+with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
+    base = Path(name); processes = []
+    def wait(fn, label, timeout=15):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            result = fn()
+            if result: return result
+            time.sleep(.04)
+        raise AssertionError(label() if callable(label) else label)
+    try:
+        shell = base/'shell'; shutil.copytree(ROOT/'shell', shell, ignore=shutil.ignore_patterns('plugin','extras','__pycache__'))
+        path = shell/'shell.qml'; source = path.read_text().replace('SwitcherModule.WindowSwitcher {}', '''SwitcherModule.WindowSwitcher {}
+    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
+        function resetLauncher(): string {
+            ShortcutEditor.refresh();
+            const action = ShortcutEditor.actions.find(a => a.description === "Shell: Open launcher");
+            if (!action) return "Launcher action missing";
+            ShortcutEditor.reset(action.id);
+            return ShortcutEditor.error || "ok";
+        } }'''); path.write_text(source)
+        for p in ('home','config/hics','data/native','user-data','cache','state'): (base/p).mkdir(parents=True)
+        (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
+        for lib in ('hics-bars.so','hics-motion.so','libhics-render-dispatch.so'):
+            shutil.copy2(ROOT/'build'/lib, base/'data/native'/lib)
+        shutil.copy2(ROOT/'build/third_party/phantomat/libspatialoverview.so',base/'data/native/libspatialoverview.so')
+        config=ROOT/'shell/assets/hyprland/config'; lua=base/'test.lua'
+        lua.write_text('package.path='+json.dumps(str(config/'?.lua')+';')+'..package.path\npackage.preload["scheme.current"]=function()return require("scheme.default")end\nhl.monitor({output="WAYLAND-1",mode="1280x900@60",position="0x0",scale=1})\n'+''.join('dofile('+json.dumps(str(p))+')\n' for p in (config/'hyprland/animations.lua',config/'hyprland/gestures.lua',ROOT/'shell/assets/hyprland/layouts.lua')))
+        settings = base/'config/hics/workspace.json'
+        settings.write_text(json.dumps({'shortcuts':{'overrides':{'Shell: Open launcher\n':{'keys':['SUPER + Space'],'defaultKeys':['SUPER + SUPER_L','SUPER + D'],'modified':False}}}}))
+        lua.write_text(lua.read_text().replace('dofile(' + json.dumps(str(ROOT/'shell/assets/hyprland/layouts.lua')),
+            'hics_shortcuts=dofile('+json.dumps(str(ROOT/'shell/assets/hyprland/shortcuts.lua'))+').install()\n'
+            'hl.bind("SUPER + SUPER_L",hl.dsp.global("hyprstack:launcher"),{release=true,description="Shell: Open launcher"})\n'
+            'dofile(' + json.dumps(str(ROOT/'shell/assets/hyprland/layouts.lua'))))
+        switcher = shell/'modules/switcher/WindowSwitcher.qml'
+        switcher.write_text(switcher.read_text().replace('live: false','live: false\n                                                onHasContentChanged: if (hasContent && card.minimized) console.log("minimized frame received")'))
+        busconf=base/'bus.conf'; busconf.write_text('<busconfig><type>session</type><listen>unix:path='+str(base/'bus')+'</listen><auth>EXTERNAL</auth><policy context="default"><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>')
+        env=dict(os.environ, HOME=str(base/'home'), XDG_CONFIG_HOME=str(base/'config'), XDG_DATA_HOME=str(base/'user-data'), XDG_STATE_HOME=str(base/'state'), XDG_CACHE_HOME=str(base/'cache'), HYPRSTACK_DATA_DIR=str(base/'data'), HICS_DATA_DIR=str(base/'data'), AQ_BACKEND='wayland', HYPRSTACK_NESTED='1', HICS_NO_ONBOARDING='1', DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(base/'absent'), PIPEWIRE_REMOTE='hics-test-absent', PULSE_SERVER='unix:'+str(base/'absent-pulse'))
+        env.pop('HYPRLAND_INSTANCE_SIGNATURE',None)
+        bus=subprocess.Popen(['dbus-daemon','--nofork','--print-address=1','--config-file='+str(busconf)],stdout=subprocess.PIPE,text=True); processes.append(bus); env['DBUS_SESSION_BUS_ADDRESS']=bus.stdout.readline().strip()
+        log=(base/'compositor.log').open('w'); compositor=subprocess.Popen(['Hyprland','--config',str(lua)],env=env,stdout=log,stderr=subprocess.STDOUT); processes.append(compositor)
+        instance=wait(lambda:next((i for i in json.loads(subprocess.check_output(['hyprctl','instances','-j'])) if i['pid']==compositor.pid),None),'No nested compositor')
+        resize_nested_compositor(compositor.pid); env.update(WAYLAND_DISPLAY=instance['wl_socket'], HYPRLAND_INSTANCE_SIGNATURE=instance['instance'])
+        def ctl(*args): return subprocess.check_output(['hyprctl','-i',instance['instance'],*args],text=True,timeout=8).strip()
+        assert not ctl('configerrors'),ctl('configerrors')
+        for i in range(2):
+            app=subprocess.Popen(['kitty','--class','org.hics.Switcher'+str(i),'--title','Switcher '+str(i),'-o','confirm_os_window_close=0','sleep','180'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); processes.append(app)
+        wait(lambda:len(json.loads(ctl('-j','clients')))>=2,'Windows not mapped')
+        qsenv=dict(env,QT_QPA_PLATFORM='wayland',**snapshot_qml_runtime(ROOT,base))
+        qlog=(base/'shell.log').open('w'); qs=subprocess.Popen([QS,'-p',str(shell)],env=qsenv,stdout=qlog,stderr=subprocess.STDOUT); processes.append(qs)
+        def state():
+            r=subprocess.run([QS,'ipc','--pid',str(qs.pid),'call','switcherTest','state'],env=qsenv,capture_output=True,text=True,timeout=8)
+            if r.returncode:return None
+            try:return json.loads(r.stdout)
+            except json.JSONDecodeError:raise AssertionError(r.stdout+'\n'+r.stderr+'\n'+(base/'shell.log').read_text()[-4000:])
+        wait(lambda:(s:=state()) and s['stacking'] and s['candidates']>=2,lambda:(base/'shell.log').read_text()[-4000:])
+        addresses=[w['address'] for w in json.loads(ctl('-j','clients'))]
+        for address in addresses:
+            ctl('eval','hl.dispatch(hl.dsp.focus({window=hl.get_window('+json.dumps('address:'+address)+')}))')
+            wait(lambda:(s:=state()) and s['active']==address,'Shell did not observe focus')
+        fixture=ROOT/'tests/fixtures';
+        for flag,suffix in [('client-header','.h'),('private-code','.c')]: subprocess.run(['wayland-scanner',flag,str(fixture/'virtual-keyboard.xml'),str(base/('virtual-keyboard'+suffix))],check=True)
+        code=(fixture/'virtual-keyboard-stream.c').read_text().replace('if(sscanf(command,"key %u %u",&key,&state)==2)zwp_virtual_keyboard_v1_key(keyboard,++time,key,state);', '''if(sscanf(command,"key %u %u",&key,&state)==2) {
+   zwp_virtual_keyboard_v1_key(keyboard,++time,key,state);
+   if(key==56 || key==100 || key==125) zwp_virtual_keyboard_v1_modifiers(keyboard,state?(1u<<xkb_keymap_mod_get_index(map,key==125 && !getenv("HICS_TEST_REMAP_ALT") ? XKB_MOD_NAME_LOGO : XKB_MOD_NAME_ALT)):0,0,0,0);
+  } else if(sscanf(command,"tap %u",&key)==1) {
+   zwp_virtual_keyboard_v1_key(keyboard,++time,key,1);
+   zwp_virtual_keyboard_v1_modifiers(keyboard,1u<<xkb_keymap_mod_get_index(map,XKB_MOD_NAME_ALT),0,0,0);
+   zwp_virtual_keyboard_v1_key(keyboard,++time,15,1);
+   zwp_virtual_keyboard_v1_key(keyboard,++time,key,0);
+   zwp_virtual_keyboard_v1_modifiers(keyboard,0,0,0,0);
+   zwp_virtual_keyboard_v1_key(keyboard,++time,15,0);
+  }''').replace('struct xkb_rule_names names={.layout="us"};','struct xkb_rule_names names={.layout="us",.options=getenv("HICS_TEST_REMAP_ALT") ? "altwin:swap_lalt_lwin" : ""};')
+        (base/'keyboard.c').write_text(code)
+        flags=shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs','wayland-client','xkbcommon'],text=True))
+        subprocess.run(['cc',str(base/'keyboard.c'),str(base/'virtual-keyboard.c'),'-I',str(base),*flags,'-o',str(base/'keyboard')],check=True)
+        keyboard=subprocess.Popen([str(base/'keyboard')],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1); processes.append(keyboard); assert keyboard.stdout.readline().strip()=='ready'
+        def send(key,pressed):
+            keyboard.stdin.write(f'key {key} {pressed}\n');keyboard.stdin.flush();assert keyboard.stdout.readline().strip()=='ok'
+        def tap(alt):
+            keyboard.stdin.write(f'tap {alt}\n');keyboard.stdin.flush();assert keyboard.stdout.readline().strip()=='ok'
+        def shortcut(alt=56,hold=0):
+            send(alt,1);send(15,1)
+            if hold: time.sleep(hold)
+            send(alt,0);send(15,0)
+        def active():return json.loads(ctl('-j','activewindow')).get('address')
+        def launcher_key(key):
+            send(125,1);send(key,1);send(key,0);send(125,0)
+            wait(lambda:(s:=state()) and s['launcher'],lambda:'Launcher did not open: '+str(state()))
+            send(1,1);send(1,0)
+            wait(lambda:(s:=state()) and not s['launcher'],'Launcher did not close')
+        launcher_key(57)
+        reset = subprocess.check_output([QS,'ipc','--pid',str(qs.pid),'call','switcherTest','resetLauncher'],env=qsenv,text=True,timeout=10).strip()
+        assert reset=='ok', reset
+        wait(lambda:any(b['key']=='D' and not b['release'] and b['description']=='Shell: Open launcher' for b in json.loads(ctl('-j','binds'))),'Launcher reset failed')
+        launcher_key(32)
+        print('PASS: remapped Super+Space and default Super+D',flush=True)
+        def current(): return json.loads(ctl('-j','activewindow'))
+        original=current()
+        toggle='hl.dispatch(hl.dsp.window.fullscreen_state({internal=2,client=2,action="toggle"}))'
+        ctl('eval',toggle)
+        wait(lambda:current().get('workspace',{}).get('name','').startswith('hics-fullscreen-'),'No dedicated workspace')
+        ctl('eval',toggle)
+        wait(lambda:all(current().get(k)==original.get(k) for k in ('address','workspace','at','size','fullscreen')),'Original geometry not restored')
+        ctl('eval','hyprstack_layouts.action("minimize")')
+        wait(lambda:any(w['workspace']['name'].startswith('special:hyprstack-minimized-') for w in json.loads(ctl('-j','clients'))),'Minimize failed')
+        send(56,1);send(15,1);send(15,0)
+        wait(lambda:'minimized frame received' in (base/'shell.log').read_text(),'No minimized preview')
+        if state()['selection'] != original['address']:
+            send(15,1);send(15,0)
+            wait(lambda:state()['selection']==original['address'],'Could not select minimized window')
+        send(56,0)
+        wait(lambda:active()==original['address'],'Could not restore minimized window')
+        print('PASS: fullscreen round trip and minimized Alt+Tab capture',flush=True)
+        for alt in (56,100):
+            previous=active();send(alt,1);send(15,1);send(alt,0)
+            wait(lambda:active()!=previous,'Alt release did not activate selection while Tab remained held')
+            wait(lambda:(s:=state()) and not s['opened'],'Alt release did not close switcher while Tab remained held')
+            send(15,0)
+            for i in range(12):
+                previous=active()
+                shortcut(alt)
+                wait(lambda:active()!=previous,lambda:f'Window did not switch after fast release {alt}, iteration {i}: '+(base/'shell.log').read_text()[-4000:])
+                wait(lambda:(s:=state()) and not s['opened'],f'Switcher stuck after fast release {alt}, iteration {i}')
+            send(alt,1);send(15,1);send(15,0)
+            wait(lambda:(s:=state()) and s['opened'] and s['count']>=2,'Switcher did not open while holding Alt')
+            send(alt,0);wait(lambda:(s:=state()) and not s['opened'],'Switcher did not close on Alt release')
+            for i in range(10):
+                previous=active();tap(alt)
+                wait(lambda:active()!=previous,f'Batched Alt+Tab did not switch window: {alt}, iteration {i}')
+                wait(lambda:(s:=state()) and not s['opened'],'Switcher stuck after batched release')
+        previous=active();send(56,1);send(15,1);send(15,0)
+        wait(lambda:(s:=state()) and s['opened'],'Switcher did not open for Escape test')
+        first=state()['index'];send(15,1);send(15,0)
+        wait(lambda:(s:=state()) and s['opened'] and s['index']!=first,'Repeated Tab did not change selection')
+        send(1,1);send(1,0);send(56,0)
+        wait(lambda:(s:=state()) and not s['opened'],'Escape did not close switcher')
+        assert active()==previous,'Escape unexpectedly activated another window'
+        send(56,1);send(15,1);send(15,0)
+        wait(lambda:(s:=state()) and s['opened'],'Switcher did not open for pointer activation')
+        subprocess.run([QS,'ipc','--pid',str(qs.pid),'call','switcherTest','accept'],env=qsenv,check=True,capture_output=True,timeout=8)
+        send(56,0);wait(lambda:(s:=state()) and not s['opened'],'Pointer activation did not close switcher')
+        previous=active();shortcut();wait(lambda:active()!=previous,'Switcher did not reopen after pointer activation')
+        keyboard.terminate();keyboard.wait(timeout=4)
+        ctl('eval','hl.config({input={kb_options="altwin:swap_lalt_lwin"}})')
+        keyboard=subprocess.Popen([str(base/'keyboard')],env=dict(env,HICS_TEST_REMAP_ALT='1'),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1);processes.append(keyboard);assert keyboard.stdout.readline().strip()=='ready'
+        previous=active();shortcut(125)
+        wait(lambda:active()!=previous,'Remapped Alt+Tab did not activate the selected window')
+        wait(lambda:(s:=state()) and not s['opened'],'Remapped Alt+Tab left switcher open')
+        print('PASS: fast and held left/right Alt+Tab close the switcher')
+    finally:
+        for p in reversed(processes):
+            if p.poll() is None:p.terminate()
+        for p in reversed(processes):
+            try:p.wait(timeout=4)
+            except subprocess.TimeoutExpired:p.kill();p.wait()

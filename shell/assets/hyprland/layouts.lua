@@ -1024,15 +1024,6 @@ function layouts.end_switcher(action)
     -- Always reset: during a fast Alt+Tab this runs before the submap exists and
     -- again right after, and a stale hyprstack-switcher swallows all input.
     hl.dispatch(hl.dsp.submap("reset"))
-    -- Swallow a repeat or a late Tab from the same physical press, then allow
-    -- the next Alt+Tab again. hl.timer gives real milliseconds; os.clock() in
-    -- this Lua state measures CPU time and would drift.
-    switcher_reopening = true
-    if hl.timer then
-        hl.timer(function() switcher_reopening = false end, { timeout = 220, type = "oneshot" })
-    else
-        switcher_reopening = false
-    end
     -- Tell the switcher UI to close even when it had not opened yet; close() is
     -- idempotent and the later step() sees a closed strip.
     if action then hl.dispatch(hl.dsp.global("hyprstack:switcher" .. action)) end
@@ -1044,12 +1035,13 @@ function layouts.window_cycle(direction)
         hl.dispatch(hl.dsp.window.cycle_next({ next = direction > 0 }))
         return
     end
-    -- Entering the submap is what arms the release bindings, so a fast release
-    -- can dispatch the accept before this function returns, and a Tab that is
-    -- still in flight can arrive after the reset. Remember when the switcher
-    -- last ended so a cycle that belongs to that same burst does not re-enter.
-    if switcher_reopening then
-        -- A Tab still in flight from the press that already finished: stay out.
+    -- The global shortcut requests a follow-up when Tab is released. Hyprland
+    -- then invokes this Lua callback again; if Alt was released first, that
+    -- follow-up must not reopen the submap after the selection was accepted.
+    if not hl.is_key_down("Alt_L") and not hl.is_key_down("Alt_R") then
+        -- A remapped Alt can miss the physical-key fallback below. In that
+        -- case the Tab release is the final chance to accept and clear the UI.
+        if switcher_active then layouts.end_switcher("Accept") end
         return
     end
     switcher_active = true
@@ -2249,8 +2241,11 @@ end)
 -- release against the submap that was active at press time (the default one).
 -- A release binding declared inside the submap could therefore never fire and
 -- the switcher stayed open until Escape. Declare it in the default submap and
--- let it act only while the switcher is running.
-for _, key in ipairs({ "Alt_L", "Alt_R" }) do
+-- let it act only while the switcher is running. Hyprland 0.57.2 treats a
+-- sided-modifier release as a partial chord while Tab is still held; the XKB
+-- keycode bindings also cover the standard physical Alt keys in that case.
+-- Keep the symbolic bindings for remapped keyboards and release after Tab.
+for _, key in ipairs({ "Alt_L", "Alt_R", "code:64", "code:108" }) do
     hl.bind(key, function()
         if switcher_active then layouts.end_switcher("Accept") end
     end, { release = true, non_consuming = true, ignore_mods = true,

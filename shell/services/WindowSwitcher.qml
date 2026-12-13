@@ -42,16 +42,16 @@ Singleton {
         index = (index + direction + windows.length) % windows.length;
     }
 
-    function close(): void {
+    function close(notifyCompositor = true): void {
         opened = false;
         windows = [];
-        if (Hypr.usingLua)
+        if (notifyCompositor && Hypr.usingLua)
             Hypr.extras.message("eval if hyprstack_layouts then hyprstack_layouts.end_switcher() end");
     }
 
-    function accept(): void {
+    function accept(notifyCompositor = true): void {
         const window = selected;
-        close();
+        close(notifyCompositor);
         if (window?.lastIpcObject.mapped) Hypr.windowAction("activate", window);
     }
 

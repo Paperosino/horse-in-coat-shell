@@ -19,12 +19,12 @@ Scope {
     CustomShortcut {
         name: "switcherAccept"
         description: "Activate selected window"
-        onPressed: WindowSwitcher.accept()
+        onPressed: WindowSwitcher.accept(false)
         // The compositor's global dispatcher retains the originating key's
         // state: releasing Alt emits released, whereas Enter emits pressed.
-        onReleased: WindowSwitcher.accept()
+        onReleased: WindowSwitcher.accept(false)
     }
-    CustomShortcut { name: "switcherCancel"; description: "Cancel window switching"; onPressed: WindowSwitcher.close() }
+    CustomShortcut { name: "switcherCancel"; description: "Cancel window switching"; onPressed: WindowSwitcher.close(false) }
 
     StyledWindow {
         id: popup
