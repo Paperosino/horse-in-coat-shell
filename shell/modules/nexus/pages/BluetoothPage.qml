@@ -94,7 +94,9 @@ PageBase {
                     }
                 }
 
+                transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                 StateLayer {
+                    id: pressArea1
                     disabled: device.loading
                     onClicked: {
                         if (!device.modelData || device.loading)

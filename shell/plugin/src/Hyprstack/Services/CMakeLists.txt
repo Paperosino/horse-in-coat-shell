@@ -11,6 +11,7 @@ qml_module(hyprstack-services
         desktopfiles.cpp
         desktopjobs.cpp
         desktopconveniences.cpp
+        bluetoothpairing.cpp
         platformresources.cpp
         networkservice.cpp
         startupperformance.cpp

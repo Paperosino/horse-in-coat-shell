@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Bluetooth
+import Hyprstack.Services as HicsServices
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
@@ -16,6 +17,9 @@ PageBase {
     id: root
 
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter // qmllint disable unresolved-type
+    property var selectedDevice: null
+
+    property HicsServices.BluetoothPairing pairingController: HicsServices.BluetoothPairing { id: pairing }
 
     function setScan(on: bool): void {
         if (adapter?.enabled)
@@ -25,8 +29,8 @@ PageBase {
     title: Tr.tr("Pair new device")
     isSubPage: true
 
-    Component.onCompleted: setScan(true)
-    Component.onDestruction: setScan(false)
+    Component.onCompleted: { pairing.prepareAgent(); setScan(true); }
+    Component.onDestruction: { pairing.cancel(); setScan(false); }
     onVisibleChanged: setScan(visible)
 
     ColumnLayout {
@@ -42,6 +46,40 @@ PageBase {
             }
 
             target: root.adapter
+        }
+
+        SettingsCard {
+            objectName: "bluetoothPairingStatus"
+            visible: pairing.busy || pairing.phase === "connected" || pairing.error.length > 0
+            Layout.fillWidth: true
+            title: root.selectedDevice?.name || Tr.tr("Bluetooth pairing")
+            icon: "bluetooth"
+            StyledText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: pairing.phase === "agent" ? Tr.tr("Starting Bluetooth authentication…")
+                    : pairing.phase === "pairing" ? Tr.tr("Pairing… Confirm any request on your devices.")
+                    : pairing.phase === "trusting" ? Tr.tr("Saving the paired device…")
+                    : pairing.phase === "connecting" ? Tr.tr("Connecting…")
+                    : pairing.phase === "cancelling" ? Tr.tr("Cancelling…")
+                    : pairing.phase === "connected" ? Tr.trCtx("Connected", "bluetooth device state")
+                    : pairing.errorPhase === "agent" ? Tr.tr("Could not start Bluetooth authentication. Check that Blueman is installed and running.")
+                    : pairing.errorPhase === "connecting" ? Tr.tr("The device is paired, but could not connect. Make sure it is on and nearby, then try again.")
+                    : Tr.tr("Could not finish pairing or connecting. Make sure the device is on and nearby, then try again.")
+            }
+            FeatureError { error: pairing.error }
+            RowButton {
+                first: true; last: true
+                visible: pairing.busy || pairing.phase === "connected" || !!root.selectedDevice
+                disabled: pairing.phase === "cancelling"
+                text: pairing.busy ? Tr.tr("Cancel") : pairing.phase === "connected" ? Tr.tr("Done") : Tr.tr("Try again")
+                icon: pairing.busy ? "close" : pairing.phase === "connected" ? "check" : "refresh"
+                onClicked: {
+                    if (pairing.busy) pairing.cancel();
+                    else if (pairing.phase === "connected") root.nState.closeSubPage();
+                    else if (root.selectedDevice) pairing.start(root.selectedDevice.dbusPath);
+                }
+            }
         }
 
         ConnectedRect {
@@ -75,7 +113,7 @@ PageBase {
             list.anchors.top: scanIndicator.bottom
 
             model: ScriptModel {
-                values: Bluetooth.devices.values.filter(d => !d.bonded).sort((a, b) => (b.pairing - a.pairing) || a.name.localeCompare(b.name)) // qmllint disable unresolved-type
+                values: Bluetooth.devices.values.filter(d => !d.bonded || d === root.selectedDevice).sort((a, b) => (b.pairing - a.pairing) || a.name.localeCompare(b.name)) // qmllint disable unresolved-type
             }
 
             delegate: Item {
@@ -83,8 +121,7 @@ PageBase {
 
                 required property BluetoothDevice modelData
                 required property int index
-                property real textOpacity: modelData?.pairing ? 0.5 : 1
-                property bool wasPairing
+                property real textOpacity: pairing.busy && root.selectedDevice === modelData ? 0.5 : 1
 
                 anchors.left: deviceList.list.contentItem.left
                 anchors.right: deviceList.list.contentItem.right
@@ -96,24 +133,17 @@ PageBase {
                     }
                 }
 
-                Connections {
-                    function onPairedChanged(): void {
-                        if (newDevice.wasPairing && newDevice.modelData?.paired)
-                            root.nState.closeSubPage();
-                    }
-
-                    target: newDevice.modelData
-                }
-
+                transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                 StateLayer {
+                    id: pressArea1
                     radius: Tokens.rounding.extraSmall
                     bottomLeftRadius: newDevice.index === deviceList?.list.count - 1 ? Tokens.rounding.extraLarge : radius
                     bottomRightRadius: newDevice.index === deviceList?.list.count - 1 ? Tokens.rounding.extraLarge : radius
-                    disabled: newDevice.modelData?.pairing ?? false
+                    disabled: pairing.busy
 
                     onClicked: {
-                        newDevice.modelData?.pair();
-                        newDevice.wasPairing = true;
+                        root.selectedDevice = newDevice.modelData;
+                        if (root.selectedDevice) pairing.start(root.selectedDevice.dbusPath);
                     }
                 }
 
@@ -147,7 +177,7 @@ PageBase {
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: newDevice.modelData?.pairing ? Tr.tr("Pairing...") : (newDevice.modelData?.address ?? "")
+                            text: pairing.busy && root.selectedDevice === newDevice.modelData ? Tr.tr("Working…") : (newDevice.modelData?.address ?? "")
                             color: Colours.palette.m3outline
                             font: Tokens.font.label.small
                             elide: Text.ElideRight
@@ -158,7 +188,7 @@ PageBase {
                     Loader {
                         asynchronous: true
                         active: opacity > 0
-                        opacity: newDevice.modelData?.pairing ? 1 : 0
+                        opacity: pairing.busy && root.selectedDevice === newDevice.modelData ? 1 : 0
 
                         sourceComponent: LoadingIndicator {
                             implicitSize: Math.round(Tokens.font.icon.medium.pointSize * 1.3)
