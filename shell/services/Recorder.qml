@@ -103,7 +103,7 @@ Singleton {
                 catch (error) { root.queriedState = {running: false, paused: false, elapsed: 0, state: "idle"}; }
             }
         }
-        onExited: code => { // qmllint disable signal-handler-parameters
+        onExited: code => {
             if (code !== 0)
                 root.queriedState = {running: false, paused: false, elapsed: 0, state: "idle"};
             root.reconcile();
@@ -120,7 +120,7 @@ Singleton {
             if (root.cancelRequested)
                 startProc.signal(15);
         }
-        onExited: code => { // qmllint disable signal-handler-parameters
+        onExited: code => {
             if (root.cancelRequested)
                 root.finishStop();
             else if (code !== 0)
@@ -135,7 +135,7 @@ Singleton {
         stderr: StdioCollector {
             onStreamFinished: root.commandError = text.trim()
         }
-        onExited: code => { // qmllint disable signal-handler-parameters
+        onExited: code => {
             if (code !== 0)
                 root.lastError = root.commandError;
             root.cancelRequested = false;
@@ -171,6 +171,6 @@ Singleton {
         }
 
         enabled: props.running && !props.paused
-        target: Time // qmllint disable incompatible-type
+        target: Time
     }
 }

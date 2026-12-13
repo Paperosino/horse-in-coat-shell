@@ -13,17 +13,15 @@ Scope {
     property bool launcherInterrupted
     readonly property bool hasFullscreen: Hypr.focusedWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "nexus"
         description: "Open nexus"
         onPressed: {if(!Onboarding.running)WindowFactory.create();}
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "showall"
         description: "Toggle launcher, dashboard and osd"
         onPressed: {
@@ -35,9 +33,8 @@ Scope {
         }
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "dashboard"
         description: "Toggle dashboard"
         onReleased: {
@@ -52,9 +49,8 @@ Scope {
         }
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "controlCenter"
         description: "Toggle control center"
         onPressed: {
@@ -63,9 +59,8 @@ Scope {
         }
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "session"
         description: "Toggle session menu"
         onPressed: {
@@ -77,9 +72,8 @@ Scope {
         }
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "clipboard"
         description: "Toggle clipboard history"
         onPressed: {
@@ -92,11 +86,10 @@ Scope {
         }
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {name:"clipboardPasteLatest";description:"Paste latest clipboard entry";onPressed:{if(!Onboarding.running)ClipboardHistory.pasteLatest();}}
 
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "clipboardDelete"
         description: "Delete latest clipboard entry"
         onPressed: {
@@ -106,9 +99,8 @@ Scope {
         }
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "launcher"
         description: "Toggle launcher"
         onPressed: {
@@ -123,17 +115,15 @@ Scope {
         }
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "launcherInterrupt"
         description: "Interrupt launcher keybind"
         onPressed: {if(!Onboarding.running)root.launcherInterrupted = true;}
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "sidebar"
         description: "Toggle sidebar"
         onPressed: {
@@ -145,9 +135,8 @@ Scope {
         }
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "utilities"
         description: "Toggle utilities"
         onPressed: {

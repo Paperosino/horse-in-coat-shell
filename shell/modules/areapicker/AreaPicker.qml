@@ -188,33 +188,29 @@ Scope {
         target: "picker"
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "screenshot"
         description: "Open screenshot tool"
         onPressed: pickerScope.openPicker(false, false, false)
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "screenshotFreeze"
         description: "Open screenshot tool (freeze mode)"
         onPressed: pickerScope.openPicker(true, false, false)
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "screenshotClip"
         description: "Open screenshot tool (clipboard)"
         onPressed: pickerScope.openPicker(false, true, false)
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "screenshotFreezeClip"
         description: "Open screenshot tool (freeze mode, clipboard)"
         onPressed: pickerScope.openPicker(true, true, false)

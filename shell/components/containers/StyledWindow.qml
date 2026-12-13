@@ -3,10 +3,9 @@ import Quickshell.Wayland
 import Hyprstack.Config
 import Hyprstack.Components
 
-// qmllint disable uncreatable-type
 PanelWindow {
     id: root
-    // qmllint enable uncreatable-type
+
     required property string name
 
     WlrLayershell.namespace: `hyprstack-${name}`

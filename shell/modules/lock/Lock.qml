@@ -45,9 +45,8 @@ Scope {
         }
     }
 
-    // qmllint disable unresolved-type
     CustomShortcut {
-        // qmllint enable unresolved-type
+
         name: "lock"
         description: "Lock the current session"
         onPressed: root.requestLock()

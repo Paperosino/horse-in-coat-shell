@@ -58,9 +58,9 @@ Connections {
         }
 
         function onActionsChanged(): void {
-            // qmllint disable unresolved-type
+
             notif.liveActions = notif.notification.actions.map(a => ({
-                        // qmllint enable unresolved-type
+
                         identifier: a.identifier,
                         text: a.text,
                         invoke: () => a.invoke()

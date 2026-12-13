@@ -92,7 +92,7 @@ Item {
             ScreencopyView {
                 id: preview
 
-                captureSource: root.client?.wayland ?? null // qmllint disable unresolved-type
+                captureSource: root.client?.wayland ?? null
                 live: visible
 
                 constraintSize.width: Tokens.sizes.bar.windowPreviewSize

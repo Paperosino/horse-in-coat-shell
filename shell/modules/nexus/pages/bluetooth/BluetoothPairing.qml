@@ -16,7 +16,7 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter // qmllint disable unresolved-type
+    readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
     property var selectedDevice: null
 
     property HicsServices.BluetoothPairing pairingController: HicsServices.BluetoothPairing { id: pairing }
@@ -113,7 +113,7 @@ PageBase {
             list.anchors.top: scanIndicator.bottom
 
             model: ScriptModel {
-                values: Bluetooth.devices.values.filter(d => !d.bonded || d === root.selectedDevice).sort((a, b) => (b.pairing - a.pairing) || a.name.localeCompare(b.name)) // qmllint disable unresolved-type
+                values: Bluetooth.devices.values.filter(d => !d.bonded || d === root.selectedDevice).sort((a, b) => (b.pairing - a.pairing) || a.name.localeCompare(b.name))
             }
 
             delegate: Item {

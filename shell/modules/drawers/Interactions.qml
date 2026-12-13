@@ -72,13 +72,13 @@ CustomMouseArea {
         return x >= Math.min(width - Math.max(3, (Config.border.minThickness * Tokens.scale)), panels.x + panel.x) && withinPanelHeight(panel, x, y);
     }
 
-    function inTopPanel(panel: Item, x: real, y: real): bool {
-        const panelHeight = panel.height * (1 - (panel.offsetScale ?? 0)); // qmllint disable missing-property
+    function inTopPanel(panel: var, x: real, y: real): bool {
+        const panelHeight = panel.height * (1 - (panel.offsetScale ?? 0));
         return y < Math.max(2, (Config.border.minThickness * Tokens.scale), panelHeight > 0 ? panels.y + panelHeight : 0) && withinPanelWidth(panel, x, y);
     }
 
-    function inBottomPanel(panel: Item, x: real, y: real, isCorner = false): bool {
-        const panelHeight = panel.height * (1 - (panel.offsetScale ?? 0)); // qmllint disable missing-property
+    function inBottomPanel(panel: var, x: real, y: real, isCorner = false): bool {
+        const panelHeight = panel.height * (1 - (panel.offsetScale ?? 0));
         return y > height - Math.max(2, (Config.border.minThickness * Tokens.scale), panelHeight > 0 ? bar.bottomInset + panelHeight : 0) - (isCorner ? (Config.border.rounding * Tokens.scale) : 0) && withinPanelWidth(panel, x, y);
     }
 
