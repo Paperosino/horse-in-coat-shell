@@ -37,6 +37,10 @@ MouseArea {
     parent: {
         // Use the owning control: this overlay is detached from that control
         // while its window is being created, so its own attachment can be null.
+        // A modal editor blocks pointer events below its overlay. Keep the
+        // menu above its fields and outside the scrolling viewport.
+        for (let item = attachTo; item; item = item.parent)
+            if (item.settingsMenuHost) return item;
         const win = attachTo?.QsWindow.window;
         const contentWin = win as ContentWindow; // If inside the drawer content window, put it inside the interaction wrapper so hover works
         return contentWin ? contentWin.interactionWrapper : ((win as QsWindow)?.contentItem ?? null);
@@ -49,7 +53,10 @@ MouseArea {
     cursorShape: expanded ? Qt.ArrowCursor : undefined
     onClicked: expanded = false
 
-    visible: expanded
+    visible: expanded && !!attachTo?.visible
+    onVisibleChanged: if (!visible && expanded) expanded = false
+    Keys.onEscapePressed: expanded = false
+    onExpandedChanged: if (expanded) forceActiveFocus()
 
     TransformWatcher {
         id: watcher
@@ -159,7 +166,9 @@ MouseArea {
                             Anim {}
                         }
 
+                        transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                         StateLayer {
+                            id: pressArea1
                             topLeftRadius: parent.topLeftRadius
                             topRightRadius: parent.topRightRadius
                             bottomLeftRadius: parent.bottomLeftRadius

@@ -20,6 +20,8 @@ ConnectedRect {
     Layout.fillWidth: true
     implicitHeight: navLayout.implicitHeight + navLayout.anchors.margins * 2
 
+    pressAmount: feedback.amount
+    transform: ButtonPress { id: feedback; input: stateLayer; down: stateLayer.motionPressed }
     StateLayer {
         id: stateLayer
 

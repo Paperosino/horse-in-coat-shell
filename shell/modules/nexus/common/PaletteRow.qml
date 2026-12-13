@@ -120,7 +120,9 @@ ConnectedRect {
                         }
                     }
 
+                    transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                     StateLayer {
+                        id: pressArea1
                         color: borderColorChip.swatch
                         onClicked: borderColors.selected(borderColorChip.selectionRole)
                     }

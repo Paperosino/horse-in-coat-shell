@@ -49,10 +49,10 @@ PageBase {
             }
         }
 
-        SettingsCard {
+        SettingsForm {
             title: Tr.tr("Polling")
             icon: "monitor_heart"
-            collapsible: true
+
             expanded: false
 
             StepperRow {

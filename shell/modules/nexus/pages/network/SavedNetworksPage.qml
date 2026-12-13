@@ -40,6 +40,7 @@ PageBase {
 
             delegate: StateLayer {
                 id: saved
+                transform: ButtonPress { input: saved; surface: saved; down: saved.motionPressed }
 
                 required property int index
                 required property var modelData

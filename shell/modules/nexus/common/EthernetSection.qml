@@ -101,7 +101,9 @@ ColumnLayout {
             implicitHeight: ethLayout.implicitHeight + Tokens.padding.medium * 2
 
             // Tap opens the detail page for this interface.
+            transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
             StateLayer {
+                id: pressArea1
                 onClicked: {
                     root.nState.selectedEthernetInterface = ethRow.modelData.iface;
                     root.nState.openSubPage(1);

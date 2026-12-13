@@ -50,8 +50,8 @@ PageBase {
    RowButton {text:Tr.tr("Check repository integrity");icon:"verified_user";disabled:root.backend.busy;onClicked:root.backend.call("backup.check",{})}
    FeatureError {error:root.backend.error}
   }
-  SettingsCard {
-   title:Tr.tr("Advanced backup settings");icon:"tune";collapsible:true;expanded:false
+  SettingsForm {
+   title:Tr.tr("Advanced backup settings");icon:"tune";expanded:false
    TextFieldRow {label:Tr.tr("Excluded paths or patterns");value:(root.prefs.excluded??[]).join("; ");onEditingFinished:value=>root.preference("excluded",value.split(";").map(v=>v.trim()).filter(v=>v))}
    ToggleRow {text:Tr.tr("Exclude marked cache folders");checked:root.prefs.excludeCaches??true;onToggled:root.preference("excludeCaches",checked)}
    ToggleRow {text:Tr.tr("Stay within each source filesystem");checked:root.prefs.oneFileSystem??false;onToggled:root.preference("oneFileSystem",checked)}

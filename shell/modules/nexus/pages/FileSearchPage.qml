@@ -40,8 +40,8 @@ PageBase {
    InfoRow {visible:!!root.summary;label:Tr.tr("Last run");value:root.summary}
    FeatureError {error:root.backend.error}
   }
-  SettingsCard {
-   title:Tr.tr("Indexing limits and schedule");icon:"tune";collapsible:true;expanded:false
+  SettingsForm {
+   title:Tr.tr("Indexing limits and schedule");icon:"tune";expanded:false
    ToggleRow {text:Tr.tr("Automatically refresh the index");checked:root.prefs.automatic??false;onToggled:root.save({automatic:checked})}
    ToggleRow {text:Tr.tr("Pause automatic indexing on battery");checked:root.prefs.pauseOnBattery??true;onToggled:root.save({pauseOnBattery:checked})}
    ToggleRow {text:Tr.tr("Pause automatic indexing during games");checked:root.prefs.pauseForGames??true;onToggled:root.save({pauseForGames:checked})}

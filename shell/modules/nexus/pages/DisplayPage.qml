@@ -121,15 +121,21 @@ PageBase {
                         Item {Layout.fillWidth:true}
                         IconButton {icon:"delete";Accessible.name:Tr.tr("Delete display profile");disabled:!!DisplayProfiles.pending||DisplayProfiles.busy;onClicked:root.deletingProfile=root.deletingProfile===profile.modelData.id?"":profile.modelData.id}
                     }
-                    RowButton {visible:root.deletingProfile===profile.modelData.id;text:Tr.tr("Delete this display profile?");icon:"delete_forever";onClicked:{DisplayProfiles.remove(profile.modelData.id);root.deletingProfile="";}}
+                    SettingsSheet {
+                        title: Tr.tr("Delete display profile")
+                        requested: !!root.deletingProfile && root.deletingProfile === profile.modelData.id
+                        onDismissed: root.deletingProfile = ""
+                        compact: true
+                        RowButton {visible:root.deletingProfile===profile.modelData.id;text:Tr.tr("Delete this display profile?");icon:"delete_forever";onClicked:{DisplayProfiles.remove(profile.modelData.id);root.deletingProfile="";}}
+                    }
                 }
             }
         }
-        SettingsCard {
+        SettingsForm {
             title:Tr.tr("Display protection")
             description:Tr.tr("Changes are saved only after confirmation. The independent watchdog restores the previous settings even if the shell restarts.")
             icon:"shield"
-            collapsible:true;expanded:false
+            expanded:false
             StepperRow {label:Tr.tr("Confirmation timeout (seconds)");from:10;to:60;stepSize:5;value:DisplayProfiles.settings.timeout??15;onMoved:value=>DisplayProfiles.configure({timeout:value})}
             ToggleRow {text:Tr.tr("Match connector names too");subtext:Tr.tr("Use this for identical monitors without unique serial numbers. Moving a cable to another port then requires its own profile.");checked:DisplayProfiles.settings.matchPorts??false;onToggled:DisplayProfiles.configure({matchPorts:checked})}
         }
@@ -299,10 +305,10 @@ PageBase {
                 }
             }
         }
-        SettingsCard {
+        SettingsForm {
             title: Tr.tr("Rendering & compatibility")
             icon: "settings"
-            collapsible: true
+
             expanded: false
 
             SystemSettingsSection {

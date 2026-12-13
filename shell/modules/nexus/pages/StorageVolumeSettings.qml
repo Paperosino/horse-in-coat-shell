@@ -111,11 +111,11 @@ ColumnLayout {
             value: root.volume.uuid || Tr.tr("Not available")
         }
     }
-    SettingsCard {
+    SettingsForm {
         title: Tr.tr("Mount settings")
         description: Tr.tr("Choose how this volume connects to your system")
         icon: "folder_open"
-        collapsible: true
+
         expanded: false
         InfoRow {
             first: true
@@ -284,11 +284,11 @@ ColumnLayout {
             }
         }
     }
-    SettingsCard {
+    SettingsForm {
         title: Tr.tr("Filesystem maintenance")
         description: Tr.tr("Available tools depend on the drive and filesystem")
         icon: "build"
-        collapsible: true
+
         expanded: false
         InfoRow {
             first: true

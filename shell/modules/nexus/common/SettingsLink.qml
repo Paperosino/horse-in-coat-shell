@@ -17,9 +17,8 @@ StyledRect {
     color: layer.containsMouse ? Colours.palette.m3surfaceContainerHigh : Colours.tPalette.m3surfaceContainerLow
     border.width: compact ? 0 : Tokens.scale
     border.color: Qt.alpha(Colours.palette.m3outlineVariant, GlobalConfig.appearance.highContrast ? 1 : 0.3)
-    scale: layer.pressed ? 0.985 : 1
     Behavior on color { CAnim {} }
-    Behavior on scale { Anim { type: Anim.FastSpatial } }
+    transform: ButtonPress { input: layer; down: layer.motionPressed }
     StateLayer {
         id: layer
         radius: root.radius

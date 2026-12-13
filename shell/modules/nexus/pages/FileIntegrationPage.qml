@@ -45,9 +45,9 @@ PageBase {
             InfoRow {visible:!(root.state.archivers??[]).length;label:Tr.tr("No archive manager found");value:Tr.tr("Install File Roller, Ark, Xarchiver or Engrampa with your package manager.")}
             RowButton {text:Tr.tr("Open an archive");icon:"open_in_new";onClicked:root.archivePicker.open()}
         }
-        SettingsCard {
+        SettingsForm {
             ToggleRow {text:Tr.tr("Show integrated actions in the application menu");checked:GlobalConfig.utilities.comfort.launcherActions;onToggled:GlobalConfig.utilities.comfort.launcherActions=checked}
-            title:Tr.tr("Restore application defaults");icon:"undo";collapsible:true;expanded:false
+            title:Tr.tr("Restore application defaults");icon:"undo";expanded:false
             description:Tr.tr("Restore the previous associations only if they have not been changed by another application since.")
             RowButton {text:Tr.tr("Undo the last default application change");icon:"undo";disabled:!root.state.canUndo||root.backend.busy;onClicked:root.backend.call("integration.undo",{},value=>{if(!value.error)root.refresh();})}
         }

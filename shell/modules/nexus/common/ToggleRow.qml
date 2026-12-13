@@ -28,6 +28,8 @@ StyledSwitch {
     background: ConnectedRect {
         id: bg
 
+        pressAmount: feedback.amount
+        transform: ButtonPress { id: feedback; input: stateLayer; down: stateLayer.motionPressed }
         StateLayer {
             id: stateLayer
 

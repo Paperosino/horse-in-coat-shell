@@ -23,9 +23,9 @@ ConnectedRect {
 
     Layout.fillWidth: true
     implicitHeight: row.implicitHeight + Tokens.padding.medium * 2
-    scale: stateLayer.pressed ? 0.99 : 1
-    Behavior on scale { Anim { type: Anim.FastSpatial } }
 
+    pressAmount: feedback.amount
+    transform: ButtonPress { id: feedback; input: stateLayer; down: stateLayer.motionPressed }
     StateLayer {
         id: stateLayer
         keyboardFocusable: true

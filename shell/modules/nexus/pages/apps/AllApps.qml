@@ -48,7 +48,9 @@ PageBase {
                 last: index === list.count - 1
                 implicitHeight: appRow.implicitHeight + appRow.anchors.margins * 2
 
+                transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                 StateLayer {
+                    id: pressArea1
                     onClicked: {
                         root.nState.selectedApp = appItem.modelData;
                         root.nState.openSubPage(2);

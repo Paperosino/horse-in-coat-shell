@@ -141,11 +141,11 @@ PageBase {
             }
         }
 
-        SettingsCard {
+        SettingsForm {
             title: Tr.tr("External VPN applications")
             icon: "vpn_key"
             visible: VPN.providers.length > 0
-            collapsible: true
+
             expanded: root.externalVpnExpanded
             expansionHandler: value => root.externalVpnExpanded = value
 
@@ -198,7 +198,9 @@ PageBase {
                     anchors.right: providerList.list.contentItem.right
                     implicitHeight: providerLayout.implicitHeight + providerLayout.anchors.margins * 2
 
+                    transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                     StateLayer {
+                        id: pressArea1
                         disabled: provider.isSelected
                         radius: Tokens.rounding.extraSmall
                         onClicked: {
@@ -387,10 +389,10 @@ PageBase {
                 }
             }
         }
-        SettingsCard {
+        SettingsForm {
             title: Tr.tr("Wi-Fi hotspot")
             icon: "wifi_tethering"
-            collapsible: true
+
             expanded: root.hotspotExpanded
             expansionHandler: value => root.hotspotExpanded = value
             HotspotSettings {
@@ -398,10 +400,10 @@ PageBase {
             }
         }
 
-        SettingsCard {
+        SettingsForm {
             title: Tr.tr("Advanced settings")
             icon: "settings"
-            collapsible: true
+
             expanded: false
 
             StepperRow {

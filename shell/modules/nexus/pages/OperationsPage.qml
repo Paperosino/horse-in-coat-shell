@@ -39,8 +39,8 @@ PageBase {
    InfoRow {label:Tr.tr("Application recovery");value:Tr.tr("Hyprland checks native Wayland and X11 applications and offers Wait or Force quit using its themed recovery dialog. Force quit can discard unsaved changes.")}
    ToggleRow {first:true;last:true;text:Tr.tr("Show completed operations");checked:root.showFinished;onToggled:root.showFinished=checked}
   }
-  SettingsCard {
-   title:Tr.tr("File transfer");icon:"file_copy";collapsible:true;expanded:false
+  SettingsForm {
+   title:Tr.tr("File transfer");icon:"file_copy";expanded:false
    RowButton {text:Tr.tr("Choose files to copy");subtext:root.copySources.join(", ");icon:"file_open";onClicked:root.copyPicker.open()}
    RowButton {text:Tr.tr("Choose destination folder");subtext:root.copyTarget;icon:"folder_open";onClicked:root.targetPicker.open()}
    RowButton {text:Tr.tr("Copy files");subtext:Tr.tr("Existing files are never overwritten. Cancel stops the current file; files already copied are kept.");icon:"file_copy";disabled:!root.copySources.length||!root.copyTarget||root.transferBackend.busy;onClicked:root.transferBackend.call("transfer.copy",{sources:root.copySources,target:root.copyTarget})}

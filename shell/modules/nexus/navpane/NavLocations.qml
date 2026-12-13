@@ -70,12 +70,6 @@ VerticalFadeFlickable {
                     return h % 2 === 0 ? h : h + 1;
                 }
 
-                scale: stateLayer.pressed ? 0.98 : 1
-                Behavior on scale {
-                    Anim {
-                        type: Anim.FastSpatial
-                    }
-                }
                 color: isCurrentPage ? Colours.palette.m3secondaryContainer : Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
 
                 topLeftRadius: stateLayer.pressed ? Tokens.rounding.medium : isCurrentPage ? Tokens.rounding.extraLargeIncreased : isCategoryStart ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
@@ -99,6 +93,7 @@ VerticalFadeFlickable {
                     color: Colours.palette.m3onSurfaceVariant
                 }
 
+                transform: ButtonPress { input: stateLayer; down: stateLayer.motionPressed }
                 StateLayer {
                     id: stateLayer
 

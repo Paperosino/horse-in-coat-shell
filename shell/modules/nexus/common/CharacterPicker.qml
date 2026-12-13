@@ -6,10 +6,10 @@ import Hyprstack.I18n
 import qs.components
 import qs.components.controls
 import qs.services
-SettingsCard {
+SettingsForm {
  id:root
  objectName:"desktopCharacterPicker"
- title:Tr.tr("Emoji and special characters");icon:"mood";collapsible:true;expanded:false
+ title:Tr.tr("Emoji and special characters");icon:"mood";expanded:false
  property string query:""
  property string category:"emoji"
  property var items:[]

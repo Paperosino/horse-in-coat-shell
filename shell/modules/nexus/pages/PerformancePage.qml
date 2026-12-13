@@ -32,8 +32,8 @@ PageBase {
             badge: GameMode.enabled ? Tr.tr("Game mode") : Tr.tr("Desktop")
             ToggleRow { objectName:"performanceAutoGame"; text:Tr.tr("Automatic game mode"); checked:root.prefs.autoGameMode; onToggled:root.save("autoGameMode",checked) }
             ToggleRow { text:Tr.tr("Require fullscreen");subtext:Tr.tr("Maximised windows and game launchers do not count as fullscreen games");checked:root.prefs.fullscreenOnly;onToggled:root.save("fullscreenOnly",checked) }
-            SettingsCard {
-                title:Tr.tr("Application matching");icon:"rule";collapsible:true;expanded:false
+            SettingsForm {
+                title:Tr.tr("Application matching");icon:"rule";expanded:false
             TextFieldRow { label:Tr.tr("Game application IDs");subtext:Tr.tr("Comma-separated IDs; * matches any characters. Wayland alone never identifies a game.");value:root.prefs.gameRules.join(", ");onEditingFinished:value=>root.save("gameRules",root.list(value)) }
             TextFieldRow { label:Tr.tr("Excluded application IDs");value:root.prefs.excludeRules.join(", ");onEditingFinished:value=>root.save("excludeRules",root.list(value)) }
             }
@@ -52,21 +52,21 @@ PageBase {
             ToggleRow { text:Tr.tr("Allow tearing during games");subtext:Tr.tr("Requires a matching immediate window rule and compatible hardware; this does not guarantee direct scanout");checked:root.prefs.allowTearing;onToggled:root.save("allowTearing",checked) }
             RowButton { text:Tr.tr("Adaptive sync per display");subtext:Tr.tr("VRR is opt-in. Use display confirmation to check for flicker and keep a safe way back.");icon:"monitor";onClicked:root.nState.openPage("display") }
         }
-        SettingsCard {
+        SettingsForm {
             title: Tr.tr("Power and process priority")
             description: Tr.tr("Use system services that own and restore their policies. Optional GameMode provides game process and I/O priority; power-profiles-daemon provides a temporary performance hold.")
             icon: "bolt"
-            collapsible: true; expanded: false
+             expanded: false
             ToggleRow { text:Tr.tr("Request Feral GameMode for the game");subtext:Tr.tr("Requires the optional gamemode package. Choose one power policy provider; enabling one disables the other.");checked:root.prefs.feralGameMode;onToggled:root.save("feralGameMode",checked) }
             ToggleRow { text:Tr.tr("Hold the performance power profile");subtext:Tr.tr("Released when the game ends, focus leaves it or the shell exits. Your manual profile selection takes precedence.");checked:root.prefs.performanceProfile;onToggled:root.save("performanceProfile",checked) }
             ToggleRow { text:Tr.tr("Allow boosts and prefetch on battery");checked:root.prefs.allowOnBattery;onToggled:root.save("allowOnBattery",checked) }
             FeatureError {error:[root.live.leaseError,root.live.gamemodeError,root.live.powerError].filter(Boolean).join("\n")}
         }
-        SettingsCard {
+        SettingsForm {
             title: Tr.tr("Adaptive effects")
             description: Tr.tr("Optional GPU-load policy with hysteresis. It changes effective shell effects without overwriting your appearance or accessibility preferences. Missing GPU readings never trigger a downgrade.")
             icon: "auto_awesome"
-            collapsible: true; expanded: false
+             expanded: false
             ToggleRow {text:Tr.tr("Adapt shell effects to GPU load");checked:root.prefs.adaptiveQuality;onToggled:root.save("adaptiveQuality",checked)}
             GenericSettingRow {spec:({type:"choice",label:"Minimum effect quality",choices:[{value:2,label:"Full quality"},{value:1,label:"Smaller shadows"},{value:0,label:"No blur or shadows"}]});value:root.prefs.qualityFloor;onEdited:value=>root.save("qualityFloor",value)}
             StepperRow {label:Tr.tr("High GPU load (%)");from:root.prefs.gpuLow+10;to:95;value:root.prefs.gpuHigh;onMoved:value=>root.save("gpuHigh",value)}
@@ -76,22 +76,22 @@ PageBase {
             InfoRow {label:Tr.tr("GPU load");value:root.reading("gpu"," %")}
             InfoRow {label:Tr.tr("Effective quality");value:RuntimePerformance.quality===2?Tr.tr("Full quality"):RuntimePerformance.quality===1?Tr.tr("Smaller shadows"):Tr.tr("Background effects paused")}
         }
-        SettingsCard {
+        SettingsForm {
             title: Tr.tr("Temperature guard")
             description: Tr.tr("Reduce the shell's background work when recognised CPU/GPU sensors report heat. This complements kernel thermal protection; it cannot guarantee that games will not throttle.")
             icon: "device_thermostat"
-            collapsible: true; expanded: false
+             expanded: false
             ToggleRow {text:Tr.tr("Reduce background effects when hot");checked:root.prefs.thermalGuard;onToggled:root.save("thermalGuard",checked)}
             StepperRow {label:Tr.tr("Activate at (°C)");from:Math.max(50,root.prefs.temperatureLow+5);to:110;value:root.prefs.temperatureHigh;onMoved:value=>root.save("temperatureHigh",value)}
             StepperRow {label:Tr.tr("Recover below (°C)");from:30;to:Math.min(100,root.prefs.temperatureHigh-5);value:root.prefs.temperatureLow;onMoved:value=>root.save("temperatureLow",value)}
             InfoRow {label:Tr.tr("Highest recognised temperature");value:root.reading("temperature"," °C")}
             InfoRow {label:Tr.tr("Temperature guard");value:RuntimePerformance.thermalLimited?Tr.tr("Background effects paused"):Tr.tr("Normal")}
         }
-        SettingsCard {
+        SettingsForm {
             title: Tr.tr("Conservative application prefetch")
             description: Tr.tr("Learn application transitions locally and warm only a bounded executable prefix from an explicit allowlist. No hidden application instances are launched. Benefit depends on storage and the page cache.")
             icon: "rocket_launch"
-            collapsible: true; expanded: false
+             expanded: false
             ToggleRow {objectName:"performancePrefetch";text:Tr.tr("Learn transitions and enable prefetch");checked:root.prefs.prefetch;onToggled:root.save("prefetch",checked)}
             TextFieldRow {label:Tr.tr("Allowed desktop application IDs");subtext:Tr.tr("Exact IDs, separated by commas. An empty list disables all prefetch.");value:root.prefs.prefetchAllowlist.join(", ");onEditingFinished:value=>root.save("prefetchAllowlist",root.list(value))}
             StepperRow {label:Tr.tr("Executable prefix limit (MiB)");from:1;to:32;value:root.prefs.prefetchMiB;onMoved:value=>root.save("prefetchMiB",value)}

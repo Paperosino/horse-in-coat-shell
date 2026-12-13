@@ -62,16 +62,22 @@ PageBase {
     RowButton {required property var modelData;text:Tr.tr(modelData.name);subtext:new Date(modelData.created*1000).toLocaleString()+" · "+(modelData.sections??[]).length;icon:"bookmark";trailingIcon:root.selected===modelData.id?"check":"chevron_right";onClicked:root.inspect(modelData.id)}
    }
   }
-  SettingsCard {
-   visible:!!root.selected||root.importing&&!!DesktopConfiguration.preview.files
-   title:Tr.tr("Review what changes");description:DesktopConfiguration.preview.name??"";icon:"preview"
-   Repeater {model:DesktopConfiguration.preview.sections??[];ToggleRow {required property var modelData;text:modelData.section;subtext:(modelData.keys??[]).join(", ");checked:root.sections.includes(modelData.section);onToggled:root.sections=checked?[...root.sections,modelData.section]:root.sections.filter(s=>s!==modelData.section)}}
-   RowButton {text:Tr.tr(root.importing?"Import reviewed profile":"Try selected sections");icon:"play_arrow";disabled:DesktopConfiguration.busy||!!DesktopConfiguration.pending||!root.sections.length;onClicked:DesktopConfiguration.call(root.importing?"import-profile":root.profilesOnly?"preview-profile":"restore-history",{id:root.selected,path:Paths.toLocalFile(file.selectedFile),sections:root.sections},d=>{if(d.importedId){root.importing=false;root.inspect(d.importedId);}})}
-   RowButton {visible:root.profilesOnly&&!!root.selected;text:Tr.tr("Export desktop profile");icon:"file_save";onClicked:{root.importing=false;file.open();}}
-   RowButton {visible:!!root.selected;text:Tr.tr("Delete selected item");icon:"delete";onClicked:{DesktopConfiguration.call(root.profilesOnly?"delete-profile":"delete-history",{id:root.selected});root.selected="";}}
+  SettingsSheet {
+      title: Tr.tr("Review what changes")
+      requested: !!root.selected || (root.importing && !!DesktopConfiguration.preview.files)
+      onDismissed: { root.selected = ""; root.importing = false; }
+      FeatureError { error: DesktopConfiguration.error }
+      SettingsCard {
+       visible:!!root.selected||root.importing&&!!DesktopConfiguration.preview.files
+       title:Tr.tr("Review what changes");description:DesktopConfiguration.preview.name??"";icon:"preview"
+       Repeater {model:DesktopConfiguration.preview.sections??[];ToggleRow {required property var modelData;text:modelData.section;subtext:(modelData.keys??[]).join(", ");checked:root.sections.includes(modelData.section);onToggled:root.sections=checked?[...root.sections,modelData.section]:root.sections.filter(s=>s!==modelData.section)}}
+       RowButton {text:Tr.tr(root.importing?"Import reviewed profile":"Try selected sections");icon:"play_arrow";disabled:DesktopConfiguration.busy||!!DesktopConfiguration.pending||!root.sections.length;onClicked:DesktopConfiguration.call(root.importing?"import-profile":root.profilesOnly?"preview-profile":"restore-history",{id:root.selected,path:Paths.toLocalFile(file.selectedFile),sections:root.sections},d=>{if(d.importedId){root.importing=false;root.inspect(d.importedId);}})}
+       RowButton {visible:root.profilesOnly&&!!root.selected;text:Tr.tr("Export desktop profile");icon:"file_save";onClicked:{root.importing=false;file.open();}}
+       RowButton {visible:!!root.selected;text:Tr.tr("Delete selected item");icon:"delete";onClicked:{DesktopConfiguration.call(root.profilesOnly?"delete-profile":"delete-history",{id:root.selected});root.selected="";}}
+      }
   }
-  SettingsCard {
-   visible:!root.profilesOnly;title:Tr.tr("History policy");icon:"manage_history";collapsible:true;expanded:false
+  SettingsForm {
+   visible:!root.profilesOnly;title:Tr.tr("History policy");icon:"manage_history";expanded:false
    ToggleRow {text:Tr.tr("Automatic configuration checkpoints");checked:DesktopConfiguration.data.settings?.enabled??true;onToggled:DesktopConfiguration.call("configure",{enabled:checked})}
    ToggleRow {text:Tr.tr("Capture a checkpoint when signing in");checked:DesktopConfiguration.data.settings?.captureOnLogin??true;onToggled:DesktopConfiguration.call("configure",{captureOnLogin:checked})}
    StepperRow {label:Tr.tr("Maximum checkpoints");from:5;to:200;value:DesktopConfiguration.data.settings?.keep??40;onMoved:value=>DesktopConfiguration.call("configure",{keep:value})}

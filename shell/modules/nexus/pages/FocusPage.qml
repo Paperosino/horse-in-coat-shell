@@ -33,8 +33,8 @@ PageBase {
             ToggleRow {text:Tr.tr("Silence notifications during focus");checked:root.prefs.focusQuiet;onToggled:root.set("focusQuiet",checked)}
             ToggleRow {text:Tr.tr("Keep awake during focus");checked:root.prefs.focusKeepAwake;onToggled:root.set("focusKeepAwake",checked)}
         }
-        SettingsCard {
-            title:Tr.tr("Long breaks");icon:"self_improvement";collapsible:true;expanded:false
+        SettingsForm {
+            title:Tr.tr("Long breaks");icon:"self_improvement";expanded:false
             StepperRow {label:Tr.tr("Work intervals before a long break");from:1;to:12;value:root.prefs.focusRounds;onMoved:value=>root.set("focusRounds",value)}
             StepperRow {label:Tr.tr("Long break duration (minutes)");from:1;to:120;value:root.prefs.longBreakMinutes;onMoved:value=>root.set("longBreakMinutes",value)}
         }

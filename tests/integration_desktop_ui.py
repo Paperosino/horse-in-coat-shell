@@ -14,6 +14,7 @@ with tempfile.TemporaryDirectory(prefix='hics-desktop-ui-') as directory:
     shell = base / 'shell'
     shutil.copytree(ROOT / 'shell', shell, ignore=shutil.ignore_patterns('plugin', 'extras', '__pycache__'))
     (shell / 'shell.qml').write_text('''import QtQuick
+import QtQuick.Controls as Controls
 import Quickshell
 import Quickshell.Io
 import Hyprstack.Config
@@ -255,7 +256,7 @@ ShellRoot {
    removeButton.clicked();
    if(!root.check(!!deleteProbe.removingPath&&!root.fakeQuickVpn.removed,"deletion requires confirmation"))return;
    const path=deleteProbe.removingPath;
-   root.findNamed(deleteProbe,"vpnConfirmDelete").clicked(null);
+   root.findNamed(host.Controls.Overlay.overlay,"vpnConfirmDelete").clicked(null);
    if(!root.check(root.fakeQuickVpn.removed===path&&!deleteProbe.removingPath,"confirmed deletion removes exactly the chosen profile"))return;
    passwordProbe.visible=false;deleteProbe.visible=false;root.fakeAuthAgent.cancel();
    console.log("VPN_CREDENTIALS_DELETE_OK");
@@ -338,7 +339,7 @@ ShellRoot {
  }
  function sendNotification(): void { notifier.exec(["notify-send", "--app-name=Integration test", "--expire-time=10000", "Integration notification"]); }
  function check(condition, message): bool { if (condition) return true; console.error("NOTIFICATION_TEST_FAILED", message); Qt.quit(); return false; }
- property var sources: Quickshell.env("HICS_TEST_NOTIFICATION_LAYOUT_ONLY") ? [] : PageRegistry.navigationPages.map(p => p.pageIndex).concat(["DockPage.qml", "AudioPage.qml", "NetworkPage.qml", "StoragePage.qml", "AccessibilityPage.qml", "SharingPage.qml", "services/NotificationsPage.qml", "network/AddNetworkPage.qml", "MediaPage.qml", "network/VpnProfilesPage.qml", "network/VpnEditorPage.qml", "network/VpnPluginsPage.qml", "ClipboardPage.qml", "ShortcutEditorPage.qml", "WorkspaceSessionPage.qml"]).concat(__DESIGN_PAGES__).concat(["wireguard","openvpn","pptp","l2tp","openconnect","vpnc","strongswan","libreswan","sstp","fortisslvpn","ssh"].map(p=>"vpn-test:"+p))
+ property var sources: Quickshell.env("HICS_TEST_NOTIFICATION_LAYOUT_ONLY") ? [] : PageRegistry.navigationPages.map(p => p.pageIndex).concat(["LiveWallpapersPage.qml", "wallandstyle/WallpaperSelect.qml", "wallandstyle/WallpaperCategory.qml", "wallandstyle/ColourSelect.qml", "DesktopRulesPage.qml", "AccountsPage.qml", "PrintersPage.qml", "PluginsPage.qml", "ConfigurationPage.qml", "DockPage.qml", "AudioPage.qml", "NetworkPage.qml", "StoragePage.qml", "AccessibilityPage.qml", "SharingPage.qml", "services/NotificationsPage.qml", "network/AddNetworkPage.qml", "bluetooth/BluetoothPairing.qml", "MediaPage.qml", "network/VpnProfilesPage.qml", "network/VpnEditorPage.qml", "network/VpnPluginsPage.qml", "ClipboardPage.qml", "ShortcutEditorPage.qml", "WorkspaceSessionPage.qml"]).concat(__DESIGN_PAGES__).concat(["wireguard","openvpn","pptp","l2tp","openconnect","vpnc","strongswan","libreswan","sstp","fortisslvpn","ssh"].map(p=>"vpn-test:"+p))
  Component.onCompleted: {
   const picker = areaPickerProbe.createObject(root);
   if (!check(picker !== null, "screenshot picker loads")) return;
@@ -474,6 +475,18 @@ ShellRoot {
    if (component.status !== Component.Ready) { console.error(component.errorString()); Qt.quit(); return; }
    root.current = component.createObject(host, {nState: root.state, width: 1000, height: 900});
    if (!root.current) { console.error("PAGE_CREATION_FAILED", path); Qt.quit(); return; }
+   if(path==="LiveWallpapersPage.qml"){
+    const page=root.current, initial=page.contentChild.implicitHeight, previous=page.draft;
+    const rotation=root.findNamed(page,"wallpaperRotation");
+    rotation.clicked(null);
+    if(!root.check(rotation.dialog.visible && rotation.dialog.height<=host.height,"bounded wallpaper rotation dialog"))return;
+    rotation.dialog.close();
+    if(!root.check(!rotation.expanded,"closing the dialog resets the trigger"))return;
+    page.editWallpaper({path:"fixture-wallpaper"});
+    if(!root.check(page.editing && page.draft.kind==="engine" && page.contentChild.implicitHeight===initial,"wallpaper editor does not expand page"))return;
+    page.cancelEdit();
+    if(!root.check(page.draft===previous && !page.editing,"cancel restores the original wallpaper draft"))return;
+   }
    if(path==="ClipboardPage.qml"){
     root.current.backend=root.fakeClipboard;
     root.current.set("maxEntries",750);
@@ -489,7 +502,7 @@ ShellRoot {
    if(path==="WorkspaceSessionPage.qml"){
     root.current.backend=root.fakeSessions;root.current.loadPreview();root.current.windowChange(1,"enabled",false);
     if(!root.check(root.current.selected.length===1&&root.current.selected[0].key==="a","snapshot application selection"))return;
-    root.current.confirmRestore=true;root.findNamed(root.current,"confirmSessionRestore").clicked(null);
+    root.current.confirmRestore=true;root.findNamed(host.Controls.Overlay.overlay,"confirmSessionRestore").clicked(null);
     if(!root.check(root.fakeSessions.restored.length===1&&root.fakeSessions.restored[0]==="a","restore uses only selected applications"))return;
    }
    if(path==="network/VpnEditorPage.qml"){

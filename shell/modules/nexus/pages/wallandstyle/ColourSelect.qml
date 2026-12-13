@@ -38,7 +38,6 @@ PageBase {
         draft = data;
         showEditor = true;
         Qt.callLater(() => {
-            root.flickable.contentY = Math.max(0, editorCard.y);
             themeName.forceActiveFocus();
         });
     }
@@ -145,7 +144,9 @@ PageBase {
                     enabled: !ThemeSchemes.busy
                 }
 
+                transform: ButtonPress { input: pressArea2; down: pressArea2.motionPressed }
                 StateLayer {
+                    id: pressArea2
                     objectName: "applyColourScheme_" + card.modelData.id
                     manualHoverOverride: cardHover.hovered
                     disabled: ThemeSchemes.busy
@@ -264,7 +265,9 @@ PageBase {
                             Keys.onReturnPressed: ThemeSchemes.apply(card.modelData.id, root.mode, selectionAccent)
                             Keys.onSpacePressed: ThemeSchemes.apply(card.modelData.id, root.mode, selectionAccent)
 
+                            transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                             StateLayer {
+                                id: pressArea1
                                 disabled: ThemeSchemes.busy
                                 onClicked: ThemeSchemes.apply(card.modelData.id, root.mode, swatch.selectionAccent)
                             }
@@ -292,88 +295,93 @@ PageBase {
             }
         }
 
-        StyledRect {
-            id: editorCard
+        SettingsSheet {
+            title: Tr.tr("Create a colour scheme")
+            requested: root.showEditor
+            onDismissed: root.showEditor = false
+            StyledRect {
+                id: editorCard
 
-            Layout.fillWidth: true
-            visible: root.showEditor
-            implicitHeight: editor.implicitHeight + Tokens.padding.large * 2
-            radius: Tokens.rounding.large
-            color: Colours.tPalette.m3surfaceContainer
+                Layout.fillWidth: true
+                visible: root.showEditor
+                implicitHeight: editor.implicitHeight + Tokens.padding.large * 2
+                radius: Tokens.rounding.large
+                color: Colours.tPalette.m3surfaceContainer
 
-            ColumnLayout {
-                id: editor
+                ColumnLayout {
+                    id: editor
 
-                anchors.fill: parent
-                anchors.margins: Tokens.padding.large
-                spacing: Tokens.spacing.medium
+                    anchors.fill: parent
+                    anchors.margins: Tokens.padding.large
+                    spacing: Tokens.spacing.medium
 
-                StyledText { text: Tr.tr("Create a colour scheme"); font: Tokens.font.title.medium }
 
-                StyledTextField {
-                    id: themeName
 
-                    objectName: "customThemeName"
-                    Layout.fillWidth: true
-                    placeholderText: Tr.tr("Theme name")
-                    maximumLength: 80
-                }
+                    StyledTextField {
+                        id: themeName
 
-                RowLayout {
-                    Repeater {
-                        model: [{id: "dark", label: Tr.tr("Dark")}, {id: "light", label: Tr.tr("Light")}]
-                        TextButton {
-                            required property var modelData
-                            text: modelData.label
-                            type: TextButton.Tonal
-                            isToggle: true
-                            checked: root.editorMode === modelData.id
-                            onClicked: root.editorMode = modelData.id
-                        }
+                        objectName: "customThemeName"
+                        Layout.fillWidth: true
+                        placeholderText: Tr.tr("Theme name")
+                        maximumLength: 80
                     }
-                }
-
-                Repeater {
-                    model: [{key: "background", label: Tr.tr("Background")},
-                            {key: "foreground", label: Tr.tr("Text")}, {key: "accent", label: Tr.tr("Accent")}]
 
                     RowLayout {
-                        id: colourRow
-                        required property var modelData
-
-                        Layout.fillWidth: true
-                        StyledText { Layout.fillWidth: true; text: colourRow.modelData.label }
-                        StyledTextField {
-                            Layout.preferredWidth: 160 * Tokens.scale
-                            text: root.draft[root.editorMode][colourRow.modelData.key] ?? ""
-                            placeholderText: "#RRGGBB"
-                            maximumLength: 7
-                            validate: /^#?[0-9a-fA-F]{6}$/
-                            emptyIsValid: false
-                            onTextEdited: {
-                                const draft = Object.assign({}, root.draft);
-                                draft[root.editorMode] = Object.assign({}, draft[root.editorMode], {[colourRow.modelData.key]: text});
-                                root.draft = draft;
+                        Repeater {
+                            model: [{id: "dark", label: Tr.tr("Dark")}, {id: "light", label: Tr.tr("Light")}]
+                            TextButton {
+                                required property var modelData
+                                text: modelData.label
+                                type: TextButton.Tonal
+                                isToggle: true
+                                checked: root.editorMode === modelData.id
+                                onClicked: root.editorMode = modelData.id
                             }
                         }
                     }
-                }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Item { Layout.fillWidth: true }
-                    TextButton {
-                        text: Tr.tr("Cancel")
-                        type: TextButton.Text
-                        onClicked: root.showEditor = false
+                    Repeater {
+                        model: [{key: "background", label: Tr.tr("Background")},
+                                {key: "foreground", label: Tr.tr("Text")}, {key: "accent", label: Tr.tr("Accent")}]
+
+                        RowLayout {
+                            id: colourRow
+                            required property var modelData
+
+                            Layout.fillWidth: true
+                            StyledText { Layout.fillWidth: true; text: colourRow.modelData.label }
+                            StyledTextField {
+                                Layout.preferredWidth: 160 * Tokens.scale
+                                text: root.draft[root.editorMode][colourRow.modelData.key] ?? ""
+                                placeholderText: "#RRGGBB"
+                                maximumLength: 7
+                                validate: /^#?[0-9a-fA-F]{6}$/
+                                emptyIsValid: false
+                                onTextEdited: {
+                                    const draft = Object.assign({}, root.draft);
+                                    draft[root.editorMode] = Object.assign({}, draft[root.editorMode], {[colourRow.modelData.key]: text});
+                                    root.draft = draft;
+                                }
+                            }
+                        }
                     }
-                    TextButton {
-                        objectName: "saveCustomTheme"
-                        text: Tr.tr("Save & apply")
-                        disabled: !root.draftValid || ThemeSchemes.busy
-                        onClicked: {
-                            ThemeSchemes.create(themeName.text.trim(), root.draft, root.mode);
-                            root.showEditor = false;
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Item { Layout.fillWidth: true }
+                        TextButton {
+                            text: Tr.tr("Cancel")
+                            type: TextButton.Text
+                            onClicked: root.showEditor = false
+                        }
+                        TextButton {
+                            objectName: "saveCustomTheme"
+                            text: Tr.tr("Save & apply")
+                            disabled: !root.draftValid || ThemeSchemes.busy
+                            onClicked: {
+                                ThemeSchemes.create(themeName.text.trim(), root.draft, root.mode);
+                                root.showEditor = false;
+                            }
                         }
                     }
                 }

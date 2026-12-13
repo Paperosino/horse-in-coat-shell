@@ -18,6 +18,7 @@ with tempfile.TemporaryDirectory(prefix='hics-settings-design-') as directory:
     (base/'config/hics').mkdir(parents=True)
     (base/'config/hics/shell.json').write_text('{"appearance":{"reducedMotion":true}}')
     (base/'shell/shell.qml').write_text('''import QtQuick
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import Quickshell
 import Hyprstack.Config
@@ -138,12 +139,14 @@ ShellRoot {
       const permissions=root.named(settings,"desktopApplicationPermissions");
       if(permissions){
        const armor=root.named(permissions,"appArmorSettings");
-       if(armor)armor.expanded=true;
+       if(!root.check(!!armor,"AppArmor settings button missing"))return;
+       armor.clicked(null);
+       if(!root.check(armor.dialog.visible,"AppArmor button did not open its sheet"))return;
        permissions.armor={apparmorActive:true,apparmorServiceEnabled:true,profileFiles:["usr.bin.fixture"],profiles:["fixture (enforce)"]};
        permissions.selectedProfile="usr.bin.fixture";
        permissions.policy={profile:"usr.bin.fixture",sha256:"fixture",localSha256:"fixture",guiSupported:true};
        permissions.restrictions={network:true,camera:false,audio:false,home:false,removable:false};
-       const controls=root.named(permissions,"appArmorVisualRestrictions");
+       const controls=root.named(armor.dialog.body,"appArmorVisualRestrictions");
        if(!root.check(!!controls&&controls.visible,"visual AppArmor controls missing"))return;
       }
      }
@@ -162,7 +165,7 @@ ShellRoot {
       page.pickWindow({address:"0xignored",application:"ShouldNotCreate",title:"Ignored"});
       if(!root.check(Object.keys(page.form).length===0,"picker created a rule outside the editor"))return;
       page.editRule({id:"existing-chatgpt",name:"ChatGPT",application:"AI",mode:"stacking",titlebar:"hide",enabled:false,rounding:12});
-      if(!root.check(!!root.named(settings,"ruleWindowMatcher"),"window picker is not inside the editor"))return;
+      if(!root.check(!!root.named(settings.Controls.Overlay.overlay,"ruleWindowMatcher"),"window picker is not inside the editor"))return;
       page.pickWindow({address:"0xfixture",application:"org.example.Code",title:"Editor",xwayland:true});
       if(!root.check(page.form.id==="existing-chatgpt"&&page.form.name==="ChatGPT"&&page.form.mode==="stacking"&&page.form.titlebar==="hide"&&page.form.enabled===false&&page.form.rounding===12,"window selection changed existing rule properties"))return;
       if(!root.check(page.form.application==="org.example.Code" && page.form.title==="" && !page.form.regex && page.form.matchXwayland===true,"open-window application picker failed"))return;

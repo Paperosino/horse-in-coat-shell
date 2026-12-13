@@ -4,14 +4,19 @@ import qs.components
 import qs.services
 
 StyledRect {
+    property real pressAmount: 0
+    function corner(outside: bool): real {
+        const resting = outside ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall;
+        return resting + (Tokens.rounding.small - resting) * Math.max(0, pressAmount);
+    }
     property bool first
     property bool last
 
     border.width: GlobalConfig.appearance.highContrast ? 1 * Tokens.scale : 0
     border.color: Colours.palette.m3outlineVariant
     color: Colours.tPalette.m3surfaceContainer
-    topLeftRadius: first ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
-    topRightRadius: first ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
-    bottomLeftRadius: last ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
-    bottomRightRadius: last ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
+    topLeftRadius: corner(first)
+    topRightRadius: corner(first)
+    bottomLeftRadius: corner(last)
+    bottomRightRadius: corner(last)
 }

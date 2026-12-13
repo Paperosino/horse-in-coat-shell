@@ -50,8 +50,8 @@ ColumnLayout {
   RowButton {visible:!!root.details.flatpak;text:Tr.tr("Grant access to a folder");icon:"folder_open";disabled:root.backend.busy;onClicked:root.folderGrant.open()}
   Repeater {model:root.details.flatpak?(root.details.permissions?.Context?.filesystems??"").split(";").filter(scope=>scope&&!scope.startsWith("!")):[];ToggleRow {required property string modelData;text:modelData.replace(/:(ro|rw|create)$/,"" );subtext:modelData.endsWith(":ro")?Tr.tr("Read-only"):Tr.tr("Read and write");checked:true;onToggled:if(!checked)root.backend.call("apps.flatpak-override",{id:root.details.flatpak,options:["--nofilesystem="+modelData.replace(/:(ro|rw|create)$/,"")]},()=>root.reload())}}
   InfoRow {label:Tr.tr("Camera portal");value:Tr.tr("Controls applications that use the camera portal. Direct camera device access bypasses portal grants; microphone permissions depend on the application's audio backend.")}
-  SettingsCard {
-   title:Tr.tr("Desktop portal permissions");icon:"security";collapsible:true;expanded:false
+  SettingsForm {
+   title:Tr.tr("Desktop portal permissions");icon:"security";expanded:false
    description:Tr.tr("These permissions apply only when an application uses the desktop portal. They do not revoke direct hardware access or stop an existing capture session. Default restores the portal's own policy; notification portals normally allow notifications by default.")
    onExpandedChanged:if(expanded)root.reloadPortals()
    RowButton {text:Tr.tr("Refresh portal permissions");icon:"refresh";disabled:root.backend.busy;onClicked:root.reloadPortals()}
@@ -72,9 +72,9 @@ ColumnLayout {
   RowButton {visible:root.advanced;text:Tr.tr("Apply override");icon:"tune";disabled:root.backend.busy||!override.value;onClicked:root.backend.call("apps.flatpak-override",{id:root.details.flatpak,options:[override.value]},()=>root.reload())}
   FeatureError {error:root.backend.error}
  }
- SettingsCard {
+ SettingsForm {
   objectName:"appArmorSettings"
-  title:Tr.tr("AppArmor");icon:"security";collapsible:true;expanded:false
+  title:Tr.tr("AppArmor");icon:"security";expanded:false
   description:Tr.tr("Choose an installed profile and adjust its mode or additional restrictions. Enabling a resource here never grants access beyond the original policy.")
   onExpandedChanged:if(expanded)root.backend.call("apps.apparmor-status",{},value=>root.armor=value)
   RowButton {text:Tr.tr("Refresh system profiles");icon:"refresh";disabled:root.backend.busy;onClicked:root.backend.call("apps.apparmor-status",{},result=>{if(!result.error)root.armor=result;})}
@@ -95,8 +95,8 @@ ColumnLayout {
   InfoRow {visible:!!root.policy.sha256&&!root.policy.guiSupported;label:Tr.tr("Visual restrictions");value:Tr.tr("This profile has no standard local include. Its mode can still be changed; arbitrary policy syntax remains in the advanced editor.")}
   InfoRow {visible:!!root.armorNotice;label:Tr.tr("Policy changes");value:root.armorNotice}
   Repeater {model:[{id:"enforce",name:"Enforce restrictions"},{id:"complain",name:"Complain mode (log only)"},{id:"disable-profile",name:"Disable this profile"}];RowButton {required property var modelData;text:Tr.tr(modelData.name);icon:"admin_panel_settings";disabled:root.backend.busy||!root.selectedProfile;onClicked:root.backend.call("apps.apparmor-mode",{profile:root.selectedProfile,mode:modelData.id},()=>{root.armorNotice="";root.backend.call("apps.apparmor-status",{},value=>root.armor=value);})}}
-  SettingsCard {
-   visible:!!root.policy.sha256;title:Tr.tr("Advanced policy editor");icon:"code";collapsible:true;expanded:false
+  SettingsForm {
+   visible:!!root.policy.sha256;title:Tr.tr("Advanced policy editor");icon:"code";expanded:false
    description:Tr.tr("For policy syntax that cannot be represented by the visual controls. A backup and syntax validation are required before replacement.")
    TextArea {font:Tokens.font.mono.small;renderType:FontRendering.nativeRendering?TextEdit.NativeRendering:TextEdit.CurveRendering;Layout.fillWidth:true;Layout.preferredHeight:240*Tokens.scale;wrapMode:TextEdit.Wrap;selectByMouse:true;text:root.policyText;color:Colours.palette.m3onSurface;onTextChanged:if(activeFocus)root.policyText=text;background:Rectangle {color:Colours.palette.m3surfaceContainerHigh;radius:Tokens.rounding.medium}}
    RowButton {text:Tr.tr("Validate and save policy");icon:"save";disabled:root.backend.busy;onClicked:root.backend.call("apps.apparmor-save",{profile:root.policy.profile,sha256:root.policy.sha256,content:root.policyText},()=>root.loadArmorProfile(root.selectedProfile))}

@@ -37,7 +37,9 @@ ItemList {
         anchors.right: root.list.contentItem.right
         implicitHeight: deviceLayout.implicitHeight + deviceLayout.anchors.margins * 2
 
+        transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
         StateLayer {
+            id: pressArea1
             radius: Tokens.rounding.extraSmall
             bottomLeftRadius: device.index === root?.list.count - 1 ? Tokens.rounding.extraLarge : radius
             bottomRightRadius: device.index === root?.list.count - 1 ? Tokens.rounding.extraLarge : radius

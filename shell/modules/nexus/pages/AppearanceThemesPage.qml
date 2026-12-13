@@ -110,7 +110,8 @@ PageBase {
                     color:root.choice===modelData.id ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer
                     border.width:root.choice===modelData.id ? 2*Tokens.scale : 0
                     border.color:Colours.palette.m3primary
-                    StateLayer { onClicked:root.selected=card.modelData.id }
+                    transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
+                    StateLayer { id: pressArea1;  onClicked:root.selected=card.modelData.id }
                     Accessible.role:Accessible.RadioButton
                     Accessible.name:modelData.name
                     Accessible.checked:root.choice===modelData.id

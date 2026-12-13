@@ -139,85 +139,91 @@ PageBase {
                 icon: "open_in_new"
                 onClicked: Quickshell.openUrlExternally("https://github.com/noctalia-dev/community-plugins")
             }
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: !!root.selected
-                spacing: Tokens.spacing.extraSmall
-                SectionHeader {
-                    text: Tr.tr(root.selected?.name ?? "")
-                }
-                InfoRow {
-                    label: Tr.tr("Format")
-                    value: root.selected?.format ?? ""
-                }
-                InfoRow {
-                    label: Tr.tr("Author")
-                    value: root.selected?.author ?? ""
-                }
-                InfoRow {
-                    label: Tr.tr("License")
-                    value: root.selected?.license ?? ""
-                }
-                FeatureError {
-                    error: (root.selected?.issues ?? []).join("\n")
-                }
-                FeatureError {
-                    error: Plugins.runtimeErrors[Plugins.selectedId] ?? ""
-                }
-                RowButton {
-                    visible: root.selected?.adapter === "wallpaper-engine"
-                    text: Tr.tr("Open native Wallpaper Engine integration")
-                    icon: "wallpaper"
-                    onClicked: {
-                        root.nState.openPage("live-wallpapers");
-                    }
-                }
-                Repeater {
-                    model: root.selected?.compatible ? root.selected?.settingsSchema ?? [] : []
-                    delegate: GenericSettingRow {
-                        required property var modelData
-                        spec: modelData
-                        value: root.selected?.settings?.[modelData.key] ?? modelData.default
-                        enabled: !Plugins.busy
-                        onEdited: value => Plugins.saveSettings(Plugins.selectedId, Object.assign({}, root.selected.settings, {
-                                [modelData.key]: value
-                            }))
-                    }
-                }
-                PluginSlot {
+            SettingsSheet {
+                title: root.selected?.name ?? ""
+                requested: !!root.selected
+                onDismissed: Plugins.selectedId = ""
+                FeatureError { error: Plugins.error ?? "" }
+                ColumnLayout {
                     Layout.fillWidth: true
-                    pluginId: Plugins.selectedId
-                    slot: "settings"
-                }
-                PluginSlot {
-                    Layout.fillWidth: true
-                    pluginId: Plugins.selectedId
-                    slot: "panel"
-                }
-                Repeater {
-                    model: root.selected?.enabled ? root.selected?.actions ?? [] : []
-                    delegate: RowButton {
-                        required property var modelData
-                        text: Tr.tr(modelData.label ?? "")
-                        icon: modelData.icon ?? "play_arrow"
+                    visible: !!root.selected
+                    spacing: Tokens.spacing.extraSmall
+                    SectionHeader {
+                        text: Tr.tr(root.selected?.name ?? "")
+                    }
+                    InfoRow {
+                        label: Tr.tr("Format")
+                        value: root.selected?.format ?? ""
+                    }
+                    InfoRow {
+                        label: Tr.tr("Author")
+                        value: root.selected?.author ?? ""
+                    }
+                    InfoRow {
+                        label: Tr.tr("License")
+                        value: root.selected?.license ?? ""
+                    }
+                    FeatureError {
+                        error: (root.selected?.issues ?? []).join("\n")
+                    }
+                    FeatureError {
+                        error: Plugins.runtimeErrors[Plugins.selectedId] ?? ""
+                    }
+                    RowButton {
+                        visible: root.selected?.adapter === "wallpaper-engine"
+                        text: Tr.tr("Open native Wallpaper Engine integration")
+                        icon: "wallpaper"
                         onClicked: {
-                            if (Array.isArray(modelData.command))
-                                CUtils.execDetached(modelData.command);
-                            else if (modelData.url)
-                                Quickshell.openUrlExternally(modelData.url);
+                            root.nState.openPage("live-wallpapers");
                         }
                     }
-                }
-                RowLayout {
-                    TextButton {
-                        text: Tr.tr("Roll back version")
-                        enabled: !Plugins.busy && (root.selected?.backupCount ?? 0) > 0
-                        onClicked: Plugins.rollback(Plugins.selectedId)
+                    Repeater {
+                        model: root.selected?.compatible ? root.selected?.settingsSchema ?? [] : []
+                        delegate: GenericSettingRow {
+                            required property var modelData
+                            spec: modelData
+                            value: root.selected?.settings?.[modelData.key] ?? modelData.default
+                            enabled: !Plugins.busy
+                            onEdited: value => Plugins.saveSettings(Plugins.selectedId, Object.assign({}, root.selected.settings, {
+                                    [modelData.key]: value
+                                }))
+                        }
                     }
-                    TextButton {
-                        text: Tr.tr("Remove extension")
-                        enabled: !Plugins.busy
-                        onClicked: Plugins.remove(Plugins.selectedId)
+                    PluginSlot {
+                        Layout.fillWidth: true
+                        pluginId: Plugins.selectedId
+                        slot: "settings"
+                    }
+                    PluginSlot {
+                        Layout.fillWidth: true
+                        pluginId: Plugins.selectedId
+                        slot: "panel"
+                    }
+                    Repeater {
+                        model: root.selected?.enabled ? root.selected?.actions ?? [] : []
+                        delegate: RowButton {
+                            required property var modelData
+                            text: Tr.tr(modelData.label ?? "")
+                            icon: modelData.icon ?? "play_arrow"
+                            onClicked: {
+                                if (Array.isArray(modelData.command))
+                                    CUtils.execDetached(modelData.command);
+                                else if (modelData.url)
+                                    Quickshell.openUrlExternally(modelData.url);
+                            }
+                        }
+                    }
+                    RowLayout {
+                        TextButton {
+                            text: Tr.tr("Roll back version")
+                            enabled: !Plugins.busy && (root.selected?.backupCount ?? 0) > 0
+                            onClicked: Plugins.rollback(Plugins.selectedId)
+                        }
+                        TextButton {
+                            text: Tr.tr("Remove extension")
+                            enabled: !Plugins.busy
+                            onClicked: Plugins.remove(Plugins.selectedId)
+                        }
                     }
                 }
             }

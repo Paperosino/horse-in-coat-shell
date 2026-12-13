@@ -145,25 +145,24 @@ ColumnLayout {
             }
         }
     }
-    RowButton {
-        objectName: "vpnConfirmDelete"
-        visible: !!root.removingPath
-        first: true
-        text: Tr.tr("Confirm deletion")
-        subtext: root.vpnBackend.profiles.find(p => p.path === root.removingPath)?.name ?? ""
-        icon: "delete_forever"
-        disabled: root.vpnBackend.busy
-        onClicked: {
-            root.vpnBackend.remove(root.removingPath);
-            root.removingPath = "";
+    SettingsSheet {
+        title: Tr.tr("Delete connection")
+        requested: !!root.removingPath
+        onDismissed: root.removingPath = ""
+        compact: true
+        RowButton {
+            objectName: "vpnConfirmDelete"
+            visible: !!root.removingPath
+            first: true
+            text: Tr.tr("Confirm deletion")
+            subtext: root.vpnBackend.profiles.find(p => p.path === root.removingPath)?.name ?? ""
+            icon: "delete_forever"
+            disabled: root.vpnBackend.busy
+            onClicked: {
+                root.vpnBackend.remove(root.removingPath);
+                root.removingPath = "";
+            }
         }
-    }
-    RowButton {
-        visible: !!root.removingPath
-        last: true
-        text: Tr.tr("Cancel")
-        icon: "close"
-        onClicked: root.removingPath = ""
     }
     InfoRow {
         visible: !root.vpnBackend.profiles.length
@@ -179,41 +178,46 @@ ColumnLayout {
         icon: "add"
         onClicked: root.choosingType = !root.choosingType
     }
-    ColumnLayout {
-        visible: root.choosingType
-        Layout.fillWidth: true
-        spacing: Tokens.spacing.extraSmall / 2
-        GenericSettingRow {
-            spec: ({
-                    label: "Protocol",
-                    type: "choice",
-                    choices: root.availableProtocols.map(p => ({
-                                label: p.name + (p.installed ? "" : " · " + Tr.tr("Not installed")),
-                                value: p.service
-                            }))
-                })
-            value: root.selectedService
-            onEdited: v => root.selectedService = v
-        }
-        RowButton {
-            visible: !root.selectedPlugin.installed && !!root.selectedPlugin.package
-            text: Tr.tr("Install plugin") + " · " + (root.selectedPlugin.package ?? "")
-            icon: "download"
-            disabled: root.vpnBackend.busy
-            onClicked: root.vpnBackend.installPlugin(root.selectedPlugin.id)
-        }
-        RowButton {
-            text: Tr.tr("Create a profile")
-            icon: "add"
-            disabled: root.vpnBackend.busy || !root.selectedPlugin.installed
-            onClicked: root.create()
-        }
-        RowButton {
-            last: true
-            text: Tr.tr("Import configuration")
-            icon: "file_open"
-            disabled: root.vpnBackend.busy || !root.selectedPlugin.installed || !root.selectedPlugin.canImport
-            onClicked: importer.open()
+    SettingsSheet {
+        title: Tr.tr("Add VPN connection")
+        requested: root.choosingType
+        onDismissed: root.choosingType = false
+        ColumnLayout {
+            visible: root.choosingType
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.extraSmall / 2
+            GenericSettingRow {
+                spec: ({
+                        label: "Protocol",
+                        type: "choice",
+                        choices: root.availableProtocols.map(p => ({
+                                    label: p.name + (p.installed ? "" : " · " + Tr.tr("Not installed")),
+                                    value: p.service
+                                }))
+                    })
+                value: root.selectedService
+                onEdited: v => root.selectedService = v
+            }
+            RowButton {
+                visible: !root.selectedPlugin.installed && !!root.selectedPlugin.package
+                text: Tr.tr("Install plugin") + " · " + (root.selectedPlugin.package ?? "")
+                icon: "download"
+                disabled: root.vpnBackend.busy
+                onClicked: root.vpnBackend.installPlugin(root.selectedPlugin.id)
+            }
+            RowButton {
+                text: Tr.tr("Create a profile")
+                icon: "add"
+                disabled: root.vpnBackend.busy || !root.selectedPlugin.installed
+                onClicked: root.create()
+            }
+            RowButton {
+                last: true
+                text: Tr.tr("Import configuration")
+                icon: "file_open"
+                disabled: root.vpnBackend.busy || !root.selectedPlugin.installed || !root.selectedPlugin.canImport
+                onClicked: importer.open()
+            }
         }
     }
     RowButton {

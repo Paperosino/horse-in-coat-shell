@@ -173,34 +173,39 @@ PageBase {
                 label: Tr.tr("VPN type")
                 value: Tr.tr("Disconnect the VPN before changing its protocol")
             }
-            InfoRow {
-                visible: !!root.pendingProtocol
-                first: true
-                last: true
-                label: Tr.tr("Change VPN type")
-                value: Tr.tr("The server address and username are copied where compatible. Enter credentials for the new protocol; the saved connection changes only after saving.")
-            }
-            RowButton {
-                objectName: "vpnInstallSelectedPlugin"
-                visible: !!root.pendingProtocol && !root.selectedPlugin.installed && !!root.selectedPlugin.package
-                text: Tr.tr("Install plugin") + " · " + (root.selectedPlugin.package ?? "")
-                icon: "download"
-                disabled: root.vpnBackend.busy
-                onClicked: root.vpnBackend.installPlugin(root.selectedPlugin.id)
-            }
-            RowButton {
-                objectName: "vpnConfirmProtocolChange"
-                visible: !!root.pendingProtocol
-                text: Tr.tr("Use selected VPN type") + " · " + (root.selectedPlugin.name ?? "")
-                icon: "swap_horiz"
-                disabled: root.vpnBackend.busy || !root.selectedPlugin.installed || root.connected
-                onClicked: root.applyProtocol()
-            }
-            RowButton {
-                visible: !!root.pendingProtocol
-                text: Tr.tr("Cancel")
-                icon: "close"
-                onClicked: root.pendingProtocol = ""
+            SettingsSheet {
+                title: Tr.tr("Change VPN type")
+                requested: !!root.pendingProtocol
+                onDismissed: root.pendingProtocol = ""
+                InfoRow {
+                    visible: !!root.pendingProtocol
+                    first: true
+                    last: true
+                    label: Tr.tr("Change VPN type")
+                    value: Tr.tr("The server address and username are copied where compatible. Enter credentials for the new protocol; the saved connection changes only after saving.")
+                }
+                RowButton {
+                    objectName: "vpnInstallSelectedPlugin"
+                    visible: !!root.pendingProtocol && !root.selectedPlugin.installed && !!root.selectedPlugin.package
+                    text: Tr.tr("Install plugin") + " · " + (root.selectedPlugin.package ?? "")
+                    icon: "download"
+                    disabled: root.vpnBackend.busy
+                    onClicked: root.vpnBackend.installPlugin(root.selectedPlugin.id)
+                }
+                RowButton {
+                    objectName: "vpnConfirmProtocolChange"
+                    visible: !!root.pendingProtocol
+                    text: Tr.tr("Use selected VPN type") + " · " + (root.selectedPlugin.name ?? "")
+                    icon: "swap_horiz"
+                    disabled: root.vpnBackend.busy || !root.selectedPlugin.installed || root.connected
+                    onClicked: root.applyProtocol()
+                }
+                RowButton {
+                    visible: !!root.pendingProtocol
+                    text: Tr.tr("Cancel")
+                    icon: "close"
+                    onClicked: root.pendingProtocol = ""
+                }
             }
             FeatureError {
                 error: root.localError || root.jsonError || root.vpnBackend.error
@@ -332,11 +337,11 @@ PageBase {
                 }
             }
         }
-        SettingsCard {
+        SettingsForm {
             objectName: "vpnAdvancedSettings"
             title: Tr.tr("Advanced settings")
             icon: "settings"
-            collapsible: true
+
             expanded: root.advanced
             expansionHandler: value => root.advanced = value
 
@@ -451,14 +456,21 @@ PageBase {
                 disabled: root.vpnBackend.busy
                 onClicked: root.confirmDelete = !root.confirmDelete
             }
-            RowButton {
-                visible: root.confirmDelete
-                text: Tr.tr("Confirm deletion")
-                icon: "delete_forever"
-                disabled: root.vpnBackend.busy
-                onClicked: {
-                    root.deleting = true;
-                    root.vpnBackend.remove(root.form.path);
+            SettingsSheet {
+                title: Tr.tr("Delete connection")
+                requested: root.confirmDelete
+                onDismissed: root.confirmDelete = false
+                compact: true
+                RowButton {
+                    visible: root.confirmDelete
+                    text: Tr.tr("Confirm deletion")
+                    icon: "delete_forever"
+                    disabled: root.vpnBackend.busy
+                    onClicked: {
+                        root.confirmDelete = false;
+                        root.deleting = true;
+                        root.vpnBackend.remove(root.form.path);
+                    }
                 }
             }
             ToggleRow {

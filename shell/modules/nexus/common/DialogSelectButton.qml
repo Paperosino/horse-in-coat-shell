@@ -58,6 +58,7 @@ DialogRowButton {
                     }
                 }
 
+                transform: ButtonPress { input: stateLayer; down: stateLayer.motionPressed }
                 StateLayer {
                     id: stateLayer
 

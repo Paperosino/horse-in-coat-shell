@@ -36,7 +36,9 @@ Flow {
                 implicitHeight: label.implicitHeight + Tokens.padding.small * 2
                 radius: Tokens.rounding.medium
                 color: "transparent"
+                transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                 StateLayer {
+                    id: pressArea1
                     radius: parent.radius
                     enabled: !crumb.modelData.current
                     keyboardFocusable: true

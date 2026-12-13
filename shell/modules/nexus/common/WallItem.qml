@@ -20,6 +20,8 @@ Item {
     signal clicked
 
     Layout.fillWidth: true
+    Layout.minimumWidth: 0
+    Layout.preferredWidth: 1
     implicitHeight: layout.implicitHeight
 
     ColumnLayout {
@@ -32,7 +34,7 @@ Item {
             id: imgWrapper
 
             Layout.fillWidth: true
-            implicitHeight: width
+            implicitHeight: Math.min(width, 220 * Tokens.scale)
             radius: Tokens.rounding.largeIncreased
             color: Colours.tPalette.m3surfaceContainer
 
@@ -91,6 +93,7 @@ Item {
 
             Layout.bottomMargin: Tokens.padding.small
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             color: Colours.palette.m3onSurfaceVariant
             font: Tokens.font.label.builders.small.weight(Font.Medium).build()
             horizontalAlignment: Text.AlignHCenter
@@ -98,7 +101,9 @@ Item {
         }
     }
 
+    transform: ButtonPress { input: pressTarget; down: pressTarget.motionPressed }
     StateLayer {
+        id: pressTarget
         anchors.bottomMargin: root.fillLabel ? 0 : layout.implicitHeight - imgWrapper.implicitHeight
         onClicked: root.clicked()
     }

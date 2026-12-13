@@ -10,7 +10,6 @@ PageBase {
  id:root
  title:Tr.tr("Device firmware");pageIcon:"system_update"
  property var state:({})
- property string confirming:""
  property var history:[]
  property DesktopBackend backend:DesktopBackend {}
  function refresh():void {backend.call("firmware.status",{},value=>{if(!value.error)root.state=value;});}
@@ -33,7 +32,7 @@ PageBase {
     Repeater {model:root.releases(device.modelData.DeviceId)
      InfoRow {required property var modelData;label:Tr.tr("Available version");value:modelData.Version??""}
     }
-    RowButton {visible:root.releases(device.modelData.DeviceId).length>0;text:root.confirming===device.modelData.DeviceId?Tr.tr("Confirm and open firmware updater"):Tr.tr("Update this device");icon:"system_update";subtext:Tr.tr("The upstream updater opens in a terminal for power checks and any unplug/replug instructions. It asks before rebooting.");disabled:root.backend.busy;onClicked:{if(root.confirming!==device.modelData.DeviceId){root.confirming=device.modelData.DeviceId;return;}root.backend.call("firmware.update",{id:device.modelData.DeviceId,confirmed:true});root.confirming="";}}
+    ConfirmRow {visible:root.releases(device.modelData.DeviceId).length>0;confirmText:Tr.tr("Confirm and open firmware updater");text:Tr.tr("Update this device");icon:"system_update";subtext:Tr.tr("The upstream updater opens in a terminal for power checks and any unplug/replug instructions. It asks before rebooting.");disabled:root.backend.busy;onConfirmed:{root.backend.call("firmware.update",{id:device.modelData.DeviceId,confirmed:true});}}
    }
   }
   SettingsCard {

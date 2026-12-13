@@ -112,7 +112,15 @@ ColumnLayout {
             return true;
         if (contentLayoutSettled.running || layoutAnimations.length > 0)
             return false;
+        const sheets = [];
         function find(item) {
+            if (item.dialog instanceof SettingsSheet) {
+                const child = find(item.dialog.body);
+                if (child) {
+                    sheets.unshift(item);
+                    return child;
+                }
+            }
             if (root.nState.searchTarget ? item.objectName === root.nState.searchTarget : item.text === root.nState.searchTargetText || item.label === root.nState.searchTargetText || item.label?.text === root.nState.searchTargetText || item.title === root.nState.searchTargetText)
                 return item;
             for (const child of item.children ?? []) {
@@ -125,6 +133,14 @@ ColumnLayout {
         const item = find(contentChild);
         if (!item)
             return false;
+        if (sheets.length) {
+            for (const form of sheets)
+                if (form.expandForSearch()) return false;
+            const dialog = sheets[sheets.length - 1].dialog;
+            if (!dialog.opened || item.height <= 0) return false;
+            dialog.reveal(item);
+            return true;
+        }
         let expanded = false;
         for (let ancestor = item.parent; ancestor; ancestor = ancestor.parent)
             if (typeof ancestor.expandForSearch === "function")

@@ -34,7 +34,7 @@ PageBase {
     function vectorChange(index,key,slot,value):void {const vector=(form.windows[index][key]??(key==="size"?[800,600]:[0,0])).slice();vector[slot]=value;windowChange(index,key,vector)}
     function windowChange(index,key,value):void {const windows=(form.windows??[]).slice();windows[index]=Object.assign({},windows[index],{[key]:value});form=Object.assign({},form,{windows:windows})}
     Component.onCompleted:backend.refresh()
-    readonly property Connections backendConnections:Connections {target:root.backend;function onChanged():void {if(root.backend.preview.id!==root.form.id||JSON.stringify(root.backend.preview)!==root.previewSignature)root.loadPreview()}}
+    readonly property Connections backendConnections:Connections {target:root.backend;function onChanged():void {if(JSON.stringify(root.backend.preview)!==root.previewSignature)root.loadPreview()}}
     property string previewSignature
     function loadPreview():void {previewSignature=JSON.stringify(backend.preview);form=JSON.parse(previewSignature);confirmRestore=false;commandError=""}
     readonly property FileDialog importer:FileDialog {title:Tr.tr("Import session snapshot");nameFilters:["hics session (*.json)"];onAccepted:root.backend.importFile(selectedFile)}
@@ -77,60 +77,78 @@ PageBase {
             }
             StyledText {visible:!root.backend.snapshots.length;text:Tr.tr("Your saved workspaces will appear here");color:Colours.palette.m3onSurfaceVariant}
         }
-        SettingsCard {
-            objectName:"sessionSnapshotPreview";visible:!!root.form.id
-            title:root.form.name??"";description:Tr.tr("Only selected applications will be restored. Changes are saved to this snapshot.");icon:"preview";badge:String(root.selected.length)
-            TextFieldRow {label:Tr.tr("Snapshot name");value:root.form.name??"";onValueEdited:v=>root.form=Object.assign({},root.form,{name:v})}
-            ColumnLayout {
-                Layout.fillWidth:true;visible:!!root.form.project?.enabled
-                TextFieldRow {label:Tr.tr("Workspace name");value:root.form.project?.workspaceName??"";onValueEdited:value=>root.projectChange("workspaceName",value)}
-                StepperRow {label:Tr.tr("Project workspace number");from:1;to:1000000;value:root.form.project?.workspace??1;onMoved:value=>root.projectChange("workspace",value)}
-                GenericSettingRow {spec:({type:"choice",label:"Project window layout",choices:["stacking","scrolling","tiling","canvas"],value:root.form.mode??"stacking"});onEdited:value=>root.form=Object.assign({},root.form,{mode:value})}
-                ToggleRow {text:Tr.tr("Restore saved colour scheme");checked:root.form.project?.applyTheme??false;onToggled:root.projectChange("applyTheme",checked)}
-                ToggleRow {text:Tr.tr("Reuse running applications");checked:root.form.project?.skipRunning??true;onToggled:root.projectChange("skipRunning",checked)}
-                ToggleRow {text:Tr.tr("Restore each captured window");checked:root.form.project?.launchPerWindow??false;onToggled:root.projectChange("launchPerWindow",checked)}
-            }
-            ToggleRow {text:Tr.tr("Show launch commands and window details");checked:root.details;onToggled:v=>root.details=v}
-            Repeater {
-                model:root.form.windows??[]
-                SettingsCard {
-                    id:entry
-                    required property var modelData
-                    required property int index
-                    title:modelData.name??modelData.application??""
-                    description:modelData.title??modelData.reason??""
-                    icon:"apps"
-                    ToggleRow {text:Tr.tr("Restore this application");checked:entry.modelData.enabled!==false;onToggled:v=>root.windowChange(entry.index,"enabled",v)}
-                    ColumnLayout {
-                        visible:root.details;Layout.fillWidth:true;spacing:Tokens.spacing.extraSmall
-                        StyledText {Layout.fillWidth:true;text:(entry.modelData.command??[]).join(" ");textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere;color:Colours.palette.m3primary;font:Tokens.font.label.small}
-                        VpnTextArea {label:"Launch arguments (JSON array)";hint:"The first element is the executable. Arguments are passed directly, without a shell.";value:JSON.stringify(entry.modelData.command??[]);onEdited:v=>{try{const argv=JSON.parse(v);if(!Array.isArray(argv)||argv.some(a=>typeof a!=="string"))throw new Error();root.windowChange(entry.index,"command",argv);root.commandError=""}catch(e){root.commandError=Tr.tr("Expected an array of command arguments")}}}
-                        TextFieldRow {label:Tr.tr("Working directory");value:entry.modelData.workingDirectory??"";onValueEdited:v=>root.windowChange(entry.index,"workingDirectory",v)}
-                        GenericSettingRow {spec:({label:"Delay after launch (ms)",type:"int",min:0,max:60000,step:100});value:entry.modelData.launchDelay??root.config.launchDelay??500;onEdited:v=>root.windowChange(entry.index,"launchDelay",v)}
-                        GenericSettingRow {spec:({label:"Workspace",type:"int",min:1,max:1000});value:entry.modelData.workspace??1;onEdited:v=>root.windowChange(entry.index,"workspace",v)}
-                        ToggleRow {text:Tr.tr("Floating window");checked:entry.modelData.floating??false;onToggled:v=>root.windowChange(entry.index,"floating",v)}
-                        TextFieldRow {label:Tr.tr("Monitor");value:entry.modelData.monitor??"";onValueEdited:v=>root.windowChange(entry.index,"monitor",v)}
-                        GridLayout {
-                            visible:entry.modelData.floating??false;columns:2;Layout.fillWidth:true
-                            GenericSettingRow {spec:({label:"X position",type:"int",min:-1000000,max:1000000,step:10});value:entry.modelData.at?.[0]??0;onEdited:v=>root.vectorChange(entry.index,"at",0,v)}
-                            GenericSettingRow {spec:({label:"Y position",type:"int",min:-1000000,max:1000000,step:10});value:entry.modelData.at?.[1]??0;onEdited:v=>root.vectorChange(entry.index,"at",1,v)}
-                            GenericSettingRow {spec:({label:"Window width",type:"int",min:100,max:16384,step:10});value:entry.modelData.size?.[0]??800;onEdited:v=>root.vectorChange(entry.index,"size",0,v)}
-                            GenericSettingRow {spec:({label:"Window height",type:"int",min:80,max:16384,step:10});value:entry.modelData.size?.[1]??600;onEdited:v=>root.vectorChange(entry.index,"size",1,v)}
-                        }
-                        GenericSettingRow {spec:({label:"Window state",type:"choice",choices:[{label:Tr.tr("Normal"),value:0},{label:Tr.tr("Maximized"),value:1},{label:Tr.tr("Fullscreen"),value:2}]});value:entry.modelData.fullscreen??0;onEdited:v=>root.windowChange(entry.index,"fullscreen",v)}
+        SettingsSheet {
+            title: Tr.tr("Session recovery")
+            requested: !!root.form.id
+            onDismissed: { root.form = ({}); root.confirmRestore = false; root.removing = ""; }
+            FeatureError { error: root.backend.error }
+            SettingsCard {
+                objectName:"sessionSnapshotPreview";visible:!!root.form.id
+                title:root.form.name??"";description:Tr.tr("Only selected applications will be restored. Changes are saved to this snapshot.");icon:"preview";badge:String(root.selected.length)
+                TextFieldRow {label:Tr.tr("Snapshot name");value:root.form.name??"";onValueEdited:v=>root.form=Object.assign({},root.form,{name:v})}
+                ColumnLayout {
+                    Layout.fillWidth:true;visible:!!root.form.project?.enabled
+                    TextFieldRow {label:Tr.tr("Workspace name");value:root.form.project?.workspaceName??"";onValueEdited:value=>root.projectChange("workspaceName",value)}
+                    StepperRow {label:Tr.tr("Project workspace number");from:1;to:1000000;value:root.form.project?.workspace??1;onMoved:value=>root.projectChange("workspace",value)}
+                    GenericSettingRow {spec:({type:"choice",label:"Project window layout",choices:["stacking","scrolling","tiling","canvas"],value:root.form.mode??"stacking"});onEdited:value=>root.form=Object.assign({},root.form,{mode:value})}
+                    ToggleRow {text:Tr.tr("Restore saved colour scheme");checked:root.form.project?.applyTheme??false;onToggled:root.projectChange("applyTheme",checked)}
+                    ToggleRow {text:Tr.tr("Reuse running applications");checked:root.form.project?.skipRunning??true;onToggled:root.projectChange("skipRunning",checked)}
+                    ToggleRow {text:Tr.tr("Restore each captured window");checked:root.form.project?.launchPerWindow??false;onToggled:root.projectChange("launchPerWindow",checked)}
+                }
+                ToggleRow {text:Tr.tr("Show launch commands and window details");checked:root.details;onToggled:v=>root.details=v}
+                Repeater {
+                    model:root.form.windows??[]
+                    SettingsCard {
+                        id:entry
+                        required property var modelData
+                        required property int index
+                        title:modelData.name??modelData.application??""
+                        description:modelData.title??modelData.reason??""
+                        icon:"apps"
+                        ToggleRow {text:Tr.tr("Restore this application");checked:entry.modelData.enabled!==false;onToggled:v=>root.windowChange(entry.index,"enabled",v)}
+                        ColumnLayout {
+                            visible:root.details;Layout.fillWidth:true;spacing:Tokens.spacing.extraSmall
+                            StyledText {Layout.fillWidth:true;text:(entry.modelData.command??[]).join(" ");textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere;color:Colours.palette.m3primary;font:Tokens.font.label.small}
+                            VpnTextArea {label:"Launch arguments (JSON array)";hint:"The first element is the executable. Arguments are passed directly, without a shell.";value:JSON.stringify(entry.modelData.command??[]);onEdited:v=>{try{const argv=JSON.parse(v);if(!Array.isArray(argv)||argv.some(a=>typeof a!=="string"))throw new Error();root.windowChange(entry.index,"command",argv);root.commandError=""}catch(e){root.commandError=Tr.tr("Expected an array of command arguments")}}}
+                            TextFieldRow {label:Tr.tr("Working directory");value:entry.modelData.workingDirectory??"";onValueEdited:v=>root.windowChange(entry.index,"workingDirectory",v)}
+                            GenericSettingRow {spec:({label:"Delay after launch (ms)",type:"int",min:0,max:60000,step:100});value:entry.modelData.launchDelay??root.config.launchDelay??500;onEdited:v=>root.windowChange(entry.index,"launchDelay",v)}
+                            GenericSettingRow {spec:({label:"Workspace",type:"int",min:1,max:1000});value:entry.modelData.workspace??1;onEdited:v=>root.windowChange(entry.index,"workspace",v)}
+                            ToggleRow {text:Tr.tr("Floating window");checked:entry.modelData.floating??false;onToggled:v=>root.windowChange(entry.index,"floating",v)}
+                            TextFieldRow {label:Tr.tr("Monitor");value:entry.modelData.monitor??"";onValueEdited:v=>root.windowChange(entry.index,"monitor",v)}
+                            GridLayout {
+                                visible:entry.modelData.floating??false;columns:2;Layout.fillWidth:true
+                                GenericSettingRow {spec:({label:"X position",type:"int",min:-1000000,max:1000000,step:10});value:entry.modelData.at?.[0]??0;onEdited:v=>root.vectorChange(entry.index,"at",0,v)}
+                                GenericSettingRow {spec:({label:"Y position",type:"int",min:-1000000,max:1000000,step:10});value:entry.modelData.at?.[1]??0;onEdited:v=>root.vectorChange(entry.index,"at",1,v)}
+                                GenericSettingRow {spec:({label:"Window width",type:"int",min:100,max:16384,step:10});value:entry.modelData.size?.[0]??800;onEdited:v=>root.vectorChange(entry.index,"size",0,v)}
+                                GenericSettingRow {spec:({label:"Window height",type:"int",min:80,max:16384,step:10});value:entry.modelData.size?.[1]??600;onEdited:v=>root.vectorChange(entry.index,"size",1,v)}
+                            }
+                            GenericSettingRow {spec:({label:"Window state",type:"choice",choices:[{label:Tr.tr("Normal"),value:0},{label:Tr.tr("Maximized"),value:1},{label:Tr.tr("Fullscreen"),value:2}]});value:entry.modelData.fullscreen??0;onEdited:v=>root.windowChange(entry.index,"fullscreen",v)}
 
+                        }
                     }
                 }
+                RowLayout {
+                    Layout.fillWidth:true
+                    RowButton {text:Tr.tr("Save snapshot changes");icon:"save";disabled:root.backend.busy||!!root.commandError;onClicked:root.backend.savePreview(root.form)}
+                    RowButton {text:Tr.tr("Restore selected");icon:"restore";disabled:root.backend.busy||!root.selected.length||!!root.commandError;onClicked:root.confirmRestore=!root.confirmRestore}
+                }
+                SettingsSheet {
+                    title: Tr.tr("Restore selected")
+                    requested: root.confirmRestore
+                    onDismissed: root.confirmRestore = false
+                    compact: true
+                    RowButton {objectName:"confirmSessionRestore";visible:root.confirmRestore;text:Tr.tr("Start selected applications now");subtext:Tr.tr("Existing applications follow your duplicate-handling settings.");icon:"play_arrow";disabled:root.backend.busy;onClicked:{root.backend.savePreview(root.form);if(!root.backend.error){root.backend.restore(root.form.id,root.selected.map(w=>w.key));root.confirmRestore=false}}}
+                }
+                RowLayout {Layout.fillWidth:true;RowButton {text:Tr.tr("Export snapshot");icon:"file_save";disabled:root.backend.busy;onClicked:root.exporter.open()} RowButton {text:Tr.tr("Export .desktop starters");icon:"open_in_new";disabled:root.backend.busy;onClicked:root.portable.open()}}
+                RowButton {text:Tr.tr("Delete snapshot");icon:"delete";disabled:root.backend.busy;onClicked:root.removing=root.removing?"":root.form.id}
+                SettingsSheet {
+                    title: Tr.tr("Delete snapshot")
+                    requested: !!root.removing && root.removing === root.form.id
+                    onDismissed: root.removing = ""
+                    compact: true
+                    RowButton {visible:root.removing===root.form.id&&!!root.removing;text:Tr.tr("Confirm deletion");icon:"delete_forever";disabled:root.backend.busy;onClicked:{root.backend.remove(root.removing);root.removing="";root.form=({})}}
+                }
             }
-            RowLayout {
-                Layout.fillWidth:true
-                RowButton {text:Tr.tr("Save snapshot changes");icon:"save";disabled:root.backend.busy||!!root.commandError;onClicked:root.backend.savePreview(root.form)}
-                RowButton {text:Tr.tr("Restore selected");icon:"restore";disabled:root.backend.busy||!root.selected.length||!!root.commandError;onClicked:root.confirmRestore=!root.confirmRestore}
-            }
-            RowButton {objectName:"confirmSessionRestore";visible:root.confirmRestore;text:Tr.tr("Start selected applications now");subtext:Tr.tr("Existing applications follow your duplicate-handling settings.");icon:"play_arrow";disabled:root.backend.busy;onClicked:{root.backend.savePreview(root.form);if(!root.backend.error){root.backend.restore(root.form.id,root.selected.map(w=>w.key));root.confirmRestore=false}}}
-            RowLayout {Layout.fillWidth:true;RowButton {text:Tr.tr("Export snapshot");icon:"file_save";disabled:root.backend.busy;onClicked:root.exporter.open()} RowButton {text:Tr.tr("Export .desktop starters");icon:"open_in_new";disabled:root.backend.busy;onClicked:root.portable.open()}}
-            RowButton {text:Tr.tr("Delete snapshot");icon:"delete";disabled:root.backend.busy;onClicked:root.removing=root.removing?"":root.form.id}
-            RowButton {visible:root.removing===root.form.id&&!!root.removing;text:Tr.tr("Confirm deletion");icon:"delete_forever";disabled:root.backend.busy;onClicked:{root.backend.remove(root.removing);root.removing="";root.form=({})}}
         }
         SettingsCard {
             title:Tr.tr("When signing in");description:Tr.tr("Choose a startup policy and keep an automatic recovery checkpoint.");icon:"login"

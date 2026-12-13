@@ -19,6 +19,7 @@ PageBase {
 
     title: Tr.tr("Wallpapers")
     isSubPage: true
+    readonly property int gridColumns: Math.max(1, Math.min(Config.nexus.wallpapersPerRow, Math.floor(cappedWidth / (160 * Tokens.scale))))
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -26,10 +27,12 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.small
 
-        ButtonRow {
+        GridLayout {
+            columns: root.cappedWidth < 390 * Tokens.scale ? 1 : 2
             Layout.bottomMargin: Tokens.spacing.medium
             Layout.alignment: Qt.AlignHCenter
-            spacing: Tokens.spacing.small
+            columnSpacing: Tokens.spacing.small
+            rowSpacing: Tokens.spacing.small
 
             IconTextButton {
                 icon: "photo_library"
@@ -80,7 +83,8 @@ PageBase {
             Layout.fillWidth: true
             visible: localWalls.count > 0
 
-            columns: Config.nexus.wallpapersPerRow
+            columns: root.gridColumns
+            uniformCellWidths: true
             rowSpacing: Tokens.spacing.medium
             columnSpacing: Tokens.spacing.large
 
@@ -103,7 +107,7 @@ PageBase {
                     }
                     list.push(...Object.values(categories));
                     list.sort((a, b) => ((a.parentDir === baseDir) - (b.parentDir === baseDir)) || a.name.localeCompare(b.name));
-                    while (list.length < Config.nexus.wallpapersPerRow)
+                    while (list.length < root.gridColumns)
                         list.push(null);
                     return list;
                 }
@@ -155,6 +159,7 @@ PageBase {
                     id: noWallsLayout
 
                     anchors.centerIn: parent
+                    width: Math.max(0, parent.width - 2 * Tokens.padding.large)
                     spacing: Tokens.spacing.extraSmall
 
                     MaterialIcon {

@@ -44,6 +44,7 @@ ItemList {
 
     delegate: StateLayer {
         id: network
+        transform: ButtonPress { input: network; surface: network; down: network.motionPressed }
 
         required property int index
         required property var modelData

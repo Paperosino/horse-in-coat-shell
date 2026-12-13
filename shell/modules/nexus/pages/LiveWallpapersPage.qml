@@ -29,7 +29,28 @@ PageBase {
         title: Tr.tr("Choose a video wallpaper")
         filterLabel: Tr.tr("Videos")
         filters: ["mp4", "webm", "mkv", "mov", "m4v", "ogv"]
-        onAccepted: path => root.set("source", Paths.toLocalFile(path))
+        onAccepted: path => { if (root.editing) root.set("source", Paths.toLocalFile(path)); }
+    }
+    property bool editing: false
+    property var previousDraft
+    property int editGeneration: 0
+    function editWallpaper(item: var): void {
+        previousDraft = draft;
+        if (item && item.path !== draft.source)
+            draft = Object.assign({}, draft, {kind: "engine", source: item.path, properties: {}});
+        editing = true;
+    }
+    function cancelEdit(): void {
+        if (!editing) return;
+        ++editGeneration;
+        draft = previousDraft;
+        editing = false;
+    }
+    function applyEdit(): void {
+        const generation = ++editGeneration;
+        LiveWallpapers.save(outputName, draft, () => {
+            if (root && root.editGeneration === generation) root.editing = false;
+        });
     }
     property int currentPage: 0
     property int pageSize: 25
@@ -56,101 +77,160 @@ PageBase {
                 root.draft = LiveWallpapers.forScreen(v);
             }
         }
-        GenericSettingRow {
-            spec: ({
-                    label: "Wallpaper type",
-                    type: "choice",
-                    choices: ["static", "video", "engine"]
-                })
-            value: root.draft.kind
-            onEdited: v => root.set("kind", v)
-        }
-        TextFieldRow {
-            label: Tr.tr("Wallpaper source")
-            value: root.draft.source
-            onEditingFinished: v => root.set("source", v)
-        }
         RowButton {
-            visible: root.draft.kind === "video"
-            text: Tr.tr("Choose a video wallpaper")
-            icon: "video_file"
-            onClicked: root.videoDialog.open()
+            text: Tr.tr("Wallpaper properties")
+            subtext: root.entry?.title || root.draft.source || Tr.tr("Wallpaper type")
+            icon: "tune"
+            trailingIcon: "chevron_right"
+            onClicked: root.editWallpaper(null)
         }
-        GenericSettingRow {
-            spec: ({
-                    label: "Scaling",
-                    type: "choice",
-                    choices: ["fill", "fit", "stretch", "default"]
-                })
-            value: root.draft.scaling
-            onEdited: v => root.set("scaling", v)
-        }
-        ToggleRow {
-            text: Tr.tr("Mute wallpaper")
-            checked: root.draft.muted
-            onToggled: root.set("muted", checked)
-        }
-        GenericSettingRow {
-            spec: ({
-                    label: "Volume",
-                    type: "int",
-                    min: 0,
-                    max: 100
-                })
-            value: root.draft.volume
-            onEdited: v => root.set("volume", v)
-        }
-        GenericSettingRow {
-            visible: root.draft.kind === "engine"
-            spec: ({
-                    label: "FPS limit",
-                    type: "int",
-                    min: 5,
-                    max: 120
-                })
-            value: root.draft.fps
-            onEdited: v => root.set("fps", v)
-        }
-        ToggleRow {
-            text: Tr.tr("Pause behind fullscreen windows")
-            checked: root.draft.pauseFullscreen
-            onToggled: root.set("pauseFullscreen", checked)
-        }
-        ToggleRow {
-            text: Tr.tr("Pause on battery")
-            checked: root.draft.pauseBattery
-            onToggled: root.set("pauseBattery", checked)
-        }
-        ColumnLayout {
-            Layout.fillWidth: true
-            visible: root.draft.kind === "engine"
-            spacing: Tokens.spacing.extraSmall
-            ToggleRow {
-                text: Tr.tr("Synchronize shell colors")
-                checked: root.draft.syncColors
-                onToggled: root.set("syncColors", checked)
+        SettingsSheet {
+            objectName: "wallpaperEditor"
+            title: root.entry?.title || Tr.tr("Wallpaper properties")
+            requested: root.editing
+            onDismissed: root.cancelEdit()
+            FeatureError { error: LiveWallpapers.error }
+            GenericSettingRow {
+                spec: ({
+                        label: "Wallpaper type",
+                        type: "choice",
+                        choices: [{value: "static", label: "Image"}, {value: "video", label: "Video"},
+                                  {value: "engine", label: "Wallpaper Engine"}]
+                    })
+                value: root.draft.kind
+                onEdited: v => root.set("kind", v)
+            }
+            TextFieldRow {
+                label: Tr.tr("Wallpaper source")
+                value: root.draft.source
+                onEditingFinished: v => root.set("source", v)
+            }
+            RowButton {
+                visible: root.draft.kind === "video"
+                text: Tr.tr("Choose a video wallpaper")
+                icon: "video_file"
+                onClicked: root.videoDialog.open()
+            }
+            GenericSettingRow {
+                spec: ({
+                        label: "Scaling",
+                        type: "choice",
+                        choices: [{value: "fill", label: "Fill"}, {value: "fit", label: "Fit"},
+                                  {value: "stretch", label: "Stretch"}, {value: "default", label: "Default"}]
+                    })
+                value: root.draft.scaling
+                onEdited: v => root.set("scaling", v)
             }
             ToggleRow {
-                text: Tr.tr("Disable wallpaper mouse interaction")
-                checked: root.draft.disableMouse
-                onToggled: root.set("disableMouse", checked)
+                text: Tr.tr("Mute wallpaper")
+                checked: root.draft.muted
+                onToggled: root.set("muted", checked)
+            }
+            GenericSettingRow {
+                spec: ({
+                        label: "Volume",
+                        type: "int",
+                        min: 0,
+                        max: 100
+                    })
+                value: root.draft.volume
+                onEdited: v => root.set("volume", v)
+            }
+            GenericSettingRow {
+                visible: root.draft.kind === "engine"
+                spec: ({
+                        label: "FPS limit",
+                        type: "int",
+                        min: 5,
+                        max: 120
+                    })
+                value: root.draft.fps
+                onEdited: v => root.set("fps", v)
             }
             ToggleRow {
-                text: Tr.tr("Disable particles")
-                checked: root.draft.disableParticles
-                onToggled: root.set("disableParticles", checked)
+                text: Tr.tr("Pause behind fullscreen windows")
+                checked: root.draft.pauseFullscreen
+                onToggled: root.set("pauseFullscreen", checked)
             }
             ToggleRow {
-                text: Tr.tr("Disable parallax")
-                checked: root.draft.disableParallax
-                onToggled: root.set("disableParallax", checked)
+                text: Tr.tr("Pause on battery")
+                checked: root.draft.pauseBattery
+                onToggled: root.set("pauseBattery", checked)
             }
-        }
-        RowButton {
-            text: Tr.tr("Apply wallpaper")
-            icon: "check"
-            disabled: LiveWallpapers.busy
-            onClicked: LiveWallpapers.save(root.outputName, root.draft)
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: root.draft.kind === "engine"
+                spacing: Tokens.spacing.extraSmall
+                ToggleRow {
+                    text: Tr.tr("Synchronize shell colors")
+                    checked: root.draft.syncColors
+                    onToggled: root.set("syncColors", checked)
+                }
+                ToggleRow {
+                    text: Tr.tr("Disable wallpaper mouse interaction")
+                    checked: root.draft.disableMouse
+                    onToggled: root.set("disableMouse", checked)
+                }
+                ToggleRow {
+                    text: Tr.tr("Disable particles")
+                    checked: root.draft.disableParticles
+                    onToggled: root.set("disableParticles", checked)
+                }
+                ToggleRow {
+                    text: Tr.tr("Disable parallax")
+                    checked: root.draft.disableParallax
+                    onToggled: root.set("disableParallax", checked)
+                }
+            }
+            SettingsCard {
+                title: Tr.tr("Wallpaper properties")
+                icon: "tune"
+                visible: root.draft.kind === "engine" && !!root.entry
+
+                Repeater {
+                    model: Object.entries(root.entry?.properties ?? {}).filter(([k, p]) => ["bool", "slider", "combo", "color", "textinput"].includes(p.type)).map(([k, p]) => ({
+                                key: k,
+                                label: String(p.text ?? k).replace(/<[^>]*>/g, " "),
+                                type: p.type === "bool" ? "bool" : p.type === "slider" ? "number" : p.type === "combo" ? "choice" : "string",
+                                min: p.min,
+                                max: p.max,
+                                default: p.value,
+                                choices: p.options?.map(o => ({
+                                            label: o.label ?? String(o.value),
+                                            value: o.value
+                                        })) ?? []
+                            }))
+                    delegate: GenericSettingRow {
+                        required property var modelData
+                        spec: modelData
+                        value: root.draft.properties[modelData.key] ?? modelData.default
+                        onEdited: v => root.set("properties", Object.assign({}, root.draft.properties, {
+                                [modelData.key]: v
+                            }))
+                    }
+                }
+            }
+            footer: GridLayout {
+                anchors.fill: parent
+                columns: width < 360 * Tokens.scale ? 1 : 2
+                IconTextButton {
+                    Layout.fillWidth: true
+                    type: IconTextButton.Tonal
+                    isRound: true
+                    text: Tr.tr("Cancel")
+                    icon: "close"
+                    onClicked: root.cancelEdit()
+                }
+                IconTextButton {
+                    Layout.fillWidth: true
+                    type: IconTextButton.Filled
+                    isRound: true
+                    text: Tr.tr("Apply wallpaper")
+                    icon: "check"
+                    enabled: !LiveWallpapers.busy
+                    onClicked: root.applyEdit()
+                }
+            }
         }
         RowButton {
             text: Tr.tr("Restart wallpaper")
@@ -211,6 +291,8 @@ PageBase {
             StyledText {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
+                Layout.minimumWidth: 0
+                wrapMode: Text.Wrap
                 font: Tokens.font.body.small
                 color: Colours.palette.m3onSurfaceVariant
                 text: Tr.tr("Page %1 of %2 (%3 wallpapers)").arg(root.currentPage + 1).arg(root.totalPages).arg(root.filteredWallpapers.length)
@@ -242,7 +324,7 @@ PageBase {
         // 5-Column Preview Grid
         GridLayout {
             Layout.fillWidth: true
-            columns: 5
+            columns: Math.max(1, Math.min(5, Math.floor(root.cappedWidth / (150 * Tokens.scale))))
             columnSpacing: Tokens.spacing.small
             rowSpacing: Tokens.spacing.small
 
@@ -260,6 +342,13 @@ PageBase {
                     border.color: root.draft.source === wallpaper.modelData.path ? Colours.palette.m3primary : "transparent"
                     border.width: root.draft.source === wallpaper.modelData.path ? 2 : 0
 
+                    transform: ButtonPress { input: pressTarget }
+                    MouseArea {
+                        id: pressTarget
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.editWallpaper(wallpaper.modelData)
+                    }
                     ColumnLayout {
                         anchors.fill: parent
                         spacing: 0
@@ -307,17 +396,7 @@ PageBase {
                         }
                     }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.draft = Object.assign({}, root.draft, {
-                                kind: "engine",
-                                source: wallpaper.modelData.path,
-                                properties: {}
-                            });
-                        }
-                    }
+
                 }
             }
         }
@@ -341,6 +420,8 @@ PageBase {
             StyledText {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
+                Layout.minimumWidth: 0
+                wrapMode: Text.Wrap
                 font: Tokens.font.body.small
                 color: Colours.palette.m3onSurfaceVariant
                 text: Tr.tr("Page %1 of %2").arg(root.currentPage + 1).arg(root.totalPages)
@@ -356,38 +437,13 @@ PageBase {
                 onClicked: root.currentPage = root.totalPages - 1
             }
         }
-        SettingsCard {
-            title: Tr.tr("Wallpaper properties")
-            icon: "tune"
-            visible: !!root.entry
-
-            Repeater {
-                model: Object.entries(root.entry?.properties ?? {}).filter(([k, p]) => ["bool", "slider", "combo", "color", "textinput"].includes(p.type)).map(([k, p]) => ({
-                            key: k,
-                            label: String(p.text ?? k).replace(/<[^>]*>/g, " "),
-                            type: p.type === "bool" ? "bool" : p.type === "slider" ? "number" : p.type === "combo" ? "choice" : "string",
-                            min: p.min,
-                            max: p.max,
-                            default: p.value,
-                            choices: p.options?.map(o => ({
-                                        label: o.label ?? String(o.value),
-                                        value: o.value
-                                    })) ?? []
-                        }))
-                delegate: GenericSettingRow {
-                    required property var modelData
-                    spec: modelData
-                    value: root.draft.properties[modelData.key] ?? modelData.default
-                    onEdited: v => root.set("properties", Object.assign({}, root.draft.properties, {
-                            [modelData.key]: v
-                        }))
-                }
-            }
-        }
-        SettingsCard {
+        SettingsForm {
+            id: rotation
+            objectName: "wallpaperRotation"
             title: Tr.tr("Wallpaper rotation")
             icon: "tune"
 
+            FeatureError { error: LiveWallpapers.error }
             InfoRow {
                 label: Tr.tr("Selected wallpapers")
                 value: String(root.draft.playlist.length)
@@ -410,7 +466,7 @@ PageBase {
             RowButton {
                 text: Tr.tr("Save rotation")
                 icon: "save"
-                onClicked: LiveWallpapers.save(root.outputName, root.draft)
+                onClicked: LiveWallpapers.save(root.outputName, root.draft, () => { if (rotation) rotation.expanded = false; })
             }
         }
     }

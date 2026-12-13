@@ -65,7 +65,9 @@ ConnectedRect {
         Item {
             Layout.fillWidth: true
             implicitHeight: heading.implicitHeight
+            transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
             StateLayer {
+                id: pressArea1
                 enabled: root.collapsible
                 keyboardFocusable: true
                 radius: Tokens.rounding.large

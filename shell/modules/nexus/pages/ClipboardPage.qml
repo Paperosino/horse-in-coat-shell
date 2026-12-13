@@ -79,7 +79,13 @@ PageBase {
             VpnTextArea {label:"Excluded text patterns";hint:"One regular expression per line. Matching copied text is not stored.";value:root.config.excludedText??"";onEdited:v=>root.set("excludedText",v)}
             RowButton {text:Tr.tr("Import previous cliphist history");subtext:Tr.tr("Import obeys the current content filters and size limits.");icon:"history";disabled:root.backend.busy;onClicked:root.backend.importLegacy()}
             RowButton {text:Tr.tr("Delete all history including pins");icon:"delete_forever";onClicked:root.confirmWipe=!root.confirmWipe}
-            RowButton {visible:root.confirmWipe;text:Tr.tr("Confirm deletion");icon:"delete_forever";onClicked:{root.backend.clear(false);root.confirmWipe=false}}
+            SettingsSheet {
+                title: Tr.tr("Delete all history including pins")
+                requested: root.confirmWipe
+                onDismissed: root.confirmWipe = false
+                compact: true
+                RowButton {visible:root.confirmWipe;text:Tr.tr("Confirm deletion");icon:"delete_forever";onClicked:{root.backend.clear(false);root.confirmWipe=false}}
+            }
         }
     }
 }
