@@ -21,6 +21,7 @@ ColumnLayout {
     property bool isSubPage: nState.subPageIdxStack.length > 0
     readonly property int cappedWidth: Math.min(Tokens.sizes.nexus.maxContentWidth, width)
     readonly property alias flickable: flickable
+    readonly property bool narrowHeader: width < 440 * Tokens.scale
     readonly property bool compactHeader: height < 420 * Tokens.scale
 
     default property Item contentChild
@@ -209,7 +210,7 @@ ColumnLayout {
                 onClicked: root.nState.goBack()
             }
             StyledRect {
-                visible: !root.compactHeader
+                visible: !root.compactHeader && !root.narrowHeader
                 implicitWidth: 52 * Tokens.scale
                 implicitHeight: implicitWidth
                 radius: Tokens.rounding.extraLarge
@@ -228,7 +229,7 @@ ColumnLayout {
                 StyledText {
                     Layout.fillWidth: true
                     text: root.title
-                    font: root.compactHeader ? Tokens.font.title.medium : Tokens.font.headline.small
+                    font: root.compactHeader || root.narrowHeader ? Tokens.font.title.medium : Tokens.font.headline.small
                     wrapMode: root.compactHeader ? Text.NoWrap : Text.WrapAtWordBoundaryOrAnywhere
                     elide: root.compactHeader ? Text.ElideRight : Text.ElideNone
                     Accessible.role: Accessible.Heading
