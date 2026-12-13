@@ -51,6 +51,7 @@ extern "C" {
 #include "keyboard-focus.hpp"
 #include "stacking-input.hpp" // HYPRSTACK_STACKING_INPUT
 #include "overview-scene.hpp" // HYPRSTACK_OVERVIEW_SCENE
+#include "wallpaper-coverage.hpp"
 #include "autoscroll.hpp"
 #include "tiling-hover.hpp"
 #include "shader-warmup.hpp"
@@ -425,6 +426,9 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pGlobalState->barColorRuleIdx   = Desktop::Rule::windowEffects()->registerEffect("hyprbars:bar_color");
     g_pGlobalState->titleColorRuleIdx = Desktop::Rule::windowEffects()->registerEffect("hyprbars:title_color");
 
+#ifdef HICS_HYPRLAND_057
+    hics::wallpaper::listen();
+#endif
     static auto P  = Event::bus()->m_events.window.open.listen([&](PHLWINDOW w) { onNewWindow(w); });
     static auto P3 = Event::bus()->m_events.window.updateRules.listen([&](PHLWINDOW w) { onUpdateWindowRules(w); });
 

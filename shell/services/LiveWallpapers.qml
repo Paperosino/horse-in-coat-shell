@@ -52,7 +52,7 @@ Singleton {
     }
     function reloadLibrary(): void { backend.call(["library"], null, d => { if (!d.error) { entries = d.entries; capabilities = d; } }); }
     function setPaths(paths: var): void { backend.call(["paths"], paths, d => { if (!d.error) { config = d; reloadLibrary(); } }); }
-    function save(name: string, settings: var): void {
+    function save(name: string, settings: var, onSaved = null): void {
         playbackError = "";
         backend.call(["save", name], settings, d => {
             if (d.error) return;
@@ -60,11 +60,12 @@ Singleton {
             elapsed[name] = 0;
             const item = entries.find(e => e.path === settings.source);
             if (settings.kind === "engine" && settings.syncColors && item?.preview) Wallpapers.setWallpaper(item.preview);
+            if (onSaved) onSaved();
         });
     }
     function engineCommand(name: string): var {
         const c = forScreen(name);
-        const command = ["linux-wallpaperengine", "--screen-root", name, "--bg", c.source,
+        const command = ["setpriv", "--pdeathsig", "TERM", "--", "linux-wallpaperengine", "--screen-root", name, "--bg", c.source,
             "--scaling", c.scaling, "--layer", "background", "--fps", String(c.fps)];
         command.push(...(c.muted ? ["--silent"] : ["--volume", String(c.volume)]));
         // The shell owns pause policy. Native fullscreen flags are not a

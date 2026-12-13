@@ -14,6 +14,7 @@ import "KeyboardStateBindings.js" as KeyboardStateBindings
 
 Singleton {
     id: root
+    property var wallpaperCovered: ({})
     signal titlebarMenuRequested(var request)
 
     readonly property var toplevels: Hyprland.toplevels
@@ -242,6 +243,13 @@ Singleton {
     Connections {
         function onRawEvent(event: HyprlandEvent): void {
             const n = event.name;
+            if (n === "hics_wallpaper") {
+                const data = event.data;
+                const state = Object.assign({}, root.wallpaperCovered);
+                state[data.slice(2)] = data.startsWith("1,");
+                root.wallpaperCovered = state;
+                return;
+            }
             if (n === "hics_titlebar_menu") {
                 try { root.titlebarMenuRequested(JSON.parse(event.data)); } catch (error) { console.warn("Invalid titlebar menu event"); }
                 return;

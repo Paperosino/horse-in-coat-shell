@@ -9,7 +9,16 @@ Item {
     required property ShellScreen screen
     readonly property string outputName: screen?.name ?? ""
     readonly property var settings: LiveWallpapers.forScreen(outputName)
-    readonly property bool fullscreen: Hypr.layoutMode !== "canvas" && (Hypr.monitorFor(screen)?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false)
+    readonly property bool covered: Hypr.layoutMode !== "canvas" && Hypr.wallpaperCovered[outputName] === true
+        && !(Overview.active && Overview.monitorName === outputName)
+    // Wait for transitions to settle before stopping the renderer. Resume immediately.
+    property bool occluded: false
+    onCoveredChanged: if (!covered) occluded = false
+    Timer {
+        running: root.covered
+        interval: 250
+        onTriggered: root.occluded = root.covered
+    }
     readonly property url videoSource: LiveWallpapers.videoSource(settings)
     readonly property bool outputOff: Hypr.monitorFor(screen)?.lastIpcObject?.dpmsStatus === false
     readonly property bool engineWanted: !!root.screen && root.visible && root.settings.kind === "engine" && !videoSource.toString() && !!root.settings.source && !root.paused
@@ -18,7 +27,7 @@ Item {
     property double engineStarted: 0
     readonly property int restartSerial: LiveWallpapers.restartSerials[outputName] ?? 0
     onRestartSerialChanged: { failures = 0; retry.stop(); engine.running = false; restartEngine.restart(); }
-    readonly property bool paused: outputOff || GameMode.pauseWallpapers || (settings.pauseBattery && UPower.onBattery) || (settings.pauseFullscreen && fullscreen)
+    readonly property bool paused: outputOff || GameMode.pauseWallpapers || (settings.pauseBattery && UPower.onBattery) || (settings.pauseFullscreen && occluded)
     Loader {
         id: videoLoader
         anchors.fill: parent

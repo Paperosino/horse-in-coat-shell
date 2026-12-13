@@ -21,11 +21,13 @@ Variants {
         readonly property string outputName: screen?.name ?? ""
         name: "background"
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: contentItem.Config.background.wallpaperEnabled ? WlrLayer.Background : WlrLayer.Bottom
+        // A restarted external renderer maps last on Background. Keep icons above it.
+        WlrLayershell.layer: contentItem.Config.background.wallpaperEnabled && LiveWallpapers.forScreen(outputName).kind !== "engine"
+            ? WlrLayer.Background : WlrLayer.Bottom
         WlrLayershell.keyboardFocus: !Presentation.privateOn(win.screen) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: contentItem.Config.background.wallpaperEnabled && LiveWallpapers.forScreen(outputName).kind !== "engine" ? "black" : "transparent"
-        // Static/video wallpapers have an opaque black base over the full output.
-        surfaceFormat.opaque: color.a === 1
+        // The engine may be selected after mapping. The surface format is immutable.
+        surfaceFormat.opaque: false
 
         anchors.top: true
         anchors.bottom: true
