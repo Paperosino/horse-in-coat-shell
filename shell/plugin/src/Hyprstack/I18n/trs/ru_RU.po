@@ -13805,3 +13805,159 @@ msgstr "Название трека"
 
 msgid "Playback controls"
 msgstr "Управление воспроизведением"
+
+msgid "Import Hyprland settings"
+msgstr "Импорт настроек Hyprland"
+
+msgid "Preview a .conf file. Commands and included files are skipped."
+msgstr "Просмотр файла .conf. Команды и подключаемые файлы пропускаются."
+
+msgid "Choose a Hyprland configuration"
+msgstr "Выбрать конфигурацию Hyprland"
+
+msgid "Undo last Hyprland import"
+msgstr "Отменить последний импорт Hyprland"
+
+msgid "Saved. Sign out and back in to load the changes."
+msgstr "Сохранено. Чтобы применить изменения, выйдите из сеанса и войдите снова."
+
+msgid "Review changes"
+msgstr "Проверить изменения"
+
+msgid "Select settings"
+msgstr "Выберите параметры"
+
+msgid "Restore local.lua from the last backup?"
+msgstr "Восстановить local.lua из последней резервной копии?"
+
+msgid "A backup of local.lua will replace the previous import backup."
+msgstr "Копия local.lua заменит резервную копию предыдущего импорта."
+
+msgid "Conflicting values are off by default. Enable one to override the local value."
+msgstr "Конфликтующие параметры изначально выключены. Включите параметр, чтобы заменить локальное значение."
+
+msgid "Overrides a local setting"
+msgstr "Заменяет локальное значение"
+
+msgid "Conflicting declarations skipped"
+msgstr "Пропущены противоречивые объявления"
+
+msgid "Unsupported lines"
+msgstr "Неподдерживаемые строки"
+
+msgid "Backup"
+msgstr "Резервная копия"
+
+msgid "Machine dossier"
+msgstr "Досье компьютера"
+
+msgid "Codename"
+msgstr "Кодовое имя"
+
+msgid "Identifier"
+msgstr "Идентификатор"
+
+msgid "First recorded installation"
+msgstr "Первая установка в журнале"
+
+msgid "Profile created"
+msgstr "Создание профиля"
+
+msgid "Edition"
+msgstr "Номер издания"
+
+msgid "Physical cores"
+msgstr "Физические ядра"
+
+msgid "Logical processors"
+msgstr "Логические процессоры"
+
+msgid "Root filesystem"
+msgstr "Корневой раздел"
+
+msgid "Compositor"
+msgstr "Композитор"
+
+msgid "Cursor theme"
+msgstr "Тема курсора"
+
+msgid "Palette"
+msgstr "Палитра"
+
+msgid "Installed packages"
+msgstr "Установленные пакеты"
+
+msgid "Outside configured repositories"
+msgstr "Вне подключённых репозиториев"
+
+msgid "Only visible sections are exported. Review identifiers before sharing."
+msgstr "В файл попадут только видимые разделы. Проверьте идентификаторы перед отправкой."
+
+msgid "Edit sections"
+msgstr "Изменить разделы"
+
+msgid "Export dossier"
+msgstr "Экспортировать досье"
+
+msgid "Show section"
+msgstr "Показывать раздел"
+
+msgid "Uptime"
+msgstr "Время работы"
+
+msgid "Could not open screen selection"
+msgstr "Не удалось открыть выделение области экрана"
+
+msgid "Screen recognition"
+msgstr "Распознавание на экране"
+
+msgid "Text and QR recognition run locally. Search requires a separate choice after selection."
+msgstr "Текст и QR-коды распознаются на компьютере. Поиск запускается после выбора действия."
+
+msgid "Circle to Search"
+msgstr "Обвести для поиска"
+
+msgid "Copy QR code from screen"
+msgstr "Скопировать содержимое QR-кода с экрана"
+
+msgid "Image copied. Paste it in Google Lens with Ctrl+V."
+msgstr "Изображение скопировано. Вставьте его в Google Объектив сочетанием Ctrl+V."
+
+msgid "QR code copied to clipboard"
+msgstr "Содержимое QR-кода скопировано"
+
+msgid "Unable to open the browser"
+msgstr "Не удалось открыть браузер"
+
+msgid "This QR code contains binary data"
+msgstr "QR-код содержит двоичные данные"
+
+msgid "No QR code found in the selection"
+msgstr "В выделенной области нет QR-кода"
+
+msgid "Unable to read QR code"
+msgstr "Не удалось прочитать QR-код"
+
+msgid "Text search sends recognized text to Google. For image search, paste the copy into Lens."
+msgstr "Поиск отправит распознанный текст в Google. Для поиска по картинке вставьте копию в Google Объектив."
+
+msgid "Circle an area or drag diagonally. Escape cancels."
+msgstr "Обведите область или выделите её по диагонали. Для отмены нажмите Esc."
+
+msgid "Search text"
+msgstr "Найти текст"
+
+msgid "Copy for Lens"
+msgstr "Скопировать для Объектива"
+
+msgid "Copy text"
+msgstr "Скопировать текст"
+
+msgid "Read QR"
+msgstr "Прочитать QR-код"
+
+msgid "Capture: Circle to Search"
+msgstr "Захват: обвести для поиска"
+
+msgid "Capture: Copy QR code"
+msgstr "Захват: скопировать QR-код"
