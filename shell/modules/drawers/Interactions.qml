@@ -148,6 +148,12 @@ CustomMouseArea {
         if (dashboardTabHoverHeld && ((!panels.dashboard.resizing && inDashboard(x, y)) || !inDashboardInteraction(x, y)))
             releaseDashboardHover();
         pointerPosition = Qt.point(x, y);
+        // A full-window session mask produces fresh pointer events even
+        // with a stationary pointer. Do not claim a second drawer on hover.
+        if (screenState.session && screenState.controlCenter) {
+            utilitiesCornerTimer.stop();
+            return;
+        }
         if (popouts.isDetached)
             return;
 
@@ -320,6 +326,7 @@ CustomMouseArea {
         id: utilitiesCornerTimer
         interval: 180
         onTriggered: {
+            if (root.screenState.session) return;
             const point = root.pointerPosition;
             if (root.bar.atBottom && point.x >= root.width - 8 && point.y < 8 && !root.fullscreen)
                 root.screenState.utilities = true;

@@ -1,4 +1,5 @@
 import Quickshell
+import Hyprstack.Config
 
 PersistentProperties {
     required property ShellScreen modelData
@@ -9,7 +10,7 @@ PersistentProperties {
     property bool controlCenter
     function toggleControlCenter() {
         if (session && controlCenter) session=false;
-        else {controlCenter=true; session=true;}
+        else if (GlobalConfig.session.enabled) {controlCenter=true; session=true;}
     }
     property bool session
     property bool launcher

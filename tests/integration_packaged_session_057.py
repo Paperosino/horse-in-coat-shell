@@ -43,6 +43,17 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
    assert preset('select',name)=='ok',name
   assert preset('showWidget','unknown','true')=='unknown widget'
   print('PASS: main panel preset IPC',flush=True)
+  def center(method):
+   return subprocess.check_output([str(qs),'ipc','-p',str(data/'shell'),'call','drawers',method,'controlCenter'],env=qenv,text=True,timeout=10).strip()
+  center('toggle')
+  assert center('isOpen')=='1'
+  binds=json.loads(subprocess.check_output(['hyprctl','-i',inst['instance'],'binds','-j'],env=env))
+  assert any(b['description']=='Session: Toggle control center' and b['modmask']==64
+             and b['key']=='Escape' and not b['locked'] for b in binds)
+  assert center('isOpen')=='1'
+  center('toggle')
+  assert center('isOpen')=='0'
+  print('PASS: control center IPC',flush=True)
   ctl=lambda *args:subprocess.check_output(['hyprctl','-i',inst['instance'],*args],env=env,text=True,timeout=10).strip()
   errors=ctl('configerrors')
   assert errors in ('','ok'),errors
@@ -86,6 +97,9 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
 
   assert not ctl('configerrors')
   assert Path('/proc/'+str(shell.pid)+'/exe').stat().st_ino==qs.stat().st_ino
+  issues=[line for line in (b/'shell.log').read_text(errors='replace').splitlines()
+          if any(name in line for name in ('ControlCenter.qml','ControlEditor.qml','Vitals.qml','HoldAction.qml','ControlLayout.qml','session/Wrapper.qml')) and ('WARN' in line or 'ERROR' in line)]
+  assert not issues,issues
   print('PASS: packaged runtime session reports first frame ready',flush=True)
  except Exception:
   for log in b.glob('*.log'):print(log.name,log.read_text(errors='replace')[-8000:],flush=True)

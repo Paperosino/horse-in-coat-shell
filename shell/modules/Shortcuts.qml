@@ -163,11 +163,13 @@ Scope {
         function toggle(drawer: string): void {
             if (Onboarding.running) return;
             if (list().split("\n").includes(drawer)) {
-                if (root.hasFullscreen && !(Overview.active && drawer==="launcher") && ["launcher", "session", "dashboard"].includes(drawer))
+                if (root.hasFullscreen && !(Overview.active && drawer==="launcher") && ["launcher", "session", "controlCenter", "dashboard"].includes(drawer))
                     return;
                 const screenState = ShellState.forActive();
                 if (drawer === "launcher")
                     ShellState.setLauncher(screenState, !screenState.launcher);
+                else if (drawer === "controlCenter")
+                    screenState.toggleControlCenter();
                 else if (drawer === "clipboard")
                     ShellState.toggleClipboard(screenState);
                 else
@@ -184,6 +186,7 @@ Scope {
 
         function isOpen(drawer: string): string {
             const screenState = ShellState.forActive();
+            if (drawer==="controlCenter") return screenState.controlCenter && screenState.session ? "1" : "0";
             if (typeof screenState[drawer] !== "boolean")
                 return "unknown";
             return screenState[drawer] ? "1" : "0";
