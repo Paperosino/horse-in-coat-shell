@@ -23,6 +23,53 @@ def capture(command):
         return None
 
 
+def boot_checks(etc=Path("/etc")):
+    """Inspect static mkinitcpio settings without sourcing administrator scripts."""
+    base = etc / "mkinitcpio.conf"
+    if not base.exists():
+        return []
+    hooks, modules = [], []
+    files = [base, *sorted((etc/"mkinitcpio.conf.d").glob("*.conf"))]
+    try:
+        if len(files) > 64:
+            raise ValueError
+        for path in files:
+            if not path.is_file() or path.stat().st_size > 131072:
+                raise ValueError
+            for raw in path.read_text().splitlines():
+                line = raw.partition("#")[0].strip()
+                if not re.match(r"^(HOOKS|MODULES)\s*\+?=", line):
+                    continue
+                # CachyOS chwd removes generic KMS when installing NVIDIA.
+                if line == "HOOKS=(${HOOKS[@]/kms/})":
+                    hooks[:] = [name for name in hooks if name != "kms"]
+                    continue
+                match = re.fullmatch(r"(HOOKS|MODULES)(\+?)=\(([a-zA-Z0-9_. /\t-]*)\)", line)
+                if not match:
+                    raise ValueError
+                dest = hooks if match[1] == "HOOKS" else modules
+                if not match[2]:
+                    dest.clear()
+                dest.extend(match[3].split())
+        if not hooks:
+            raise ValueError
+    except (OSError, ValueError):
+        return [dict(check="initramfs configuration", ok=False, optional=True,
+                     value="unknown", remedy=_("Review mkinitcpio configuration and drop-ins manually"))]
+    layout = "sd-vconsole" if "systemd" in hooks else "keymap"
+    early = hooks[:hooks.index("plymouth")] if "plymouth" in hooks else hooks
+    rows = [dict(check="initramfs console layout", optional=True,
+                 ok=layout in early and (etc/"vconsole.conf").is_file(),
+                 value=layout if layout in early else "missing or late",
+                 remedy=_("Check vconsole.conf and load the keyboard layout before Plymouth"))]
+    if "nvidia" in modules or "nvidia_drm" in modules:
+        rows.append(dict(check="initramfs graphics modules", optional=True,
+                         ok="nouveau" not in modules,
+                         value="NVIDIA + nouveau" if "nouveau" in modules else "NVIDIA",
+                         remedy=_("Review explicitly configured graphics drivers before rebuilding initramfs")))
+    return rows
+
+
 def checks():
     home = Path.home()
     data = Path(os.environ.get("HYPRSTACK_DATA_DIR", Path(os.environ.get("XDG_DATA_HOME", home / ".local/share")) / "hics"))
@@ -74,6 +121,7 @@ def checks():
             count = sum(bool(v.get(field)) for v in payload if isinstance(v,dict)) if isinstance(payload,list) else 0
             result.append(dict(check=name,ok=count > 0,value=str(count),optional=True,
                                remedy=_("Check connected devices in Settings")))
+    result.extend(boot_checks())
     return result
 
 

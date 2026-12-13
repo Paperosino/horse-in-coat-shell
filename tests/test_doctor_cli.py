@@ -44,3 +44,22 @@ class DiagnosticsTest(unittest.TestCase):
             self.assertNotIn("private example",dest.read_text())
             with self.assertRaises(FileExistsError):
                 call("--report",str(dest))
+
+
+class BootChecks(unittest.TestCase):
+    def test_hook_order_dropins_and_dynamic_configuration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            etc = Path(tmp)
+            self.assertEqual(diagnostics.boot_checks(etc), [])
+            base = etc/"mkinitcpio.conf"
+            base.write_text("HOOKS=(base systemd kms keyboard sd-vconsole plymouth)")
+            (etc/"vconsole.conf").write_text("KEYMAP=us")
+            folder = etc/"mkinitcpio.conf.d"
+            folder.mkdir()
+            (folder/"10-driver.conf").write_text("HOOKS=(${HOOKS[@]/kms/})\nMODULES+=(nvidia nvidia_drm)")
+            self.assertEqual([r["ok"] for r in diagnostics.boot_checks(etc)], [True, True])
+            base.write_text("HOOKS=(base udev keyboard plymouth keymap)")
+            (folder/"20-driver.conf").write_text("MODULES+=(nouveau)")
+            self.assertEqual([r["ok"] for r in diagnostics.boot_checks(etc)], [False, False])
+            base.write_text('HOOKS=($(echo base))')
+            self.assertEqual(diagnostics.boot_checks(etc)[0]["value"], "unknown")
