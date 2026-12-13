@@ -295,7 +295,7 @@ PageBase {
                             root.nested("wireguard", "peers", peers);
                         }
                         SectionHeader {
-                            text: Tr.tr("WireGuard peer") + " " + (index + 1)
+                            text: Tr.tr("WireGuard peer") + " " + (peer.index + 1)
                         }
                         TextFieldRow {
                             label: Tr.tr("Public key")
@@ -395,7 +395,7 @@ PageBase {
                             root.nested("wireguard", "peers", peers);
                         }
                         SectionHeader {
-                            text: Tr.tr("WireGuard peer") + " " + (index + 1)
+                            text: Tr.tr("WireGuard peer") + " " + (advancedPeer.index + 1)
                         }
                         VpnPasswordField {
                             label: Tr.tr("Pre-shared key")

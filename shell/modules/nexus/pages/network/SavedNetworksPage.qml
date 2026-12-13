@@ -96,7 +96,7 @@ PageBase {
                                 if (saved.ap)
                                     security = saved.ap.security || Tr.trCtx("Open", "wifi security type");
                                 else
-                                    security = Nmcli.securityLabel(Nmcli.savedSecurityFor(saved.modelData)) || Tr.trCtx("Unknown", "unknown wifi security");
+                                    security = Nmcli.savedSecurityFor(saved.modelData) || Tr.trCtx("Unknown", "unknown wifi security");
                                 if (saved.isActive)
                                     // TRANSLATORS: %1 = security type
                                     return Tr.trCtx("Connected • %1", "network connected with security").arg(security);
