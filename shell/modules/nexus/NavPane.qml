@@ -26,6 +26,7 @@ ColumnLayout {
     function choose(result: var): void {
         if (!result)
             return;
+        SettingsUsage.record(searchField.text);
         searchField.text = "";
         searchField.focus = false;
         nState.openPage(PageRegistry.pages[result.page].id);
@@ -103,8 +104,32 @@ ColumnLayout {
             event.accepted = true;
         }
         Keys.onEscapePressed: event => {
+            if (!text.length) focus=false;
             clear();
             event.accepted = true;
+        }
+    }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        visible: !root.compact && searchField.activeFocus && !searchField.text.length && SettingsUsage.recent.length>0
+        spacing: Tokens.spacing.extraSmall
+        StyledText { text: Tr.tr("Recent searches"); font: Tokens.font.label.medium }
+        Repeater {
+            model: parent.visible ? SettingsUsage.recent : []
+            TextButton {
+                required property string modelData
+                Layout.fillWidth: true
+                text: modelData
+                label.textFormat: Text.PlainText
+                label.elide: Text.ElideRight
+                label.maximumLineCount: 1
+                onClicked: {
+                    searchField.text=modelData;
+                    searchField.forceActiveFocus();
+                    searchField.cursorPosition=searchField.text.length;
+                }
+            }
         }
     }
 

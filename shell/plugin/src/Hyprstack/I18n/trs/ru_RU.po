@@ -14174,3 +14174,36 @@ msgstr "Не удалось сохранить настройки звука и 
 
 msgid "Night light failed to start. Check hyprsunset."
 msgstr "Не удалось запустить ночной свет. Проверьте hyprsunset."
+
+msgid "Daily settings"
+msgstr "Ежедневные"
+
+msgid "Frequently visited settings"
+msgstr "Часто открываемые страницы настроек"
+
+msgid "Visit a settings page to add it here."
+msgstr "Откройте страницу настроек, чтобы она появилась здесь."
+
+msgid "Local history"
+msgstr "Локальная история"
+
+msgid "Count visits to settings pages"
+msgstr "Учитывать посещения страниц настроек"
+
+msgid "Remember settings searches"
+msgstr "Запоминать запросы в настройках"
+
+msgid "Keep five searches locally after opening a result. Click the empty search field to reuse them."
+msgstr "После перехода к результату сохраняются пять последних запросов на этом компьютере. Нажмите на пустую строку поиска, чтобы повторить запрос."
+
+msgid "Clear settings history"
+msgstr "Очистить историю настроек"
+
+msgid "Cannot read settings history"
+msgstr "Не удалось прочитать историю настроек"
+
+msgid "Cannot save settings history"
+msgstr "Не удалось сохранить историю настроек"
+
+msgid "Recent searches"
+msgstr "Недавние запросы"

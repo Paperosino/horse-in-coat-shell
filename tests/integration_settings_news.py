@@ -22,24 +22,38 @@ ShellRoot {
     NexusState { id: state }
     Item {
         width: 940; height: 700
-        NavLocations { nState:state; width:220; height:700 }
+        NavPane { nState:state; width:220; height:700 }
         Pages { id: pages; nState:state; width:700; height:700 }
     }
     Timer {
         interval:60; running:true; repeat:true
         property int phase:0
         onTriggered: {
-            if (!SettingsNews.ready || SettingsNews.writing || !pages.currentItem) return;
+            if (!SettingsNews.ready || SettingsNews.writing || !SettingsUsage.ready || SettingsUsage.writing || SettingsUsage.dirty || !pages.currentItem) return;
             if (!phase) {
                 if (Quickshell.env("REOPEN")==="yes") {
+                    if (SettingsUsage.recent.length!==5 || SettingsUsage.recent[0]!=="display 2"
+                        || SettingsUsage.frequent[0].id!=="display" || SettingsUsage.visits.display!==2) throw Error("daily persistence");
+                    SettingsUsage.clear();
+                    if (SettingsUsage.frequent.length || SettingsUsage.recent.length) throw Error("clear");
                     if (SettingsNews.has("settings-workbench") || !SettingsNews.has("panels")) throw Error("bad persisted news");
                     console.log("NEWS_OK"); Qt.quit(); return;
                 }
                 if (SettingsNews.unread.length!==3 || !SettingsNews.inSection("maintenance")) throw Error("unexpected baseline");
                 phase=1;
                 state.openPage("settings-workbench");
-            } else if (!SettingsNews.has("settings-workbench")) {
+            } else if (phase===1 && !SettingsNews.has("settings-workbench")) {
                 if (!SettingsNews.has("plugins") || SettingsNews.inSection("maintenance")) throw Error("wrong group");
+                SettingsUsage.record("never store this");
+                if (SettingsUsage.recent.length) throw Error("opt in");
+                SettingsUsage.remember=true;
+                for(let n=0;n<8;n++) SettingsUsage.record("display "+n);
+                SettingsUsage.record("display 2");
+                SettingsUsage.visit("display");
+                SettingsUsage.visit("display");
+                phase=2;
+                state.openPage("daily");
+            } else if (phase===2 && pages.currentItem.currentItem?.objectName==="dailyPage") {
                 console.log("NEWS_OK"); Qt.quit();
             }
         }
@@ -64,4 +78,4 @@ ShellRoot {
             known=json.loads(marker.read_text())
             known.remove("key/bar.persistent")
             marker.write_text(json.dumps(known))
-    print("PASS: settings news first launch, page read, restart and new schema key")
+    print("PASS: news, new schema key, daily navigation, visits, search opt-in, limit, restart and clear")

@@ -22,7 +22,7 @@ QtObject {
     // Pages keep stable indices for search, saved routes and external widgets.
     // Only sections appear in the sidebar; leaves live on their overview pages.
     readonly property var sections: [
-        {id:"home", label:Tr.tr("Settings home"), icon:"home", description:Tr.tr("Frequently used settings and desktop categories"), groups:[]},
+        {id:"home", label:Tr.tr("Settings home"), icon:"home", description:Tr.tr("Frequently used settings and desktop categories"), groups:[{label:"",pages:["daily"]}]},
         {id:"system", label:Tr.tr("System"), icon:"computer", description:Tr.tr("Display, sound, power and everyday desktop tools"), groups:[
             {label:Tr.tr("Screen, sound and power"), pages:["display","audio","power","storage"]},
             {label:Tr.tr("Everyday desktop"), pages:["notifications","presentation","focus","operations","performance","about"]}]},
@@ -234,5 +234,6 @@ QtObject {
         {id:"firmware",label:Tr.tr("Device firmware"),icon:"system_update",description:Tr.tr("Vendor firmware, supported devices and power requirements"),category:"shell"},
         {id:"tablets",label:Tr.tr("Graphics tablets & pens"),icon:"draw",description:Tr.tr("Monitor mapping, orientation and active areas"),category:"connectivity"},
         {id:"colour-profiles",label:Tr.tr("Display colour profiles"),icon:"palette",description:Tr.tr("ICC import, colord and per-monitor colour correction"),category:"connectivity"},
+        {id:"daily",label:Tr.tr("Daily settings"),icon:"history",description:Tr.tr("Frequently visited settings"),category:"shell"},
     ]
 }

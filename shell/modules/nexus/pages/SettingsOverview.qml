@@ -22,6 +22,14 @@ PageBase {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: Tokens.spacing.large
+        RowButton {
+            visible: root.home
+            objectName: "dailySettings"
+            icon: "history"
+            text: Tr.tr("Daily settings")
+            subtext: Tr.tr("Frequently visited settings")
+            onClicked: root.nState.openPage("daily")
+        }
         FeatureError { error: root.home ? SettingsNews.error : "" }
         RowButton {
             visible: root.home && SettingsNews.unread.length > 0

@@ -35,8 +35,10 @@ Item {
             const previous = currentItem;
             incubator.object.anchors.fill = container;
             currentItem = incubator.object;
-            if (pageId && component !== PageCompRegistry.placeholderComp && !nState.showingSection && idx === nState.currentPageIdx)
+            if (pageId && component !== PageCompRegistry.placeholderComp && !nState.showingSection && idx === nState.currentPageIdx) {
                 SettingsNews.read(pageId);
+                SettingsUsage.visit(pageId);
+            }
             if (previous)
                 previous.destroy();
             entrance.stop();
