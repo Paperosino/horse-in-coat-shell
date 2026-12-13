@@ -2,7 +2,7 @@
 
 pkgname=hic-shell
 pkgver=1.1.1
-pkgrel=171
+pkgrel=172
 pkgdesc="hics desktop shell for Hyprland, with a bundled private quickshell and Qt runtime"
 arch=(x86_64)
 # Preserve bundled runtime/plugin checksums generated during packaging.
@@ -12,7 +12,7 @@ url="https://github.com/Paperosino/horse-in-coat-shell"
 license=(GPL-3.0-only BSD-2-Clause BSD-3-Clause Apache-2.0 MIT CC-BY-SA-3.0-US
     MPL-1.1 Interbase-1.0 PostgreSQL GPL-2.0-only GPL-2.0-or-later LGPL-2.1-or-later Unlicense)
 depends=(hyprsunset sound-theme-freedesktop gnome-keyring 'ffmpeg' 'hics-hyprland=0.57.2' libqalculate lm_sensors pixman libdrm libinput systemd systemd-libs lua
-    hyprland-guiutils wayland libxkbcommon pango cairo libcups cups accountsservice fprintd fwupd colord gamemode flatpak apparmor restic seahorse fcitx5 fcitx5-configtool fcitx5-gtk fcitx5-qt squeekboard poppler icu python python-pillow kitty firefox fuzzel
+    hyprland-guiutils wayland libxkbcommon pango cairo libcups cups accountsservice fprintd fwupd colord gamemode flatpak apparmor restic seahorse fcitx5 fcitx5-configtool fcitx5-gtk fcitx5-qt squeekboard poppler icu python python-pillow python-numpy python-onnxruntime kitty firefox fuzzel
     btop pavucontrol wl-clipboard pciutils zint zbar tesseract tesseract-data-eng tesseract-data-rus cliphist grim slurp wf-recorder
     glib2 dconf gvfs libnotify brightnessctl networkmanager libnm libsecret pipewire pipewire-pulse libpulse wireplumber rtkit upower
     polkit hyprlock hyprpicker xdg-utils xdg-user-dirs libxml2
@@ -28,7 +28,7 @@ makedepends=(base-devel git rsync cmake ninja pkgconf python gettext nlohmann-js
 # The package is self-contained: the pinned quickshell v0.3.2 and the Qt
 # runtime it needs are built from source and bundled, so system quickshell and
 # qt6-* updates can never break the running shell.
-optdepends=('python-onnxruntime-cpu: automatic Stage wallpaper cutouts' 'python-numpy: automatic Stage wallpaper cutouts' 'pig-stump: screenshot viewer and annotation editor' 'input-remapper: optional pen and tablet button mapping' 'nautilus: GNOME file manager integration' 'dolphin: KDE file manager integration' 'thunar: Xfce file manager integration' 'nemo: Cinnamon file manager integration' 'pcmanfm-qt: LXQt file manager integration' 'caja: MATE file manager integration' 'file-roller: GNOME archive manager integration' 'ark: KDE archive manager integration' 'xarchiver: lightweight archive manager integration' 'engrampa: MATE archive manager integration' 'timeshift: optional system snapshots; may conflict with distribution Snapper integration' 'btrfs-assistant: manage existing Snapper snapshots' 'localsend: local file transfers with mobile devices' 'kdeconnect: phone integration' 'networkmanager-openvpn: OpenVPN profiles' 'networkmanager-pptp: PPTP profiles' 'networkmanager-l2tp: L2TP and IPsec profiles' 'networkmanager-openconnect: OpenConnect profiles' 'networkmanager-vpnc: Cisco IPsec profiles' 'networkmanager-fortisslvpn: Fortinet profiles' 'networkmanager-libreswan: Libreswan IPsec profiles' 'networkmanager-strongswan: alternative IKEv2 backend' 'networkmanager-ssh: SSH tunnels' 'linux-wallpaperengine: Wallpaper Engine scenes' 'ollama: local AI models' 'e2fsprogs: ext4 defragmentation' 'power-profiles-daemon: hardware power profiles')
+optdepends=('pig-stump: screenshot viewer and annotation editor' 'input-remapper: optional pen and tablet button mapping' 'nautilus: GNOME file manager integration' 'dolphin: KDE file manager integration' 'thunar: Xfce file manager integration' 'nemo: Cinnamon file manager integration' 'pcmanfm-qt: LXQt file manager integration' 'caja: MATE file manager integration' 'file-roller: GNOME archive manager integration' 'ark: KDE archive manager integration' 'xarchiver: lightweight archive manager integration' 'engrampa: MATE archive manager integration' 'timeshift: optional system snapshots; may conflict with distribution Snapper integration' 'btrfs-assistant: manage existing Snapper snapshots' 'localsend: local file transfers with mobile devices' 'kdeconnect: phone integration' 'networkmanager-openvpn: OpenVPN profiles' 'networkmanager-pptp: PPTP profiles' 'networkmanager-l2tp: L2TP and IPsec profiles' 'networkmanager-openconnect: OpenConnect profiles' 'networkmanager-vpnc: Cisco IPsec profiles' 'networkmanager-fortisslvpn: Fortinet profiles' 'networkmanager-libreswan: Libreswan IPsec profiles' 'networkmanager-strongswan: alternative IKEv2 backend' 'networkmanager-ssh: SSH tunnels' 'linux-wallpaperengine: Wallpaper Engine scenes' 'ollama: local AI models' 'e2fsprogs: ext4 defragmentation' 'power-profiles-daemon: hardware power profiles')
 conflicts=()
 provides=()
 source=()
@@ -68,6 +68,7 @@ package() {
     install -Dm644 distribution/initcpio/hooks/hics-console-keys "$pkgdir/etc/initcpio/hooks/hics-console-keys"
     install -Dm644 distribution/initcpio/hics-console-keys.service "$pkgdir/etc/initcpio/hics-console-keys.service"
     [[ -x "$pkgdir/usr/bin/hics-equalizer" && -s "$pkgdir/usr/lib/systemd/user/hics-equalizer.service" ]] || { error "Missing packaged hics equalizer"; return 1; }
+    [[ -s "$pkgdir/usr/lib/systemd/user/hics-palette-bridge.service" ]] || { error "Missing packaged palette bridge unit"; return 1; }
     # A cached/package-only build must not silently produce a shell without
     # its private runtime. Never depend on the developer's system Qt here.
     for hics_payload in shell/assets/ocr.py shell/assets/stage.py shell/assets/palette_bridge.py qs/bin/hics-qs qs/lib/libQt6Core.so.6 qs/lib/libQt6Concurrent.so.6 qs/lib/libjemalloc.so.2 qs/licenses/jemalloc-BSD-2-Clause qs/lib/qt6/plugins/sqldrivers/libqsqlibase.so qs/lib/qt6/plugins/sqldrivers/libqsqlmysql.so qs/lib/qt6/plugins/sqldrivers/libqsqlodbc.so qs/lib/qt6/plugins/sqldrivers/libqsqlpsql.so qs/lib/qt6/plugins/sqldrivers/libqsqlite.so qs/licenses/libfbclient/LICENSE qs/licenses/postgresql-libs/COPYRIGHT qs/hics-qt-patches.json qs/hics-quickshell-patches.json shell/shell.qml shell/recovery/shell.qml; do

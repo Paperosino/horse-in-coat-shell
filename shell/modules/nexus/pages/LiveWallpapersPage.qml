@@ -99,7 +99,7 @@ PageBase {
         RowButton {
             text: root.stage.busy ? Tr.tr("Preparing foreground…") : Tr.tr("Depth · cut out foreground")
             icon: "layers"
-            subtext: Tr.tr("Current wallpaper or first video frame. Downloads U²-Net once (4.6 MB). Requires python-onnxruntime-cpu and python-numpy.")
+            subtext: Tr.tr("Current wallpaper or first video frame. Downloads U²-Net once (4.6 MB).")
             disabled: root.stage.busy || (LiveWallpapers.forScreen(root.outputName).kind === "engine"
                 && !LiveWallpapers.videoSource(LiveWallpapers.forScreen(root.outputName)).toString())
             onClicked: root.applyDepth("set", "")
