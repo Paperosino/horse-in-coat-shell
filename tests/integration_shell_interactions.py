@@ -103,6 +103,7 @@ ShellRoot {
   function command(value:string):void {
    const panels=ShellState.componentsFor(win.screen).panels;
    if(value==="feedback")root.feedback=!root.feedback;
+   if(value==="private")ShellState.privateInput=!ShellState.privateInput;
    if(value==="launcher")ShellState.setLauncher(win.screenState,true);
    if(value==="grid")find(panels.dock,"dockAppsButton").activate(Qt.LeftButton);
    if(value==="close"){root.checkAudio=false;ShellState.closeDrawers();}
@@ -149,6 +150,10 @@ ShellRoot {
     send(keyboard,'key 42 1');send(keyboard,'key 42 0')
     click(25,350)
     wait(lambda:state()['keys']==1 and state()['buttonsReceived']==1,'Missing or duplicate release sound')
+    command('private');wait(lambda:not state()['connected'],'Private input did not stop pulses')
+    send(keyboard,'key 42 1');send(keyboard,'key 42 0')
+    assert state()['keys']==1
+    command('private');wait(lambda:state()['connected'],'Sound connection did not recover')
     command('feedback');wait(lambda:not (Path(env['XDG_RUNTIME_DIR'])/'hypr'/instance['instance']/'hics-tick').exists(),'Feedback socket still active')
     send(keyboard,'key 42 1');send(keyboard,'key 42 0')
     assert state()['keys']==1

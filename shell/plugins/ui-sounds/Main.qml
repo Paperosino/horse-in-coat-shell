@@ -22,16 +22,17 @@ Item {
     readonly property string signature: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ?? ""
     readonly property bool keys: !!options.globalKey
     readonly property bool buttons: !!options.globalClick
+    readonly property bool globalFeedback: (keys || buttons) && !suppressed && !Notifs.hasFullscreen()
     property bool feedbackConnected: false
     Timer {
         interval: 3000
-        running: (root.keys || root.buttons) && !root.suppressed && !root.feedbackConnected
+        running: root.globalFeedback && !root.feedbackConnected
         onTriggered: Notifs.lastError = Tr.tr("Global sounds need an updated hics session. Sign out and back in.")
     }
     onKeysChanged: Qt.callLater(syncFeedback)
     onButtonsChanged: Qt.callLater(syncFeedback)
     function syncFeedback(): void {
-        if (!ticks.active || suppressed || !(keys || buttons)) return;
+        if (!ticks.active || !globalFeedback) return;
         Hypr.extras.message("eval if hl.plugin.hyprbars and hl.plugin.hyprbars.sound_feedback then hl.plugin.hyprbars.sound_feedback(" + keys + "," + buttons + ") end");
     }
     Connections {
@@ -41,8 +42,11 @@ Item {
     SocketServer {
         id: ticks
         path: Quickshell.env("XDG_RUNTIME_DIR") + "/hypr/" + root.signature + "/hics-tick"
-        active: (root.keys || root.buttons) && !root.suppressed && /^[a-zA-Z0-9_-]+$/.test(root.signature)
-        onActiveStatusChanged: if (active) Qt.callLater(root.syncFeedback)
+        active: root.globalFeedback && /^[a-zA-Z0-9_-]+$/.test(root.signature)
+        onActiveStatusChanged: {
+            if (active) Qt.callLater(root.syncFeedback);
+            else root.feedbackConnected = false;
+        }
         handler: Socket {
             onConnectedChanged: root.feedbackConnected = connected
             parser: SplitParser {
@@ -60,7 +64,9 @@ Item {
         const hour = today.getHours();
         const start = options.quietStart, end = options.quietEnd;
         if (options.quiet && (start < end ? hour >= start && hour < end : hour >= start || hour < end)) return;
-        if (event !== "volume" && event !== "capture" && Notifs.hasFullscreen()) return;
+        if (event === "globalKey" || event === "globalClick") {
+            if (!globalFeedback) return;
+        } else if (event !== "volume" && event !== "capture" && Notifs.hasFullscreen()) return;
         const elapsed = today.getTime() - (lastSound[event] ?? 0);
         if (elapsed >= 0 && elapsed < (event === "globalKey" ? 25 : event === "click" || event === "globalClick" ? 45 : 140)) return;
         const paths = String(options[event + "File"] ?? "").split("|").slice(0,16);
