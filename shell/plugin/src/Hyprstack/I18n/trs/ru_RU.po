@@ -14207,3 +14207,15 @@ msgstr "Не удалось сохранить историю настроек"
 
 msgid "Recent searches"
 msgstr "Недавние запросы"
+
+msgid "Choose a workspace on the panel to switch to its windows."
+msgstr "Выберите рабочий стол на панели, чтобы перейти к его окнам."
+
+msgid "Open the grid button in the dock to find applications."
+msgstr "Нажмите кнопку с сеткой в доке, чтобы найти приложение."
+
+msgid "The clock and system indicators are on the panel."
+msgstr "На панели находятся часы и системные индикаторы."
+
+msgid "Preview unavailable"
+msgstr "Предпросмотр недоступен"

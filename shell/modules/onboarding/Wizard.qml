@@ -143,6 +143,12 @@ Variants {
      width:page.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
      DemoCard {Layout.fillWidth:true;Layout.maximumWidth:360*Tokens.scale;Layout.preferredHeight:width*9/16;visible:window.width<=850*Tokens.scale;demoId:Onboarding.steps[Onboarding.step].demo;playing:visible&&window.visible}
      StyledText {Layout.fillWidth:true;visible:window.width<=850*Tokens.scale;text:Onboarding.steps[Onboarding.step].description;wrapMode:Text.WordWrap;color:Colours.palette.m3onSurfaceVariant}
+     Loader {
+      Layout.fillWidth:true
+      active:Onboarding.step===0
+      visible:active
+      sourceComponent:TourCamera {}
+     }
      SettingsCard {
       visible:Onboarding.step===0||Onboarding.step===9;title:Tr.tr(Onboarding.step===0?"A few choices, then your desktop":"You stay in control");icon:"favorite"
       StyledText {Layout.fillWidth:true;text:Tr.tr("The dock brings applications and window previews together. The panel opens quick controls. Settings keep your devices, appearance and recovery tools in one place.");wrapMode:Text.WordWrap}
