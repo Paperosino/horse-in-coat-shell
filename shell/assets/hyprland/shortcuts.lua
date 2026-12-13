@@ -9,6 +9,23 @@ function M.install()
     local f=io.open(config_dir.."/workspace.json","r")
     if f then local ok,data=pcall(json.decode,f:read("*a"));f:close();if ok then settings=data.shortcuts or {} end end
     local bind,submap=hl.bind,hl.define_submap
+    -- Avoid editor overrides for the escape hatch itself. The compositor
+    -- releases the map even if the settings process disappears mid-recording.
+    local recordTimer
+    function M.recording(active)
+        local currentMap=hl.get_current_submap()
+        if not active then
+            if currentMap=="hics-record" then hl.dispatch(hl.dsp.submap("reset")) end
+            return
+        end
+        if currentMap and currentMap~="" and currentMap~="reset" then return end
+        hl.dispatch(hl.dsp.submap("hics-record"))
+        if recordTimer then recordTimer:set_enabled(false) end
+        recordTimer=hl.timer(function() M.recording(false) end,{timeout=15000,type="oneshot"})
+    end
+    submap("hics-record",function()
+        bind("Escape",function() M.recording(false) end,{description="Cancel shortcut recording",non_consuming=true})
+    end)
     local current=""
     local catalogue={}
     local cast = false

@@ -136,6 +136,8 @@ bind_variable("kbShowSidebar", hl.dsp.global("hyprstack:sidebar"))
 bind_variable("kbClearNotifs", hl.dsp.global("hyprstack:clearNotifs"), locked)
 bind_variable("kbShowPanels", hl.dsp.global("hyprstack:showall"))
 bind_variable("kbLock", hl.dsp.global("hyprstack:lock"))
+-- Leave close/suspend policy to logind. Opening the lid may wake a locked screen.
+hl.bind("switch:off:Lid Switch",hl.dsp.dpms({action="enable"}),{locked=true,description="Power: Wake displays on lid open"})
 
 -- Restore lock
 bind_variable("kbRestoreLock", function()

@@ -44,7 +44,14 @@ maybe_copy(hypr .. "/scheme/default.lua", hypr .. "/scheme/current.lua")
 
 -- User variables
 maybe_create(config .. "/hics/hypr-vars.lua", "return {}\n")
-local overrides = require("hypr-vars")
+-- Missing optional overrides are normal on a new profile. Keep syntax and
+-- runtime errors in an existing module visible in hyprctl configerrors.
+local function optional(name)
+    if package.loaded[name] or package.preload[name] or package.searchpath(name,package.path) then
+        return require(name)
+    end
+end
+local overrides = optional("hypr-vars")
 if type(overrides) == "table" then
     local vars = require("variables")
     for k, v in pairs(overrides) do
