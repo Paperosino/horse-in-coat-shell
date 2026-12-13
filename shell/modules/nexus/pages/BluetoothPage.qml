@@ -21,6 +21,17 @@ PageBase {
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter // qmllint disable unresolved-type
     readonly property bool btEnabled: adapter?.enabled ?? false
 
+    FeatureBackend {
+        id: audioProfile
+        helper: "bluetooth_audio.py"
+        property bool applied: false
+        function change(action: string): void {
+            call([action], null, result => {
+                if (!result.error) applied = result.enabled;
+            });
+        }
+        Component.onCompleted: change("config")
+    }
     property DesktopBackend transfers:DesktopBackend{}
     property string sendAddress:""
     property FileDialog sender:FileDialog {fileMode:FileDialog.OpenFile;onAccepted:root.transfers.call("transfer.send",{address:root.sendAddress,path:Paths.toLocalFile(selectedFile)})}
@@ -36,6 +47,20 @@ PageBase {
             title:Tr.tr("Device battery reminders");icon:"battery_alert"
             ToggleRow {text:Tr.tr("Warn when Bluetooth devices need charging");checked:GlobalConfig.utilities.comfort.bluetoothBatteryAlerts;onToggled:GlobalConfig.utilities.comfort.bluetoothBatteryAlerts=checked}
             StepperRow {label:Tr.tr("Low battery threshold (%)");from:5;to:50;stepSize:5;value:GlobalConfig.utilities.comfort.bluetoothBatteryThreshold;onMoved:value=>GlobalConfig.utilities.comfort.bluetoothBatteryThreshold=value}
+        }
+        SettingsCard {
+            title: Tr.tr("Bluetooth audio")
+            icon: "headphones"
+            ToggleRow {
+                first: true
+                last: true
+                enabled: !audioProfile.busy
+                text: Tr.tr("Prefer high quality codecs")
+                subtext: "LDAC · aptX HD · aptX · SBC XQ · AAC · SBC · mSBC — " + Tr.tr("Apply on next sign-in")
+                checked: audioProfile.applied
+                onToggled: audioProfile.change(checked ? "enable" : "disable")
+            }
+            FeatureError { error: audioProfile.error }
         }
         SettingsCard {
             title:Tr.tr("Send & receive files")
