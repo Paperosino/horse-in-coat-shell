@@ -71,29 +71,32 @@ ShellRoot {
       Text { Layout.fillWidth:true;text:root.tr("Working startup configuration", "Рабочая конфигурация запуска");font.pixelSize:20;color:"#e6e1e5";wrapMode:Text.WordWrap;renderType:Text.QtRendering }
       Text {Layout.fillWidth:true;text:root.data.startupCheckpoint?.available ? root.tr("A checkpoint is available. Restoring it changes only shell appearance and panel settings. Screen layouts, passwords and system settings are not changed.","Точка возврата доступна. Восстанавливаются только оформление оболочки и панели. Экраны, пароли и системные настройки не меняются.") : root.tr("No startup checkpoint is available yet. You can retry normal startup or inspect the configuration folder.","Точки возврата пока нет. Можно повторить обычный запуск или проверить папку конфигурации.");font.pixelSize:15;color:"#cac4d0";wrapMode:Text.WordWrap;renderType:Text.QtRendering}
       Button {
+       id: restoreButton
        implicitHeight:52
        objectName:"restoreStartup"
        Layout.fillWidth:true;enabled:!worker.running&&!!root.data.startupCheckpoint?.available&&!root.data.pending?.token
        text:root.confirmation?root.tr("Restore checkpoint", "Восстановить точку возврата"):root.tr("Review recovery", "Восстановление настроек")
        onClicked: {if(root.confirmation){root.confirmation=false;root.invoke("restore");}else root.confirmation=true;}
        background:Rectangle {radius:16;color:parent.enabled?"#d0bcff":"#494451"}
-       contentItem:Text {text:parent.text;color:parent.enabled?"#251d35":"#e6e1e5";font.pixelSize:16;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;wrapMode:Text.WordWrap;renderType:Text.QtRendering}
+       contentItem:Text {text:restoreButton.text;color:parent.enabled?"#251d35":"#e6e1e5";font.pixelSize:16;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;wrapMode:Text.WordWrap;renderType:Text.QtRendering}
       }
       Text {Layout.fillWidth:true;visible:!!root.data.pending?.token;text:root.tr("Trial: %1 seconds. Start the normal shell and confirm the appearance there, or the previous settings will return automatically.","Пробное восстановление: %1 с. Запустите обычную оболочку и подтвердите оформление в ней; без подтверждения прежние настройки вернутся автоматически.").arg(root.remaining);color:"#d0bcff";font.pixelSize:15;wrapMode:Text.WordWrap;renderType:Text.QtRendering}
      }
     }
     Button {
+       id: firstAction
      implicitHeight:52
      objectName:"resumeStartup"
      Layout.fillWidth:true;enabled:!worker.running;text:root.tr("Try normal startup", "Попробовать обычный запуск");onClicked:root.invoke("resume")
-     background:Rectangle {radius:16;color:parent.down?"#51475f":"#393240"}
-     contentItem:Text {text:parent.text;color:"#e6e1e5";font.pixelSize:17;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;renderType:Text.QtRendering}
+     background:Rectangle {radius:16;color:firstAction.down?"#51475f":"#393240"}
+     contentItem:Text {text:firstAction.text;color:"#e6e1e5";font.pixelSize:17;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;renderType:Text.QtRendering}
     }
     Button {
+       id: secondAction
      implicitHeight:48
      Layout.fillWidth:true;enabled:!worker.running;text:root.tr("Refresh status", "Обновить состояние");onClicked:root.invoke("status")
-     background:Rectangle {radius:16;color:parent.down?"#51475f":"#393240"}
-     contentItem:Text {text:parent.text;color:"#e6e1e5";font.pixelSize:16;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;renderType:Text.QtRendering}
+     background:Rectangle {radius:16;color:secondAction.down?"#51475f":"#393240"}
+     contentItem:Text {text:secondAction.text;color:"#e6e1e5";font.pixelSize:16;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;renderType:Text.QtRendering}
     }
     Text {Layout.fillWidth:true;visible:worker.running;text:root.tr("Working…", "Выполняется…");color:"#d0bcff";renderType:Text.QtRendering}
     Text {

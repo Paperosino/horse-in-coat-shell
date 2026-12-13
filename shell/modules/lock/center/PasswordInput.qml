@@ -145,7 +145,7 @@ StyledRect {
 
         TextButton {
             id: layoutBadge
-            visible: (Hypr.keyboard?.layout ?? "").includes(",")
+            visible: String(Hypr.keyboard?.layout ?? "").includes(",")
             text: Hypr.kbLayout.toUpperCase().slice(0, 4)
             Accessible.name: Hypr.kbLayoutFull + " (Ctrl+Alt+Space)"
             onClicked: root.nextLayout()

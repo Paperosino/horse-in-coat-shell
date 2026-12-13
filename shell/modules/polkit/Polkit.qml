@@ -9,9 +9,10 @@ import qs.services
 Scope {
     id: root
 
-    readonly property bool registered: agentLoader.item?.registered ?? false
-    readonly property bool active: agentLoader.item?.active ?? false
-    readonly property bool inputFocused: agentLoader.item?.inputFocused ?? false
+    readonly property var agentInstance: agentLoader.item
+    readonly property bool registered: agentInstance?.registered ?? false
+    readonly property bool active: agentInstance?.active ?? false
+    readonly property bool inputFocused: agentInstance?.inputFocused ?? false
 
     // Private compositor tests must not register an agent for the real login.
     LazyLoader {
@@ -24,7 +25,7 @@ Scope {
 
             readonly property bool registered: agent.isRegistered
             readonly property bool active: agent.isActive
-            readonly property bool inputFocused: dialogLoader.item?.inputFocused ?? false
+            readonly property bool inputFocused: (dialogLoader.item as AuthDialog)?.inputFocused ?? false
             property ShellScreen requestScreen
 
             PolkitAgent {

@@ -8,27 +8,27 @@ import qs.components.misc
 
 Scope {
     id: root
-    property alias lock: lock
+    property alias lock: lockObject
     property bool transitioning: false
     function requestLock(): void {
-        if (!transitioning) lock.locked = true;
+        if (!transitioning) lockObject.locked = true;
     }
 
     WlSessionLock {
-        id: lock
+        id: lockObject
 
         signal unlock
 
         LockSurface {
-            lock: lock
-            pam: pam
+            lock: lockObject
+            pam: pamObject
         }
     }
 
     Pam {
-        id: pam
+        id: pamObject
 
-        lock: lock
+        lock: lockObject
     }
 
     Loader {
@@ -59,7 +59,7 @@ Scope {
         }
 
         function isLocked(): bool {
-            return lock.locked;
+            return lockObject.locked;
         }
 
         target: "lock"

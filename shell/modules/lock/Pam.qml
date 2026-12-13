@@ -21,9 +21,9 @@ Scope {
 
     required property WlSessionLock lock
 
-    readonly property alias passwd: passwd
-    readonly property alias fprint: fprint
-    readonly property alias howdy: howdy
+    readonly property alias passwd: passwdObject
+    readonly property alias fprint: fprintObject
+    readonly property alias howdy: howdyObject
 
     property string lockMessage
     property int state
@@ -36,27 +36,27 @@ Scope {
     Timer { id: passwordDelay }
 
     function submit(): void {
-        if (!accepting || !lock.secure || passwd.active || coolingDown || state === Pam.MaxTries) return;
+        if (!accepting || !lock.secure || passwdObject.active || coolingDown || state === Pam.MaxTries) return;
         prompted = false;
-        passwd.start();
+        passwdObject.start();
     }
 
     signal flashMsg
 
     function handleKey(event: KeyEvent): void {
-        if (passwd.active)
+        if (passwdObject.active)
             return;
 
         // Trigger howdy on enter while empty buffer
-        if (howdy.canAttempt && !howdy.active && (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) && buffer.length === 0)
-            return howdy.start(); // Gate on active so double enter still allows empty password
+        if (howdyObject.canAttempt && !howdyObject.active && (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) && buffer.length === 0)
+            return howdyObject.start(); // Gate on active so double enter still allows empty password
 
         if (state === Pam.MaxTries)
             return;
 
         // Abort howdy on pwd input
-        if (howdy.active)
-            howdy.abort();
+        if (howdyObject.active)
+            howdyObject.abort();
 
         if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
             submit();
@@ -73,21 +73,21 @@ Scope {
     }
 
     function restartFprint(): void {
-        fprint.reset();
-        if (fprint.canAttempt)
-            fprint.start();
+        fprintObject.reset();
+        if (fprintObject.canAttempt)
+            fprintObject.start();
         else
-            fprint.abort();
+            fprintObject.abort();
     }
 
     function clearTransientState(): void {
-        for (const obj of [root, fprint, howdy])
+        for (const obj of [root, fprintObject, howdyObject])
             if (obj.state !== Pam.MaxTries)
                 obj.state = Pam.None;
     }
 
     PamContext {
-        id: passwd
+        id: passwdObject
 
         config: Quickshell.env("HYPRSTACK_PAM_SERVICE") || "hyprlock"
 
@@ -145,7 +145,7 @@ Scope {
     }
 
     ManualPamContext {
-        id: fprint
+        id: fprintObject
 
         config: "fprint"
         availCommand: ["sh", "-c", "fprintd-list $USER"]
@@ -156,7 +156,7 @@ Scope {
     }
 
     ManualPamContext {
-        id: howdy
+        id: howdyObject
 
         config: "howdy"
         availCommand: ["sh", "-c", "command -v howdy"]
@@ -166,8 +166,8 @@ Scope {
 
     Connections {
         function onResumed(): void {
-            if (howdy.canAttempt && !howdy.active && GlobalConfig.lock.triggerHowdyOnWake)
-                howdy.start();
+            if (howdyObject.canAttempt && !howdyObject.active && GlobalConfig.lock.triggerHowdyOnWake)
+                howdyObject.start();
         }
 
         target: SessionManager
@@ -180,16 +180,16 @@ Scope {
             root.serviceFailures = 0;
             root.buffer = "";
             if (root.lock.secure) {
-                fprint.checkAvailable();
-                howdy.checkAvailable();
-                fprint.reset();
-                howdy.reset();
+                fprintObject.checkAvailable();
+                howdyObject.checkAvailable();
+                fprintObject.reset();
+                howdyObject.reset();
                 root.state = Pam.None;
                 root.lockMessage = "";
             } else {
-                fprint.abort();
-                howdy.abort();
-                passwd.abort();
+                fprintObject.abort();
+                howdyObject.abort();
+                passwdObject.abort();
             }
         }
 
@@ -197,9 +197,9 @@ Scope {
             root.accepting = false;
             root.buffer = "";
             passwordDelay.stop();
-            fprint.abort();
-            howdy.abort();
-            passwd.abort();
+            fprintObject.abort();
+            howdyObject.abort();
+            passwdObject.abort();
         }
 
         target: root.lock
@@ -211,8 +211,8 @@ Scope {
         }
 
         function onEnableHowdyChanged(): void {
-            if (!GlobalConfig.lock.enableHowdy && howdy.active)
-                howdy.abort();
+            if (!GlobalConfig.lock.enableHowdy && howdyObject.active)
+                howdyObject.abort();
         }
 
         target: GlobalConfig.lock

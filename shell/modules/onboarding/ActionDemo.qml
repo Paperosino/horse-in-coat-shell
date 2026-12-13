@@ -177,7 +177,7 @@ ColumnLayout {
                     Repeater {
                         model:root.rows
                         StyledRect {
-                            required property var modelData
+                            id: demoRow; required property var modelData
                             required property int index
                             Layout.fillWidth:true
                             Layout.preferredHeight:38*Tokens.scale
@@ -187,10 +187,10 @@ ColumnLayout {
                                 anchors.fill:parent
                                 anchors.leftMargin:Tokens.padding.medium
                                 anchors.rightMargin:Tokens.padding.medium
-                                MaterialIcon {text:modelData[1];color:Colours.palette.m3onSurface}
+                                MaterialIcon {text:demoRow.modelData[1];color:Colours.palette.m3onSurface}
                                 StyledText {
                                     Layout.fillWidth:true
-                                    text:modelData[0]
+                                    text:demoRow.modelData[0]
                                     fontSizeMode:Text.HorizontalFit
                                     minimumPixelSize:Math.max(11,Math.round(12*Tokens.scale))
                                     elide:Text.ElideRight

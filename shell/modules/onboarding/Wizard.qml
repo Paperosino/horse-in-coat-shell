@@ -29,8 +29,8 @@ Variants {
   WlrLayershell.keyboardFocus:primary?WlrKeyboardFocus.Exclusive:WlrKeyboardFocus.None
   visible:Onboarding.running
   color:Colours.palette.m3surface
-  NexusState {id:state;screen:window.screen;isWindow:true;onClose:Onboarding.skip()}
-  Connections {target:Onboarding;function onStepChanged():void {window.inspectionPage="";state.subPageIdxStack=[];state.pageHistory=[];}}
+  NexusState {id:stateObject;screen:window.screen;isWindow:true;onClose:Onboarding.skip()}
+  Connections {target:Onboarding;function onStepChanged():void {window.inspectionPage="";stateObject.subPageIdxStack=[];stateObject.pageHistory=[];}}
   Loader {
    anchors.fill:parent
    active:window.primary
@@ -84,6 +84,7 @@ Variants {
     }
     Loader {
      id:body
+     readonly property var page: item
      objectName:"onboarding-body"
      Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumWidth:0;Layout.minimumHeight:0;Layout.preferredHeight:0
      clip:true
@@ -105,8 +106,8 @@ Variants {
      spacing:Tokens.spacing.small
      TextButton {id:skipButton;objectName:"onboarding-skip";Layout.maximumWidth:window.width*.42;text:Tr.tr("Skip setup");type:TextButton.Tonal;inactiveColour:Colours.palette.m3secondaryContainer;inactiveOnColour:Colours.palette.m3onSecondaryContainer;onClicked:Onboarding.skip()}
      Item {Layout.fillWidth:true}
-     TextButton {id:backButton;objectName:"onboarding-back";text:Tr.tr("Back");type:TextButton.Tonal;disabled:Onboarding.step===0||(Onboarding.step===1&&(body.item?.localeBusy??false));onClicked:if(window.inspectionPage)window.inspectionPage="";else Onboarding.go(Onboarding.step-1)}
-     TextButton {id:nextButton;objectName:"onboarding-next";text:Onboarding.step===Onboarding.steps.length-1?Tr.tr("Start using hics"):Tr.tr("Continue");type:TextButton.Filled;disabled:!!DisplayProfiles.pending||!!DesktopConfiguration.pending||(Onboarding.step===2&&(KeyboardConf.busy||!!KeyboardConf.error))||(Onboarding.step===1&&(body.item?.localeBusy??false));onClicked:{if(Onboarding.step===1&&body.item?.applyLocale&&body.item.applyLocale())return;if(Onboarding.step===Onboarding.steps.length-1)Onboarding.finish();else Onboarding.go(Onboarding.step+1);}}
+     TextButton {id:backButton;objectName:"onboarding-back";text:Tr.tr("Back");type:TextButton.Tonal;disabled:Onboarding.step===0||(Onboarding.step===1&&(body.page?.localeBusy??false));onClicked:if(window.inspectionPage)window.inspectionPage="";else Onboarding.go(Onboarding.step-1)}
+     TextButton {id:nextButton;objectName:"onboarding-next";text:Onboarding.step===Onboarding.steps.length-1?Tr.tr("Start using hics"):Tr.tr("Continue");type:TextButton.Filled;disabled:!!DisplayProfiles.pending||!!DesktopConfiguration.pending||(Onboarding.step===2&&(KeyboardConf.busy||!!KeyboardConf.error))||(Onboarding.step===1&&(body.page?.localeBusy??false));onClicked:{if(Onboarding.step===1&&body.page?.applyLocale&&body.page.applyLocale())return;if(Onboarding.step===Onboarding.steps.length-1)Onboarding.finish();else Onboarding.go(Onboarding.step+1);}}
     }
    }
   }
@@ -126,15 +127,15 @@ Variants {
     Nexus {objectName:"tour-inspection";Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:0;nState.screen:window.screen;nState.isWindow:true;Component.onCompleted:nState.openPage(window.inspectionPage);onClose:window.inspectionPage=""}
    }
   }
-  Component {id:displays;DisplayPage {nState:state;explicitWheelScrolling:true}}
-  Component {id:storage;StoragePage {nState:state;explicitWheelScrolling:true}}
+  Component {id:displays;DisplayPage {nState:stateObject;explicitWheelScrolling:true}}
+  Component {id:storage;StoragePage {nState:stateObject;explicitWheelScrolling:true}}
   Component {
    id:content
    PageBase {
     id:page
     explicitWheelScrolling:true
     readonly property Connections stepScroll:Connections {target:Onboarding;function onStepChanged():void {Qt.callLater(()=>{page.flickable.cancelFlick();page.flickable.contentY=-page.flickable.topMargin;page.preferredContentY=page.flickable.contentY;});}}
-    nState:state;pageDescription:"";title:Onboarding.steps[Onboarding.step].title;pageIcon:Onboarding.steps[Onboarding.step].icon
+    nState:stateObject;pageDescription:"";title:Onboarding.steps[Onboarding.step].title;pageIcon:Onboarding.steps[Onboarding.step].icon
     property string layoutSearch:""
     property bool advanceAfterLocale:false
     readonly property bool localeBusy:regionEditor.busy

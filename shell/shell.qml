@@ -38,8 +38,8 @@ ShellRoot {
     IpcHandler {
         target: "sessionControl"
         function transition(mode: string): bool {
-            if (lock.transitioning || lock.lock.locked || !["on", "resume"].includes(mode)) return false;
-            lock.transitioning = true;
+            if (lockObject.transitioning || lockObject.lock.locked || !["on", "resume"].includes(mode)) return false;
+            lockObject.transitioning = true;
             Qt.exit(mode === "on" ? 75 : 76);
             return true;
         }
@@ -73,13 +73,13 @@ ShellRoot {
     PolkitModule.Polkit { id: authentication }
 
     Background {}
-    Chalk { blocked:lock.lock.locked || authentication.active || Onboarding.running }
+    Chalk { blocked:lockObject.lock.locked || authentication.active || Onboarding.running }
     Drawers {}
     AreaPicker {id:areaPicker}
     Connections {
         target:ShellState
         function onLauncherTool(key:string):void {
-            if (lock.lock.locked || authentication.active || Onboarding.running) return;
+            if (lockObject.lock.locked || authentication.active || Onboarding.running) return;
             switch(key) {
             case "region":case "freeze":areaPicker.openPicker(key==="freeze",false,false);break;
             case "circle":case "qr":case "ocr":areaPicker.openPicker(true,true,true,key);break;
@@ -90,24 +90,24 @@ ShellRoot {
             }
         }
     }
-    GameBar {blocked:lock.lock.locked || authentication.active || Onboarding.running; selecting:areaPicker.selecting}
+    GameBar {blocked:lockObject.lock.locked || authentication.active || Onboarding.running; selecting:areaPicker.selecting}
     Lock {
-        id: lock
+        id: lockObject
     }
 
     Binding {
         target: ShellState
         property: "privateInput"
-        value: lock.lock.locked || authentication.active
+        value: lockObject.lock.locked || authentication.active
     }
-    WorkspaceServices {locked:lock.lock.locked}
-    SessionModule.LogoutFlow { locked: lock.lock.locked }
+    WorkspaceServices {locked:lockObject.lock.locked}
+    SessionModule.LogoutFlow { locked: lockObject.lock.locked }
     Shortcuts {}
-    ShortcutHelp { authenticationActive: authentication.active || lock.lock.locked }
+    ShortcutHelp { authenticationActive: authentication.active || lockObject.lock.locked }
     OverviewModule.OverviewWindows {}
     SwitcherModule.WindowSwitcher {}
     BatteryMonitor {}
     IdleMonitors {
-        lock: lock
+        lock: lockObject
     }
 }

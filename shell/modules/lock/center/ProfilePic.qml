@@ -17,7 +17,7 @@ Item {
 
     implicitWidth: Math.round(centerWidth * 0.7)
     implicitHeight: {
-        shape.height; // Force update when shape height changes
+        const observedHeight = shape.height; // Force update when shape height changes
         return shape.pathBounds().height;
     }
 
