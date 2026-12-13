@@ -36,6 +36,13 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
    time.sleep(.1)
   else:raise RuntimeError('shell not ready')
   print('READY',flush=True)
+  def preset(*args):
+   return subprocess.check_output([str(qs),'ipc','-p',str(data/'shell'),'call','barPreset',*args],env=qenv,text=True,timeout=10).strip()
+  assert preset('select','unknown')!='ok'
+  for name in ('islands','pill','notch','island-top-center','full'):
+   assert preset('select',name)=='ok',name
+  assert preset('showWidget','unknown','true')=='unknown widget'
+  print('PASS: main panel preset IPC',flush=True)
   ctl=lambda *args:subprocess.check_output(['hyprctl','-i',inst['instance'],*args],env=env,text=True,timeout=10).strip()
   errors=ctl('configerrors')
   assert errors in ('','ok'),errors
