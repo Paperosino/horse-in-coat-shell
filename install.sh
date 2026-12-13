@@ -29,20 +29,19 @@ case "${1:-}" in
             prior_checksum=$(sha256sum < "$prior")
             printf 'Trusted rollback base: %s (%s)\n' "$old" "${prior_checksum%% *}"
         fi
-        if [[ ${3:-} == --dry-run ]]; then
-            printf 'Plan: sudo pacman -U -- %q\nRuntime dependencies and hics service hooks are handled by pacman.\n' "$package"
-            printf 'No changes made. Checking the local package database.\n'
-            plan=$(pacman -Up --print-format '%n %s' -- "$package")
-            total=0
-            while read -r dependency bytes; do
-                [[ -n $dependency && $dependency != hic-shell ]] || continue
-                [[ $bytes =~ ^[0-9]+$ ]] || { printf 'Unknown archive size for %s.\n' "$dependency" >&2; exit 1; }
-                printf '  %s (%s bytes)\n' "$dependency" "$bytes"
-                total=$((total + bytes))
-            done <<< "$plan"
-            printf 'Dependency archives: %s bytes before cache reuse. The local package is excluded.\n' "$total"
-            exit 0
-        fi
+        printf 'Plan: sudo pacman -U -- %q\nRuntime dependencies and hics service hooks are handled by pacman.\n' "$package"
+        printf 'No changes made. Checking the local package database.\n'
+        plan=$(pacman -Up --print-format '%n %s' -- "$package")
+        total=0
+        while read -r dependency bytes; do
+            [[ -n $dependency && $dependency != hic-shell ]] || continue
+            [[ $bytes =~ ^[0-9]+$ ]] || { printf 'Unknown archive size for %s.\n' "$dependency" >&2; exit 1; }
+            printf '  %s (%s bytes)\n' "$dependency" "$bytes"
+            total=$((total + bytes))
+        done <<< "$plan"
+        printf 'Dependency archives: %s bytes before cache reuse. The local package is excluded.\n' "$total"
+        printf 'Estimated dependency archives: %d.%02d MiB\n' "$((total / 1048576))" "$((total % 1048576 * 100 / 1048576))"
+        if [[ ${3:-} == --dry-run ]]; then exit 0; fi
         previous=$(pacman -Q hic-shell 2>/dev/null || true)
         checksum=$(sha256sum < "$package")
         started=$(date +%s)

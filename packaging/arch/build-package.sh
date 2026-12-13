@@ -39,10 +39,10 @@ check_shell_dependencies() {
         mapfile -t missing <<< "$output"
     fi
 }
-if ((dry_run)); then
+show_install_plan() {
     printf "Offline OCR includes Tesseract and English and Russian language data.\n"
     printf 'Plan: build/install hics-hyprland if needed; install missing dependencies; build the shell.\n'
-    if ((install_requested)); then printf 'Install both packages with pacman and log out before using the new compositor.\n'; fi
+    if ((install_requested)); then printf 'Install the shell with pacman. Log out if the compositor changes.\n'; fi
     printf 'No changes made. Estimate excludes source downloads, compositor build tools and cache reuse.\n'
     check_shell_dependencies
     targets=()
@@ -55,7 +55,11 @@ if ((dry_run)); then
     done
     total=0
     if ((${#targets[@]})); then
-        plan=$(pacman -Sp --needed --print-format '%n %s' -- "${targets[@]}")
+        if ! plan=$(pacman -Sp --needed --print-format '%n %s' -- "${targets[@]}"); then
+            printf 'Dependency size unavailable before the compositor upgrade.\n' >&2
+            if ((dry_run)); then exit 1; fi
+            return 0
+        fi
         while read -r dependency bytes; do
             [[ -n $dependency ]] || continue
             [[ $bytes =~ ^[0-9]+$ ]] || { printf 'Cannot determine size for %s.\n' "$dependency" >&2; exit 1; }
@@ -64,6 +68,10 @@ if ((dry_run)); then
         done <<< "$plan"
     fi
     printf 'Dependency archives: %s bytes before cache reuse.\n' "$total"
+    printf 'Estimated dependency archives: %d.%02d MiB\n' "$((total / 1048576))" "$((total % 1048576 * 100 / 1048576))"
+}
+show_install_plan
+if ((dry_run)); then
     exit 0
 fi
 if ! pacman -Q 'hics-hyprland' >/dev/null 2>&1 || ! pacman -T 'hics-hyprland=0.57.2' >/dev/null 2>&1; then

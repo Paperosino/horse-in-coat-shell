@@ -175,7 +175,9 @@ package() { install -Dm644 "$startdir/src/hics/source-sentinel" "$pkgdir/usr/sha
  def test_prebuilt_installs_without_build_dependencies(self):
   package=self.base/'binary package.pkg.tar.zst';package.write_text('fixture')
   result,commands=self.run_script('--package',str(package),entry='install.sh');self.assertEqual(result.returncode,0,result.stderr)
-  self.assertEqual([c[0] for c in commands[:4]],['pacman','pacman','sudo','pacman']);self.assertEqual(commands[3],['pacman','-U','--',str(package)])
+  self.assertIn('Dependency archives: 1234 bytes',result.stdout)
+  self.assertEqual(commands[1][:2],['pacman','-Up'])
+  self.assertEqual(commands[3][0],'sudo');self.assertEqual(commands[4],['pacman','-U','--',str(package)])
  def test_trusted_previous_dry_run_is_read_only(self):
   new=self.base/'new.pkg.tar.zst';new.write_text('new')
   old=self.base/'old.pkg.tar.zst';old.write_text('old')
