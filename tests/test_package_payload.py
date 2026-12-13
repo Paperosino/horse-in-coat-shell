@@ -6,7 +6,7 @@ class PackagePayload(unittest.TestCase):
  def setUp(self):
   tmp=tempfile.TemporaryDirectory(prefix='hics package payload ');self.addCleanup(tmp.cleanup);self.base=Path(tmp.name)
   self.source=self.base/'fixture';self.package=self.base/'pkg';self.start=self.base/'build';(self.start/'src/hics').mkdir(parents=True)
-  self.payload=('qs/bin/hics-qs','qs/lib/libQt6Core.so.6','qs/lib/libQt6Concurrent.so.6','qs/lib/libjemalloc.so.2','qs/licenses/jemalloc-BSD-2-Clause','qs/lib/qt6/plugins/sqldrivers/libqsqlibase.so','qs/lib/qt6/plugins/sqldrivers/libqsqlmysql.so','qs/lib/qt6/plugins/sqldrivers/libqsqlodbc.so','qs/lib/qt6/plugins/sqldrivers/libqsqlpsql.so','qs/lib/qt6/plugins/sqldrivers/libqsqlite.so','qs/licenses/libfbclient/LICENSE','qs/licenses/postgresql-libs/COPYRIGHT','qs/hics-qt-patches.json','qs/hics-quickshell-patches.json','shell/shell.qml','shell/recovery/shell.qml')
+  self.payload=('shell/assets/ocr.py','qs/bin/hics-qs','qs/lib/libQt6Core.so.6','qs/lib/libQt6Concurrent.so.6','qs/lib/libjemalloc.so.2','qs/licenses/jemalloc-BSD-2-Clause','qs/lib/qt6/plugins/sqldrivers/libqsqlibase.so','qs/lib/qt6/plugins/sqldrivers/libqsqlmysql.so','qs/lib/qt6/plugins/sqldrivers/libqsqlodbc.so','qs/lib/qt6/plugins/sqldrivers/libqsqlpsql.so','qs/lib/qt6/plugins/sqldrivers/libqsqlite.so','qs/licenses/libfbclient/LICENSE','qs/licenses/postgresql-libs/COPYRIGHT','qs/hics-qt-patches.json','qs/hics-quickshell-patches.json','shell/shell.qml','shell/recovery/shell.qml')
   for name in self.payload:
    p=self.source/'usr/share/hics'/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('fixture');p.chmod(0o755 if name.endswith('hics-qs') else 0o644)
   self.admin_payload=('usr/share/hics/xwayland/Xwayland','usr/share/hics/shell/assets/xwayland_auth.py','usr/share/hics/shell/assets/root_appearance.py','usr/share/hics/shell/assets/gtk_theme.py','usr/share/hics/shell/assets/session_bootstrap.py','usr/lib/qt/plugins/platformthemes/libhics-qt5-theme.so','usr/lib/qt6/plugins/platformthemes/libhics-qt6-theme.so','etc/pam.d/hics-root-appearance','etc/security/hics-root-appearance.conf')
@@ -20,9 +20,15 @@ class PackagePayload(unittest.TestCase):
   shutil.copy2(ROOT/'distribution/apply_qt_runtime_patches.py',helper/'apply_qt_runtime_patches.py')
   shutil.copy2(ROOT/'distribution/apply_quickshell_patches.py',helper/'apply_quickshell_patches.py')
   shutil.copytree(ROOT/'distribution/patches',helper/'patches')
+  native=self.source/'usr/share/hics/native'
+  native.mkdir()
+  shutil.copy2('/usr/lib/libm.so.6',native/'fixture.so')
   root=self.source/'usr/share/hics/qs'
-  (root/'hics-qt-patches.json').write_text(json.dumps({'qtVersion':'6.12.0','files':{
-   'lib/libQt6Core.so.6':hashlib.sha256((root/'lib/libQt6Core.so.6').read_bytes()).hexdigest()},'symlinks':{}}))
+  for alias in (root/'lib').glob('libQt6*.so.6'):
+   real=alias.rename(str(alias)+'.12.1')
+   alias.symlink_to(real.name)
+  (root/'hics-qt-patches.json').write_text(json.dumps({'qtVersion':'6.12.1','files':{
+   'lib/libQt6Core.so.6.12.1':hashlib.sha256((root/'lib/libQt6Core.so.6').read_bytes()).hexdigest()},'symlinks':{}}))
   patches=tuple(p.name for p in sorted((helper/'patches').glob('quickshell-v0.3.2-*.patch')))
   (root/'hics-quickshell-patches.json').write_text(json.dumps({'version':'0.3.2','archiveSha256':'946a27e2a276917a03c1079e5c60971af84ece73088c3661dee455d92eb420f7','patches':{p:hashlib.sha256((helper/'patches'/p).read_bytes()).hexdigest() for p in patches},'executableSha256':hashlib.sha256((root/'bin/hics-qs').read_bytes()).hexdigest(),'allocator':{'kind':'jemalloc','path':'lib/libjemalloc.so.2','sha256':hashlib.sha256((root/'lib/libjemalloc.so.2').read_bytes()).hexdigest()}}))
  def run_package(self):
@@ -39,13 +45,22 @@ package
  def test_each_missing_runtime_component_stops_packaging_before_native_validation(self):
   for name in self.payload:
    with self.subTest(component=name):
-    p=self.source/'usr/share/hics'/name;data=p.read_bytes();mode=p.stat().st_mode;p.unlink()
+    p=self.source/'usr/share/hics'/name;backup=p.rename(str(p)+'.missing')
     result=self.run_package();self.assertNotEqual(result.returncode,0);self.assertIn(name,result.stderr);self.assertFalse((self.base/'validated').exists())
-    p.write_bytes(data);p.chmod(mode)
+    backup.rename(p)
  def test_complete_payload_reaches_native_validation_but_nonexecutable_runtime_does_not(self):
   result=self.run_package();self.assertEqual(result.returncode,0,result.stderr);(self.base/'validated').unlink()
   (self.source/'usr/share/hics/qs/bin/hics-qs').chmod(0o644)
   result=self.run_package();self.assertNotEqual(result.returncode,0);self.assertIn('not executable',result.stderr);self.assertFalse((self.base/'validated').exists())
+ def test_unresolved_native_dependency_stops_packaging(self):
+  from unittest.mock import patch
+  ldd=self.base/'ldd'
+  ldd.write_text('#!/bin/sh\necho "libmissing.so.4 => not found"\n')
+  ldd.chmod(0o755)
+  with patch.dict(os.environ,PATH=str(self.base)+':'+os.environ['PATH']):
+   result=self.run_package()
+  self.assertNotEqual(result.returncode,0)
+  self.assertIn('libmissing.so.4 => not found',result.stderr)
  def test_corrupt_qt_payload_stops_before_native_validation(self):
   (self.source/'usr/share/hics/qs/lib/libQt6Core.so.6').write_text('corrupt')
   result=self.run_package();self.assertNotEqual(result.returncode,0);self.assertIn('checksum mismatch',result.stderr);self.assertFalse((self.base/'validated').exists())
