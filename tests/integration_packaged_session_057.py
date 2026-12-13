@@ -46,6 +46,12 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
    time.sleep(.1)
   else:raise RuntimeError('shell not ready')
   print('READY',flush=True)
+  sample=json.loads(subprocess.check_output([sys.executable,Path(__file__).with_name('perf_baseline.py'),
+      '--pid',str(shell.pid),'--seconds','1','--frames','--startup','--surfaces'],
+      env=dict(qenv,HICS_TEST_DATA=str(data)),text=True,timeout=15))
+  assert sample['frameIntervalMs']>=950 and sample['submittedFrames']>=0 and sample['shellObserverToFirstFrameMs']>=0,sample
+  assert all(x['total']>=x['visible']>0 for x in sample['quickWindows']),sample
+  print('PASS: on-demand frames, shell startup and window counts',flush=True)
   def preset(*args):
    return subprocess.check_output([str(qs),'ipc','-p',str(data/'shell'),'call','barPreset',*args],env=qenv,text=True,timeout=10).strip()
   assert preset('select','unknown')!='ok'

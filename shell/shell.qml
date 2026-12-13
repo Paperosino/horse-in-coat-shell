@@ -30,7 +30,11 @@ ShellRoot {
     id: root
 
     settings.watchFiles: false
-    IpcHandler { target: "sessionHealth"; function ready(): bool { return StartupPerformance.firstFrame; } }
+    IpcHandler {
+        target: "sessionHealth"
+        function ready(): bool { return StartupPerformance.firstFrame; }
+        function metrics(action:string): string { return JSON.stringify(StartupPerformance.metrics(action)); }
+    }
     IpcHandler {
         target: "sessionControl"
         function transition(mode: string): bool {

@@ -181,21 +181,56 @@ def shell_pid():
     return matches[0]
 
 
+def shell_metrics(pid, action):
+    binary = Path(os.environ.get("HICS_TEST_DATA","/usr/share/hics"))/"qs/bin/hics-qs"
+    response = subprocess.check_output([binary,"ipc","--pid",str(pid),"call","sessionHealth","metrics",action],
+                                       text=True,timeout=4)
+    result = json.loads(response)
+    if not isinstance(result,dict) or "error" in result:
+        raise ValueError(str(result))
+    return result
+
+
+def profile(pid,args):
+    if args.exec_count:
+        return measure_execs(pid,args.seconds)
+    before = {}
+    if args.frames or args.surfaces or args.startup:
+        before = shell_metrics(pid,"start" if args.frames else "snapshot")
+    try:
+        result = measure(pid,args.seconds,args.spawns,args.hardware)
+    finally:
+        if args.frames:
+            after = shell_metrics(pid,"finish")
+    if args.frames:
+        result.update({key:after[key] for key in ("submittedFrames","frameIntervalMs")})
+    if args.surfaces:
+        if not args.frames:
+            after = shell_metrics(pid,"snapshot")
+        result["quickWindows"] = [before["quickWindows"],after["quickWindows"]]
+    if args.startup:
+        result["shellObserverToFirstFrameMs"] = before["shellObserverToFirstFrameMs"]
+    return result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pid", type=int)
     parser.add_argument("--seconds", type=int, default=10)
     parser.add_argument("--spawns", action="store_true", help="Count observed direct children at 200 ms intervals, a lower bound")
+    parser.add_argument("--frames",action="store_true",help="Count Qt Quick frame submissions across shell windows, not display FPS")
+    parser.add_argument("--surfaces",action="store_true",help="Count Qt Quick windows before and after, including hidden windows")
+    parser.add_argument("--startup",action="store_true",help="Report elapsed ms from shell startup observer to first visible frame")
     parser.add_argument("--hardware", action="store_true", help="Include whole-device GPU samples and readable RAPL package counters")
     parser.add_argument("--exec-count", action="store_true", help="Separate intrusive strace count for the process and new descendants")
     args = parser.parse_args()
-    if args.exec_count and (args.hardware or args.spawns):
+    if args.exec_count and (args.hardware or args.spawns or args.frames or args.surfaces or args.startup):
         parser.error("Measure exec counts separately from resource use")
     if not 1 <= args.seconds <= 300:
         parser.error("Choose 1 to 300 seconds")
     try:
         pid = args.pid if args.pid is not None else shell_pid()
-        result = measure_execs(pid,args.seconds) if args.exec_count else measure(pid,args.seconds,args.spawns,args.hardware)
+        result = profile(pid,args)
         print(json.dumps(result, indent=2))
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
         parser.error(str(error))
