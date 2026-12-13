@@ -31,7 +31,7 @@ Variants {
             target: win.mappedOnce ? null : win.contentItem.Window.window
             function onFrameSwapped(): void { win.mappedOnce = true; }
         }
-        WlrLayershell.keyboardFocus: mappedOnce && !Presentation.privateOn(win.screen) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: mappedOnce && Hypr.focusReady && !Presentation.privateOn(win.screen) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: contentItem.Config.background.wallpaperEnabled && LiveWallpapers.forScreen(outputName).kind !== "engine" ? "black" : "transparent"
         // The engine may be selected after mapping. The surface format is immutable.
         surfaceFormat.opaque: false

@@ -27,9 +27,13 @@ Singleton {
     // Seed once from IPC, retiring the snapshot on the first real focus event.
     property string initialFocus: ""
     property bool focusObserved: false
+    property bool focusReady: false
     function seedFocus(): void {
-        if (focusObserved) return;
+        // Ignore events from mapping the shell itself. Only events newer
+        // than this snapshot invalidate the response.
+        focusObserved=false;
         extras.request("j/activewindow",(ok,text)=>{
+            root.focusReady=true;
             if (!ok || root.focusObserved) return;
             try { root.initialFocus=JSON.parse(text).address ?? ""; }
             catch (e) { root.initialFocus=""; }

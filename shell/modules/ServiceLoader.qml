@@ -10,8 +10,7 @@ Scope {
     function startBackgroundServices(): void {
         if (backgroundStarted) return;
         backgroundStarted = true;
-        Hypr.extras.message('eval if hics_shortcuts and hics_shortcuts.plain then hics_shortcuts.plain("ready") end if hl.plugin.hyprbars and hl.plugin.hyprbars.shell_ready then hl.plugin.hyprbars.shell_ready() end');
-        Hypr.seedFocus();
+        Hypr.extras.request('eval if hics_shortcuts and hics_shortcuts.plain then hics_shortcuts.plain("ready") end if hl.plugin.hyprbars and hl.plugin.hyprbars.shell_ready then hl.plugin.hyprbars.shell_ready() end', () => Hypr.seedFocus());
         Comfort; HungApplications; CaptivePortal; DesktopIntegrationMonitor;
         DefaultApps; Weather.reload();
     }
