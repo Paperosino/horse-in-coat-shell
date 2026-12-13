@@ -16,7 +16,11 @@ Singleton {
     property var seen: []
     property var keys: []
     readonly property var announcements: [
-        {id:"stage-173", page:"plugins", title:Tr.tr("Resize widgets in 5% steps and undo layout changes")},
+        {id:"desktop-180", page:"appearance", title:Tr.tr("Add a clock and system resources directly to the desktop")},
+        {id:"audio-179", page:"audio", title:Tr.tr("Choose sounds for installation, completion and errors")},
+        {id:"tools-179", page:"file-integration", title:Tr.tr("Search for drawing, recording and screenshots in the app menu")},
+        {id:"profiles-177", page:"shortcuts", title:Tr.tr("Switch between hics, Windows and macOS keyboard shortcuts")},
+        {id:"stage-173", page:"appearance", title:Tr.tr("Resize widgets in 5% steps and undo layout changes")},
         {id:"palette-173", page:"appearance", title:Tr.tr("Share desktop colours with local apps")},
         {id:"presets-173", page:"settings-workbench", title:Tr.tr("Switch settings presets and undo up to 40 changes")}
     ]
@@ -35,7 +39,8 @@ Singleton {
         if (ready) return;
         const pages = {bar:"panels", appearance:"appearance", background:"appearance",
             notifs:"notifications", lock:"accounts", utilities:"accessibility"};
-        keys = GlobalConfig.settingsRows().map(row => {
+        // The dynamic output map has a dedicated human-readable announcement.
+        keys = GlobalConfig.settingsRows().filter(row=>!row.path.startsWith("background.widgetLayouts")).map(row => {
             const target = pages[row.path.split(".")[0]];
             return {id:"key/"+row.path, page:target && PageRegistry.indexOf(target)>=0 ? target : "settings-workbench", title:row.path};
         });

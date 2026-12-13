@@ -14318,3 +14318,15 @@ msgstr "Приостановить запись"
 
 msgid "Resume recording"
 msgstr "Продолжить запись"
+
+msgid "Add a clock and system resources directly to the desktop"
+msgstr "Добавьте на рабочий стол часы и показатели нагрузки на систему"
+
+msgid "Choose sounds for installation, completion and errors"
+msgstr "Выберите звуки начала, завершения и ошибки установки"
+
+msgid "Search for drawing, recording and screenshots in the app menu"
+msgstr "Ищите мел, запись экрана и снимки в меню приложений"
+
+msgid "Switch between hics, Windows and macOS keyboard shortcuts"
+msgstr "Переключайте профили сочетаний клавиш hics, Windows и macOS"

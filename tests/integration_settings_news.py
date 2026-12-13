@@ -41,11 +41,11 @@ ShellRoot {
                     if (SettingsNews.has("settings-workbench") || !SettingsNews.has("panels")) throw Error("bad persisted news");
                     phase=3; return;
                 }
-                if (SettingsNews.unread.length!==3 || !SettingsNews.inSection("maintenance")) throw Error("unexpected baseline");
+                if (SettingsNews.unread.length!==SettingsNews.announcements.length || !SettingsNews.has("appearance") || !SettingsNews.has("audio") || !SettingsNews.has("shortcuts") || !SettingsNews.has("file-integration") || SettingsNews.announcements.some(a=>PageRegistry.indexOf(a.page)<0) || !SettingsNews.inSection("maintenance")) throw Error("unexpected baseline");
                 phase=1;
                 state.openPage("settings-workbench");
             } else if (phase===3) { console.log("NEWS_OK"); Qt.quit(); } else if (phase===1 && !SettingsNews.has("settings-workbench")) {
-                if (!SettingsNews.has("plugins") || SettingsNews.inSection("maintenance")) throw Error("wrong group");
+                if (!SettingsNews.has("appearance") || SettingsNews.inSection("maintenance")) throw Error("wrong group");
                 SettingsUsage.record("never store this");
                 if (SettingsUsage.recent.length) throw Error("opt in");
                 SettingsUsage.remember=true;
