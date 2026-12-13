@@ -52,6 +52,15 @@ Region {
             + (root.panels.clipboard.atBottom ? root.bar.bottomInset : root.bar.topInset)
     }
 
+    Region {
+        readonly property var edge: root.panels.dockEdge
+        x: root.panels.x + edge.x
+        y: root.panels.y + edge.y
+        width: edge.visible ? edge.width : 0
+        height: edge.visible ? edge.height : 0
+        intersection: Intersection.Subtract
+    }
+
     R {
         panel: root.panels.dock
         width: panel.visible ? panel.width : 0

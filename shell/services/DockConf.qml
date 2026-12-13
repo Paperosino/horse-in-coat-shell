@@ -9,6 +9,11 @@ Singleton {
     id: root
 
     property bool enabled: false
+    property bool autoHide: false
+    function setAutoHide(value: bool): void {
+        autoHide = value;
+        persist();
+    }
     property string position: "bottom"
     property int iconSize: 44
     property string menuButtonPosition: "end"
@@ -75,7 +80,7 @@ Singleton {
 
     function persist(): void {
         if (loaded)
-            storage.setText(JSON.stringify({ notificationBadges: notificationBadges, badgeSource: badgeSource, enabled: enabled, position: position, iconSize: iconSize, menuButtonPosition: menuButtonPosition, animations: animations, windowAnimations: windowAnimations, lift: lift, magnification: magnification, spread: spread, damping: damping, animationDuration: animationDuration }));
+            storage.setText(JSON.stringify({ notificationBadges: notificationBadges, badgeSource: badgeSource, enabled: enabled, autoHide: autoHide, position: position, iconSize: iconSize, menuButtonPosition: menuButtonPosition, animations: animations, windowAnimations: windowAnimations, lift: lift, magnification: magnification, spread: spread, damping: damping, animationDuration: animationDuration }));
     }
 
     FileView {
@@ -91,6 +96,7 @@ Singleton {
                 root.notificationBadges = data.notificationBadges !== false;
                 root.badgeSource = ["both", "applications", "notifications"].includes(data.badgeSource) ? data.badgeSource : "both";
                 root.enabled = data.enabled === true;
+                root.autoHide = data.autoHide === true;
                 root.position = root.sanitizePosition(data.position);
                 root.menuButtonPosition = data.menuButtonPosition === "start" ? "start" : "end";
                 root.iconSize = root.clampIconSize(data.iconSize);

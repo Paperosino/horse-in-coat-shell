@@ -15,7 +15,7 @@ Scope {
     readonly property real frameThickness: Hypr.stacking || !Tiling.desktopFrame ? 0 : (root.bar.Config.border.thickness * root.bar.Tokens.scale)
 
     function dockDepth(edge: string): real {
-        return DockConf.enabled && !bar.fullscreen && !bar.disabled && DockConf.position === edge
+        return DockConf.enabled && !DockConf.autoHide && !bar.fullscreen && !bar.disabled && DockConf.position === edge
             ? DockConf.iconSize * root.bar.Tokens.scale + root.bar.Tokens.padding.small * 2 : 0;
     }
 

@@ -130,11 +130,39 @@ Item {
         }
     }
 
+    readonly property alias dockEdge: dockEdge
+    Item {
+        id: dockEdge
+        visible: DockConf.enabled && DockConf.autoHide && !root.bar.fullscreen && !root.bar.disabled
+        readonly property real depth: Math.max(3,4*Tokens.scale)
+        width: dock.vertical ? depth : dock.width
+        height: dock.vertical ? dock.height : depth
+        x: dock.vertical ? (DockConf.position==="left" ? -root.x : root.parent.width-root.x-width) : dock.baseX
+        y: dock.vertical ? dock.baseY : (dock.atBottom ? root.height-height : 0)
+        HoverHandler { id: edgeHover }
+    }
+    Timer {
+        id: hideDelay
+        interval: 360
+        onTriggered: if (!dock.keepOpen) dock.revealed = false
+    }
     Dock.DockContent {
         id: dock
         screen: root.screen
         screenState: root.screenState
-        panelVisible: (Overview.active && Overview.monitorName === screen.name) || (!root.bar.fullscreen && !root.bar.disabled)
+        readonly property bool keepOpen: edgeHover.hovered || engaged || screenState.launcher || screenState.dashboard
+        property bool revealed: false
+        onKeepOpenChanged: {
+            if (keepOpen) { hideDelay.stop(); revealed = true; }
+            else hideDelay.restart();
+        }
+        readonly property bool inOverview: Overview.active && Overview.monitorName === screen.name
+        property real hiddenFraction: DockConf.autoHide && !inOverview && !keepOpen && !revealed ? 1 : 0
+        Behavior on hiddenFraction {
+            enabled: DockConf.animations && !GlobalConfig.appearance.reducedMotion
+            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+        }
+        panelVisible: inOverview || (!root.bar.fullscreen && !root.bar.disabled && (hiddenFraction < 1 || screenState.launcher))
         readonly property real dashboardDepth: dashboard.visible ? Math.max(0, Math.min(dashboard.height, dashboard.atBottom ? root.height - dashboard.y : dashboard.y + dashboard.height)) : 0
         readonly property real rightDepth: Math.max(sidebar.visible ? sidebar.width * (1 - sidebar.offsetScale) : 0,
             session.visible ? sessionWrapper.width : 0, osd.visible ? osdWrapper.width : 0)
@@ -149,8 +177,8 @@ Item {
         maxWidth: root.width
         viewportHeight: root.height
         maxHeight: Math.max(0, root.height - bottomLift - topLift)
-        x: baseX - (DockConf.position === "right" ? rightDepth : 0)
-        y: baseY - bottomLift + topLift
+        x: baseX - (DockConf.position === "right" ? rightDepth : 0) + (vertical ? (horizontalAnchor*2-1)*(width+root.borderThickness)*hiddenFraction : 0)
+        y: baseY - bottomLift + topLift + (vertical ? 0 : (verticalAnchor*2-1)*(height+(atBottom ? root.anchors.bottomMargin : root.anchors.topMargin))*hiddenFraction)
     }
 
     Launcher.Wrapper {

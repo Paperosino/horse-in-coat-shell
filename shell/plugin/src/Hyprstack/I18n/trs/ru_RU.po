@@ -14153,3 +14153,9 @@ msgstr "Не удалось загрузить список новых наст�
 
 msgid "Cannot save read markers"
 msgstr "Не удалось сохранить отметки о просмотре"
+
+msgid "Automatically hide the dock"
+msgstr "Автоматически скрывать док"
+
+msgid "Move the pointer to the dock edge to reveal it"
+msgstr "Подведите указатель к краю экрана со стороны дока, чтобы показать его"

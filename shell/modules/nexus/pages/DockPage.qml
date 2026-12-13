@@ -70,6 +70,14 @@ PageBase {
                 onToggled: DockConf.setEnabled(checked)
             }
 
+            ToggleRow {
+                objectName: "dockAutoHide"
+                text: Tr.tr("Automatically hide the dock")
+                subtext: Tr.tr("Move the pointer to the dock edge to reveal it")
+                checked: DockConf.autoHide
+                enabled: DockConf.enabled
+                onToggled: DockConf.setAutoHide(checked)
+            }
             SelectRow {
                 label: Tr.tr("Position")
                 menuItems: root.positionItems

@@ -23,6 +23,8 @@ Item {
     required property ShellScreen screen
     required property ScreenState screenState
     required property bool panelVisible
+    readonly property bool engaged: pointerField.hovered || raisedInput.containsMouse || raisedInput.pressed
+        || menuOpen || listOpen || !!draggedKey
     readonly property bool atBottom: DockConf.atBottom
     readonly property bool vertical: DockConf.vertical
     property real maxWidth: screen.width
