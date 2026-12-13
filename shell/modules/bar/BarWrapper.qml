@@ -26,7 +26,9 @@ Item {
     property real thicknessOverride: 0
     property bool desktopFrame: true
     readonly property var activeWorkspace: Hypr.monitorFor(screen)?.activeWorkspace
-    readonly property int clampedThickness: Math.max((Config.border.minThickness * Tokens.scale), implicitHeight)
+    readonly property real revealDepth: disabled || fullscreen || Config.bar.persistent ? 0
+        : Math.max(1, Math.min(5, Config.bar.revealPixels)) * Tokens.scale
+    readonly property int clampedThickness: Math.ceil(Math.max(revealDepth, Config.border.minThickness * Tokens.scale, implicitHeight))
     readonly property real frameThickness: (desktopFrame && Tiling.desktopFrame ? (Config.border.thickness * Tokens.scale) : 0) * (1 - Hypr.stackingProgress)
     readonly property real topInset: implicitHeight
     readonly property real bottomInset: fullscreen ? 0 : frameThickness
@@ -36,8 +38,16 @@ Item {
         ? Math.max(24, Math.min(112, Config.bar.height)) * Tokens.scale / Math.max(1, naturalHeight)
         : Math.max(0.65, Math.min(1.5, Config.bar.scale))
     readonly property int contentWidth: Math.round(naturalHeight * panelScale)
-    readonly property int exclusiveZone: !disabled && (Config.bar.persistent || screenState.bar) ? contentWidth : frameThickness
-    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered)
+    readonly property int exclusiveZone: !disabled && Config.bar.persistent ? contentWidth : frameThickness
+    readonly property bool emptyDesktop: !Config.bar.persistent && Config.bar.smartHide && !!activeWorkspace
+        && !activeWorkspace.toplevels.values.some(t => !Hypr.isMinimized(t))
+    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent
+        || screenState.bar || emptyDesktop || (Config.bar.showOnHover && (isHovered || hideGrace.running)))
+    Timer { id: hideGrace; interval: 320 }
+    onIsHoveredChanged: {
+        if (isHovered || fullscreen || Config.bar.persistent) hideGrace.stop();
+        else hideGrace.restart();
+    }
     property bool isHovered
     property bool popoutHoverPaused
     property point lastHoverPosition

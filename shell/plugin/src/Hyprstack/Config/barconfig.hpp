@@ -110,6 +110,8 @@ class BarConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(int, height, 0)
     CONFIG_PROPERTY(bool, layoutSwitcherConfigured, false)
     CONFIG_PROPERTY(bool, persistent, true)
+    CONFIG_PROPERTY(bool, smartHide, false)
+    CONFIG_PROPERTY(int, revealPixels, 2)
     CONFIG_PROPERTY(bool, showOnHover, true)
     CONFIG_PROPERTY(int, dragThreshold, 20)
     CONFIG_PROPERTY(bool, showNotifications, true)

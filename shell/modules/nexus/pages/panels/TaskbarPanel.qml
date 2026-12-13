@@ -35,6 +35,21 @@ PageBase {
             }
 
             ToggleRow {
+                visible: !Config.bar.persistent
+                text: Tr.tr("Show the bar on empty desktops")
+                checked: Config.bar.smartHide
+                onToggled: GlobalConfig.bar.smartHide = checked
+            }
+            StepperRow {
+                visible: !Config.bar.persistent
+                label: Tr.tr("Reveal edge (pixels)")
+                from: 1
+                to: 5
+                stepSize: 1
+                value: Config.bar.revealPixels
+                onMoved: value => GlobalConfig.bar.revealPixels = value
+            }
+            ToggleRow {
                 text: Tr.tr("Show on hover")
                 subtext: Tr.tr("Reveal the bar when the cursor reaches the screen edge")
                 checked: Config.bar.showOnHover

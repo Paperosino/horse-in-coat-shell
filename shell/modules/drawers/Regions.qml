@@ -15,10 +15,13 @@ Region {
     readonly property real borderThickness: win.borderThickness
     readonly property real clampedThickness: bar.atBottom ? 0 : Math.max(2, (win.contentItem.Config.border.minThickness * win.contentItem.Tokens.scale), win.borderThickness)
 
+    readonly property real topDepth: Math.max(clampedThickness, bar.topInset, bar.atBottom ? 0 : bar.revealDepth)
+    readonly property real bottomDepth: Math.max(clampedThickness, bar.bottomInset, bar.atBottom ? bar.revealDepth : 0)
+
     x: clampedThickness + win.dragMaskPadding
-    y: Math.max(clampedThickness, bar.topInset) + win.dragMaskPadding
+    y: topDepth + win.dragMaskPadding
     width: win.width - clampedThickness * 2 - win.dragMaskPadding * 2
-    height: win.height - Math.max(clampedThickness, bar.topInset) - Math.max(clampedThickness, bar.bottomInset) - win.dragMaskPadding * 2
+    height: win.height - topDepth - bottomDepth - win.dragMaskPadding * 2
     intersection: Intersection.Xor
 
     Region {

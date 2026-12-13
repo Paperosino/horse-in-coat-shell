@@ -152,7 +152,7 @@ CustomMouseArea {
         }
 
         // Show bar in non-exclusive mode on hover
-        if (!screenState.bar && Config.bar.showOnHover && inBar(x, y, true))
+        if (!Config.bar.persistent && !screenState.bar && Config.bar.showOnHover && inBar(x, y, true))
             bar.isHovered = true;
 
         // Show/hide bar on drag
