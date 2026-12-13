@@ -19,11 +19,12 @@ StyledRect {
     required property ScreenState screenState
     required property BarPopouts.Wrapper popouts
 
+    property var allowed: null
     readonly property var quickToggles: {
         const seenIds = new Set();
 
         return Config.utilities.quickToggles.values.filter(item => {
-            if (!item.enabled)
+            if (!item.enabled || (root.allowed && !root.allowed(item.id)))
                 return false;
 
             if (seenIds.has(item.id)) {

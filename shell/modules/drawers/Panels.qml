@@ -108,8 +108,11 @@ Item {
     Item {
         id: sessionWrapper
 
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.right: parent.right
+        readonly property string position:root.screenState.controlCenter ? ControlLayout.position : "right"
+        readonly property real gap:root.screenState.controlCenter ? Math.min(ControlLayout.gap*Tokens.scale,root.width/5,root.height/5) : 0
+        x:position==="top-left" ? gap : position==="center" || position==="top-center"
+            ? (root.width-width)/2 : root.width-width-gap-anchors.rightMargin
+        y:position.startsWith("top-") ? gap : (root.height-height)/2
         anchors.rightMargin: sidebar.width * (1 - sidebar.offsetScale)
         clip: sidebar.visible
 

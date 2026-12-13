@@ -14,6 +14,7 @@ import qs.modules.utilities.cards as Cards
 
 FocusScope {
     id: root
+    property bool editing:false
     required property ScreenState screenState
     required property bool running
     required property real maxWidth
@@ -52,21 +53,64 @@ FocusScope {
                     font:Tokens.font.title.large
                     wrapMode:Text.Wrap
                 }
+                IconButton {
+                    icon:root.editing ? "done" : "tune"
+                    Accessible.name:Tr.tr("Panel settings")
+                    onClicked:{ root.editing=!root.editing; scroll.contentY=0; }
+                }
                 IconButton { icon:"close"; Accessible.name:Tr.tr("Close"); onClicked:root.screenState.session=false }
             }
+            FeatureError { error:ControlLayout.error }
+            Loader {
+                active:root.editing
+                visible:active
+                Layout.fillWidth:true
+                sourceComponent:ControlEditor {}
+            }
+            Repeater {
+                model:ControlLayout.order
+                Loader {
+                    required property string modelData
+                    Layout.fillWidth:true
+                    active:!root.editing && ControlLayout.shown(modelData)
+                    visible:active && implicitHeight>0
+                    sourceComponent:({vitals:vitalsBlock, switches:switchesBlock, volume:volumeBlock,
+                        mixer:mixerBlock, brightness:brightnessBlock, actions:actionsBlock, media:mediaBlock})[modelData]
+                }
+            }
+        }
+    }
+    Component {
+        id:vitalsBlock
+        ColumnLayout {
             Vitals { running:root.running }
+        }
+    }
+    Component {
+        id:switchesBlock
+        ColumnLayout {
             Cards.Toggles {
                 Layout.fillWidth:true
-                visible:Config.utilities.cards.quickToggles
+                allowed: key=>ControlLayout.shown(key)
                 screenState:root.screenState
                 popouts:ShellState.componentsFor(root.screenState.modelData)?.panels?.popouts ?? null
             }
+        }
+    }
+    Component {
+        id:volumeBlock
+        ColumnLayout {
             Level {
                 visible: !!Audio.sink?.audio
                 title:Tr.tr("Volume")
                 icon:"volume_up"
                 node:Audio.sink
             }
+        }
+    }
+    Component {
+        id:mixerBlock
+        ColumnLayout {
             SettingsCard {
                 id:mixer
                 title:Tr.tr("Audio mixer")
@@ -111,6 +155,11 @@ FocusScope {
                     }
                 }
             }
+        }
+    }
+    Component {
+        id:brightnessBlock
+        ColumnLayout {
             Repeater {
                 model:Brightness.monitors
                 Level {
@@ -121,6 +170,11 @@ FocusScope {
                     monitor:modelData
                 }
             }
+        }
+    }
+    Component {
+        id:actionsBlock
+        ColumnLayout {
             StyledText {
                 Layout.fillWidth:true
                 text:Tr.tr("Hold for 0.8 seconds to confirm. Space and Enter also work.")
@@ -135,6 +189,7 @@ FocusScope {
                     HoldAction {
                         required property string modelData
                         required property int index
+                        visible:ControlLayout.shown(modelData)
                         objectName:"hold-"+modelData
                         label:[Tr.tr("Lock"),Tr.tr("Suspend"),Tr.tr("Hibernate"),Tr.tr("Log out"),Tr.tr("Restart"),Tr.tr("Power off")][index]
                         icon:index===0 ? "lock" : Config.session.icons[modelData]
@@ -145,6 +200,24 @@ FocusScope {
                         }
                     }
                 }
+            }
+        }
+    }
+    Component {
+        id:mediaBlock
+        ColumnLayout {
+            RowLayout {
+                visible:!!Players.active
+                Layout.fillWidth:true
+                StyledText {
+                    Layout.fillWidth:true
+                    Layout.minimumWidth:0
+                    text:Players.active?.trackTitle || Tr.tr("Unknown title")
+                    elide:Text.ElideRight
+                }
+                IconButton {icon:"skip_previous";enabled:!!Players.active?.canGoPrevious;onClicked:Players.active?.previous()}
+                IconButton {icon:Players.active?.isPlaying ? "pause" : "play_arrow";enabled:!!Players.active?.canTogglePlaying;onClicked:Players.active?.togglePlaying()}
+                IconButton {icon:"skip_next";enabled:!!Players.active?.canGoNext;onClicked:Players.active?.next()}
             }
         }
     }

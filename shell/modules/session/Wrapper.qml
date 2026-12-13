@@ -37,8 +37,8 @@ Item {
         ControlCenter {
             screenState:root.screenState
             running:root.shouldBeActive
-            maxWidth:Math.max(1,root.parent.parent.width-12*Tokens.scale)
-            maxHeight:Math.max(1,root.parent.parent.height-24*Tokens.scale)
+            maxWidth:Math.max(1,root.parent.parent.width-2*root.parent.gap)
+            maxHeight:Math.max(1,root.parent.parent.height-2*root.parent.gap)
         }
     }
     Component {

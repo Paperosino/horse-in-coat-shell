@@ -13760,3 +13760,33 @@ msgstr "Выключить звук"
 
 msgid "Hibernate"
 msgstr "Гибернация"
+
+msgid "System resources"
+msgstr "Системные ресурсы"
+
+msgid "Live graph"
+msgstr "График нагрузки"
+
+msgid "Edge gap"
+msgstr "Отступ от края"
+
+msgid "Reset layout"
+msgstr "Сбросить расположение"
+
+msgid "Drag blocks to reorder. Select a block to edit its contents."
+msgstr "Перетаскивайте блоки для изменения порядка. Нажмите на блок, чтобы выбрать его элементы."
+
+msgid "Top left"
+msgstr "Сверху слева"
+
+msgid "Top center"
+msgstr "Сверху по центру"
+
+msgid "Top right"
+msgstr "Сверху справа"
+
+msgid "Cannot read control-center.json"
+msgstr "Не удалось прочитать control-center.json"
+
+msgid "Cannot save control center layout"
+msgstr "Не удалось сохранить расположение блоков"

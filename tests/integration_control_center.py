@@ -1,4 +1,5 @@
 """Exercise control center in a temporary profile."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -14,6 +15,7 @@ with tempfile.TemporaryDirectory() as directory:
     shutil.copytree(ROOT/"shell",shell,ignore=shutil.ignore_patterns("plugin","extras","__pycache__"))
     (shell/"shell.qml").write_text("""import QtQuick
 import Quickshell
+import qs.services
 import qs.components
 import qs.modules.session as Session
 import Hyprstack.Services
@@ -51,8 +53,18 @@ ShellRoot {
                 if (!Number.isFinite(ControlVitals.values.memory) || panel.implicitHeight>420 || panel.implicitWidth>360)
                     throw Error("metrics or geometry");
                 panel.maxWidth=720;
-                state.toggleControlCenter();
+                panel.editing=true;
+                ControlLayout.move("actions",0);
+                ControlLayout.flip("vitals");
                 phase=3;
+            } else if (phase===3) {
+                if (Object.keys(ControlVitals.values).length) throw Error("background samples");
+                panel.editing=false;
+                phase=4;
+            } else if (phase===4) {
+                if (Object.keys(ControlVitals.values).length) throw Error("hidden vitals");
+                state.toggleControlCenter();
+                phase=5;
             } else if (++phase>=8) {
                 if (probe.confirmations!==1) throw Error("confirmation count");
                 if (Object.keys(ControlVitals.values).length || state.session) throw Error("stop");
@@ -73,4 +85,6 @@ ShellRoot {
     output=result.stdout+result.stderr
     assert not any(error in output for error in ("TypeError:", "ReferenceError:", "Binding loop detected")),output[-3000:]
     assert result.returncode==0 and "CENTER_OK" in output,output[-3000:]
+    saved=json.loads((base/"hics/control-center.json").read_text())
+    assert saved["order"][0]=="actions" and saved["hidden"]==["vitals"],saved
     print("PASS: control center, vitals, hold, cancel and release")
