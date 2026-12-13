@@ -13424,3 +13424,39 @@ msgstr "Отключение зарядки · громкость"
 
 msgid "Charger disconnected · audio file"
 msgstr "Отключение зарядки · аудиофайл"
+
+msgid "Battery warnings"
+msgstr "Предупреждения о заряде"
+
+msgid "Warn at (%)"
+msgstr "Порог предупреждения (%)"
+
+msgid "Battery at %1%. Connect your charger."
+msgstr "Заряд батареи %1%. Подключите зарядное устройство."
+
+msgid "Fingerprint reader temporarily unavailable"
+msgstr "Сканер отпечатков временно недоступен"
+
+msgid "Authentication service unavailable. Please try again shortly."
+msgstr "Служба проверки временно недоступна. Повторите попытку чуть позже."
+
+msgid "Bluetooth audio"
+msgstr "Звук по Bluetooth"
+
+msgid "Prefer high quality codecs"
+msgstr "Предпочитать кодеки высокого качества"
+
+msgid "Apply on next sign-in"
+msgstr "Применить при следующем входе"
+
+msgid "Show shortcut hints"
+msgstr "Показывать сочетания клавиш"
+
+msgid "Show the bar on empty desktops"
+msgstr "Показывать панель на пустых рабочих столах"
+
+msgid "Reveal edge (pixels)"
+msgstr "Ширина зоны вызова (пиксели)"
+
+msgid "Shell: Toggle shortcut hints"
+msgstr "Оболочка: показ сочетаний клавиш"
