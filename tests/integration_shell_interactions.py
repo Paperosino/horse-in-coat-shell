@@ -143,7 +143,8 @@ ShellRoot {
     command('session');wait(lambda:state()['session'],'Session did not open');click(30,300);wait(lambda:not state()['session'],'Session outside click failed')
     def logout_ready():
         return any(layer['namespace']=='hics-logout-confirmation' for monitor in json.loads(ctl('-j','layers')).values() for layers in monitor['levels'].values() for layer in layers)
-    command('logout');wait(logout_ready,'Logout did not map');click(30,300);wait(lambda:not state()['logout'],'Logout outside click failed')
+    # Move from the previous session click so the new surface receives pointer enter.
+    command('logout');wait(logout_ready,'Logout did not map');click(120,410);wait(lambda:not state()['logout'],'Logout outside click failed')
     command('logout');wait(logout_ready,'Logout did not remap');escape();wait(lambda:not state()['logout'],'Logout Escape failed')
     print('PASS: dashboard Escape; overlay session/logout cancel on outside click and Escape',flush=True)
     command('session');wait(lambda:state()['suspend'],'Sleep button not created');time.sleep(.6)

@@ -126,7 +126,8 @@ Region {
         y: Math.max(8, root.panels.y + panel.y)
         height: Math.max(0, Math.min(panel.height, root.win.height - root.bar.bottomInset - y))
         width: Math.max(root.bar.atBottom && root.win.contentItem.Config.osd.enabled ? 3 : 0,
-            panel.width * (1 - root.panels.osd.offsetScale) + root.borderThickness + sessionRegion.width)
+            root.panels.osd.hovered && root.panels.osd.shouldBeActive
+                ? panel.width + root.borderThickness + sessionRegion.width : 0)
     }
 
     R {
