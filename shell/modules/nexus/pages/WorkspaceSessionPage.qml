@@ -44,7 +44,7 @@ PageBase {
         width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
         SettingsCard {
             title:Tr.tr(root.projectsOnly?"Launch a workspace project":"Pick up where you left off");description:Tr.tr(root.projectsOnly?"Keep a named set of applications, a window layout and optional colours. Projects stay separate from automatic session checkpoints.":"Save a workspace, choose what returns and recover applications after signing in.");icon:"restore";badge:root.backend.desktop
-            ToggleRow {visible:!root.projectsOnly;text:Tr.tr("Session recovery");checked:root.config.enabled??false;onToggled:v=>root.set("enabled",v)}
+            ToggleRow {visible:!root.projectsOnly;text:Tr.tr("Session recovery");checked:root.config.enabled??false;onToggled: root.set("enabled",checked)}
             RowLayout {
                 Layout.fillWidth:true
                 StyledTextField {Layout.fillWidth:true;placeholderText:Tr.tr("Snapshot name");onTextChanged:root.name=text}
@@ -95,7 +95,7 @@ PageBase {
                     ToggleRow {text:Tr.tr("Reuse running applications");checked:root.form.project?.skipRunning??true;onToggled:root.projectChange("skipRunning",checked)}
                     ToggleRow {text:Tr.tr("Restore each captured window");checked:root.form.project?.launchPerWindow??false;onToggled:root.projectChange("launchPerWindow",checked)}
                 }
-                ToggleRow {text:Tr.tr("Show launch commands and window details");checked:root.details;onToggled:v=>root.details=v}
+                ToggleRow {text:Tr.tr("Show launch commands and window details");checked:root.details;onToggled: root.details=checked}
                 Repeater {
                     model:root.form.windows??[]
                     SettingsCard {
@@ -105,7 +105,7 @@ PageBase {
                         title:modelData.name??modelData.application??""
                         description:modelData.title??modelData.reason??""
                         icon:"apps"
-                        ToggleRow {text:Tr.tr("Restore this application");checked:entry.modelData.enabled!==false;onToggled:v=>root.windowChange(entry.index,"enabled",v)}
+                        ToggleRow {text:Tr.tr("Restore this application");checked:entry.modelData.enabled!==false;onToggled: root.windowChange(entry.index,"enabled",checked)}
                         ColumnLayout {
                             visible:root.details;Layout.fillWidth:true;spacing:Tokens.spacing.extraSmall
                             StyledText {Layout.fillWidth:true;text:(entry.modelData.command??[]).join(" ");textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere;color:Colours.palette.m3primary;font:Tokens.font.label.small}
@@ -113,7 +113,7 @@ PageBase {
                             TextFieldRow {label:Tr.tr("Working directory");value:entry.modelData.workingDirectory??"";onValueEdited:v=>root.windowChange(entry.index,"workingDirectory",v)}
                             GenericSettingRow {spec:({label:"Delay after launch (ms)",type:"int",min:0,max:60000,step:100});value:entry.modelData.launchDelay??root.config.launchDelay??500;onEdited:v=>root.windowChange(entry.index,"launchDelay",v)}
                             GenericSettingRow {spec:({label:"Workspace",type:"int",min:1,max:1000});value:entry.modelData.workspace??1;onEdited:v=>root.windowChange(entry.index,"workspace",v)}
-                            ToggleRow {text:Tr.tr("Floating window");checked:entry.modelData.floating??false;onToggled:v=>root.windowChange(entry.index,"floating",v)}
+                            ToggleRow {text:Tr.tr("Floating window");checked:entry.modelData.floating??false;onToggled: root.windowChange(entry.index,"floating",checked)}
                             TextFieldRow {label:Tr.tr("Monitor");value:entry.modelData.monitor??"";onValueEdited:v=>root.windowChange(entry.index,"monitor",v)}
                             GridLayout {
                                 visible:entry.modelData.floating??false;columns:2;Layout.fillWidth:true
@@ -154,25 +154,25 @@ PageBase {
             title:Tr.tr("When signing in");description:Tr.tr("Choose a startup policy and keep an automatic recovery checkpoint.");icon:"login"
             GenericSettingRow {spec:({label:"On login",type:"choice",choices:[{label:Tr.tr("Do not restore"),value:"none"},{label:Tr.tr("Ask before restoring"),value:"ask"},{label:Tr.tr("Restore automatically"),value:"automatic"}]});value:root.config.startup??"ask";onEdited:v=>root.set("startup",v)}
             GenericSettingRow {spec:({label:"Startup snapshot",type:"choice",choices:[{label:Tr.tr("Latest automatic checkpoint"),value:"automatic"},...root.backend.snapshots.filter(s=>s.id!=="automatic").map(s=>({label:s.name,value:s.id}))]});value:root.config.startupSnapshot??"automatic";onEdited:v=>root.set("startupSnapshot",v)}
-            ToggleRow {text:Tr.tr("Save automatic recovery checkpoints");checked:root.config.autosave??true;onToggled:v=>root.set("autosave",v)}
+            ToggleRow {text:Tr.tr("Save automatic recovery checkpoints");checked:root.config.autosave??true;onToggled: root.set("autosave",checked)}
             GenericSettingRow {spec:({label:"Checkpoint interval (seconds)",type:"int",min:30,max:3600,step:30});value:root.config.interval??120;onEdited:v=>root.set("interval",v)}
             GenericSettingRow {spec:({label:"Maximum saved snapshots",type:"int",min:1,max:100});value:root.config.keepSnapshots??12;onEdited:v=>root.set("keepSnapshots",v)}
         }
         SettingsCard {
             title:Tr.tr("Window restoration");description:Tr.tr("Placement is available in hics / Hyprland. Other desktops can launch the saved applications.");icon:"dashboard_customize"
-            ToggleRow {text:Tr.tr("Restore window mode");checked:root.config.restoreMode??true;onToggled:v=>root.set("restoreMode",v)}
-            ToggleRow {text:Tr.tr("Restore monitors");checked:root.config.restoreMonitors??true;onToggled:v=>root.set("restoreMonitors",v)}
-            ToggleRow {text:Tr.tr("Restore workspaces");checked:root.config.restoreWorkspaces??true;onToggled:v=>root.set("restoreWorkspaces",v)}
-            ToggleRow {text:Tr.tr("Restore floating geometry");checked:root.config.restoreGeometry??true;onToggled:v=>root.set("restoreGeometry",v)}
-            ToggleRow {text:Tr.tr("Restore fullscreen and maximized state");checked:root.config.restoreFullscreen??true;onToggled:v=>root.set("restoreFullscreen",v)}
-            ToggleRow {text:Tr.tr("Focus the previously active window");checked:root.config.restoreFocus??true;onToggled:v=>root.set("restoreFocus",v)}
+            ToggleRow {text:Tr.tr("Restore window mode");checked:root.config.restoreMode??true;onToggled: root.set("restoreMode",checked)}
+            ToggleRow {text:Tr.tr("Restore monitors");checked:root.config.restoreMonitors??true;onToggled: root.set("restoreMonitors",checked)}
+            ToggleRow {text:Tr.tr("Restore workspaces");checked:root.config.restoreWorkspaces??true;onToggled: root.set("restoreWorkspaces",checked)}
+            ToggleRow {text:Tr.tr("Restore floating geometry");checked:root.config.restoreGeometry??true;onToggled: root.set("restoreGeometry",checked)}
+            ToggleRow {text:Tr.tr("Restore fullscreen and maximized state");checked:root.config.restoreFullscreen??true;onToggled: root.set("restoreFullscreen",checked)}
+            ToggleRow {text:Tr.tr("Focus the previously active window");checked:root.config.restoreFocus??true;onToggled: root.set("restoreFocus",checked)}
             GenericSettingRow {spec:({label:"Missing monitor",type:"choice",choices:[{label:Tr.tr("Move to an available screen"),value:"fallback"},{label:Tr.tr("Keep saved coordinates"),value:"keep"}]});value:root.config.monitorPolicy??"fallback";onEdited:v=>root.set("monitorPolicy",v)}
-            ToggleRow {text:Tr.tr("Match exact window titles");subtext:Tr.tr("Useful for stable document titles. Changing titles may prevent matching.");checked:root.config.matchTitles??false;onToggled:v=>root.set("matchTitles",v)}
+            ToggleRow {text:Tr.tr("Match exact window titles");subtext:Tr.tr("Useful for stable document titles. Changing titles may prevent matching.");checked:root.config.matchTitles??false;onToggled: root.set("matchTitles",checked)}
         }
         SettingsCard {
             title:Tr.tr("Application launch policy");description:Tr.tr("Control duplicate instances, launch pacing and applications excluded from recovery.");icon:"rocket_launch"
-            ToggleRow {text:Tr.tr("Do not relaunch running applications");checked:root.config.skipRunning??true;onToggled:v=>root.set("skipRunning",v)}
-            ToggleRow {text:Tr.tr("Launch separately for each saved window");subtext:Tr.tr("Single-instance applications may still reuse their existing process.");checked:root.config.launchPerWindow??false;onToggled:v=>root.set("launchPerWindow",v)}
+            ToggleRow {text:Tr.tr("Do not relaunch running applications");checked:root.config.skipRunning??true;onToggled: root.set("skipRunning",checked)}
+            ToggleRow {text:Tr.tr("Launch separately for each saved window");subtext:Tr.tr("Single-instance applications may still reuse their existing process.");checked:root.config.launchPerWindow??false;onToggled: root.set("launchPerWindow",checked)}
             GenericSettingRow {spec:({label:"Delay between launches (ms)",type:"int",min:0,max:10000,step:100});value:root.config.launchDelay??500;onEdited:v=>root.set("launchDelay",v)}
             GenericSettingRow {spec:({label:"Wait for windows (seconds)",type:"int",min:2,max:120});value:root.config.windowTimeout??20;onEdited:v=>root.set("windowTimeout",v)}
             VpnTextArea {label:"Excluded applications";hint:"One application class regular expression per line.";value:root.config.excludedApps??"";onEdited:v=>root.set("excludedApps",v)}
@@ -182,7 +182,7 @@ PageBase {
             RowLayout {Layout.fillWidth:true;RowButton {text:"GNOME";icon:"file_open";disabled:root.backend.busy;onClicked:root.backend.importDesktop("gnome")} RowButton {text:"KDE Plasma";icon:"file_open";disabled:root.backend.busy;onClicked:root.backend.importDesktop("kde")}}
             Repeater {model:root.desktopSessions;RowButton {required property var modelData;text:modelData.label;icon:"restore";disabled:root.backend.busy;onClicked:root.backend.importDesktop(modelData.value)}}
             RowButton {text:Tr.tr("Import hics snapshot");icon:"file_open";disabled:root.backend.busy;onClicked:root.importer.open()}
-            ToggleRow {text:Tr.tr("Enable application recovery in other desktops");subtext:Tr.tr("Uses XDG autostart in GNOME and KDE. Avoid enabling another desktop's automatic app recovery at the same time.");checked:root.config.crossDesktop??false;onToggled:v=>root.set("crossDesktop",v)}
+            ToggleRow {text:Tr.tr("Enable application recovery in other desktops");subtext:Tr.tr("Uses XDG autostart in GNOME and KDE. Avoid enabling another desktop's automatic app recovery at the same time.");checked:root.config.crossDesktop??false;onToggled: root.set("crossDesktop",checked)}
             StyledText {Layout.fillWidth:true;text:Tr.tr("Imported commands are shown in the preview and run only after you choose to restore. hics does not replace GNOME SessionManager or KDE KSMServer.");wrapMode:Text.WordWrap;color:Colours.palette.m3onSurfaceVariant;font:Tokens.font.body.small}
         }
         SettingsCard {

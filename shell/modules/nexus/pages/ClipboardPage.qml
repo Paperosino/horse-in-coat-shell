@@ -24,7 +24,7 @@ PageBase {
             title:Tr.tr("Your clipboard, organised")
             description:Tr.tr("Search copied text and images, keep useful entries and control what is remembered.")
             icon:"content_paste";badge:String(root.backend.entries.length)+" · "+Tr.tr("entries")
-            ToggleRow {text:Tr.tr("Clipboard history");checked:root.config.enabled??true;onToggled:v=>root.set("enabled",v)}
+            ToggleRow {text:Tr.tr("Clipboard history");checked:root.config.enabled??true;onToggled: root.set("enabled",checked)}
             RowLayout {
                 Layout.fillWidth:true
                 RowButton {text:Tr.tr(root.config.paused?"Resume capture":"Pause capture");icon:root.config.paused?"play_arrow":"pause";onClicked:root.set("paused",!root.config.paused)}
@@ -64,17 +64,17 @@ PageBase {
         }
         SettingsCard {
             title:Tr.tr("What to remember");description:Tr.tr("Choose content types and how much ordinary history to keep.");icon:"inventory_2"
-            ColumnLayout {Layout.fillWidth:true;ToggleRow {text:Tr.tr("Text");checked:root.config.text??true;onToggled:v=>root.set("text",v)} ToggleRow {text:Tr.tr("Images");checked:root.config.images??true;onToggled:v=>root.set("images",v)}}
+            ColumnLayout {Layout.fillWidth:true;ToggleRow {text:Tr.tr("Text");checked:root.config.text??true;onToggled: root.set("text",checked)} ToggleRow {text:Tr.tr("Images");checked:root.config.images??true;onToggled:checked=>root.set("images",checked)}}
             GenericSettingRow {spec:({label:"Maximum history entries",type:"int",min:1,max:10000,step:50});value:root.config.maxEntries??500;onEdited:v=>root.set("maxEntries",v)}
             GenericSettingRow {spec:({label:"Maximum entry size (MiB)",type:"int",min:1,max:100});value:root.config.maxMiB??10;onEdited:v=>root.set("maxMiB",v)}
             GenericSettingRow {spec:({label:"Expire after days (0 keeps forever)",type:"int",min:0,max:3650});value:root.config.expiryDays??30;onEdited:v=>root.set("expiryDays",v)}
-            ToggleRow {text:Tr.tr("Keep history between logins");subtext:Tr.tr("Disabled: new history is stored in the runtime directory. Previous disk history is kept until explicitly cleared.");checked:root.config.persistent??true;onToggled:v=>root.set("persistent",v)}
+            ToggleRow {text:Tr.tr("Keep history between logins");subtext:Tr.tr("Disabled: new history is stored in the runtime directory. Previous disk history is kept until explicitly cleared.");checked:root.config.persistent??true;onToggled: root.set("persistent",checked)}
         }
         SettingsCard {
             title:Tr.tr("Privacy and exclusions");description:Tr.tr("Keep sensitive content out of the history and pause collection while locked.");icon:"shield_lock"
-            ToggleRow {text:Tr.tr("Ignore content marked as secret");checked:root.config.ignoreSecrets??true;onToggled:v=>root.set("ignoreSecrets",v)}
-            ToggleRow {text:Tr.tr("Pause while the screen is locked");checked:root.config.pauseWhenLocked??true;onToggled:v=>root.set("pauseWhenLocked",v)}
-            ToggleRow {text:Tr.tr("Clear history when signing out");checked:root.config.clearOnLogout??false;onToggled:v=>root.set("clearOnLogout",v)}
+            ToggleRow {text:Tr.tr("Ignore content marked as secret");checked:root.config.ignoreSecrets??true;onToggled: root.set("ignoreSecrets",checked)}
+            ToggleRow {text:Tr.tr("Pause while the screen is locked");checked:root.config.pauseWhenLocked??true;onToggled: root.set("pauseWhenLocked",checked)}
+            ToggleRow {text:Tr.tr("Clear history when signing out");checked:root.config.clearOnLogout??false;onToggled: root.set("clearOnLogout",checked)}
             VpnTextArea {label:"Excluded active applications";hint:"One regular expression per line. Application attribution uses the active Hyprland window.";value:root.config.excludedApps??"";onEdited:v=>root.set("excludedApps",v)}
             VpnTextArea {label:"Excluded text patterns";hint:"One regular expression per line. Matching copied text is not stored.";value:root.config.excludedText??"";onEdited:v=>root.set("excludedText",v)}
             RowButton {text:Tr.tr("Import previous cliphist history");subtext:Tr.tr("Import obeys the current content filters and size limits.");icon:"history";disabled:root.backend.busy;onClicked:root.backend.importLegacy()}

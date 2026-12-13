@@ -13,6 +13,20 @@ with tempfile.TemporaryDirectory() as directory:
     (base/"hics").mkdir()
     shell = base/"shell"
     shutil.copytree(ROOT/"shell",shell,ignore=shutil.ignore_patterns("plugin","extras","__pycache__"))
+    # Exercise the actual switch handler without enabling a filter on the host.
+    section = shell/"modules/nexus/common/EqualizerSection.qml"
+    section.write_text(section.read_text().replace("checked: Equalizer.bypass", """
+                id: bypassSwitch
+                checked: Equalizer.bypass
+                Connections {
+                    target: root
+                    function onEditingChanged() {
+                        if (root.editing) {
+                            bypassSwitch.toggle();
+                            bypassSwitch.toggled();
+                        }
+                    }
+                }"""))
     (shell/"shell.qml").write_text("""import QtQuick
 import Quickshell
 import qs.modules.nexus
@@ -53,7 +67,7 @@ ShellRoot {
                 section.editing=true;
                 Equalizer.selectPreset(1);
                 Equalizer.setBand(5,4.25);
-                Equalizer.setBypass(true);
+                if (!Equalizer.bypass) throw Error("bypass switch");
                 ++phase;
                 return;
             }

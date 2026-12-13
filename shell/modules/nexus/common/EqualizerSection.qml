@@ -19,7 +19,7 @@ SettingsCard {
         subtext: Tr.tr("Adjust ten frequency bands without changing the output device.")
         checked: Equalizer.requested
         enabled: Equalizer.ready && !Equalizer.switching
-        onToggled: value => Equalizer.setEnabled(value)
+        onToggled: Equalizer.setEnabled(checked)
     }
     RowButton {
         text: Tr.tr("Sound profile")
@@ -48,7 +48,7 @@ SettingsCard {
                 text: Tr.tr("Bypass for comparison")
                 checked: Equalizer.bypass
                 enabled: Equalizer.requested
-                onToggled: value => Equalizer.setBypass(value)
+                onToggled: Equalizer.setBypass(checked)
             }
             GenericSettingRow {
                 z: 1

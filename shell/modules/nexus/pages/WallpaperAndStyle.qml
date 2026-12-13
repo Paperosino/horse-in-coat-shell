@@ -86,9 +86,9 @@ PageBase {
                     required property string modelData
                     text:modelData===":clock"?Tr.tr("Clock & Date"):Tr.tr("System resources")
                     checked:!!DesktopWidgets.layout(widgetSettings.output?.name??"")[modelData]
-                    onToggled:value=>{
+                    onToggled: {
                         const screen=widgetSettings.output;
-                        if (screen) DesktopWidgets.store(screen.name,modelData,value?DesktopWidgets.initial(modelData,screen.width,Tokens.scale):null);
+                        if (screen) DesktopWidgets.store(screen.name,modelData,checked?DesktopWidgets.initial(modelData,screen.width,Tokens.scale):null);
                     }
                 }
             }

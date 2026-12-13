@@ -96,16 +96,16 @@ PageBase {
                 RowButton {text:Tr.tr(root.recording?"Cancel recording":"Record combination");icon:root.recording?"close":"keyboard";onClicked:{root.recording=!root.recording;if(root.recording)root.forceRecorderFocus()}}
                 TextFieldRow {label:Tr.tr("Key combination");subtext:Tr.tr("For example SUPER + SHIFT + T. Physical keys can use code: followed by a Hyprland keycode.");value:root.chord;onValueEdited:v=>root.chord=v}
                 FeatureError {error:root.conflicts.length?Tr.tr("Already assigned")+": "+root.conflicts.map(a=>a.description).join(", "):""}
-                ToggleRow {text:Tr.tr("Enabled");checked:!root.editing.disabled;onToggled:v=>root.set("disabled",!v)}
+                ToggleRow {text:Tr.tr("Enabled");checked:!root.editing.disabled;onToggled: root.set("disabled",!checked)}
                 RowButton {text:Tr.tr("Advanced behaviour");icon:"tune";trailingIcon:root.advanced?"expand_less":"expand_more";onClicked:root.advanced=!root.advanced}
                 ColumnLayout {
                     visible:root.advanced;Layout.fillWidth:true
-                    ToggleRow {text:Tr.tr("Bind by physical key position");subtext:Tr.tr("Recorded keys use a keycode and work independently of the keyboard layout.");checked:root.backend.settings.physicalKeys??false;onToggled:v=>root.backend.configure({physicalKeys:v})}
-                    ToggleRow {text:Tr.tr("Repeat while held");checked:root.editing.flags?.repeating??false;onToggled:v=>root.flag("repeating",v)}
-                    ToggleRow {text:Tr.tr("Trigger on release");checked:root.editing.flags?.release??false;onToggled:v=>root.flag("release",v)}
-                    ToggleRow {text:Tr.tr("Available while locked");checked:root.editing.flags?.locked??false;onToggled:v=>root.flag("locked",v)}
-                    ToggleRow {text:Tr.tr("Mouse binding");checked:root.editing.flags?.mouse??false;onToggled:v=>root.flag("mouse",v)}
-                    ToggleRow {text:Tr.tr("Do not consume input");checked:root.editing.flags?.non_consuming??false;onToggled:v=>root.flag("non_consuming",v)}
+                    ToggleRow {text:Tr.tr("Bind by physical key position");subtext:Tr.tr("Recorded keys use a keycode and work independently of the keyboard layout.");checked:root.backend.settings.physicalKeys??false;onToggled: root.backend.configure({physicalKeys:checked})}
+                    ToggleRow {text:Tr.tr("Repeat while held");checked:root.editing.flags?.repeating??false;onToggled: root.flag("repeating",checked)}
+                    ToggleRow {text:Tr.tr("Trigger on release");checked:root.editing.flags?.release??false;onToggled: root.flag("release",checked)}
+                    ToggleRow {text:Tr.tr("Available while locked");checked:root.editing.flags?.locked??false;onToggled: root.flag("locked",checked)}
+                    ToggleRow {text:Tr.tr("Mouse binding");checked:root.editing.flags?.mouse??false;onToggled: root.flag("mouse",checked)}
+                    ToggleRow {text:Tr.tr("Do not consume input");checked:root.editing.flags?.non_consuming??false;onToggled: root.flag("non_consuming",checked)}
                     TextFieldRow {visible:root.editing.custom===true;label:Tr.tr("Submap");subtext:Tr.tr("Leave empty for a global shortcut.");value:root.editing.submap??"";onValueEdited:v=>root.set("submap",v)}
                 }
                 RowLayout {

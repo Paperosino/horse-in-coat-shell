@@ -226,7 +226,7 @@ PageBase {
                 visible: root.form.type === "wireguard"
                 text: Tr.tr("Connect automatically")
                 checked: !!root.form.autoconnect
-                onToggled: v => root.set("autoconnect", v)
+                onToggled: root.set("autoconnect", checked)
             }
 
             Repeater {
@@ -377,7 +377,7 @@ PageBase {
                 ToggleRow {
                     text: Tr.tr("Create routes from allowed IPs")
                     checked: root.form.wireguard?.peerRoutes ?? true
-                    onToggled: v => root.nested("wireguard", "peerRoutes", v)
+                    onToggled: root.nested("wireguard", "peerRoutes", checked)
                 }
                 Repeater {
                     model: root.form.wireguard?.peers?.length ?? 0
@@ -477,7 +477,7 @@ PageBase {
                 visible: !root.wireguard
                 text: Tr.tr("Advanced plugin properties")
                 checked: root.pluginData
-                onToggled: v => root.pluginData = v
+                onToggled: root.pluginData = checked
             }
         }
         VpnTextArea {
