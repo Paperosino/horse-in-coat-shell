@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import time
+import subprocess
 
 PROC = Path("/proc")
 
@@ -48,9 +49,49 @@ def snapshot(path):
     return dict(cpu=cpu, threads=threads, start=start, memory=memory, wakes=wakes)
 
 
-def measure(pid, seconds, spawns):
+def package_energy(root=Path("/sys/class/powercap")):
+    readings = {}
+    for zone in root.glob("*-rapl:[0-9]*"):
+        if zone.name.count(":") != 1:
+            continue  # Nested domains overlap the package total.
+        try:
+            energy = int((zone / "energy_uj").read_text())
+            limit = int((zone / "max_energy_range_uj").read_text())
+            if 0 <= energy <= limit and limit:
+                readings[zone.name] = (energy, limit)
+        except (OSError, ValueError):
+            continue
+    return readings
+
+
+def package_watts(before, after, elapsed):
+    result = {}
+    for name in before.keys() & after.keys():
+        start, limit = before[name]
+        end, current_limit = after[name]
+        if current_limit == limit:
+            delta = end - start if end >= start else limit - start + end
+            result[name] = round(delta / 1_000_000 / elapsed, 3)
+    return result or None
+
+
+def gpu():
+    try:
+        reply = subprocess.run(["/usr/bin/hics-gpu-monitor"], input="sample\n",
+                               capture_output=True, text=True, check=True, timeout=3)
+        sample = json.loads(reply.stdout)
+        if sample.get("available"):
+            return {key: sample[key] if sample[key] >= 0 else None for key in ("usage", "temperature")}
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+def measure(pid, seconds, spawns, hardware=False):
     path = PROC / str(pid)
+    initial_gpu = gpu() if hardware else None
     first = snapshot(path)
+    energy = package_energy() if hardware else {}
     begin = time.monotonic()
     seen = children(path) if spawns else set()
     original = len(seen)
@@ -59,6 +100,7 @@ def measure(pid, seconds, spawns):
         if spawns:
             seen.update(children(path))
     last = snapshot(path)
+    final_energy = package_energy() if energy else {}
     elapsed = time.monotonic() - begin
     if last["start"] != first["start"]:
         raise ValueError("Process changed during measurement")
@@ -66,6 +108,8 @@ def measure(pid, seconds, spawns):
     rate = sum(last["wakes"][k] - first["wakes"][k] for k in common) / elapsed
     return dict(pid=pid, durationSeconds=round(elapsed, 3),
                 cpuPercentOfOneCore=round(100 * (last["cpu"] - first["cpu"]) / os.sysconf("SC_CLK_TCK") / elapsed, 2),
+                systemGpu=[initial_gpu, gpu()] if hardware else None,
+                systemPackageWatts=package_watts(energy, final_energy, elapsed),
                 threads=[first["threads"], last["threads"]],
                 memoryKiB=[first["memory"], last["memory"]],
                 survivingThreadWakeupsPerSecond=round(rate, 2) if common else None,
@@ -93,10 +137,11 @@ if __name__ == "__main__":
     parser.add_argument("--pid", type=int)
     parser.add_argument("--seconds", type=int, default=10)
     parser.add_argument("--spawns", action="store_true", help="Count observed direct children at 200 ms intervals, a lower bound")
+    parser.add_argument("--hardware", action="store_true", help="Include whole-device GPU samples and readable RAPL package counters")
     args = parser.parse_args()
     if not 1 <= args.seconds <= 300:
         parser.error("Choose 1 to 300 seconds")
     try:
-        print(json.dumps(measure(args.pid or shell_pid(), args.seconds, args.spawns), indent=2))
+        print(json.dumps(measure(args.pid or shell_pid(), args.seconds, args.spawns, args.hardware), indent=2))
     except (OSError, ValueError) as error:
         parser.error(str(error))
