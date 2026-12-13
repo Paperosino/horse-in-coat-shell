@@ -95,6 +95,28 @@ with tempfile.TemporaryDirectory(prefix='hics-stacking-drag-') as directory:
     for state in (1,0):
      keyboard.stdin.write(f'key {code} {state}\n');keyboard.stdin.flush();assert keyboard.stdout.readline().strip()=='ok'
     time.sleep(.15)
+   def count():return len((base/'keys.txt').read_text().splitlines()) if (base/'keys.txt').exists() else 0
+   send('move 450 350')
+   def pin_video(state):ctl('eval','hl.dispatch(hl.dsp.window.pin({window=hl.get_window("address:'+pip_address+'"),action="'+state+'"}))')
+   pinned=window(pip.pid)['pinned']
+   if pinned:pin_video('disable')
+   home=window(main.pid)['workspace']['id']
+   for action in ('task-click','dock-activate','workspace','restore'):
+    if action=='restore':
+     ctl('eval','hyprstack_layouts.action("minimize",'+json.dumps(address)+')')
+     time.sleep(.65)
+     assert 'minimized' in window(main.pid)['workspace']['name']
+    ctl('eval',f'hl.dispatch(hl.dsp.focus({{workspace="{home+1}"}}))')
+    assert json.loads(ctl('-j','activeworkspace'))['id']==home+1
+    before=count()
+    if action=='workspace':ctl('eval',f'hl.dispatch(hl.dsp.focus({{workspace="{home}"}}))')
+    else:ctl('eval','hyprstack_layouts.action('+json.dumps(action)+','+json.dumps(address)+','+json.dumps(window(main.pid)['stableId'])+')')
+    assert window(main.pid)['workspace']['id']==home,action
+    assert json.loads(ctl('-j','activeworkspace'))['id']==home,action
+    key(30)
+    assert count()==before+1,(action,ctl('-j','activewindow')[:350],window(main.pid)['focusHistoryID'])
+   if pinned:pin_video('enable')
+   print('PASS: dock activation preserves workspace and delivers first key',flush=True)
    control=base/'layer-control';control.write_text('show')
    ui=base/'focus-shell';ui.mkdir()
    (ui/'shell.qml').write_text('''import QtQuick
@@ -113,7 +135,6 @@ ShellRoot {
 }'''.replace('CONTROL',json.dumps(str(control))))
    layerlog=(base/'focus-shell.log').open('w');layer=subprocess.Popen(['/usr/share/hics/qs/bin/hics-qs','-p',str(ui)],env=env,stdout=layerlog,stderr=subprocess.STDOUT);apps.append(layer)
    time.sleep(.6)
-   def count():return len((base/'keys.txt').read_text().splitlines()) if (base/'keys.txt').exists() else 0
    for iteration in range(8):
     control.write_text('show');time.sleep(.2);send('move 40 40');send('button 272 1');send('button 272 0');time.sleep(.1)
     if iteration==0:

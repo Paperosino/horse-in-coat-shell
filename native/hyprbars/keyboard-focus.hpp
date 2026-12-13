@@ -19,9 +19,16 @@
 #include <hyprland/src/xwayland/XWayland.hpp>
 
 namespace HicsKeyboardFocus {
-inline CHyprSignalListener seatChanged, key;
+inline CHyprSignalListener seatChanged, workspaceChanged, key;
 inline UP<SEventLoopDoLaterLock> pendingRepair;
 inline void repairFocus();
+inline void scheduleRepair() {
+    if (pendingRepair) return;
+    pendingRepair = g_pEventLoopManager->doLaterLock([] {
+        pendingRepair.reset();
+        repairFocus();
+    });
+}
 #ifndef NO_XWAYLAND
 using Activate = void (*)(CXWM*, SP<CXWaylandSurface>, bool);
 inline Activate activate = nullptr;
@@ -46,13 +53,7 @@ inline void syncXwm() {
 #endif
     }
     reconciling = false;
-    // Let unmap/focus transitions finish before repairing a vacant seat.
-    // WM_TAKE_FOCUS clients need this round trip before the first key arrives.
-    if (!surface && !pendingRepair)
-        pendingRepair = g_pEventLoopManager->doLaterLock([] {
-            pendingRepair.reset();
-            if (!g_pSeatManager->m_state.keyboardFocus.lock()) repairFocus();
-        });
+
 }
 #endif
 inline void repairFocus() {
@@ -63,12 +64,8 @@ inline void repairFocus() {
     if (!g_pInputManager->m_exclusiveLSes.empty()) return;
 #endif
     const auto window = Desktop::focusState()->window();
-    if (!window || !hics::window::x11(window) || !Desktop::View::validMapped(window) || window->isHidden() || !window->m_workspace) return;
-#ifdef HICS_HYPRLAND_057
-    if (!window->m_workspace->visible()) return;
-#else
-    if (!window->m_workspace->isVisible()) return;
-#endif
+    if (!window || !Desktop::View::validMapped(window) || window->isHidden() || !window->m_workspace) return;
+    if (!hics::window::workspaceVisible(window->m_workspace)) return;
     const auto target = window->resource();
     if (!target) return;
     const auto current = g_pSeatManager->m_state.keyboardFocus.lock();
@@ -76,6 +73,13 @@ inline void repairFocus() {
     if (current) {
         const auto view = Desktop::View::CWLSurface::fromResource(current);
         const auto layer = view ? Desktop::View::CLayerSurface::fromView(view->view()) : nullptr;
+        const auto previous = view ? Desktop::View::CWindow::fromView(view->view()) : nullptr;
+        // A workspace switch may leave the seat on the now invisible desktop.
+        if (previous && previous != window && previous->m_workspace &&
+            !hics::window::workspaceVisible(previous->m_workspace) && Desktop::focusState()->surface() == target) {
+            Desktop::focusState()->rawSurfaceFocus(target, window);
+            return;
+        }
         // Never steal from another app, a text field or an interactive popup.
 #ifdef HICS_HYPRLAND_057
         if (!layer || (Desktop::View::validMapped(layer) && layer->m_keyboardInteractivity != 0)) return;
@@ -99,12 +103,18 @@ inline void install(HANDLE handle) {
         activate = reinterpret_cast<Activate>(symbol.address);
         break;
     }
-    seatChanged = g_pSeatManager->m_events.keyboardFocusChange.listen([] { syncXwm(); });
 #endif
+    seatChanged = g_pSeatManager->m_events.keyboardFocusChange.listen([] {
+#ifndef NO_XWAYLAND
+        syncXwm();
+#endif
+        if (!g_pSeatManager->m_state.keyboardFocus.lock()) scheduleRepair();
+    });
+    workspaceChanged = Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE) { scheduleRepair(); });
     key = Event::bus()->m_events.input.keyboard.key.listen(repairBeforeKey);
 }
 inline void remove() {
-    key.reset(); seatChanged.reset(); pendingRepair.reset();
+    key.reset(); seatChanged.reset(); workspaceChanged.reset(); pendingRepair.reset();
 #ifndef NO_XWAYLAND
     activate = nullptr;
 #endif

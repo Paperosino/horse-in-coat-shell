@@ -1925,10 +1925,8 @@ function layouts.restore_window(window, focus)
     local hidden = record.minimized
     cancel_minimize(window)
     local monitor = hl.get_monitor(hidden.monitor) or hl.get_active_monitor()
-    -- A special workspace is an explicit destination, not a desktop bank.
-    -- Restoring its window must not silently move it to the normal workspace.
-    local was_special = hidden.workspace:match("^name:special:") ~= nil
-    local destination = not was_special and layouts.mode() == "stacking" and monitor and monitor.active_workspace
+    -- Only pinned windows follow the current desktop.
+    local destination = hidden.pinned and monitor and monitor.active_workspace
     local workspace = destination and key(destination) or hidden.workspace
     record.minimized = nil
     move_to_workspace(window, workspace)
@@ -2039,16 +2037,7 @@ function layouts.action(operation, address, stable_id)
     elseif operation == "close" then
         hl.dispatch(hl.dsp.window.close({ window = window }))
     elseif operation == "restore" or operation == "activate" then
-        if record.minimized then
-            layouts.restore_window(window)
-        else
-            local monitor = window.monitor
-            if monitor and monitor.active_workspace and window.workspace ~= monitor.active_workspace then
-                move_to_workspace(window, key(monitor.active_workspace))
-            end
-            raise(window)
-            hl.dispatch(hl.dsp.focus({ window = window }))
-        end
+        layouts.action("dock-activate", address, stable_id)
     elseif operation == "task-click" or operation == "task-minimize" then
         local plugin = hl.plugin.hyprbars
         local was_focused = plugin and plugin.task_focused and plugin.task_focused(address, stable_id)
