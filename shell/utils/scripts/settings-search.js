@@ -4359,3 +4359,4 @@ catalogue.push({page:16,subpages:[],path:["About"],label:"Machine dossier",conte
 for (const label of ["Circle to Search","Copy text from screen","Copy QR code from screen"])
     catalogue.push({page:19,subpages:[],path:["Screen capture & sharing"],label,context:"",target:"screenRecognition",match:"",keywords:"OCR QR Lens распознать текст поиск по экрану"});
 catalogue.push({page:19,subpages:[],path:["Screen capture & sharing"],label:"Screen sharing privacy",context:"",target:"castPrivacy",match:"",keywords:"скрыть приложение трансляция запись демонстрация окон"});
+catalogue.push({page:44,subpages:[],path:["Performance & games"],label:"Game bar",context:"",target:"gameBarOptions",match:"",keywords:"игровая панель оверлей привязка карточек"});

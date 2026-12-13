@@ -25,6 +25,22 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: Tokens.spacing.large
         FeatureError { error: root.live.error ?? "" }
+        SettingsForm {
+            objectName:"gameBarOptions"
+            title:Tr.tr("Game bar")
+            icon:"sports_esports"
+            description:Tr.tr("Drag cards by their headings. Pinned cards pass clicks to the game when the bar closes.")
+            FeatureError {error:GameBarSettings.error}
+            SettingsCard {
+                title:Tr.tr("Card movement")
+                enabled:GameBarSettings.ready
+                StepperRow {label:Tr.tr("Snap distance");from:0;to:48;value:GameBarSettings.prefs.snapReach;onMoved:v=>GameBarSettings.update("snapReach",v)}
+                StepperRow {label:Tr.tr("Grid spacing");from:8;to:96;value:GameBarSettings.prefs.snapGrid;onMoved:v=>GameBarSettings.update("snapGrid",v)}
+                StepperRow {label:Tr.tr("Spring strength");from:0.1;to:5;stepSize:0.1;value:GameBarSettings.prefs.spring;onMoved:v=>GameBarSettings.update("spring",v)}
+                StepperRow {label:Tr.tr("Damping");from:0.1;to:1;stepSize:0.01;value:GameBarSettings.prefs.damping;onMoved:v=>GameBarSettings.update("damping",v)}
+                RowButton {text:Tr.tr("Reset to default");icon:"restart_alt";onClicked:GameBarSettings.update("",0)}
+            }
+        }
         SettingsCard {
             title: Tr.tr("Ready when you play")
             description: Tr.tr("Recognise selected fullscreen games, pause background work and restore your desktop afterwards. Ordinary desktop quality stays unchanged.")

@@ -15,7 +15,7 @@ Scope {
     property string current:""
     property bool capturing:false
     readonly property bool suspended:blocked || selecting || capturing || ["starting","selecting"].includes(Recorder.state)
-    property var prefs:({snapReach:9,snapGrid:24,spring:3.2,damping:0.58})
+    readonly property var prefs:GameBarSettings.prefs
     function toggle() {
         if (suspended || Onboarding.running) return;
         const name=Hypr.focusedMonitor?.name ?? Quickshell.screens[0]?.name;
@@ -27,22 +27,6 @@ Scope {
         target:Quickshell
         function onScreensChanged() {
             if (!Quickshell.screens.some(s=>s.name===root.current)) root.current="";
-        }
-    }
-    FileView {
-        path:Paths.config+"/game-bar.json"
-        printErrors:false
-        watchChanges:true
-        onFileChanged:reload()
-        onLoaded:{
-            try {
-                const obj=JSON.parse(text());
-                function option(key,min,max,fallback) {
-                    return Number.isFinite(obj[key]) ? Math.max(min,Math.min(max,obj[key])) : fallback;
-                }
-                root.prefs={snapReach:option("snapReach",0,48,9),snapGrid:option("snapGrid",8,96,24),
-                    spring:option("spring",0.1,5,3.2),damping:option("damping",0.1,1,0.58)};
-            } catch (_) {console.warn("Invalid game-bar.json");}
         }
     }
     CustomShortcut {
