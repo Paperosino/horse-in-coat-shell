@@ -33,7 +33,7 @@ Item {
             {
                 component: performanceComponent,
                 iconName: "speed",
-                text: Tr.tr("Performance"),
+                text: Tr.tr("Resources"),
                 enabled: Config.dashboard.showPerformance
             },
             {
@@ -53,6 +53,21 @@ Item {
 
     implicitWidth: nonAnimWidth
     implicitHeight: nonAnimHeight
+
+    // Secondary pages keep their intrinsic chart and artwork sizes. On a small
+    // output pan inside the page instead of clipping controls outside the screen.
+    component DetailViewport: Flickable {
+        id: viewport
+        required property Item pane
+        implicitWidth: Math.max(1, Math.min(pane.implicitWidth, root.screenState.modelData.width - 2 * Tokens.padding.extraLarge))
+        implicitHeight: Math.max(1, Math.min(pane.implicitHeight, root.screenState.modelData.height * 0.68))
+        contentWidth: pane.implicitWidth
+        contentHeight: pane.implicitHeight
+        interactive: contentWidth > width || contentHeight > height
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        Component.onCompleted: pane.parent = contentItem
+    }
 
     Tabs {
         id: tabs
@@ -169,6 +184,7 @@ Item {
                 id: dashComponent
 
                 Dash {
+                    tabs: root.dashboardTabs
                     screenState: root.screenState
                     facePicker: root.facePicker
                 }
@@ -177,21 +193,21 @@ Item {
             Component {
                 id: mediaComponent
 
-                Media {
-                    screenState: root.screenState
+                DetailViewport {
+                    pane: Media { screenState: root.screenState }
                 }
             }
 
             Component {
                 id: performanceComponent
 
-                Performance {}
+                DetailViewport { pane: Performance {} }
             }
 
             Component {
                 id: weatherComponent
 
-                WeatherTab {}
+                DetailViewport { pane: WeatherTab { screenState: root.screenState } }
             }
 
             Behavior on contentX {

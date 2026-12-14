@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Templates
+import QtQuick.Layouts
 import Quickshell
 import Hyprstack.Config
 import qs.components
@@ -26,15 +27,29 @@ Item {
             bar.setCurrentIndex(index);
     }
 
-    implicitHeight: bar.implicitHeight + bar.anchors.topMargin + indicator.implicitHeight + indicator.anchors.topMargin + separator.implicitHeight
+    implicitHeight: bar.implicitHeight
 
+    StyledRect {
+        anchors.fill: parent
+        radius: height / 2
+        color: Colours.palette.m3surfaceContainerHigh
+    }
+    StyledRect {
+        visible: bar.count > 0
+        width: Math.max(0, bar.availableWidth / Math.max(1, bar.count) - Tokens.spacing.extraSmall * 2)
+        height: parent.height - Tokens.spacing.extraSmall * 2
+        x: Math.max(0, bar.currentIndex) * (width + Tokens.spacing.extraSmall * 2) + Tokens.spacing.extraSmall
+        anchors.verticalCenter: parent.verticalCenter
+        color: Colours.palette.m3primary
+        radius: height / 2
+        Behavior on x { Anim { type: Anim.FastSpatial } }
+    }
     TabBar {
         id: bar
 
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.topMargin: Tokens.sizes.dashboard.tabIndicatorSpacing
 
         currentIndex: root.screenState.dashboardTab
         onCurrentIndexChanged: Qt.callLater(root.syncCurrentIndex)
@@ -44,7 +59,8 @@ Item {
             Qt.callLater(root.syncCurrentIndex);
         }
 
-        implicitHeight: contentHeight
+        implicitHeight: Math.max(56 * Tokens.scale, labelMetrics.height + 2 * Tokens.padding.medium)
+        FontMetrics { id: labelMetrics; font: Tokens.font.label.large }
         background: null
         contentItem: ListView {
             model: bar.contentModel
@@ -71,64 +87,6 @@ Item {
         }
     }
 
-    Item {
-        id: indicator
-        property real position: bar.currentIndex
-
-        anchors.top: bar.bottom
-        anchors.topMargin: 5 * Tokens.scale
-
-        implicitWidth: {
-            const tab = bar.currentItem;
-            if (tab)
-                return tab.implicitWidth;
-            const width = bar.availableWidth / Math.max(1, bar.count);
-            return width;
-        }
-        implicitHeight: 3 * Tokens.scale
-
-        x: {
-            const tab = bar.currentItem;
-            const width = bar.availableWidth / Math.max(1, bar.count);
-            const tabWidth = tab?.implicitWidth ?? width;
-            return width * position + (width - tabWidth) / 2;
-        }
-
-        clip: true
-
-        StyledRect {
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            implicitHeight: parent.implicitHeight * 2
-
-            color: Colours.palette.m3primary
-            radius: Tokens.rounding.full
-        }
-
-        Behavior on position {
-            Anim {
-                type: Anim.Standard
-                duration: Tokens.anim.durations.expressiveFastSpatial
-            }
-        }
-
-        Behavior on implicitWidth {
-            Anim {}
-        }
-    }
-
-    StyledRect {
-        id: separator
-
-        anchors.top: indicator.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-
-        implicitHeight: 1 * Tokens.scale
-        color: Colours.palette.m3outlineVariant
-    }
-
     component Tab: TabButton {
         id: tab
 
@@ -136,8 +94,8 @@ Item {
         readonly property bool current: TabBar.tabBar.currentItem === this
 
         width: bar.availableWidth / Math.max(1, bar.count)
-        implicitWidth: implicitContentWidth
-        implicitHeight: implicitContentHeight
+        implicitWidth: width
+        implicitHeight: bar.implicitHeight
         background: null
         onClicked: root.screenState.dashboardTab = TabBar.index
         Keys.onLeftPressed: root.screenState.dashboardTab = Math.max(0, root.screenState.dashboardTab - 1)
@@ -153,8 +111,8 @@ Item {
                     root.screenState.dashboardTab = Math.max(root.screenState.dashboardTab - 1, 0);
             }
 
-            implicitWidth: Math.max(icon.width, label.width)
-            implicitHeight: icon.height + label.height
+            implicitWidth: tab.width
+            implicitHeight: bar.implicitHeight
 
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
@@ -167,43 +125,33 @@ Item {
                 Accessible.name: tab.text
                 Accessible.role: Accessible.PageTab
 
-                anchors.fill: undefined
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                implicitHeight: parent.height + Tokens.sizes.dashboard.tabIndicatorSpacing * 2
-
-                radius: Tokens.rounding.medium
-                color: tab.current ? Colours.palette.m3primary : Colours.palette.m3onSurface
+                anchors.fill: parent
+                anchors.margins: Tokens.spacing.extraSmall
+                radius: height / 2
+                hintText: tab.text
+                color: tab.current ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
                 onClicked: root.screenState.dashboardTab = tab.TabBar.index
             }
-
-            MaterialIcon {
-                id: icon
-
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: label.top
-
-                text: tab.iconName
-                color: tab.current ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-                fill: tab.current ? 1 : 0
-                fontStyle: Tokens.font.icon.medium
-
-                Behavior on fill {
-                    Anim {
-                        type: Anim.DefaultEffects
-                    }
+            RowLayout {
+                anchors.centerIn: parent
+                width: Math.max(1, Math.min(implicitWidth, parent.width - 2 * Tokens.padding.medium))
+                spacing: Tokens.spacing.small
+                MaterialIcon {
+                    text: tab.iconName
+                    color: tab.current ? Colours.palette.m3onPrimary : Colours.palette.m3onSurfaceVariant
+                    fill: tab.current ? 1 : 0
+                    fontStyle: Tokens.font.icon.medium
+                    Behavior on fill { Anim { type: Anim.DefaultEffects } }
                 }
-            }
-
-            StyledText {
-                id: label
-
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-
-                text: tab.text
-                color: tab.current ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                StyledText {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    visible: tab.width > 150 * Tokens.scale
+                    text: tab.text
+                    font: Tokens.font.label.medium
+                    elide: Text.ElideRight
+                    color: tab.current ? Colours.palette.m3onPrimary : Colours.palette.m3onSurfaceVariant
+                }
             }
         }
     }

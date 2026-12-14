@@ -29,8 +29,8 @@ Item {
     Item {
         id: pfpContainer
 
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
+        anchors.verticalCenter: parent.verticalCenter
+        height: Math.min(parent.height, 76 * Tokens.scale)
         anchors.left: logoShape.right
         anchors.leftMargin: -(Tokens.padding.largeIncreased + Tokens.padding.extraLarge) / 2
         implicitWidth: height
@@ -195,83 +195,34 @@ Item {
         }
     }
 
-    StyledText {
+    ShellHint { message: SysInfo.wm; showing: mouse.containsMouse }
+    Column {
         anchors.left: uptimeShape.right
-        anchors.verticalCenter: uptimeShape.verticalCenter
         anchors.leftMargin: Tokens.spacing.small
-        anchors.verticalCenterOffset: Math.round(fontInfo.pointSize * 0.1)
-
-        // TRANSLATORS: %1 = system uptime, e.g. "2 days, 3 hours"
-        text: Tr.trCtx("up %1", "system uptime").arg(SysInfo.uptimeShort)
-        width: Tokens.sizes.dashboard.userWidth - x - Tokens.padding.extraLarge
-        elide: Text.ElideRight
-    }
-
-    StyledRect {
-        id: bubble1
-
-        anchors.left: pfpContainer.right
-        anchors.top: bubble2.bottom
-        anchors.leftMargin: Tokens.spacing.small
-        anchors.topMargin: -Tokens.spacing.extraSmall
-
-        implicitWidth: 10 * Tokens.scale
-        implicitHeight: 10 * Tokens.scale
-        radius: Tokens.rounding.full
-        color: Colours.palette.m3secondaryContainer
-    }
-
-    StyledRect {
-        id: bubble2
-
-        anchors.left: bubble1.right
-        anchors.verticalCenter: wmContainer.bottom
-        anchors.leftMargin: Tokens.spacing.extraSmall
-
-        implicitWidth: 15 * Tokens.scale
-        implicitHeight: 15 * Tokens.scale
-        radius: Tokens.rounding.full
-        color: Colours.palette.m3secondaryContainer
-    }
-
-    StyledRect {
-        id: wmContainer
-
-        anchors.left: bubble2.left
-        anchors.leftMargin: -Tokens.padding.medium
-        y: Tokens.padding.extraSmall
-
-        radius: Tokens.rounding.largeIncreased
-        color: Colours.palette.m3secondaryContainer
-        implicitWidth: wmLabel.implicitWidth + Tokens.padding.medium * 2
-        implicitHeight: wmLabel.implicitHeight + Tokens.padding.small * 2
-
-        Row {
-            id: wmLabel
-
-            anchors.centerIn: parent
-            spacing: Tokens.spacing.extraSmall
-
-            MaterialIcon {
-                id: wmIcon
-
-                anchors.verticalCenter: parent.verticalCenter
-                text: "select_window"
-                color: Colours.palette.m3onSecondaryContainer
-                fontStyle: wmText.font
-            }
-
-            StyledText {
-                id: wmText
-
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: Math.round(fontInfo.pointSize * 0.1)
-                text: SysInfo.wm + "..."
-                color: Colours.palette.m3onSecondaryContainer
-                font: Tokens.font.body.builders.small.vaxis("slnt", -4).build()
-                width: Math.min(implicitWidth, Tokens.sizes.dashboard.userWidth - wmContainer.x - Tokens.padding.medium * 2 - wmIcon.implicitWidth - wmLabel.spacing - Tokens.padding.extraLarge)
-                elide: Text.ElideRight
-            }
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Tokens.spacing.extraSmall
+        StyledText {
+            width: parent.width
+            text: SysInfo.user
+            textFormat: Text.PlainText
+            font: Tokens.font.title.builders.medium.weight(Font.Bold).build()
+            elide: Text.ElideRight
+        }
+        StyledText {
+            width: parent.width
+            text: SysInfo.hostname
+            textFormat: Text.PlainText
+            font: Tokens.font.body.small
+            color: Colours.palette.m3onSurfaceVariant
+            elide: Text.ElideRight
+        }
+        StyledText {
+            width: parent.width
+            text: Tr.trCtx("up %1", "system uptime").arg(SysInfo.uptimeShort)
+            color: Colours.palette.m3tertiary
+            font: Tokens.font.label.small
+            wrapMode: Text.Wrap
         }
     }
 }

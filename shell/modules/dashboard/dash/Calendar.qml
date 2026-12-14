@@ -16,6 +16,7 @@ CustomMouseArea {
 
     required property ScreenState screenState
 
+    property bool scrollPage: false
     property date currentDate: screenState.dashboardDate
     readonly property int currMonth: currentDate.getMonth()
     readonly property int currYear: currentDate.getFullYear()
@@ -33,6 +34,7 @@ CustomMouseArea {
     property real animOpacity: 1
 
     function onWheel(event: WheelEvent): void {
+        if (scrollPage && !(event.modifiers & Qt.ControlModifier)) { event.accepted = false; return; }
         if (event.angleDelta.y > 0)
             screenState.dashboardDate = new Date(nonAnimCurrYear, nonAnimCurrMonth - 1, 1);
         else if (event.angleDelta.y < 0)
@@ -149,7 +151,7 @@ CustomMouseArea {
                     }
 
                     anchors.centerIn: parent
-                    text: new Date(root.currYear, root.currMonth, 1).toLocaleString(Tr.locale, "MMMM yyyy")
+                    text: Tr.locale.standaloneMonthName(root.currMonth) + " " + root.currYear
                     color: Colours.palette.m3primary
                     font: Tokens.font.title.builders.small.capitalisation(Font.Capitalize).build()
                 }

@@ -21,7 +21,7 @@ Item {
 
         animate: true
         text: Weather.icon
-        color: Colours.palette.m3secondary
+        color: Colours.palette.m3onSecondaryContainer
         fontStyle: Tokens.font.icon.builders.extraLarge.scale(1.6).build()
     }
 
@@ -38,8 +38,9 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
 
             animate: true
+            visible: !!Weather.cc
             text: Weather.temp
-            color: Colours.palette.m3primary
+            color: Colours.palette.m3onSecondaryContainer
             font: Tokens.font.headline.builders.medium.width(110).weight(Font.DemiBold).build()
         }
 
@@ -47,6 +48,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
 
             animate: true
+            color: Colours.palette.m3onSecondaryContainer
             text: Weather.description
             font: Tokens.font.body.small
 

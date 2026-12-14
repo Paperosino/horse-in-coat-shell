@@ -3,20 +3,69 @@ import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
+import qs.components.controls
+import qs.modules.nexus
 import qs.services
 import qs.utils
 
 Item {
     id: root
 
+    required property ScreenState screenState
     readonly property var today: Weather.forecast && Weather.forecast.length > 0 ? Weather.forecast[0] : null
 
-    implicitWidth: layout.implicitWidth > 800 ? layout.implicitWidth : 840
-    implicitHeight: layout.implicitHeight
+    implicitWidth: !Weather.cc ? 660 * Tokens.scale : Math.max(840 * Tokens.scale, layout.implicitWidth)
+    implicitHeight: Weather.cc ? layout.implicitHeight : empty.implicitHeight + 2 * Tokens.padding.large
     Component.onCompleted: Weather.reload()
 
+    ShellSurface {
+        anchors.fill: parent
+        visible: !Weather.cc
+        color: Colours.palette.m3surfaceContainerHigh
+        radius: Tokens.rounding.extraLarge
+        ColumnLayout {
+            id: empty
+            anchors.centerIn: parent
+            width: parent.width - 2 * Tokens.padding.large
+            spacing: Tokens.spacing.medium
+            MaterialIcon {
+                Layout.alignment: Qt.AlignHCenter
+                text: Weather.icon
+                color: Colours.palette.m3secondary
+                fontStyle: Tokens.font.icon.builders.extraLarge.scale(1.6).build()
+            }
+            StyledText {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: Weather.description
+                textFormat: Text.PlainText
+                font: Tokens.font.title.medium
+                wrapMode: Text.Wrap
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                IconTextButton {
+                    visible: GlobalConfig.services.weatherEnabled
+                    disabled: Weather.loading
+                    type: IconTextButton.Tonal
+                    icon: "refresh"
+                    text: Tr.tr("Refresh")
+                    onClicked: Weather.reload()
+                }
+                IconTextButton {
+                    icon: "settings"
+                    text: Tr.tr("Weather settings")
+                    onClicked: {
+                        root.screenState.dashboard = false;
+                        WindowFactory.openPage("region");
+                    }
+                }
+            }
+        }
+    }
     ColumnLayout {
         id: layout
+        visible: !!Weather.cc
 
         anchors.fill: parent
         spacing: Tokens.spacing.medium
@@ -35,7 +84,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    text: Weather.city || Tr.tr("Loading...")
+                    text: Weather.city || Weather.loc || Tr.tr("Weather")
                     font: Tokens.font.body.builders.large.size(28).weight(Font.DemiBold).build()
                     color: Colours.palette.m3onSurface
                 }
@@ -73,8 +122,8 @@ Item {
             Layout.fillWidth: true
             implicitHeight: bigInfoRow.implicitHeight + Tokens.padding.small
 
-            radius: Tokens.rounding.extraLarge * 2
-            color: Colours.tPalette.m3surfaceContainer
+            radius: Tokens.rounding.extraLarge
+            color: Colours.palette.m3surfaceContainerHigh
 
             RowLayout {
                 id: bigInfoRow
@@ -170,7 +219,7 @@ Item {
                     implicitHeight: forecastItemColumn.implicitHeight + Tokens.padding.medium * 2
 
                     radius: Tokens.rounding.large
-                    color: Colours.tPalette.m3surfaceContainer
+                    color: Colours.palette.m3surfaceContainerHigh
 
                     ColumnLayout {
                         id: forecastItemColumn
@@ -228,7 +277,7 @@ Item {
         Layout.fillWidth: true
         implicitHeight: Math.max(60 * Tokens.scale, detailRow.implicitHeight + Tokens.padding.medium * 2)
         radius: Tokens.rounding.medium
-        color: Colours.tPalette.m3surfaceContainer
+        color: Colours.palette.m3surfaceContainerHigh
 
         RowLayout {
             id: detailRow

@@ -1,105 +1,124 @@
+pragma ComponentBehavior: Bound
 import "dash"
+import QtQuick
 import QtQuick.Layouts
 import Hyprstack.Config
 import qs.components
 import qs.components.filedialog
+import qs.components.controls
 import qs.services
 
-GridLayout {
+Flickable {
     id: root
-
     required property ScreenState screenState
     required property FileDialog facePicker
+    required property var tabs
+    function tabIndex(icon: string): int {
+        return tabs.findIndex(tab => tab.iconName === icon);
+    }
+    readonly property real gap: Tokens.spacing.medium
+    readonly property real available: Math.max(1, screenState.modelData.width - 2 * Tokens.padding.extraLarge)
+    readonly property real calendarWidth: Math.max(340 * Tokens.scale, Tokens.sizes.dashboard.userWidth)
+    readonly property real infoWidth: Math.max(272 * Tokens.scale, Tokens.sizes.dashboard.weatherWidth)
+    readonly property bool stacked: available < calendarWidth + infoWidth + gap
+    readonly property bool wrapPlayer: available < calendarWidth + infoWidth + player.implicitWidth + 2 * gap
+    implicitWidth: Math.min(available, stacked ? calendarWidth :
+        calendarWidth + infoWidth + gap + (wrapPlayer ? 0 : player.implicitWidth + gap))
+    implicitHeight: Math.min(contentHeight, Math.max(1, screenState.modelData.height * 0.68))
+    contentHeight: layout.implicitHeight
+    contentWidth: width
+    flickableDirection: Flickable.VerticalFlick
+    boundsBehavior: Flickable.StopAtBounds
+    clip: true
+    StyledScrollBar.vertical: StyledScrollBar {
+        flickable: root
+        shouldBeActive: root.contentHeight > root.height
+    }
 
-    rowSpacing: Tokens.spacing.medium
-    columnSpacing: Tokens.spacing.medium
-
-    Rect {
-        Layout.column: 2
-        Layout.columnSpan: 3
-        Layout.preferredWidth: Tokens.sizes.dashboard.userWidth
-        Layout.fillHeight: true
-
+    GridLayout {
+        id: layout
+        width: root.width - (root.wrapPlayer ? Tokens.spacing.small : 0)
+        rowSpacing: root.gap
+        columnSpacing: root.gap
+        ColumnLayout {
+            Layout.row: 0
+            Layout.column: 0
+            Layout.preferredWidth: root.calendarWidth
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: root.gap
+            Card {
+                implicitHeight: Math.max(124 * Tokens.scale, weather.implicitHeight)
+                User {
+                    screenState: root.screenState
+                    facePicker: root.facePicker
+                }
+            }
+            Card {
+                Layout.fillHeight: true
+                implicitHeight: calendar.implicitHeight
+                Calendar {
+                    id: calendar
+                    scrollPage: root.contentHeight > root.height
+                    anchors.verticalCenter: parent.verticalCenter
+                    screenState: root.screenState
+                }
+            }
+        }
+        ColumnLayout {
+            Layout.row: root.stacked ? 1 : 0
+            Layout.column: root.stacked ? 0 : 1
+            Layout.preferredWidth: root.infoWidth
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: root.gap
+            Card {
+                Layout.fillHeight: true
+                color: Colours.palette.m3primaryContainer
+                implicitHeight: clock.implicitHeight + 2 * Tokens.padding.large
+                DateTime { id: clock }
+            }
+            Card {
+                Layout.fillHeight: true
+                implicitHeight: weather.implicitHeight
+                color: Colours.palette.m3secondaryContainer
+                SmallWeather { id: weather }
+                OpenTab { targetIcon: "cloud" }
+            }
+            Card {
+                implicitHeight: gauges.implicitHeight + 2 * Tokens.padding.large
+                Resources { id: gauges }
+                OpenTab { targetIcon: "speed" }
+            }
+        }
+        Card {
+            Layout.row: root.stacked ? 2 : root.wrapPlayer ? 1 : 0
+            Layout.column: root.wrapPlayer ? 0 : 2
+            Layout.columnSpan: root.wrapPlayer && !root.stacked ? 2 : 1
+            Layout.fillHeight: true
+            Layout.preferredWidth: player.implicitWidth
+            implicitHeight: 430 * Tokens.scale
+            color: Colours.palette.m3surfaceContainerHigh
+            Media {
+                id: player
+                anchors.horizontalCenter: parent.horizontalCenter
+            }
+        }
+    }
+    component OpenTab: StateLayer {
+        required property string targetIcon
+        readonly property int position: root.tabIndex(targetIcon)
+        visible: position >= 0
+        keyboardFocusable: true
         radius: Tokens.rounding.extraLarge
-
-        User {
-            id: user
-
-            screenState: root.screenState
-            facePicker: root.facePicker
-        }
+        Accessible.name: root.tabs[position]?.text ?? ""
+        hintText: Accessible.name
+        onClicked: if (position >= 0) root.screenState.dashboardTab = position
     }
-
-    Rect {
-        Layout.row: 0
-        Layout.columnSpan: 2
-        Layout.preferredWidth: Tokens.sizes.dashboard.weatherWidth
-        Layout.preferredHeight: weather.implicitHeight
-
-        radius: Tokens.rounding.extraLarge * 1.5
-
-        SmallWeather {
-            id: weather
-        }
-    }
-
-    Rect {
-        Layout.row: 1
-        Layout.preferredWidth: dateTime.implicitWidth
-        Layout.minimumHeight: dateTime.implicitHeight
-        Layout.fillHeight: true
-
-        radius: Tokens.rounding.large
-
-        DateTime {
-            id: dateTime
-        }
-    }
-
-    Rect {
-        Layout.row: 1
-        Layout.column: 1
-        Layout.columnSpan: 3
+    component Card: StyledRect {
         Layout.fillWidth: true
-        Layout.preferredHeight: calendar.implicitHeight
-
+        Layout.minimumWidth: 0
         radius: Tokens.rounding.extraLarge
-
-        Calendar {
-            id: calendar
-
-            screenState: root.screenState
-        }
-    }
-
-    Rect {
-        Layout.row: 1
-        Layout.column: 4
-        Layout.preferredWidth: resourcesObject.implicitWidth
-        Layout.fillHeight: true
-
-        radius: Tokens.rounding.large
-
-        Resources {
-            id: resourcesObject
-        }
-    }
-
-    Rect {
-        Layout.row: 0
-        Layout.column: 5
-        Layout.rowSpan: 2
-        Layout.preferredWidth: media.implicitWidth
-        Layout.fillHeight: true
-
-        radius: Tokens.rounding.extraLarge * 2
-
-        Media {
-            id: media
-        }
-    }
-
-    component Rect: StyledRect {
-        color: Colours.tPalette.m3surfaceContainer
+        color: Colours.palette.m3surfaceContainerHigh
     }
 }

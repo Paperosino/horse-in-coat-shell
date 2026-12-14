@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Hyprstack.Config
@@ -9,10 +10,9 @@ import qs.services
 Item {
     id: root
 
-    anchors.top: parent.top
-    anchors.bottom: parent.bottom
-
-    implicitWidth: layout.implicitWidth + layout.anchors.margins * 2
+    anchors.centerIn: parent
+    width: Math.max(1, parent.width - 2 * Tokens.padding.medium)
+    implicitHeight: layout.implicitHeight
 
     ServiceRef {
         service: root.visible ? Cpu : null
@@ -26,14 +26,11 @@ Item {
         service: root.visible ? Storage : null
     }
 
-    ColumnLayout {
+    RowLayout {
         id: layout
 
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.margins: Tokens.padding.large
-        spacing: Tokens.spacing.medium
+        anchors.fill: parent
+        spacing: Tokens.spacing.small
 
         Resource {
             icon: "memory"
@@ -52,24 +49,33 @@ Item {
             fgColour: Colours.palette.m3secondary
         }
     }
-    component Resource: CircularProgress {
+    component Resource: ColumnLayout {
         id: res
-
         required property string icon
-
-        Layout.fillHeight: true
-        implicitSize: height
-        strokeWidth: Tokens.sizes.dashboard.resourceProgressThickness
-
-        Behavior on clampedVal {
-            Anim {}
+        required property real value
+        property color fgColour: Colours.palette.m3primary
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        spacing: Tokens.spacing.small
+        CircularProgress {
+            Layout.alignment: Qt.AlignHCenter
+            implicitSize: Math.min(68 * Tokens.scale, Math.max(1, (root.width - 2 * layout.spacing) / 3))
+            strokeWidth: Tokens.sizes.dashboard.resourceProgressThickness
+            value: res.value
+            fgColour: res.fgColour
+            Behavior on clampedVal { Anim {} }
+            MaterialIcon {
+                anchors.centerIn: parent
+                text: res.icon
+                fontStyle: Tokens.font.icon.large
+                color: res.fgColour
+            }
         }
-
-        MaterialIcon {
-            anchors.centerIn: parent
-            text: res.icon
-            font: Tokens.font.icon.large
+        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            text: Number.isFinite(res.value) ? Math.round(100 * res.value) + "%" : "—"
             color: res.fgColour
+            font: Tokens.font.label.large
         }
     }
 }

@@ -79,6 +79,7 @@ Item {
         anchors.topMargin: Tokens.spacing.medium
 
         animate: true
+        textFormat: Text.PlainText
         horizontalAlignment: Text.AlignHCenter
         text: (Players.active?.trackTitle ?? Tr.tr("No media")) || Tr.tr("Unknown title")
         color: Colours.palette.m3primary
@@ -97,6 +98,7 @@ Item {
         anchors.topMargin: Tokens.spacing.small
 
         animate: true
+        textFormat: Text.PlainText
         horizontalAlignment: Text.AlignHCenter
         text: (Players.active?.trackAlbum ?? Tr.tr("No media")) || Tr.tr("Unknown album")
         color: Colours.palette.m3outline
@@ -115,6 +117,7 @@ Item {
         anchors.topMargin: Tokens.spacing.small
 
         animate: true
+        textFormat: Text.PlainText
         horizontalAlignment: Text.AlignHCenter
         text: (Players.active?.trackArtist ?? Tr.tr("No media")) || Tr.tr("Unknown artist")
         color: Colours.palette.m3secondary
@@ -125,6 +128,7 @@ Item {
 
     ButtonRow {
         id: controls
+        visible: !!Players.active
 
         anchors.top: artist.bottom
         anchors.left: parent.left
@@ -172,7 +176,7 @@ Item {
     AnimatedImage {
         id: bongocat
 
-        anchors.top: controls.bottom
+        anchors.top: controls.visible ? controls.bottom : title.bottom
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
@@ -180,7 +184,7 @@ Item {
         anchors.bottomMargin: Tokens.padding.large
         anchors.margins: Tokens.padding.extraLargeIncreased
 
-        playing: Players.active?.isPlaying ?? false
+        playing: visible && !GlobalConfig.appearance.reducedMotion && !!Players.active?.isPlaying
         speed: Audio.beatTracker.bpm / Config.general.mediaGifSpeedAdjustment
         source: Paths.absolutePath(Config.paths.mediaGif)
         asynchronous: true

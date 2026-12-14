@@ -15,6 +15,11 @@ Item {
     implicitWidth: Tokens.sizes.dashboard.mediaTabWidth
     implicitHeight: Tokens.sizes.dashboard.mediaTabHeight
 
+    StyledRect {
+        anchors.fill: parent
+        radius: Tokens.rounding.extraLarge
+        color: Colours.palette.m3surfaceContainerHigh
+    }
     BackgroundShapes {
         anchors.fill: parent
     }

@@ -19,7 +19,7 @@ StyledRect {
     required property real temperature
     property bool temperatureAvailable: true
 
-    color: Colours.tPalette.m3surfaceContainer
+    color: Colours.palette.m3surfaceContainerHigh
     radius: Tokens.rounding.extraLarge
 
     implicitWidth: Tokens.sizes.dashboard.perfHeroCardWidth
