@@ -95,9 +95,11 @@ Item {
     StyledText {anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:8;visible:!!Clipboard.lastError;z:10;text:Tr.tr(Clipboard.lastError);color:Colours.palette.m3error;wrapMode:Text.WordWrap}
 
     component HistoryAction: IconButton {
+        required property bool selected
         type: IconButton.Text
         padding: Tokens.padding.extraSmall
-        inactiveOnColour: icon === "delete" ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+        inactiveOnColour: selected ? Colours.palette.m3onSecondaryContainer
+            : icon === "delete" ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
     }
 
     // 1. LIST VIEW (Default)
@@ -114,6 +116,7 @@ Item {
             spacing: Tokens.spacing.small
 
             MaterialIcon {
+                visible: root.width >= 520 * Tokens.scale
                 text: "history"
                 fontStyle: Tokens.font.icon.medium
                 color: Colours.palette.m3primary
@@ -123,6 +126,8 @@ Item {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 elide: Text.ElideRight
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
                 text: Tr.tr("Clipboard history")
                 font: Tokens.font.title.small
                 color: Colours.palette.m3onSurface
@@ -299,7 +304,7 @@ Item {
                                 color: delegateRect.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                                 elide: Text.ElideRight
                                 maximumLineCount: delegateRect.modelData.isBinary ? 1 : 2
-                                wrapMode: Text.WrapAnywhere
+                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             }
 
                             StyledText {
@@ -322,6 +327,7 @@ Item {
 
                             // Image preview button
                             HistoryAction {
+                                selected: delegateRect.isSelected
                                 visible: !!delegateRect.modelData.isBinary && delegateRect.modelData.imagePath.length > 0
                                 icon: "visibility"
                                 Accessible.name: Tr.tr("Image preview")
@@ -331,6 +337,7 @@ Item {
 
                             // Text edit button
                             HistoryAction {
+                                selected: delegateRect.isSelected
                                 visible: !delegateRect.modelData.isBinary
                                 icon: "edit"
                                 Accessible.name: Tr.tr("Edit clipboard text")
@@ -339,6 +346,7 @@ Item {
                             }
 
                             HistoryAction {
+                                selected: delegateRect.isSelected
                                 icon: delegateRect.modelData.pinned ? "keep_off" : "keep"
                                 Accessible.name: Tr.tr(delegateRect.modelData.pinned ? "Unpin" : "Pin")
                                 hintText: Accessible.name
@@ -346,6 +354,7 @@ Item {
                             }
                             // Copy button
                             HistoryAction {
+                                selected: delegateRect.isSelected
                                 icon: "content_copy"
                                 Accessible.name: Tr.tr("Copy")
                                 hintText: Accessible.name
@@ -354,6 +363,7 @@ Item {
 
                             // Delete button
                             HistoryAction {
+                                selected: delegateRect.isSelected
                                 icon: "delete"
                                 Accessible.name: Tr.tr("Delete")
                                 hintText: Accessible.name
