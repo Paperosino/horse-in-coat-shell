@@ -77,8 +77,9 @@ PageBase {
             error: LiveWallpapers.error
         }
         GenericSettingRow {
+            visible: Screens.screens.length > 1 || root.compactHeader
             spec: ({
-                    label: "Output",
+                    label: "Monitor",
                     type: "choice",
                     choices: Screens.screens.map(s => s.name)
                 })
@@ -301,11 +302,13 @@ PageBase {
             }
         }
         RowButton {
+            visible: LiveWallpapers.forScreen(root.outputName).kind !== "static"
             text: Tr.tr("Restart wallpaper")
             icon: "restart_alt"
             onClicked: LiveWallpapers.restart(root.outputName)
         }
         RowButton {
+            visible: LiveWallpapers.forScreen(root.outputName).kind !== "static"
             text: Tr.tr("Restore static wallpaper")
             icon: "stop"
             onClicked: {
