@@ -87,23 +87,28 @@ FocusScope {
     BlobGroup {
         id: sheetGroup
         color: ControlLayout.panel
-        smoothing: root.Tokens.rounding.extraLarge
+        smoothing: Math.max(root.Tokens.rounding.extraLarge, 2.5 * root.edgeGap)
         cornerFill: false
     }
     BlobRect {
         anchors.fill: parent
         group: sheetGroup
         radius: Tokens.rounding.extraLarge
+        topRightRadius: edgeField.visible && !root.attachLeft ? 0 : radius
+        bottomRightRadius: topRightRadius
+        topLeftRadius: edgeField.visible && root.attachLeft ? 0 : radius
+        bottomLeftRadius: topLeftRadius
     }
     BlobRect {
+        id: edgeField
         readonly property real reach: 32 * Tokens.scale
-        visible: root.edgeGap >= 0 && root.edgeGap <= reach && root.height > 4 * reach
+        visible: root.edgeGap >= 0 && root.edgeGap <= reach && root.height > 0
         group: visible ? sheetGroup : null
-        implicitWidth: 2 * reach
-        implicitHeight: 2 * reach
-        x: root.attachLeft ? -root.edgeGap - 1.5 * reach : root.width + root.edgeGap - 0.5 * reach
-        y: 1.5 * reach
-        radius: reach
+        implicitWidth: reach
+        implicitHeight: root.height + 2 * reach
+        x: root.attachLeft ? -root.edgeGap - reach : root.width + root.edgeGap
+        y: -reach
+        radius: 0
     }
     // The two header actions share a liquid outline as the editor opens.
     BlobGroup {
