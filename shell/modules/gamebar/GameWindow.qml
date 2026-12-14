@@ -103,7 +103,9 @@ StyledWindow {
             GridLayout {
                 id:buttons
                 anchors.centerIn:parent
-                columns:Math.max(2,Math.min(10,Math.floor((root.width-32)/(60*Tokens.scale))))
+                // Balance ten controls across rows instead of leaving a single orphan.
+                readonly property int capacity: Math.max(1,Math.floor((root.width-2*Tokens.padding.medium)/(60*Tokens.scale)))
+                columns: Math.ceil(10 / Math.ceil(10 / capacity))
                 columnSpacing:Tokens.spacing.small
                 Repeater {
                     model:root.cards
@@ -143,6 +145,20 @@ StyledWindow {
                 readonly property bool pinned:root.stateOwner.pinned.includes(index)
                 readonly property int columns:Math.max(1,Math.floor((root.width-16)/(width+12)))
                 readonly property int rowIndex:Math.floor(index/columns)
+                readonly property bool singleColumn: columns === 1
+                readonly property real defaultX: singleColumn ? (root.width-width)/2 : 12+(index%columns)*(width+12)
+                // Keep the first card below the toolbar even if it is the last
+                // item in the catalogue. Manually positioned cards retain x/y.
+                readonly property real defaultY: {
+                    if (!singleColumn) return topEdge + rowIndex * 230 * Tokens.scale;
+                    let next = topEdge;
+                    for (let i = 0; i < index; ++i) {
+                        const previous = panels.itemAt(i) as Loader;
+                        if (previous?.active && !root.stateOwner.positions[i])
+                            next += previous.height + Tokens.spacing.small;
+                    }
+                    return next;
+                }
                 readonly property real topEdge:strip.y+strip.height+12
                 readonly property var saved:root.stateOwner.positions[index]
                 property real dx:0
@@ -150,10 +166,10 @@ StyledWindow {
                 active:root.interactive ? (pinned || root.expanded.includes(index)) : pinned
                 visible:active
                 z:root.raised===index ? 10 : 1
-                width:Math.min(root.width,360*Tokens.scale)
+                width:Math.min(root.width-2*Tokens.spacing.small,360*Tokens.scale)
                 height:Math.min((item as Item)?.implicitHeight ?? 0,Math.max(1,root.height-strip.y-strip.height-16))
-                x:Math.max(0,Math.min(root.width-width,(saved?.x ?? (12+(index%columns)*(width+12)))+dx))
-                y:Math.max(0,Math.min(root.height-height,(saved?.y ?? topEdge+rowIndex*230*Tokens.scale)+dy))
+                x:Math.max(0,Math.min(root.width-width,(saved?.x ?? defaultX)+dx))
+                y:Math.max(0,Math.min(root.height-height-(saved || root.dragging===index ? 0 : Tokens.spacing.small),(saved?.y ?? defaultY)+dy))
                 Behavior on x {enabled:root.dragging<0 && !GlobalConfig.appearance.reducedMotion; SpringAnimation {spring:root.controller.prefs.spring;damping:root.controller.prefs.damping}}
                 Behavior on y {enabled:root.dragging<0 && !GlobalConfig.appearance.reducedMotion; SpringAnimation {spring:root.controller.prefs.spring;damping:root.controller.prefs.damping}}
                 sourceComponent:StyledRect {
@@ -166,6 +182,8 @@ StyledWindow {
                         anchors {left:parent.left;right:parent.right;top:parent.top;margins:Tokens.padding.medium}
                         StyledText {
                             Layout.fillWidth:true
+                            Layout.minimumWidth:0
+                            wrapMode: Text.Wrap
                             text:Tr.tr(panel.modelData[2])
                             font:Tokens.font.title.medium
                             DragHandler {
