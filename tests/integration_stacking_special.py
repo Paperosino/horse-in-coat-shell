@@ -36,7 +36,10 @@ with tempfile.TemporaryDirectory(prefix='hics-special-stacking-') as directory:
         def instance():return next((i for i in json.loads(subprocess.check_output(['hyprctl','instances','-j'])) if i['pid']==compositor.pid),None)
         nested=wait(instance,'nested compositor');resize_nested_compositor(compositor.pid)
         env.update(WAYLAND_DISPLAY=nested['wl_socket'],HYPRLAND_INSTANCE_SIGNATURE=nested['instance'])
-        def ctl(*args):return subprocess.check_output(['hyprctl','-i',nested['instance'],*args],env=env,text=True).strip()
+        def ctl(*args):
+            result=subprocess.run(["hyprctl","-i",nested["instance"],*args],env=env,text=True,capture_output=True,timeout=10)
+            assert result.returncode==0, result.stdout+result.stderr
+            return result.stdout.strip()
         def window(pid):return next((w for w in json.loads(ctl('-j','clients')) if w['pid']==pid),None)
         ctl('eval','hl.dispatch(hl.dsp.focus({workspace="special:music"}))')
         apps=[]
@@ -46,10 +49,23 @@ with tempfile.TemporaryDirectory(prefix='hics-special-stacking-') as directory:
         def floating():return all((w:=window(p.pid)) and w['floating'] and w['workspace']['name']=='special:music' for p in apps)
         wait(floating,'special windows remained tiled in stacking')
         print('PASS: special workspace windows float in stacking',flush=True)
+        def snapshot():
+            return json.loads(ctl('repl','return hyprstack_layouts.overview_snapshot("WAYLAND-1")'))
+        def special_scene():
+            scene=snapshot()
+            items=[w for w in scene['windows'] if w['appId'].startswith('org.hics.SpecialFixture')]
+            assert len(items)==2 and len({w['workspace'] for w in items})==1,scene
+            wid=items[0]['workspace']
+            assert wid<0 and scene['workspaces'].count(wid)==1,scene
+            return scene,items,wid
+        scene,items,wid=special_scene()
+        assert scene['workspace']==wid,scene
+        print('PASS: separate active overview card for the special desktop',flush=True)
         target=window(apps[0].pid)
         def action(op):ctl('eval','hyprstack_layouts.action('+json.dumps(op)+','+json.dumps(target['address'])+','+json.dumps(target['stableId'])+')')
         action('minimize')
         wait(lambda:(w:=window(apps[0].pid)) and w['workspace']['name'].startswith('special:hyprstack-minimized-'),'special window did not minimize')
+        assert sum(w["minimized"] for w in special_scene()[1])==1
         action('dock-activate')
         wait(floating,'minimized special window did not return to its own workspace')
         print('PASS: special workspace window minimizes and restores in place',flush=True)
@@ -66,12 +82,37 @@ with tempfile.TemporaryDirectory(prefix='hics-special-stacking-') as directory:
         ctl('eval','hyprstack_layouts.set_mode("stacking")')
         assert not special_open(),'switching to stacking reopened a hidden special workspace'
         print('PASS: layout changes do not reveal hidden special workspace',flush=True)
+        scene,items,wid=special_scene()
+        assert scene['workspace']!=wid
+        ctl('eval',f'hyprstack_layouts.overview_activate("","",{wid},"WAYLAND-1")')
+        wait(special_open,'clicking the special card did not reveal its windows')
+        ctl('eval',f'hyprstack_layouts.overview_activate("","",{scene["workspace"]},"WAYLAND-1")')
+        wait(lambda:not special_open(),'ordinary card did not dismiss the special workspace')
+        action('activate')
+        wait(lambda:special_open() and json.loads(ctl('-j','activewindow')).get('address')==target['address'],'activating a special client lost focus')
+        ctl('eval','hl.dispatch(hl.dsp.workspace.toggle_special("music"))')
+        wait(lambda:not special_open(),'could not hide special layer after activation')
+        print('PASS: card and switcher activation across both layers',flush=True)
+        ctl('eval','hyprstack_layouts.set_overview(true)')
+        for destination in (scene['workspace'],wid):
+            command=f'hyprstack_layouts.overview_drag_drop("{target["address"]}","",{destination},"WAYLAND-1","{target["stableId"]}")'
+            assert ctl('repl','return ('+command+')')=='true'
+            wait(lambda:any(w['address']==target['address'] and w['workspace']==destination for w in snapshot()['windows']),'drop did not reach card')
+            assert not special_open(),'dragging a window revealed the target'
+        ctl('eval','hyprstack_layouts.set_overview(false)')
+        print('PASS: moving between special and numbered cards preserves the selected desktop',flush=True)
         ctl('reload')
         time.sleep(.5)
         assert not special_open(),'reload reopened a hidden special workspace'
         ctl('eval','hl.dispatch(hl.dsp.workspace.toggle_special("music"))')
         wait(floating,'reload left special windows tiled')
         print('PASS: reload preserves the special workspace and stacking state',flush=True)
+        scene,items,wid=special_scene()
+        request={'monitor':'WAYLAND-1','workspace':wid,'argv':['kitty','--class','hics.scratch.launch','sleep','6']}
+        assert ctl('repl','return hyprstack_layouts.overview_launch('+json.dumps(json.dumps(request))+')')=='true'
+        wait(lambda:any(w["class"]=="hics.scratch.launch" and w["workspace"]["name"]=="special:music"
+                        for w in json.loads(ctl('-j','clients'))),'launch missed the special workspace')
+        print('PASS: application launch on selected special workspace',flush=True)
     finally:
         for p in reversed(processes):
             if p.poll() is None:

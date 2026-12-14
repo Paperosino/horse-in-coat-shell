@@ -240,7 +240,7 @@ Singleton {
     Connections {
         target: Hyprland
         function onRawEvent(event: HyprlandEvent): void {
-            if (root.active && ["openwindow","closewindow","movewindow","movewindowv2","changefloatingmode","fullscreen","windowtitle","windowtitlev2","workspace","workspacev2","monitoradded","monitorremoved"].includes(event.name))
+            if (root.active && ["activespecial","activespecialv2","openwindow","closewindow","movewindow","movewindowv2","changefloatingmode","fullscreen","windowtitle","windowtitlev2","workspace","workspacev2","monitoradded","monitorremoved"].includes(event.name))
                 refreshDelay.restart();
         }
     }

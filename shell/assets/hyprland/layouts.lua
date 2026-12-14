@@ -693,8 +693,8 @@ local function restore_focus(active, focused, visible, specials)
             if monitor then
                 local current = monitor.active_special_workspace
                 if (current and current.name or false) ~= entry.workspace then
-                    if entry.workspace then monitor:set_special_workspace({ workspace = entry.workspace })
-                    else monitor:set_special_workspace({}) end
+                    if entry.workspace then monitor:set_special_workspace(entry.workspace)
+                    else monitor:set_special_workspace(nil) end
                 end
             end
         end
@@ -1503,6 +1503,29 @@ function layouts.overview_scene(action, value)
     return renderer(action, value)
 end
 
+-- Keep scratchpads out of numbered desktop allocation and merge/reorder.
+-- Resolve the live workspace again before acting on a card from a snapshot.
+function layouts.overview_special(monitor, id)
+    if not monitor or not id or id >= 0 then return end
+    for _, ws in ipairs(hl.get_workspaces()) do
+        if ws.monitor == monitor and ws.special and layout_workspace(ws) and layouts.workspace_id(ws) == id then
+            return ws
+        end
+    end
+end
+
+function layouts.focus_layer(monitor, workspace)
+    if not monitor or not layout_workspace(workspace) then return end
+    local current = monitor.active_special_workspace
+    if workspace.special then
+        if not current or current.name ~= workspace.name then
+            monitor:set_special_workspace(workspace)
+        end
+    elseif current then
+        monitor:set_special_workspace(nil)
+    end
+end
+
 -- Hyprland associates each rule with its own exec token and process tree.
 -- Only the numeric home is used for temporary fullscreen workspaces.
 function layouts.overview_launch(payload)
@@ -1511,15 +1534,16 @@ function layouts.overview_launch(payload)
     local id = tonumber(request.workspace)
     if not monitor or not monitor.active_workspace or not id or not request.argv[1] then return false end
     local ids = layouts.desktop_state(monitor)
-    local found = false
+    local special = layouts.overview_special(monitor, id)
+    local found = special ~= nil
     for _,candidate in ipairs(ids) do if candidate == id then found = true end end
     if not found then return false end
-    if id < 0 then
+    if id < 0 and not special then
         for _,ws in ipairs(hl.get_workspaces()) do
             if ws.monitor == monitor and layouts.workspace_id(ws) == id then id = layouts.fullscreen_home(ws); break end
         end
     end
-    if not id or id < 1 then return false end
+    if not special and (not id or id < 1) then return false end
     -- hl.exec_cmd accepts a shell string. Encode each individual argument,
     -- including empty strings, as a single literal before crossing that API.
     local function quote(value)
@@ -1530,11 +1554,12 @@ function layouts.overview_launch(payload)
     for _,arg in ipairs(request.argv) do parts[#parts+1] = quote(arg) end
     local cwd = request.cwd or ""
     local cmd = (cwd ~= "" and "cd -- " .. quote(cwd) .. " && " or "") .. "exec " .. table.concat(parts," ")
-    local token = layouts.overview_scene("launchToken",id)
+    local token = not special and layouts.overview_scene("launchToken",id)
     if type(token) == "string" then
         cmd = "export HL_INITIAL_WORKSPACE_TOKEN=" .. quote(token) .. "; " .. cmd
     end
-    hl.exec_cmd(cmd,{workspace=tostring(id) .. " silent", no_initial_focus=true})
+    hl.exec_cmd(cmd,{workspace=(special and special.name or tostring(id)) .. " silent", no_initial_focus=true})
+    if special then return true end
     if launching[id] then launching[id].timer:set_enabled(false) end
     local pending = {monitor=monitor.name}
     launching[id] = pending
@@ -1629,17 +1654,34 @@ function layouts.overview_snapshot(name)
     result.workspaces, free, roots, result.mergeTargets = layouts.desktop_state(monitor, overview_active and input or nil)
     result.canAdd = true
     result.dynamicDesktops = true
+    local specials = {}
+    local active_special = monitor.active_special_workspace
     for _, window in ipairs(hl.get_windows()) do
         local record = record_for(window)
         local hidden = record and record.minimized
         if window.mapped and window.workspace and not window.pinned
-            and ((not window.workspace.special and window.monitor == monitor)
+            and ((not hidden and layout_workspace(window.workspace) and window.monitor == monitor)
                 or (layouts.mode() == "stacking" and hidden and hidden.monitor == name)) then
+            local ws = window.workspace
+            local id = layouts.workspace_id(ws)
+            if hidden then
+                local original = tostring(hidden.workspace):match("^name:(special:.*)$")
+                if original then
+                    ws = {special = true, name = original}
+                    id = layouts.workspace_id(ws)
+                else
+                    ws = monitor.active_workspace
+                    id = tonumber(hidden.workspace) or result.workspace
+                end
+            end
+            if ws.special and layout_workspace(ws) then
+                specials[id] = ws.name
+            end
             local box = hidden and hidden.geometry or visible_geometry[window.address] or geometry(window)
             local scroll = not window.floating and scroll_position(window) or {}
             result.windows[#result.windows + 1] = { address = window.address,
                 identity = windowIdentity.hex(window.stable_id), title = window.title,
-                appId = window.class, workspace = hidden and (tonumber(hidden.workspace) or layouts.workspace_id(monitor.active_workspace)) or layouts.workspace_id(window.workspace),
+                appId = window.class, workspace = id,
                 minimized = hidden ~= nil, floating = window.floating,
                 column = scroll.column, row = scroll.row, columnWidth = scroll.width,
                 overviewOrder = windowIdentity.order(record and record.overview_order or window.stable_id),
@@ -1647,6 +1689,13 @@ function layouts.overview_snapshot(name)
                 x = box.x - monitor.x, y = box.y - monitor.y,
                 width = math.max(1, box.width), height = math.max(1, box.height) }
         end
+    end
+    local ordered = {}
+    for id in pairs(specials) do ordered[#ordered+1] = id end
+    table.sort(ordered, function(a,b) return specials[a] < specials[b] end)
+    for _,id in ipairs(ordered) do
+        result.workspaces[#result.workspaces+1] = id
+        if active_special and active_special.name == specials[id] then result.workspace = id end
     end
     table.sort(result.windows, function(a, b)
         if a.workspace ~= b.workspace then return a.workspace < b.workspace end
@@ -1671,6 +1720,7 @@ end
 function layouts.overview_activate(address, identity, workspace, name)
     local window = address ~= "" and hl.get_window("address:" .. address) or nil
     if window and window.mapped and windowIdentity.same(identity, window.stable_id) then
+        layouts.focus_layer(window.monitor, window.workspace)
         if layouts.mode() == "stacking" then
             local record = record_for(window)
             local destination = record and record.minimized and tonumber(record.minimized.workspace) or (window.workspace and window.workspace.id)
@@ -1683,7 +1733,9 @@ function layouts.overview_activate(address, identity, workspace, name)
         local monitor = hl.get_monitor(name)
         if monitor then hl.dispatch(hl.dsp.focus({ monitor = monitor })) end
         if tonumber(workspace) then
-            layouts.focus_id(tonumber(workspace), monitor)
+            local special = layouts.overview_special(monitor, tonumber(workspace))
+            if monitor then layouts.focus_layer(monitor, special or monitor.active_workspace) end
+            if not special then layouts.focus_id(tonumber(workspace), monitor) end
         end
     end
 end
@@ -1706,27 +1758,29 @@ function layouts.overview_drag_drop(source_address, target_address, target_works
     if target and (not target.mapped or target.monitor ~= monitor or target.pinned
         or (target_identity and not windowIdentity.same(target_identity, target.stable_id))) then return false end
     local ws_id = tonumber(target_workspace) or (target and target.workspace and target.workspace.id)
-    if not ws_id or ws_id < 1 or ws_id ~= math.floor(ws_id) then return false end
+    local special = layouts.overview_special(monitor, ws_id)
+    if not ws_id or (ws_id < 1 and not special) or ws_id ~= math.floor(ws_id) then return false end
+    local destination = special and special.name or tostring(ws_id)
     local base = layouts.workspace_base(monitor)
-    local valid_destination = manual[tostring(ws_id)] == name or (ws_id > base and ws_id <= base + workspace_count)
+    local valid_destination = special ~= nil or manual[tostring(ws_id)] == name or (ws_id > base and ws_id <= base + workspace_count)
     for _, window in ipairs(hl.get_windows()) do
         if window.monitor == monitor and window.workspace and not window.workspace.special and window.workspace.id == ws_id then valid_destination = true end
     end
     if not valid_destination then return false end
-    if target and (not target.workspace or target.workspace.id ~= ws_id) then return false end
+    if target and (not target.workspace or layouts.workspace_id(target.workspace) ~= ws_id) then return false end
     local origin = source_record and source_record.minimized and tonumber(source_record.minimized.workspace)
         or (source.workspace and layouts.workspace_id(source.workspace))
     if source_record and source_record.minimized then
         -- Move the return address only. The compositor keeps the private surface hidden.
-        source_record.minimized.workspace = tostring(ws_id)
-        source_record.workspace = tostring(ws_id)
-        source_record.origin = {workspace = tostring(ws_id), monitor = name}
+        source_record.minimized.workspace = special and key(special) or destination
+        source_record.workspace = source_record.minimized.workspace
+        source_record.origin = {workspace = source_record.workspace, monitor = name}
         save()
         return true, origin
     end
     change(function()
-        local same_workspace = source.workspace and source.workspace.id == ws_id
-        if not same_workspace then move_to_workspace(source, tostring(ws_id)) end
+        local same_workspace = source.workspace and layouts.workspace_id(source.workspace) == ws_id
+        if not same_workspace then move_to_workspace(source, destination) end
         if target then
             if not source.floating and not target.floating then
                 hl.dispatch(hl.dsp.window.swap({ window = source, target = target }))
@@ -1962,7 +2016,7 @@ function layouts.restore_window(window, focus)
     local monitor = hl.get_monitor(hidden.monitor) or hl.get_active_monitor()
     -- Only pinned windows follow the current desktop.
     local destination = hidden.pinned and monitor and monitor.active_workspace
-    local workspace = destination and key(destination) or hidden.workspace
+    local workspace = destination and key(destination) or tostring(hidden.workspace):gsub("^name:special:", "special:")
     record.minimized = nil
     move_to_workspace(window, workspace)
     set_geometry(window, fit_geometry(window, hidden.geometry, 0))
@@ -1987,6 +2041,7 @@ function layouts.restore_window(window, focus)
     end
     if hidden.pinned then hl.dispatch(hl.dsp.window.pin({ window = window, action = "enable" })) end
     if focus ~= false then
+        layouts.focus_layer(window.monitor, window.workspace)
         raise(window)
         hl.dispatch(hl.dsp.focus({ window = window }))
     end
@@ -2016,6 +2071,7 @@ function layouts.action(operation, address, stable_id)
         if record and record.minimized then
             layouts.restore_window(window)
         else
+            layouts.focus_layer(window.monitor, window.workspace)
             raise(window)
             hl.dispatch(hl.dsp.focus({ window = window }))
         end
