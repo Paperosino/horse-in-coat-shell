@@ -37,10 +37,12 @@ PageBase {
     readonly property bool hasChanges: root.ipLoaded && (root.ipMethod !== root.origMethod || (root.ipMethod === "manual" && (addressField.text.trim() !== root.origAddress || gatewayField.text.trim() !== root.origGateway)) || ((root.ipMethod === "manual" || root.ipMethod === "auto-dns") && dnsField.text.trim() !== root.origDns))
 
     function loadIpConfig(): void {
+        root.ipLoaded = false;
         if (!root.connectionName)
             return;
-        Nmcli.getIpv4Config(root.connectionName, cfg => {
-            if (!cfg)
+        const profile = root.connectionName;
+        Nmcli.getIpv4Config(profile, cfg => {
+            if (!root || root.connectionName !== profile || !cfg)
                 return;
             root.ipMethod = cfg.method;
             methodSelect.active = cfg.method === "manual" ? manualItem : (cfg.method === "auto-dns" ? autoDnsItem : autoItem);
@@ -75,6 +77,8 @@ PageBase {
             return;
         }
 
+        const profile = root.connectionName;
+        root.operationError = "";
         root.savingIp = true;
         Nmcli.setIpv4Config(root.connectionName, {
             method: root.ipMethod,
@@ -82,12 +86,11 @@ PageBase {
             gateway: gatewayField.text.trim(),
             dns: dnsField.text.trim()
         }, result => {
+            if (!root) return;
             root.savingIp = false;
+            if (root.connectionName !== profile) return;
             if (!(result && result.success)) {
-                if (root.ipMethod === "manual")
-                    addressField.isError = true;
-                else
-                    dnsField.isError = true;
+                root.operationError = result?.error || Tr.tr("Network operation failed");
             } else {
                 // Persisted — make the current values the new baseline so the
                 // Apply button hides again until something else changes.
@@ -105,8 +108,8 @@ PageBase {
     Component.onCompleted: {
         Nmcli.getEthernetDeviceDetails(root.ifaceName, () => {});
         Nmcli.getEthernetSpeed(root.ifaceName);
-        loadIpConfig();
     }
+    onConnectionNameChanged: Qt.callLater(loadIpConfig)
 
     SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -139,7 +142,10 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Connection")
-            icon: "tune"
+            icon: "lan"
+            collapsible: true
+            expanded: false
+            description: root.details?.ipAddress || root.ifaceName
 
             InfoRow {
                 icon: "lan"
@@ -163,8 +169,12 @@ PageBase {
             // ---- IPv4 ------------------------------------------------------------
         }
         SettingsCard {
+            objectName: "ipAssignment"
             title: Tr.tr("IPv4")
-            icon: "tune"
+            icon: "router"
+            badge: root.hasChanges ? Tr.tr("Unsaved changes") : ""
+            description: root.ipLoaded ? "" : Tr.tr("Select a connection with an IPv4 profile to edit its addresses.")
+            enabled: root.ipLoaded && !root.pending && !root.savingIp
 
             SelectRow {
                 id: methodSelect
@@ -243,6 +253,17 @@ PageBase {
                     errorText: Tr.tr("Enter valid DNS server addresses")
                     inputMethodHints: Qt.ImhNoPredictiveText
                     validate: /^$|^\s*(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\s*,\s*(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d))*\s*$/
+                }
+            }
+
+            RowButton {
+                visible: root.hasChanges && !root.savingIp
+                text: Tr.tr("Discard address changes")
+                icon: "undo"
+                onClicked: {
+                    addressField.isError = gatewayField.isError = dnsField.isError = false;
+                    root.operationError = "";
+                    root.loadIpConfig();
                 }
             }
 

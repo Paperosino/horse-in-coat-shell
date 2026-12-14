@@ -3,15 +3,19 @@ import QtQuick
 import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
-ColumnLayout {
+SettingsCard {
     id:root
     property bool ipv6:false
+    property bool showAddresses: true
     property var settings:({})
     signal edited(string key,var value)
-    Layout.fillWidth:true;spacing: Tokens.spacing.small
-    SectionHeader { text:root.ipv6?"IPv6 / DNS":"IPv4 / DNS" }
+    title: ipv6 ? "IPv6" : "IPv4"
+    icon: "router"
+    collapsible: true
+    expanded: !ipv6
+    description: [settings.method, settings.dns].filter(Boolean).join("  ·  ")
     GenericSettingRow { spec:({label:"Address configuration",type:"choice",choices:["auto","manual","disabled","link-local"]});value:root.settings.method??"auto";onEdited:v=>root.edited("method",v) }
-    VpnTextArea { label:"IP addresses";hint:"One address/prefix per line";value:root.settings.addresses??"";onEdited:v=>root.edited("addresses",v) }
+    VpnTextArea { visible:root.showAddresses;label:"IP addresses";hint:"One address/prefix per line";value:root.settings.addresses??"";onEdited:v=>root.edited("addresses",v) }
     TextFieldRow {label:Tr.tr("Gateway");value:root.settings.gateway??"";onValueEdited:v=>root.edited("gateway",v)}
     TextFieldRow { label:Tr.tr("DNS servers");subtext:Tr.tr("Separate servers with commas");value:root.settings.dns??"";onValueEdited:v=>root.edited("dns",v) }
     TextFieldRow { label:Tr.tr("Search and routing domains");subtext:Tr.tr("Use ~domain for split DNS, ~. for all domains");value:root.settings.domains??"";onValueEdited:v=>root.edited("domains",v) }

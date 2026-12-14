@@ -38,11 +38,16 @@ ColumnLayout {
     }
     Component {
         id:file
-        RowLayout {
+        ColumnLayout {
             spacing: Tokens.spacing.small
             Layout.fillWidth:true
             TextFieldRow {label:Tr.tr(root.spec.label);value:root.settings[root.spec.key]??"";onValueEdited:v=>root.edited(root.spec.key,v)}
-            IconButton {icon:"folder_open";type:IconButton.Text;Accessible.name:Tr.tr("Choose file");onClicked:root.fileRequested(root.spec.key)}
+            RowButton {
+                text: Tr.tr("Choose file")
+                subtext: String(root.settings[root.spec.key] ?? "").split("/").pop()
+                icon: "folder_open"
+                onClicked: root.fileRequested(root.spec.key)
+            }
         }
     }
 }

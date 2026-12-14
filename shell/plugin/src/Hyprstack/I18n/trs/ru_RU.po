@@ -14675,3 +14675,27 @@ msgstr "Ширина, высота"
 
 msgid "Offset X, Y"
 msgstr "Смещение X, Y"
+
+msgid "Choose a paired recipient"
+msgstr "Выбрать сопряжённое устройство"
+
+msgid "Visibility and pairing"
+msgstr "Видимость и сопряжение"
+
+msgid "Other ways to share"
+msgstr "Другие способы передачи"
+
+msgid "Connection permissions"
+msgstr "Разрешения на подключение"
+
+msgid "Select a connection with an IPv4 profile to edit its addresses."
+msgstr "Для изменения адресов выберите подключение с профилем IPv4."
+
+msgid "Discard address changes"
+msgstr "Отменить изменения адресов"
+
+msgid "Addresses, DNS and routes"
+msgstr "Адреса, DNS и маршруты"
+
+msgid "Manage saved connection"
+msgstr "Управление сохранённым подключением"

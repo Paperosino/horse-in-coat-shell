@@ -33,6 +33,8 @@ PageBase {
     }
     property DesktopBackend transfers:DesktopBackend{}
     property string sendAddress:""
+    readonly property var savedDevices: Bluetooth.devices.values.filter(d => d.bonded)
+        .sort((a, b) => Number(b.connected) - Number(a.connected) || (a.name || a.address).localeCompare(b.name || b.address))
     property FileDialog sender:FileDialog {fileMode:FileDialog.OpenFile;onAccepted:root.transfers.call("transfer.send",{address:root.sendAddress,path:Paths.toLocalFile(selectedFile)})}
     title: Tr.tr("Connected devices")
 
@@ -71,15 +73,23 @@ PageBase {
             disabled: !root.btEnabled
             onClicked: root.nState.openSubPage(2)
         }
+        SearchBar {
+            id: deviceQuery
+            objectName: "savedDeviceQuery"
+            Layout.fillWidth: true
+            visible: root.btEnabled && (root.savedDevices.length > 3 || !!text)
+            placeholderText: Tr.tr("Find a device")
+            readonly property string query: visible ? text.trim().toLowerCase() : ""
+        }
         ItemList {
             id: savedList
 
             showList: root.btEnabled
             placeholderIcon: root.btEnabled ? "devices_other" : "bluetooth_disabled"
-            placeholderText: !root.adapter ? Tr.tr("No Bluetooth adapter available") : root.btEnabled ? Tr.tr("No saved devices") : Tr.tr("Bluetooth disabled")
+            placeholderText: deviceQuery.query ? Tr.tr("No results") : !root.adapter ? Tr.tr("No Bluetooth adapter available") : root.btEnabled ? Tr.tr("No saved devices") : Tr.tr("Bluetooth disabled")
 
             model: ScriptModel {
-                values: Bluetooth.devices.values.filter(d => d.bonded).sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name))
+                values: root.savedDevices.filter(d => !deviceQuery.query || [d.name, d.address].join(" ").toLowerCase().includes(deviceQuery.query))
             }
 
             delegate: StyledRect {
@@ -211,6 +221,79 @@ PageBase {
             }
         }
         SettingsCard {
+            objectName: "bluetoothTransfers"
+            title: Tr.tr("Send & receive files")
+            icon: "send"
+            ActionGrid {
+                RowButton {Layout.preferredWidth:1;Layout.fillHeight:true;first:true;text:Tr.tr("Send files over Bluetooth");icon:"bluetooth";disabled:!root.btEnabled;onClicked:DesktopConveniences.launch("bluetooth")}
+                RowButton {Layout.preferredWidth:1;Layout.fillHeight:true;text:Tr.tr("Receive files over Bluetooth");subtext:Tr.tr("Opens the Bluetooth transfer assistant; approve incoming transfers in notifications");icon:"download";disabled:!root.btEnabled;onClicked:DesktopConveniences.launch("bluetooth-receive")}
+            }
+            SettingsForm {
+                title: Tr.tr("Choose a paired recipient")
+                icon: "devices"
+                disabled: !root.btEnabled || !recipients.count
+                description: Tr.tr("Bluetooth") + "  ·  " + recipients.count
+                Repeater {
+                    id: recipients
+                    model: root.adapter?.devices.values.filter(device => device.paired) ?? []
+                    RowButton {
+                        required property var modelData
+                        text: modelData.name || modelData.address
+                        subtext: modelData.address
+                        icon: "send"
+                        disabled: root.transfers.busy || !root.btEnabled
+                        onClicked: {
+                            root.sendAddress = modelData.address;
+                            root.sender.open();
+                        }
+                    }
+                }
+                FeatureError { error: root.transfers.error }
+            }
+            FeatureError { error: root.transfers.error }
+            FeatureError { error: DesktopConveniences.error }
+        }
+        SettingsCard {
+            title: Tr.tr("Visibility and pairing")
+            icon: "bluetooth"
+            collapsible: true
+            expanded: false
+            ToggleRow {
+
+                first: true
+                // TRANSLATORS: adjective: other devices can find this computer
+                text: Tr.trCtx("Discoverable", "bluetooth setting")
+                subtext: Tr.tr("Allow nearby devices to find this one")
+                disabled: !root.btEnabled
+                checked: root.adapter?.discoverable ?? false
+                onToggled: {
+                    if (root.adapter)
+                        root.adapter.discoverable = checked;
+                }
+
+                Behavior on opacity {
+                    Anim {}
+                }
+            }
+
+            ToggleRow {
+                last: true
+                // TRANSLATORS: adjective: other devices are allowed to pair with this computer
+                text: Tr.trCtx("Pairable", "bluetooth setting")
+                subtext: Tr.tr("Allow nearby devices to pair with this one")
+                disabled: !root.btEnabled
+                checked: root.adapter?.pairable ?? false
+                onToggled: {
+                    if (root.adapter)
+                        root.adapter.pairable = checked;
+                }
+
+                Behavior on opacity {
+                    Anim {}
+                }
+            }
+        }
+        SettingsCard {
             collapsible: true
             expanded: false
             title:Tr.tr("Device battery reminders");icon:"battery_alert"
@@ -235,50 +318,11 @@ PageBase {
             FeatureError { error: root.audioProfile.error }
         }
         SettingsCard {
-            title:Tr.tr("Send & receive files")
-            icon:"send"
-            Repeater {model:root.adapter?.devices.values.filter(device=>device.paired)??[];RowButton {required property var modelData;text:Tr.tr("Send a file to %1").arg(modelData.name||modelData.address);icon:"send";disabled:root.transfers.busy||!root.btEnabled;onClicked:{root.sendAddress=modelData.address;root.sender.open();}}}
-            FeatureError {error:root.transfers.error}
-            RowButton {first:true;text:Tr.tr("Send files over Bluetooth");icon:"bluetooth";disabled:!root.btEnabled;onClicked:DesktopConveniences.launch("bluetooth")}
-            RowButton {text:Tr.tr("Receive files over Bluetooth");subtext:Tr.tr("Opens the Bluetooth transfer assistant; approve incoming transfers in notifications");icon:"download";disabled:!root.btEnabled;onClicked:DesktopConveniences.launch("bluetooth-receive")}
-            RowButton {text:Tr.tr("LocalSend");subtext:Tr.tr("Share with phones and computers on the same network");icon:"devices";onClicked:DesktopConveniences.launch("localsend")}
-            RowButton {last:true;text:Tr.tr("KDE Connect");subtext:Tr.tr("Pair a phone for file transfers and device integration");icon:"smartphone";onClicked:DesktopConveniences.launch("kdeconnect")}
-            FeatureError {error:DesktopConveniences.error}
-        }
-
-        ToggleRow {
-            Layout.topMargin: Tokens.spacing.large - parent.spacing
-
-            first: true
-            // TRANSLATORS: adjective: other devices can find this computer
-            text: Tr.trCtx("Discoverable", "bluetooth setting")
-            subtext: Tr.tr("Allow nearby devices to find this one")
-            disabled: !root.btEnabled
-            checked: root.adapter?.discoverable ?? false
-            onToggled: {
-                if (root.adapter)
-                    root.adapter.discoverable = checked;
-            }
-
-            Behavior on opacity {
-                Anim {}
-            }
-        }
-
-        ToggleRow {
-            last: true
-            // TRANSLATORS: adjective: other devices are allowed to pair with this computer
-            text: Tr.trCtx("Pairable", "bluetooth setting")
-            subtext: Tr.tr("Allow nearby devices to pair with this one")
-            disabled: !root.btEnabled
-            checked: root.adapter?.pairable ?? false
-            onToggled: {
-                if (root.adapter)
-                    root.adapter.pairable = checked;
-            }
-
-            Behavior on opacity {
-                Anim {}
+            title: Tr.tr("Other ways to share")
+            icon: "share"
+            ActionGrid {
+                RowButton {Layout.preferredWidth:1;Layout.fillHeight:true;text:Tr.tr("LocalSend");subtext:Tr.tr("Share with phones and computers on the same network");icon:"devices";onClicked:DesktopConveniences.launch("localsend")}
+                RowButton {Layout.preferredWidth:1;Layout.fillHeight:true;last:true;text:Tr.tr("KDE Connect");subtext:Tr.tr("Pair a phone for file transfers and device integration");icon:"smartphone";onClicked:DesktopConveniences.launch("kdeconnect")}
             }
         }
     }

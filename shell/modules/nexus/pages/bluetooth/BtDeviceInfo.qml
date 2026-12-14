@@ -30,10 +30,13 @@ PageBase {
         return device.bonded ? Tr.trCtx("Paired", "bluetooth device state") : Tr.trCtx("Not paired", "bluetooth device state");
     }
 
+    property bool hadDevice: false
+    Component.onCompleted: hadDevice = !!device
     onDeviceChanged: {
-        // Auto close when device lost
-        if (!device)
-            nState.closeSubPage();
+        if (device) hadDevice = true;
+        else if (hadDevice) Qt.callLater(() => {
+            if (root && root.visible && !root.device) root.nState.closeSubPage();
+        });
     }
 
     title: device?.name ?? Tr.trCtx("Device", "unnamed bluetooth device")
@@ -49,7 +52,7 @@ PageBase {
             connected: root.connected
             pending: root.loading
             symbol: "bluetooth"
-            heading: root.loading ? Tr.tr("Updating connection…") : root.statusText
+            heading: root.loading ? Tr.tr("Updating connection…") : root.statusText || Tr.tr("No saved devices")
             hint: [root.device?.address, !root.device?.batteryAvailable ? Tr.tr("Battery") + " · " + Tr.trCtx("Unavailable", "bluetooth device state") : ""].filter(Boolean).join("  ·  ")
             Layout.bottomMargin: battery.visible ? 0 : Tokens.spacing.small
         }
@@ -68,42 +71,46 @@ PageBase {
             onClicked: if (root.device) root.device.connected = !root.connected
         }
 
-        // Connection group
-        ToggleRow {
-            verticalPadding: Tokens.padding.large
-            first: true
-            text: Tr.trCtx("Trusted", "bluetooth device state")
-            subtext: Tr.tr("Allow this device to connect automatically")
-            checked: root.device?.trusted ?? false
-            onToggled: {
-                if (root.device)
-                    root.device.trusted = checked;
+        SettingsCard {
+            objectName: "devicePolicy"
+            title: Tr.tr("Connection permissions")
+            icon: "shield"
+            enabled: !!root.device && !root.loading
+            ToggleRow {
+                verticalPadding: Tokens.padding.large
+                first: true
+                text: Tr.trCtx("Trusted", "bluetooth device state")
+                subtext: Tr.tr("Allow this device to connect automatically")
+                checked: root.device?.trusted ?? false
+                onToggled: {
+                    if (root.device)
+                        root.device.trusted = checked;
+                }
+            }
+
+            ToggleRow {
+                verticalPadding: Tokens.padding.large
+                text: Tr.trCtx("Blocked", "bluetooth device state")
+                subtext: Tr.tr("Prevent this device from connecting")
+                checked: root.device?.blocked ?? false
+                onToggled: {
+                    if (root.device)
+                        root.device.blocked = checked;
+                }
+            }
+
+            ToggleRow {
+                verticalPadding: Tokens.padding.large
+                last: true
+                text: Tr.tr("Wake allowed")
+                subtext: Tr.tr("Allow this device to wake the system")
+                checked: root.device?.wakeAllowed ?? false
+                onToggled: {
+                    if (root.device)
+                        root.device.wakeAllowed = checked;
+                }
             }
         }
-
-        ToggleRow {
-            verticalPadding: Tokens.padding.large
-            text: Tr.trCtx("Blocked", "bluetooth device state")
-            subtext: Tr.tr("Prevent this device from connecting")
-            checked: root.device?.blocked ?? false
-            onToggled: {
-                if (root.device)
-                    root.device.blocked = checked;
-            }
-        }
-
-        ToggleRow {
-            verticalPadding: Tokens.padding.large
-            last: true
-            text: Tr.tr("Wake allowed")
-            subtext: Tr.tr("Allow this device to wake the system")
-            checked: root.device?.wakeAllowed ?? false
-            onToggled: {
-                if (root.device)
-                    root.device.wakeAllowed = checked;
-            }
-        }
-
         ConfirmRow {
             text: Tr.trCtx("Forget", "button")
             icon: "delete"
@@ -112,8 +119,9 @@ PageBase {
             subtext: Tr.tr("You will need to pair this device again.")
             onConfirmed: {
                 if (!root.device) return;
+                root.hadDevice = false;
                 root.device.forget();
-                if (root.visible && root.device) root.nState.closeSubPage();
+                if (root.visible) root.nState.closeSubPage();
             }
         }
     }

@@ -225,7 +225,6 @@ PageBase {
                 onValueEdited: v => root.set("name", v)
             }
             TextFieldRow {
-                visible: root.wireguard || root.advanced
                 label: Tr.tr("Interface name")
                 subtext: Tr.tr("Optional except for a new WireGuard interface")
                 value: root.form.interface ?? ""
@@ -441,15 +440,78 @@ PageBase {
                     }
                 }
             }
+            ToggleRow {
+                visible: !root.wireguard
+                text: Tr.tr("Advanced plugin properties")
+                checked: root.pluginData
+                onToggled: root.pluginData = checked
+            }
+            VpnTextArea {
+                visible: root.pluginData && !root.wireguard
+                label: "Plugin data (JSON)"
+                hint: "All plugin-specific keys are preserved. Edit the dictionary for options not shown above."
+                value: JSON.stringify(root.form.data ?? ({}), null, 2)
+                onEdited: v => {
+                    try {
+                        const data = JSON.parse(v);
+                        if (data && typeof data === "object" && !Array.isArray(data)) {
+                            root.set("data", data);
+                            root.jsonError = "";
+                        } else
+                            root.jsonError = Tr.tr("Expected a JSON object");
+                    } catch (e) {
+                        root.jsonError = Tr.tr("Invalid JSON");
+                    }
+                }
+            }
+            FeatureError { error: root.jsonError }
+        }
+        SettingsForm {
+            objectName: "vpnAddressSettings"
+            title: Tr.tr("Addresses, DNS and routes")
+            description: "IPv4  ·  IPv6"
+            icon: "router"
             VpnIpSettings {
+                showAddresses: !root.wireguard
                 settings: root.form.ip4 ?? ({})
                 onEdited: (k, v) => root.nested("ip4", k, v)
             }
             VpnIpSettings {
+                showAddresses: !root.wireguard
                 ipv6: true
                 settings: root.form.ip6 ?? ({})
                 onEdited: (k, v) => root.nested("ip6", k, v)
             }
+        }
+        ActionGrid {
+            RowButton {
+                Layout.fillHeight: true
+                Layout.preferredWidth: 1
+                first: true
+                text: Tr.tr("Save connection")
+                icon: "save"
+                disabled: root.vpnBackend.busy || !root.form.name?.trim() || !!root.jsonError
+                onClicked: root.save()
+            }
+            RowButton {
+                Layout.fillHeight: true
+                Layout.preferredWidth: 1
+                last: true
+                text: Tr.tr("Cancel")
+                icon: "close"
+                disabled: root.vpnBackend.busy
+                onClicked: {
+                    root.vpnBackend.discard();
+                    root.nState.closeSubPage();
+                }
+            }
+        }
+        SettingsCard {
+            visible: !!root.form.path
+            title: Tr.tr("Manage saved connection")
+            icon: "settings"
+            collapsible: true
+            expanded: false
             RowButton {
                 visible: !!root.form.path
                 text: Tr.tr("Export configuration")
@@ -481,47 +543,6 @@ PageBase {
                         root.vpnBackend.remove(root.form.path);
                     }
                 }
-            }
-            ToggleRow {
-                visible: !root.wireguard
-                text: Tr.tr("Advanced plugin properties")
-                checked: root.pluginData
-                onToggled: root.pluginData = checked
-            }
-        }
-        VpnTextArea {
-            visible: root.advanced && root.pluginData && !root.wireguard
-            label: "Plugin data (JSON)"
-            hint: "All plugin-specific keys are preserved. Edit the dictionary for options not shown above."
-            value: JSON.stringify(root.form.data ?? ({}), null, 2)
-            onEdited: v => {
-                try {
-                    const data = JSON.parse(v);
-                    if (data && typeof data === "object" && !Array.isArray(data)) {
-                        root.set("data", data);
-                        root.jsonError = "";
-                    } else
-                        root.jsonError = Tr.tr("Expected a JSON object");
-                } catch (e) {
-                    root.jsonError = Tr.tr("Invalid JSON");
-                }
-            }
-        }
-        RowButton {
-            first: true
-            text: Tr.tr("Save connection")
-            icon: "save"
-            disabled: root.vpnBackend.busy || !root.form.name?.trim() || !!root.jsonError
-            onClicked: root.save()
-        }
-        RowButton {
-            last: true
-            text: Tr.tr("Cancel")
-            icon: "close"
-            disabled: root.vpnBackend.busy
-            onClicked: {
-                root.vpnBackend.discard();
-                root.nState.closeSubPage();
             }
         }
     }
