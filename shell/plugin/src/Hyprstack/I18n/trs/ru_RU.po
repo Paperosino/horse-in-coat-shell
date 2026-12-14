@@ -15007,3 +15007,11 @@ msgstr "Создать папку"
 
 msgid "Choose a non-empty name without / and avoid . and .."
 msgstr "Введите непустое имя без символа «/». Имена «.» и «..» недопустимы."
+
+#: assets/hics_cli.py
+msgid "Not enough space in /tmp for screen recording. Free at least %1 MiB before starting."
+msgstr "Для записи экрана в /tmp должно быть свободно не менее %1 МиБ."
+
+#: assets/hics_cli.py
+msgid "Screen recording stopped because /tmp is almost full."
+msgstr "Запись экрана остановлена. В /tmp заканчивается свободное место."

@@ -319,6 +319,20 @@ def recording_status():
     return {"running": False, "paused": False, "elapsed": 0, "state": "idle"}
 
 
+# wf-recorder 0.6 allocates file-backed wl_shm buffers under /tmp even when
+# TMPDIR points elsewhere. Running out during readback can SIGBUS the writer
+# (the compositor). Keep a margin for outstanding frames and concurrent users.
+RECORD_RESERVE = 128 * 1024 * 1024
+
+
+def check_recording_space(monitor):
+    frame = int(monitor["width"]) * int(monitor["height"]) * 4
+    required = RECORD_RESERVE + max(RECORD_RESERVE, 16 * frame)
+    if shutil.disk_usage("/tmp").free < required:
+        raise ValueError(_("Not enough space in /tmp for screen recording. Free at least %1 MiB before starting.").replace(
+            "%1", str((required + 1048575) // 1048576)))
+
+
 def recording_output(geometry=None):
     monitors = json.loads(subprocess.check_output(["hyprctl", "-j", "monitors"], text=True, timeout=5))
     outputs = [monitor for monitor in monitors if isinstance(monitor, dict) and
@@ -327,6 +341,7 @@ def recording_output(geometry=None):
         raise ValueError(_("No monitor is available for recording"))
     focused = next((monitor for monitor in outputs if monitor.get("focused")), outputs[0])
     if geometry is None:
+        check_recording_space(focused)
         return focused["name"]
     match = re.fullmatch(r"(-?\d+),(-?\d+)\s+(\d+)x(\d+)", geometry)
     if not match:
@@ -345,6 +360,7 @@ def recording_output(geometry=None):
     selected = max(outputs, key=lambda monitor: (overlap(monitor), monitor is focused))
     if not overlap(selected):
         raise ValueError(_("The recording region is outside the available monitors"))
+    check_recording_space(selected)
     return selected["name"]
 
 
@@ -463,6 +479,7 @@ def record_worker(command):
         path = directory / "status.json"
         with (directory / "recorder.log").open("w") as log:
             process, event = None, None
+            low_space = False
             readfd, writefd = os.pipe2(os.O_NONBLOCK | os.O_CLOEXEC)
             previous_fd = signal.set_wakeup_fd(writefd)
             previous = {sig: signal.signal(sig, lambda signum, frame: None)
@@ -491,13 +508,19 @@ def record_worker(command):
                     if event:
                         selector.register(event, selectors.EVENT_READ)
                     done = False
+                    next_check = time.monotonic() + .5
                     while not done and process.poll() is None:
-                        for key, _ in selector.select():
+                        for key, mask in selector.select(max(0, next_check - time.monotonic())):
                             if key.fileobj is event:
                                 done = done or not event.recv(65536)
                             else:
                                 pending = os.read(readfd, 4096)
                                 done = done or signal.SIGTERM in pending or signal.SIGINT in pending
+                        if not done and time.monotonic() >= next_check:
+                            if shutil.disk_usage("/tmp").free < RECORD_RESERVE:
+                                low_space = True
+                                break
+                            next_check = time.monotonic() + .5
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 print(str(error), file=log, flush=True)
                 return 1
@@ -522,6 +545,14 @@ def record_worker(command):
                 os.close(readfd); os.close(writefd)
                 themes.atomic_json(path, {"running": False, "paused": False, "elapsed": 0,
                                         "path": command[command.index("-f") + 1]})
+            if low_space:
+                message = _("Screen recording stopped because /tmp is almost full.")
+                print(message, file=log, flush=True)
+                if shutil.which("notify-send"):
+                    try:
+                        subprocess.run(["notify-send", "-a", "hics", message], timeout=3, check=False)
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass
         return process.returncode
 
 

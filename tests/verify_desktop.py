@@ -64,7 +64,7 @@ def main():
         "desktop_contracts", "initcpio", "update_guard", "perf_baseline", "mode_bindings", "keyboard_state_bindings", "crash_environment", "system_installer",
         "arch_installer", "package_payload", "portal_packaging", "hics_hyprland_package",
         "shell_recovery", "hypr_import", "cast_privacy", "palette_bridge", "stage", "lens", "config_materialize", "config_owner", "doctor_cli", "session_activation",
-        "session_bootstrap", "desktop_wave2", "launcher_paths")])
+        "session_bootstrap", "desktop_wave2", "recording_space", "launcher_paths")])
     if args.package_root:
         root = args.package_root.resolve(strict=True)
         verify_delivery(root)
