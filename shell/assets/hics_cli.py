@@ -380,6 +380,19 @@ def stop_owned_process(process, timeout=2):
         process.wait()
 
 
+def system_audio_monitor():
+    """Record playback only. Never fall back to the default input device."""
+    try:
+        sink = subprocess.check_output(["pactl", "get-default-sink"], text=True, timeout=2).strip()
+        sources = subprocess.check_output(["pactl", "list", "short", "sources"], text=True, timeout=2)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise ValueError(_("System audio is unavailable. Check the output device or record without sound.")) from error
+    monitor = sink + ".monitor"
+    if not sink or not any(row.split()[1:2] == [monitor] for row in sources.splitlines()):
+        raise ValueError(_("System audio is unavailable. Check the output device or record without sound."))
+    return monitor
+
+
 def start_recording(args):
     if not shutil.which("wf-recorder"):
         raise ValueError(_("Install wf-recorder to record your screen"))
@@ -415,7 +428,7 @@ def start_recording(args):
                 for sig in previous:
                     signal.signal(sig, defer_cancel)
                 try:
-                    selector = subprocess.Popen(["slurp"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                    selector = subprocess.Popen(["slurp", "-d"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 finally:
                     for sig in previous:
                         signal.signal(sig, cancel)
@@ -433,7 +446,7 @@ def start_recording(args):
             target = directory / ("recording_" + datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f") + ".mp4")
             command = ["wf-recorder", "-o", output, "-f", str(target)]
             if args.sound:
-                command.append("--audio")
+                command.append("--audio=" + system_audio_monitor())
             if geometry:
                 command += ["-g", geometry]
             themes.atomic_json(pending, {**state, "state": "starting"})

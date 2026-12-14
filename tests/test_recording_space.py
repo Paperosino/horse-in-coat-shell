@@ -44,3 +44,14 @@ class RecorderSpace(unittest.TestCase):
             self.assertTrue(target.exists())
             self.assertFalse(cli.recording_status()['running'])
             self.assertIn('/tmp', (cli.STATE/'record/recorder.log').read_text())
+
+class SystemAudio(unittest.TestCase):
+    def test_uses_monitor_of_default_output(self):
+        sources = "1\tusb.microphone\tpulse\n2\tusb.output.monitor\tpulse\n"
+        with patch.object(cli.subprocess, "check_output", side_effect=["usb.output\n", sources]):
+            self.assertEqual(cli.system_audio_monitor(), "usb.output.monitor")
+
+    def test_missing_monitor_never_falls_back_to_microphone(self):
+        with patch.object(cli.subprocess, "check_output", side_effect=["usb.output\n", "1\tusb.microphone\tpulse\n"]):
+            with self.assertRaises(ValueError):
+                cli.system_audio_monitor()

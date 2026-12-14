@@ -123,8 +123,10 @@ Singleton {
         onExited: code => {
             if (root.cancelRequested)
                 root.finishStop();
-            else if (code !== 0)
+            else if (code !== 0) {
                 root.lastError = root.commandError;
+                if (root.lastError) Notifs.lastError = root.lastError;
+            }
             root.refresh();
         }
     }
