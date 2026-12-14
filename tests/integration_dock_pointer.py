@@ -243,10 +243,16 @@ ShellRoot {
         print('PASS: badge geometry and fractional text scale with dock icon size',flush=True)
         time.sleep(1.5)
         snapshot=read()
+        snapshot_extent=snapshot["screenSize"]
         pointer_env=dict(env,HYPRSTACK_POINTER_WIDTH=str(snapshot['screenSize']['w']),HYPRSTACK_POINTER_HEIGHT=str(snapshot['screenSize']['h']))
         pointer=subprocess.Popen([str(base/'pointer')],env=pointer_env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
         assert pointer.stdout.readline().strip()=='ready'
         def send(op,x,y):
+            # The nested output can be resized after the virtual pointer is created.
+            if op=="move":
+                current=wait_for(lambda s:s.get("screenSize",{}).get("w") and s["screenSize"].get("h"))["screenSize"]
+                x*=snapshot_extent["w"]/current["w"]
+                y*=snapshot_extent["h"]/current["h"]
             pointer.stdin.write(f'{op} {round(x)} {round(y)}\n');pointer.stdin.flush();assert pointer.stdout.readline().strip()=='ok';time.sleep(.1)
         def click(x,y,button=272):send('move',x,y);send('button',button,1);send('button',button,0)
         send('move',450,350)
