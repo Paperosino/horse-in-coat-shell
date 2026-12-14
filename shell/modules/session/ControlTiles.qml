@@ -324,11 +324,6 @@ ColumnLayout {
                         hintText:Accessible.name
                         onClicked:root.editRequested(root.detail)
                     }
-                    IconButton {
-                        icon:"settings"
-                        hintText:Accessible.name
-                        onClicked:root.settings(root.detail)
-                    }
                 }
                 FeatureError {error:root.failure || (root.detail==="wifi"?Nmcli.lastError:"")}
                 RowButton {

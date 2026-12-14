@@ -324,8 +324,9 @@ ColumnLayout {
         }
         SearchBar {id:filter;Layout.fillWidth:true;placeholderText:Tr.tr("Find an installed application")}
         Repeater {
+            id: matches
             model:root.page===2 && filter.text.trim()?ApplicationCatalogue.applications.values.filter(a=>a && !a.noDisplay
-                && !ControlLayout.tiles.includes("app:"+a.id) && (a.name+" "+a.id).toLowerCase().includes(filter.text.trim().toLowerCase())).slice(0,8):[]
+                && !ControlLayout.tiles.includes("app:"+a.id) && (a.name+" "+a.id+" "+(a.comment??"")+" "+(a.genericName??"")).toLowerCase().includes(filter.text.trim().toLowerCase())).slice(0,8):[]
             RowButton {
                 required property var modelData
                 text:modelData?.name??""
@@ -340,6 +341,13 @@ ColumnLayout {
                     root.page=1;
                 }
             }
+        }
+        StyledText {
+            Layout.fillWidth: true
+            visible: filter.text.trim().length > 0 && matches.count === 0
+            wrapMode: Text.Wrap
+            color: Colours.palette.m3onSurfaceVariant
+            text: Tr.tr("No applications found. Try another name or description.")
         }
     }
     Flow {

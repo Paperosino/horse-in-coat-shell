@@ -286,7 +286,7 @@ FocusScope {
                             nodes:Audio.sinks
                             currentId:Audio.sink?.id ?? -1
                             iconName:"speaker"
-                            placeholderText:Tr.tr("No output devices")
+                            placeholderText:Tr.trCtx("No output devices", "no audio outputs")
                             placeholderIcon:"speaker"
                             onSelected: node=>Audio.setAudioSink(node)
                         }
@@ -300,7 +300,7 @@ FocusScope {
                             nodes:Audio.sources
                             currentId:Audio.source?.id ?? -1
                             iconName:"mic"
-                            placeholderText:Tr.tr("No input devices")
+                            placeholderText:Tr.trCtx("No input devices", "no audio inputs")
                             placeholderIcon:"mic_off"
                             onSelected: node=>Audio.setAudioSource(node)
                         }
