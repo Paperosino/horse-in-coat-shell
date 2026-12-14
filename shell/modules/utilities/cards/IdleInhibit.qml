@@ -7,15 +7,13 @@ import qs.components.controls
 import qs.services
 import qs.modules.nexus
 
-StyledRect {
+ShellSurface {
     id: root
 
-    readonly property real nonAnimHeight: layout.implicitHeight + (IdleInhibitor.enabled ? activeChip.implicitHeight + activeChip.anchors.topMargin : 0) + Tokens.padding.extraLargeIncreased
+    readonly property real nonAnimHeight: layout.implicitHeight + (IdleInhibitor.enabled ? activeChip.implicitHeight + activeChip.anchors.topMargin : 0) + 2 * root.inset
 
     implicitHeight: nonAnimHeight
 
-    radius: Tokens.rounding.large
-    color: Colours.tPalette.m3surfaceContainer
     clip: true
 
     RowLayout {
@@ -24,8 +22,8 @@ StyledRect {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.margins: Tokens.padding.large
-        spacing: Tokens.spacing.medium
+        anchors.margins: root.inset
+        spacing: root.gap
 
         StyledRect {
             implicitWidth: implicitHeight
@@ -51,8 +49,8 @@ StyledRect {
             StyledText {
                 Layout.fillWidth: true
                 text: Tr.trCtx("Keep awake", "idle inhibitor")
-                font: Tokens.font.body.medium
-                elide: Text.ElideRight
+                font: Tokens.font.title.small
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             }
 
             StyledText {
@@ -60,16 +58,18 @@ StyledRect {
                 text: Comfort.awake ? Tr.tr("Until %1").arg(Qt.formatTime(new Date(Comfort.state.awakeDeadline),"hh:mm")) : IdleInhibitor.effectiveEnabled ? Tr.trCtx("Preventing sleep mode", "idle inhibitor") : Tr.trCtx("Normal power management", "idle inhibitor")
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.small
-                elide: Text.ElideRight
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             }
         }
 
         IconButton {
             icon:"schedule"
+            hintText: Accessible.name
             Accessible.name:Tr.tr("Temporary wake lock")
             onClicked:WindowFactory.openPage("focus")
         }
         StyledSwitch {
+            Accessible.name: Tr.trCtx("Keep awake", "idle inhibitor")
             checked: IdleInhibitor.enabled
             onToggled: IdleInhibitor.enabled = checked
         }

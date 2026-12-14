@@ -10,7 +10,7 @@ import qs.components.controls
 import qs.components.misc
 import qs.services
 
-StyledRect {
+ShellSurface {
     id: root
 
     required property var props
@@ -19,8 +19,6 @@ StyledRect {
 
     implicitHeight: layout.implicitHeight + layout.anchors.margins * 2
 
-    radius: Tokens.rounding.large
-    color: Colours.tPalette.m3surfaceContainer
 
     Ref {
         service: Recorder
@@ -30,13 +28,15 @@ StyledRect {
         id: layout
 
         anchors.fill: parent
-        anchors.margins: Tokens.padding.large
-        spacing: Tokens.spacing.medium
+        anchors.margins: root.inset
+        spacing: root.gap
 
-        RowLayout {
+        GridLayout {
             id: btnLayout
-
-            spacing: Tokens.spacing.medium
+            Layout.fillWidth: true
+            columns: width >= mode.implicitWidth + 244 * Tokens.scale ? 3 : 2
+            rowSpacing: root.gap
+            columnSpacing: root.gap
 
             StyledRect {
                 implicitWidth: implicitHeight
@@ -66,8 +66,8 @@ StyledRect {
                 StyledText {
                     Layout.fillWidth: true
                     text: Tr.tr("Screen recorder")
-                    font: Tokens.font.body.medium
-                    elide: Text.ElideRight
+                    font: Tokens.font.title.small
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                 }
 
                 StyledText {
@@ -75,12 +75,17 @@ StyledRect {
                     text: Recorder.state === "selecting" ? Tr.tr("Select an area…") : Recorder.state === "starting" ? Tr.tr("Starting…") : Recorder.state === "stopping" ? Tr.tr("Stopping…") : Recorder.paused ? Tr.trCtx("Paused", "recorder state") : Recorder.running ? Tr.trCtx("Running...", "recorder state") : Tr.trCtx("Ready", "recorder state")
                     color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.body.small
-                    elide: Text.ElideRight
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     animate: true
                 }
             }
 
             SplitButton {
+                id: mode
+                objectName: "recordingModePicker"
+                Layout.columnSpan: btnLayout.columns === 2 ? 2 : 1
+                Layout.fillWidth: btnLayout.columns === 2
+                Layout.minimumWidth: 0
                 disabled: Recorder.busy
 
                 active: menuItems.find(m => root.props.recordingMode === m.icon + m.text) ?? menuItems[0]
@@ -219,7 +224,7 @@ StyledRect {
                 }
 
                 SequentialAnimation on opacity {
-                    running: Recorder.running && !Recorder.paused
+                    running: Recorder.running && !Recorder.paused && !GlobalConfig.appearance.reducedMotion
                     alwaysRunToEnd: true
                     loops: Animation.Infinite
 

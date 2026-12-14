@@ -14,7 +14,7 @@ import qs.services
 import qs.modules.nexus
 import qs.modules.bar.popouts as BarPopouts
 
-StyledRect {
+ShellSurface {
     id: root
 
     required property ScreenState screenState
@@ -45,26 +45,24 @@ StyledRect {
             return true;
         });
     }
-    readonly property int capacity: allowed ? Math.max(1,Math.min(6,Math.floor(width/(54*Tokens.scale)))) : 6
+    readonly property int capacity: Math.max(1, Math.min(6, Math.floor((width - 2 * inset + Tokens.spacing.small) / (48 * Tokens.scale + Tokens.spacing.small))))
     readonly property int rows: Math.ceil(quickToggles.length/capacity)
     readonly property int perRow: Math.ceil(quickToggles.length/Math.max(1,rows))
     visible:quickToggles.length>0
 
-    implicitHeight: layout.implicitHeight + Tokens.padding.extraLargeIncreased
+    implicitHeight: layout.implicitHeight + 2 * root.inset
 
-    radius: Tokens.rounding.large
-    color: Colours.tPalette.m3surfaceContainer
 
     ColumnLayout {
         id: layout
 
         anchors.fill: parent
-        anchors.margins: Tokens.padding.large
-        spacing: Tokens.spacing.medium
+        anchors.margins: root.inset
+        spacing: root.gap
 
         StyledText {
             text: Tr.tr("Quick toggles")
-            font: Tokens.font.body.medium
+            font: Tokens.font.title.small
         }
 
         Repeater {
@@ -92,6 +90,7 @@ StyledRect {
                     roleValue: "wifi"
                     delegate: Toggle {
                         icon: "wifi"
+                        Accessible.name: Tr.tr("Wi-Fi")
                         checked: Nmcli.wifiEnabled
                         onClicked: Nmcli.toggleWifi()
                     }
@@ -100,6 +99,7 @@ StyledRect {
                     roleValue: "bluetooth"
                     delegate: Toggle {
                         icon: "bluetooth"
+                        Accessible.name: Tr.tr("Bluetooth")
                         checked: Bluetooth.defaultAdapter?.enabled ?? false
                         onClicked: {
                             const adapter = Bluetooth.defaultAdapter;
@@ -163,6 +163,7 @@ StyledRect {
                     roleValue: "mic"
                     delegate: Toggle {
                         icon: "mic"
+                        Accessible.name: Tr.tr("Microphone")
                         enabled:!!Audio.source?.audio && !Audio.privacyMuted
                         checked: !Audio.sourceMuted
                         onClicked: {
@@ -187,6 +188,7 @@ StyledRect {
                     roleValue: "gameMode"
                     delegate: Toggle {
                         icon: "gamepad"
+                        Accessible.name: Tr.tr("Game mode")
                         checked: GameMode.enabled
                         onClicked: GameMode.enabled = !GameMode.enabled
                     }
@@ -195,6 +197,7 @@ StyledRect {
                     roleValue: "dnd"
                     delegate: Toggle {
                         icon: "notifications_off"
+                        Accessible.name: Tr.tr("Do not disturb")
                         checked: Notifs.dnd
                         onClicked: Notifs.dnd = !Notifs.dnd
                     }
@@ -203,6 +206,7 @@ StyledRect {
                     roleValue: "presentation"
                     delegate: Toggle {
                         icon: "present_to_all"
+                        Accessible.name: Tr.tr("Presentation mode")
                         checked: Presentation.active
                         onClicked: { if (Presentation.active) Presentation.end(); else Presentation.begin(root.screenState.modelData.name); }
                     }
@@ -211,6 +215,7 @@ StyledRect {
                     roleValue: "camera"
                     delegate: Toggle {
                         icon: "videocam_off"
+                        Accessible.name: Tr.tr("Block camera")
                         checked: DesktopConveniences.cameraBlocked
                         enabled: !DesktopConveniences.busy
                         onClicked: DesktopConveniences.setCameraBlocked(!DesktopConveniences.cameraBlocked)
@@ -220,6 +225,7 @@ StyledRect {
                     roleValue: "vpn"
                     delegate: Toggle {
                         icon: "vpn_key"
+                        Accessible.name: Tr.tr("VPN")
                         checked: VPN.connected && VPN.status.state !== "needs-auth" && VPN.status.state !== "error"
                         enabled: !VPN.connecting && !VPN.disconnecting
                         isToggle: VPN.status.state !== "needs-auth" && VPN.status.state !== "error"
@@ -232,6 +238,8 @@ StyledRect {
     }
 
     component Toggle: IconButton {
+        hintText: Accessible.name
+        inactiveOnColour: Colours.palette.m3onSurfaceVariant
         inactiveColour: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
         fillWidth: true
         isToggle: true

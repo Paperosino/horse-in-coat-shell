@@ -22,13 +22,17 @@ Loader {
 
     opacity: root.props.recordingConfirmDelete ? 1 : 0
     active: opacity > 0
+    enabled: !!root.props.recordingConfirmDelete
 
     sourceComponent: MouseArea {
         id: deleteConfirmation
 
         property string path
 
-        Component.onCompleted: path = root.props.recordingConfirmDelete
+        Component.onCompleted: {
+            path = root.props.recordingConfirmDelete;
+            cancelAction.stateLayer.forceActiveFocus(Qt.PopupFocusReason);
+        }
 
         hoverEnabled: true
         onClicked: root.props.recordingConfirmDelete = ""
@@ -137,17 +141,19 @@ Loader {
             }
         }
 
-        StyledRect {
+        ShellSurface {
+            id: confirmation
+            dialog: true
             anchors.centerIn: parent
-            radius: Tokens.rounding.extraLarge
-            color: Colours.palette.m3surfaceContainerHigh
+            focus: true
+            Keys.onEscapePressed: root.props.recordingConfirmDelete = ""
 
             scale: 0
             Component.onCompleted: scale = Qt.binding(() => root.props.recordingConfirmDelete ? 1 : 0)
 
             width: Math.min(parent.width - Tokens.padding.extraLargeIncreased, implicitWidth)
-            implicitWidth: deleteConfirmationLayout.implicitWidth + Tokens.padding.extraExtraLarge
-            implicitHeight: deleteConfirmationLayout.implicitHeight + Tokens.padding.extraExtraLarge
+            implicitWidth: deleteConfirmationLayout.implicitWidth + 2 * inset
+            implicitHeight: deleteConfirmationLayout.implicitHeight + 2 * inset
 
             MouseArea {
                 anchors.fill: parent
@@ -164,38 +170,45 @@ Loader {
                 id: deleteConfirmationLayout
 
                 anchors.fill: parent
-                anchors.margins: Tokens.padding.large * 1.5
+                anchors.margins: confirmation.inset
                 spacing: Tokens.spacing.medium
 
                 StyledText {
                     text: Tr.tr("Delete recording?")
-                    font: Tokens.font.body.large
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font: Tokens.font.title.medium
                 }
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: Tr.tr("Recording '%1' will be permanently deleted.").arg(deleteConfirmation.path)
+                    textFormat: Text.PlainText
+                    text: Tr.tr("Recording '%1' will be permanently deleted.").arg(deleteConfirmation.path.split("/").pop())
                     color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.body.small
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                 }
 
-                RowLayout {
-                    Layout.topMargin: Tokens.spacing.medium
-                    Layout.alignment: Qt.AlignRight
-                    spacing: Tokens.spacing.medium
+                AdaptiveActions {
+                    Layout.topMargin: Tokens.spacing.small
 
                     TextButton {
+                        id: cancelAction
                         text: Tr.trCtx("Cancel", "button")
-                        type: TextButton.Text
+                        Layout.fillWidth: true
+                        type: TextButton.Tonal
                         onClicked: root.props.recordingConfirmDelete = ""
                     }
 
                     TextButton {
                         text: Tr.trCtx("Delete", "button")
-                        type: TextButton.Text
+                        Layout.fillWidth: true
+                        type: TextButton.Tonal
+                        inactiveColour: Colours.palette.m3errorContainer
+                        inactiveOnColour: Colours.palette.m3onErrorContainer
                         onClicked: {
-                            CUtils.deleteFile(Qt.resolvedUrl(root.props.recordingConfirmDelete));
+                            if (!deleteConfirmation.path || deleteConfirmation.path !== root.props.recordingConfirmDelete) return;
+                            CUtils.deleteFile(Qt.resolvedUrl(deleteConfirmation.path));
                             root.props.recordingConfirmDelete = "";
                         }
                     }
