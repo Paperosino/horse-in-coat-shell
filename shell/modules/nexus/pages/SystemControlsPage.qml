@@ -18,6 +18,41 @@ PageBase {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
 
+        SettingsHero {
+            id: layoutPreview
+            objectName: "windowArrangement"
+            visible: !root.compactHeader
+            heading: LayoutModes.modes.find(item => item.id === LayoutModes.mode)?.label ?? Tr.tr("Window layout")
+            hint: ({
+                tiling: Tr.tr("Windows share the available space without overlapping."),
+                scrolling: Tr.tr("Scroll sideways between columns of windows."),
+                stacking: Tr.tr("Move and overlap windows freely."),
+                canvas: Tr.tr("Pan and zoom across an infinite desktop.")
+            })[LayoutModes.mode] ?? ""
+            illustration: Item {
+                Repeater {
+                    model: ({
+                        tiling: [[8,6,44,88],[54,6,38,42],[54,52,38,42]],
+                        scrolling: [[0,6,25,88],[27,6,46,88],[75,6,25,88]],
+                        stacking: [[12,3,53,65],[24,18,53,65],[36,33,53,65]],
+                        canvas: [[8,5,27,36],[43,16,44,52],[19,57,19,26]]
+                    })[LayoutModes.mode] ?? []
+                    Rectangle {
+                        required property var modelData
+                        required property int index
+                        x: parent.width * modelData[0] / 100
+                        y: parent.height * modelData[1] / 100
+                        width: parent.width * modelData[2] / 100
+                        height: parent.height * modelData[3] / 100
+                        radius: Tokens.rounding.small
+                        color: index === 1 ? Colours.palette.m3primary : Colours.palette.m3surface
+                        border.color: layoutPreview.ink
+                        border.width: Tokens.scale
+                    }
+                }
+            }
+        }
+
         FeatureError {
             error: LayoutModes.error
         }
@@ -48,8 +83,8 @@ PageBase {
             NavRow {
                 first: true
                 last: true
-                text: Tr.tr("Infinite canvas")
-                icon: "gesture"
+                text: Tr.tr("Configure canvas zoom and grid")
+                icon: "tune"
                 onClicked: root.nState.openSubPage(1)
             }
         }

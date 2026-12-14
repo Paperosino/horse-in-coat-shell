@@ -134,6 +134,15 @@ PageBase {
                         }
                     }
                 }
+                RowButton {
+                    visible: !!(savedFilter.filterState || secureFilter.filterState || highFreqFilter.filterState || lowFreqFilter.filterState)
+                    text: Tr.tr("Reset network filters")
+                    icon: "restart_alt"
+                    onClicked: {
+                        savedFilter.filterState = secureFilter.filterState = 0;
+                        highFreqFilter.filterState = lowFreqFilter.filterState = 0;
+                    }
+                }
             }
         }
 
@@ -141,7 +150,9 @@ PageBase {
             id: networkList
 
             function networkFilter(ap: Nmcli.AccessPoint): bool {
-                return ap.ssid.toLowerCase().includes(networkSearch.query) && savedFilter.filter(ap) && secureFilter.filter(ap) && highFreqFilter.filter(ap) && lowFreqFilter.filter(ap);
+                return ap.ssid.toLowerCase().includes(networkSearch.query) && savedFilter.filter(ap) && secureFilter.filter(ap) && (highFreqFilter.filterState === 1 && lowFreqFilter.filterState === 1
+                    ? highFreqFilter.filter(ap) || lowFreqFilter.filter(ap)
+                    : highFreqFilter.filter(ap) && lowFreqFilter.filter(ap));
             }
 
             nState: root.nState

@@ -164,10 +164,11 @@ PageBase {
             id: formatPreview
             objectName: "formatPreview"
             visible: !root.compactHeader
-            readonly property var locale: Qt.locale((region.selected || region.currentLocale || Qt.locale().name).split(".")[0])
+            readonly property string formatName: (region.allFormats ? region.selected : "") || region.currentLocale || Tr.language || Qt.locale().name
+            readonly property var locale: Qt.locale(formatName.split(".")[0])
             readonly property date example: new Date(2026, 10, 24, 16, 35)
             heading: Tr.tr("Format preview") + "  ·  " + example.toLocaleDateString(locale, Locale.LongFormat)
-            hint: Number(12345.67).toLocaleString(locale, "f", 2) + "  ·  " + (region.selected || region.currentLocale || locale.name)
+            hint: Number(12345.67).toLocaleString(locale, "f", 2) + "  ·  " + formatName
             illustration: Item {
                 StyledText {
                     anchors.centerIn: parent

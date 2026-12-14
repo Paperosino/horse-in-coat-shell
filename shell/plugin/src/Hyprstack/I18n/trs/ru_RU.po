@@ -14636,3 +14636,24 @@ msgstr "Сохранить проект рабочего стола"
 
 msgid "Saved projects"
 msgstr "Сохранённые проекты"
+
+msgid "Configure canvas zoom and grid"
+msgstr "Настроить масштаб и сетку холста"
+
+msgid "Windows share the available space without overlapping."
+msgstr "Окна делят экран без перекрытий."
+
+msgid "Scroll sideways between columns of windows."
+msgstr "Прокручивайте колонки окон по горизонтали."
+
+msgid "Move and overlap windows freely."
+msgstr "Свободно перемещайте окна и накладывайте их друг на друга."
+
+msgid "Pan and zoom across an infinite desktop."
+msgstr "Перемещайтесь по бесконечному рабочему столу и меняйте масштаб."
+
+msgid "Reset network filters"
+msgstr "Сбросить фильтры сетей"
+
+msgid "Only networks in range"
+msgstr "Только сети в зоне доступа"

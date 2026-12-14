@@ -32,6 +32,12 @@ PageBase {
             readonly property string query: text.trim().toLowerCase()
         }
 
+        ToggleRow {
+            id: nearby
+            text: Tr.tr("Only networks in range")
+            visible: Nmcli.wifiEnabled && Nmcli.savedConnectionSsids.length > 0
+        }
+
         ItemList {
             id: savedList
 
@@ -39,11 +45,14 @@ PageBase {
             first: true
             last: true
             placeholderIcon: "wifi_find"
-            placeholderText: networkSearch.query ? Tr.tr("No networks found") : Tr.tr("No saved networks")
+            placeholderText: networkSearch.query || (nearby.visible && nearby.checked) ? Tr.tr("No networks found") : Tr.tr("No saved networks")
 
             model: ScriptModel {
-                values: [...new Set(Nmcli.savedConnectionSsids)].filter(name => name.toLowerCase().includes(networkSearch.query))
-                    .sort((a, b) => Number(b === Nmcli.active?.ssid) - Number(a === Nmcli.active?.ssid) || a.localeCompare(b))
+                values: {
+                    const known = nearby.visible && nearby.checked ? new Set(Nmcli.networks.map(ap => ap.ssid)) : null;
+                    return [...new Set(Nmcli.savedConnectionSsids)].filter(name => (!known || known.has(name)) && name.toLowerCase().includes(networkSearch.query))
+                    .sort((a, b) => Number(b === Nmcli.active?.ssid) - Number(a === Nmcli.active?.ssid) || a.localeCompare(b));
+                }
             }
 
             delegate: StateLayer {
