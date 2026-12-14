@@ -36,8 +36,14 @@ PageBase {
 
         SettingsCard {
             title: Tr.tr("Session")
+            description: Tr.tr("Choose what runs at sign-in or inspect a running service.")
             icon: "account_circle"
 
+            NavRow {
+                text: Tr.tr("Autostart")
+                icon: "play_circle"
+                onClicked: root.nState.openPage("autostart")
+            }
             NavRow {
                 first: true
                 last: true

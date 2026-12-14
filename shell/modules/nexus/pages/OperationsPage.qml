@@ -27,18 +27,7 @@ PageBase {
 
  SettingsColumn {
   width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
-  SettingsCard {
-   title:Tr.tr("Operations centre");icon:"pending_actions"
-   InfoRow {first:true;last:true;label:Tr.tr("Service");value:DesktopJobs.available?Tr.tr("Ready"):Tr.tr("Desktop operations service is unavailable")}
-   ToggleRow {text:Tr.tr("Automatically show the panel widget");checked:GlobalConfig.utilities.operations.autoShow;onToggled:GlobalConfig.utilities.operations.autoShow=checked}
-   ToggleRow {text:Tr.tr("Keep failed operations visible until reviewed");checked:GlobalConfig.utilities.operations.retainErrors;onToggled:GlobalConfig.utilities.operations.retainErrors=checked}
-   ToggleRow {text:Tr.tr("Show progress on the panel");checked:GlobalConfig.utilities.operations.showProgress;onToggled:GlobalConfig.utilities.operations.showProgress=checked}
-   StepperRow {label:Tr.tr("Completed operation visibility (seconds)");from:1;to:300;stepSize:1;value:GlobalConfig.utilities.operations.completedSeconds;onMoved:value=>GlobalConfig.utilities.operations.completedSeconds=value}
-   ToggleRow {text:Tr.tr("Detect applications that stop responding");checked:GlobalConfig.utilities.operations.watchUnresponsive;onToggled:GlobalConfig.utilities.operations.watchUnresponsive=checked}
-   StepperRow {label:Tr.tr("Missed response checks before showing recovery");from:1;to:20;stepSize:1;value:GlobalConfig.utilities.operations.unresponsiveMissedPings;onMoved:value=>GlobalConfig.utilities.operations.unresponsiveMissedPings=value}
-   InfoRow {label:Tr.tr("Application recovery");value:Tr.tr("Hyprland checks native Wayland and X11 applications and offers Wait or Force quit using its themed recovery dialog. Force quit can discard unsaved changes.")}
-   ToggleRow {first:true;last:true;text:Tr.tr("Show completed operations");checked:root.showFinished;onToggled:root.showFinished=checked}
-  }
+  ToggleRow {first:true;last:true;text:Tr.tr("Show completed operations");checked:root.showFinished;onToggled:root.showFinished=checked}
   SettingsForm {
    title:Tr.tr("File transfer");icon:"file_copy";expanded:false
    RowButton {text:Tr.tr("Choose files to copy");subtext:root.copySources.join(", ");icon:"file_open";onClicked:root.copyPicker.open()}
@@ -46,7 +35,13 @@ PageBase {
    RowButton {text:Tr.tr("Copy files");subtext:Tr.tr("Existing files are never overwritten. Cancel stops the current file; files already copied are kept.");icon:"file_copy";disabled:!root.copySources.length||!root.copyTarget||root.transferBackend.busy;onClicked:root.transferBackend.call("transfer.copy",{sources:root.copySources,target:root.copyTarget})}
    FeatureError {error:root.transferBackend.error}
   }
+  InfoRow {
+   visible: jobs.count === 0
+   label: Tr.tr("Operations centre")
+   value: Tr.tr("No operations to display")
+  }
   Repeater {
+   id: jobs
    model:ScriptModel {values:BackgroundOperations.rows.filter(row=>root.showFinished||!row.data.finished)}
    SettingsCard {
     id:operationCard
@@ -68,6 +63,17 @@ PageBase {
 
     RowButton {visible:operationCard.job.retryable&&operationCard.job.finished>0;text:Tr.tr("Retry");icon:"refresh";onClicked:DesktopJobs.retry(operationCard.job.id)}
    }
+  }
+  SettingsCard {
+   title:Tr.tr("Operations centre");icon:"pending_actions"
+   InfoRow {first:true;last:true;label:Tr.tr("Service");value:DesktopJobs.available?Tr.tr("Ready"):Tr.tr("Desktop operations service is unavailable")}
+   ToggleRow {text:Tr.tr("Automatically show the panel widget");checked:GlobalConfig.utilities.operations.autoShow;onToggled:GlobalConfig.utilities.operations.autoShow=checked}
+   ToggleRow {text:Tr.tr("Keep failed operations visible until reviewed");checked:GlobalConfig.utilities.operations.retainErrors;onToggled:GlobalConfig.utilities.operations.retainErrors=checked}
+   ToggleRow {text:Tr.tr("Show progress on the panel");checked:GlobalConfig.utilities.operations.showProgress;onToggled:GlobalConfig.utilities.operations.showProgress=checked}
+   StepperRow {label:Tr.tr("Completed operation visibility (seconds)");from:1;to:300;stepSize:1;value:GlobalConfig.utilities.operations.completedSeconds;onMoved:value=>GlobalConfig.utilities.operations.completedSeconds=value}
+   ToggleRow {text:Tr.tr("Detect applications that stop responding");checked:GlobalConfig.utilities.operations.watchUnresponsive;onToggled:GlobalConfig.utilities.operations.watchUnresponsive=checked}
+   StepperRow {label:Tr.tr("Missed response checks before showing recovery");from:1;to:20;stepSize:1;value:GlobalConfig.utilities.operations.unresponsiveMissedPings;onMoved:value=>GlobalConfig.utilities.operations.unresponsiveMissedPings=value}
+   InfoRow {label:Tr.tr("Application recovery");value:Tr.tr("Hyprland checks native Wayland and X11 applications and offers Wait or Force quit using its themed recovery dialog. Force quit can discard unsaved changes.")}
   }
  }
 }

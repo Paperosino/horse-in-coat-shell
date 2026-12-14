@@ -12,6 +12,7 @@ PageBase {
  readonly property alias importCard:importer
  property var rows:[]
  property int limit:40
+ readonly property var filteredRows: root.rows.filter(r=>(!root.changedOnly||r.overridden)&&(!root.section||r.path.startsWith(root.section+"."))&&(!root.query.trim()||r.path.toLowerCase().includes(root.query.trim().toLowerCase())))
  property string query:""
  property bool changedOnly:true
  property string section:""
@@ -141,9 +142,13 @@ PageBase {
    RowButton {text:Tr.tr("Refresh values");icon:"refresh";onClicked:root.refresh()}
    RowButton {visible:!!root.section;text:Tr.tr("Reset this section");icon:"restart_alt";onClicked:root.previewReset(root.section)}
   }
-  RowButton {text:Tr.tr("Show more settings");icon:"expand_more";onClicked:root.limit+=40}
+  InfoRow {
+   visible: root.filteredRows.length === 0
+   label: Tr.tr("Find a setting")
+   value: Tr.tr("Nothing matches this filter.")
+  }
   Repeater {
-   model:root.rows.filter(r=>(!root.changedOnly||r.overridden)&&(!root.section||r.path.startsWith(root.section+"."))&&(!root.query||r.path.toLowerCase().includes(root.query.toLowerCase()))).slice(0,root.limit)
+   model: root.filteredRows.slice(0, root.limit)
    SettingsCard {
     id:entry;required property var modelData
     title:modelData.path;icon:modelData.overridden?"edit":"settings";badge:modelData.overridden?Tr.tr("Changed"):""
@@ -152,6 +157,12 @@ PageBase {
     GenericSettingRow {visible:["bool","int","double","float","QString","string"].includes(entry.modelData.type);spec:({label:"Value",type:entry.modelData.type==="bool"?"bool":["int","double","float"].includes(entry.modelData.type)?"number":"string",value:entry.modelData.value});onEdited:value=>{const num=["int","double","float"].includes(entry.modelData.type)?Number(value):value;root.change(entry.modelData,num,false);}}
     RowButton {text:Tr.tr("Reset to default");icon:"restart_alt";disabled:!entry.modelData.overridden;onClicked:root.previewReset(entry.modelData.path)}
    }
+  }
+  RowButton {
+   visible: root.filteredRows.length > root.limit
+   text: Tr.tr("Show more settings") + "  ·  " + root.limit + " / " + root.filteredRows.length
+   icon: "expand_more"
+   onClicked: root.limit += 40
   }
  }
 }

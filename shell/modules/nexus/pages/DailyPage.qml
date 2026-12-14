@@ -21,14 +21,17 @@ PageBase {
             title: Tr.tr("Frequently visited settings")
             icon: "history"
             description: SettingsUsage.frequent.length ? "" : Tr.tr("Visit a settings page to add it here.")
-            Repeater {
-                model: SettingsUsage.frequent
-                SettingsLink {
-                    required property var modelData
-                    title: modelData.label
-                    description: modelData.description
-                    icon: modelData.icon
-                    onClicked: root.nState.openPage(modelData.id)
+            ActionGrid {
+                Repeater {
+                    model: SettingsUsage.frequent
+                    SettingsLink {
+                        required property var modelData
+                        category: PageRegistry.sectionFor(modelData.id).id
+                        title: modelData.label
+                        description: modelData.description
+                        icon: modelData.icon
+                        onClicked: root.nState.openPage(modelData.id)
+                    }
                 }
             }
         }
@@ -57,11 +60,13 @@ PageBase {
                     SettingsUsage.save();
                 }
             }
-            RowButton {
+            ConfirmRow {
+                confirmText: Tr.tr("Clear settings history")
+                detail: Tr.tr("Clear visits and recent searches on this device.")
                 icon:"delete"
                 text: Tr.tr("Clear settings history")
                 disabled: !SettingsUsage.frequent.length && !SettingsUsage.recent.length
-                onClicked: SettingsUsage.clear()
+                onConfirmed: SettingsUsage.clear()
             }
         }
     }

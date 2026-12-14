@@ -34,7 +34,7 @@ PageBase {
 
         // Default applications
         SettingsCard {
-            title: Tr.tr("Default applications")
+            title: Tr.tr("Everyday applications")
             icon: "tune"
 
             DefaultRow {
@@ -65,6 +65,10 @@ PageBase {
                 onSelected: app => DefaultApps.setDefault("textEditor", app)
             }
 
+        }
+        SettingsCard {
+            title: Tr.tr("Images, video and music")
+            icon: "movie"
             DefaultRow {
                 icon: "image"
                 category: "imageViewer"
@@ -92,6 +96,10 @@ PageBase {
                 onSelected: app => DefaultApps.setDefault("audioPlayer", app)
             }
 
+        }
+        SettingsCard {
+            title: Tr.tr("Documents and archives")
+            icon: "description"
             DefaultRow {
                 icon: "picture_as_pdf"
                 category: "pdfViewer"
@@ -136,6 +144,10 @@ PageBase {
                 currentApp: DefaultApps.lookup(DefaultApps.defaults.presentation ?? "")
             }
 
+        }
+        SettingsCard {
+            title: Tr.tr("Communication and tools")
+            icon: "terminal"
             DefaultRow {
                 icon: "mail"
                 category: "mailClient"

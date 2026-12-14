@@ -21,6 +21,20 @@ PageBase {
         FeatureError {
             error: SystemControls.error
         }
+        SearchBar {
+            id: query
+            objectName: "serviceSearch"
+            Layout.fillWidth: true
+            placeholderText: root.autostartOnly ? Tr.tr("Search applications...") : Tr.tr("Filter services")
+            readonly property string needle: text.trim().toLocaleLowerCase()
+        }
+        StyledText {
+            visible: !!query.needle && !(root.autostartOnly ? startupItems.count : userUnits.count)
+            Layout.fillWidth: true
+            text: Tr.tr("Nothing matches this filter.")
+            wrapMode: Text.Wrap
+            color: Colours.palette.m3onSurfaceVariant
+        }
         ColumnLayout {
             spacing: Tokens.spacing.small
             Layout.fillWidth: true
@@ -30,7 +44,8 @@ PageBase {
                 text: Tr.tr("Autostart")
             }
             Repeater {
-                model: SystemControls.autostart
+                id: startupItems
+                model: SystemControls.autostart.filter(a => !query.needle || [a.name, a.command].join(" ").toLocaleLowerCase().includes(query.needle))
                 delegate: ToggleRow {
                     required property var modelData
                     text: modelData.name
@@ -68,23 +83,19 @@ PageBase {
             SectionHeader {
                 text: Tr.tr("User services and timers")
             }
-            SearchBar {
-                id: query
-                Layout.fillWidth: true
-                placeholderText: Tr.tr("Filter services")
-            }
             ToggleRow {
                 id: showAll
                 text: Tr.tr("Show inactive services")
                 checked: false
             }
             Repeater {
-                model: SystemControls.units.filter(u => (showAll.checked || u.active === "active" || u.enabled) && (!query.text || u.id.toLowerCase().includes(query.text.toLowerCase())))
+                id: userUnits
+                model: SystemControls.units.filter(u => (showAll.checked || u.active === "active" || u.enabled) && (!query.needle || u.id.toLocaleLowerCase().includes(query.needle)))
                 delegate: ColumnLayout {
                     id: unit
                     required property var modelData
                     Layout.fillWidth: true
-                    spacing: 0
+                    spacing: Tokens.spacing.small
                     ToggleRow {
                         text: unit.modelData.id
                         subtext: unit.modelData.active + " · " + unit.modelData.sub + " · " + unit.modelData.state

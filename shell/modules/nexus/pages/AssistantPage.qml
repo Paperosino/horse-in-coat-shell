@@ -16,17 +16,42 @@ PageBase {
     title: Tr.tr("AI assistant")
     objectName: "assistantPage"
     property bool showSettings: false
+    property bool confirmClear: false
     function follow(): void { Qt.callLater(() => flickable.contentY = Math.max(0, flickable.contentHeight - flickable.height)); }
     readonly property Connections responseConnection: Connections { target: Assistant; function onResponseChanged() { if (!root.showSettings) root.follow(); } }
     SettingsColumn {
         width: root.cappedWidth
+        SettingsHero {
+            objectName: "assistantModel"
+            visible: !root.compactHeader && !Assistant.messages.length && !Assistant.busy
+            heading: Assistant.config.model || Tr.tr("Choose a model to start")
+            hint: Assistant.config.model ? Tr.tr("Provider") + " · " + (Assistant.config.provider || "")
+                : Tr.tr("Open assistant settings and load the models available from your provider.")
+            illustration: WidgetSample { symbols: ["chat", "smart_toy", "forum"] }
+        }
         anchors.horizontalCenter: parent.horizontalCenter
-        RowLayout {
+        Flow {
             spacing: Tokens.spacing.small
             Layout.fillWidth: true
             TextButton { text: Tr.tr("Assistant settings"); isToggle: true; checked: root.showSettings; onClicked: root.showSettings = !root.showSettings }
-            Item { Layout.fillWidth: true }
-            TextButton { text: Tr.tr("Clear conversation"); enabled: !Assistant.busy; onClicked: Assistant.clear() }
+            TextButton {
+                visible: Assistant.messages.length > 0
+                text: Tr.tr("Clear conversation")
+                enabled: !Assistant.busy
+                onClicked: root.confirmClear = true
+            }
+        }
+        SettingsSheet {
+            title: Tr.tr("Clear conversation")
+            compact: true
+            requested: root.confirmClear
+            onDismissed: root.confirmClear = false
+            RowButton {
+                text: Tr.tr("Delete all messages in this conversation")
+                icon: "delete"
+                disabled: Assistant.busy
+                onClicked: { root.confirmClear = false; Assistant.clear(); }
+            }
         }
         FeatureError { error: Assistant.error }
         SettingsSheet {

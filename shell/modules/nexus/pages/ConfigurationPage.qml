@@ -32,12 +32,14 @@ PageBase {
   FeatureError {error:DesktopConfiguration.error}
   FeatureError {error:DesktopConfiguration.data.recoveryWarning || ""}
   SettingsCard {
+   collapsible: true
+   expanded: !!DesktopConfiguration.data.recoveryWarning
    visible:!root.profilesOnly
    title:Tr.tr("Startup protection");icon:"health_and_safety"
    description:Tr.tr("A separate recovery interface can start even when the normal shell fails. Restoring a startup checkpoint uses a timed preview.")
    RowButton {text:Tr.tr("Mark current startup settings as working");icon:"verified";disabled:DesktopConfiguration.busy||!!DesktopConfiguration.pending;onClicked:DesktopConfiguration.call("mark-startup")}
    RowButton {text:Tr.tr("Try working startup settings");icon:"restore";disabled:DesktopConfiguration.busy||!!DesktopConfiguration.pending||!DesktopConfiguration.data.startupCheckpoint?.available;onClicked:DesktopConfiguration.call("restore-startup")}
-   RowButton {text:Tr.tr("Enter safe mode");icon:"shield";subtext:Tr.tr("Restarts only the shell; applications remain open");onClicked:root.recoveryHelper.running=true}
+   ConfirmRow {confirmText:Tr.tr("Enter safe mode");text:Tr.tr("Enter safe mode");icon:"shield";subtext:Tr.tr("Restarts only the shell; applications remain open");onConfirmed:root.recoveryHelper.running=true}
    FeatureError {error:root.recoveryError}
   }
   SettingsCard {
@@ -57,7 +59,10 @@ PageBase {
   }
   SettingsCard {
    title:Tr.tr(root.profilesOnly?"Saved profiles":"Checkpoints");icon:"inventory_2"
+   badge: String(records.count)
+   description: records.count ? "" : Tr.tr("Save your current settings above to create the first entry.")
    Repeater {
+    id: records
     model:root.profilesOnly?(DesktopConfiguration.data.profiles??[]):(DesktopConfiguration.data.history??[])
     RowButton {required property var modelData;text:Tr.tr(modelData.name);subtext:new Date(modelData.created*1000).toLocaleString()+" · "+(modelData.sections??[]).length;icon:"bookmark";trailingIcon:root.selected===modelData.id?"check":"chevron_right";onClicked:root.inspect(modelData.id)}
    }
