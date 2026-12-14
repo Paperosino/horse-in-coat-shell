@@ -17,6 +17,7 @@ PageBase {
     property int cursorSize: AppearanceThemes.current.size ?? 24
     property string query: ""
     readonly property string activeTheme: AppearanceThemes.current[kind] ?? ""
+    readonly property bool applied: choice === activeTheme && (!cursorThemes || cursorSize === (AppearanceThemes.current.size ?? 24))
     readonly property string choice: selected || (themes.some(t => t.id === activeTheme) ? activeTheme : themes[0]?.id ?? "")
     readonly property var chosen: themes.find(t => t.id === choice)
     readonly property var filtered: themes.filter(t => (t.name+" "+t.id).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
@@ -42,22 +43,26 @@ PageBase {
                 id:selection
                 anchors {left:parent.left;right:parent.right;top:parent.top;margins:Tokens.padding.large}
                 spacing:Tokens.spacing.medium
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth:true
+                    columns: width >= 440 * Tokens.scale ? 2 : 1
+                    rowSpacing: Tokens.spacing.small
                     ColumnLayout {
                         Layout.fillWidth:true
                         StyledText { Layout.fillWidth:true;text:root.chosen?.name ?? root.choice;font:Tokens.font.title.medium;wrapMode:Text.WordWrap;textFormat:Text.PlainText }
-                        StyledText { Layout.fillWidth:true;text:root.choice===root.activeTheme ? Tr.tr("Current theme") : Tr.tr("Preview — not applied yet");font:Tokens.font.body.small;color:Colours.palette.m3onSurfaceVariant }
+                        StyledText { Layout.fillWidth:true;text:root.applied ? Tr.tr("Current theme") : Tr.tr("Preview — not applied yet");font:Tokens.font.body.small;color:Colours.palette.m3onSurfaceVariant }
                     }
                     TextButton {
                         text:AppearanceThemes.busy ? Tr.tr("Applying…") : Tr.tr("Apply theme")
-                        disabled:AppearanceThemes.busy || !root.chosen
+                        disabled:AppearanceThemes.busy || !root.chosen || root.applied
                         onClicked:AppearanceThemes.apply(root.kind,root.choice,root.cursorSize)
                     }
                 }
                 GridLayout {
                     Layout.fillWidth:true
-                    columns: root.cursorThemes ? (width > 460*Tokens.scale ? 8 : 4) : (width > 380*Tokens.scale ? 6 : 3)
+                    uniformCellWidths: true
+                    columns: root.cursorThemes ? (width >= 780*Tokens.scale ? 8 : width >= 380*Tokens.scale ? 4 : 2)
+                        : (width >= 590*Tokens.scale ? 6 : width >= 280*Tokens.scale ? 3 : 2)
                     columnSpacing:Tokens.spacing.small
                     rowSpacing:Tokens.spacing.small
                     Repeater {
@@ -67,7 +72,7 @@ PageBase {
                             Layout.fillWidth:true
                             Layout.minimumWidth:0
                             Image { Layout.alignment:Qt.AlignHCenter;Layout.preferredWidth:40*Tokens.scale;Layout.preferredHeight:40*Tokens.scale;source:parent.modelData.source;fillMode:Image.PreserveAspectFit;sourceSize:Qt.size(64,64);asynchronous:true }
-                            StyledText { Layout.fillWidth:true;text:root.previewLabel(parent.modelData.name);font:Tokens.font.label.small;elide:Text.ElideRight;horizontalAlignment:Text.AlignHCenter }
+                            StyledText { Layout.fillWidth:true;text:root.previewLabel(parent.modelData.name);font:Tokens.font.label.small;wrapMode:Text.Wrap;horizontalAlignment:Text.AlignHCenter }
                         }
                     }
                 }
@@ -118,6 +123,7 @@ PageBase {
                         spacing:Tokens.spacing.medium
                         RowLayout {
                             Layout.fillWidth:true
+                            SettingsHint { showing: pressArea1.containsMouse; message: card.modelData.name }
                             StyledText { Layout.fillWidth:true;Layout.minimumWidth:0;text:card.modelData.name;font:Tokens.font.body.medium;elide:Text.ElideRight;textFormat:Text.PlainText }
                             MaterialIcon { text:root.choice===card.modelData.id ? "check_circle" : "radio_button_unchecked";color:Colours.palette.m3primary;fontStyle:Tokens.font.icon.small }
                         }
@@ -128,7 +134,7 @@ PageBase {
                                 delegate: Image { required property var modelData;Layout.fillWidth:true;Layout.preferredHeight:32*Tokens.scale;source:modelData.source;fillMode:Image.PreserveAspectFit;sourceSize:Qt.size(48,48);asynchronous:true }
                             }
                         }
-                        StyledText { Layout.fillWidth:true;text:card.modelData.id===root.activeTheme ? Tr.tr("Current theme") : card.modelData.id;font:Tokens.font.label.small;color:Colours.palette.m3onSurfaceVariant;elide:Text.ElideRight;textFormat:Text.PlainText }
+                        StyledText { Layout.fillWidth:true;visible:card.modelData.id===root.activeTheme || card.modelData.id!==card.modelData.name;text:card.modelData.id===root.activeTheme ? Tr.tr("Current theme") : card.modelData.id;font:Tokens.font.label.small;color:Colours.palette.m3onSurfaceVariant;elide:Text.ElideRight;textFormat:Text.PlainText }
                     }
                     Behavior on color { CAnim {} }
                 }

@@ -42,7 +42,7 @@ PageBase {
             id: localWalls
             objectName: "wallpaperCatalogue"
             viewport: root.flickable
-            columns: root.gridColumns
+            columns: Math.min(root.gridColumns, Math.max(2, entries.length))
             readonly property real previewHeight: Math.min(tileWidth * 0.68, 200 * Tokens.scale)
             tileHeight: previewHeight + caption.height + Tokens.spacing.small + Tokens.padding.small
             FontMetrics { id: caption; font: Tokens.font.label.builders.small.weight(Font.Medium).build() }

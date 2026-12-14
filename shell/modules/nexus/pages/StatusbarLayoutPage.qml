@@ -505,8 +505,8 @@ PageBase {
                             }
                         }
                         GenericSettingRow {
-                            Layout.preferredWidth: 190 * Tokens.scale
-                            Layout.maximumWidth: 220 * Tokens.scale
+                            Layout.preferredWidth: catContent.columns === 1 ? catContent.width : 190 * Tokens.scale
+                            Layout.maximumWidth: catContent.columns === 1 ? catContent.width : 220 * Tokens.scale
                             spec: ({type:"choice", label:"Position", value:root.widgetZone(catalogRow.modelData.id), choices:[
                                 {value:-1,label:"Not on panel"}, {value:0,label:"Left"},
                                 {value:1,label:"Center"}, {value:2,label:"Right"}]})

@@ -38,7 +38,8 @@ Item {
             Layout.fillWidth: true
             implicitHeight: Math.min(width, 220 * Tokens.scale)
             radius: Tokens.rounding.largeIncreased
-            color: Colours.tPalette.m3surfaceContainer
+            // A mid-tone backing keeps transparent artwork visible in either scheme.
+            color: img.status === Image.Ready ? Colours.palette.m3outline : Colours.tPalette.m3surfaceContainer
 
             Loader {
                 anchors.centerIn: parent
@@ -81,7 +82,7 @@ Item {
 
                 anchors.fill: parent
                 asynchronous: true
-                fillMode: Image.PreserveAspectCrop
+                fillMode: Image.PreserveAspectFit
                 sourceSize: {
                     const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
                     return Qt.size(width * dpr, height * dpr);
@@ -125,6 +126,7 @@ Item {
         }
     }
 
+    SettingsHint { showing: pressTarget.containsMouse && label.truncated; message: root.text }
     transform: ButtonPress { input: pressTarget; down: pressTarget.motionPressed }
     StateLayer {
         id: pressTarget
