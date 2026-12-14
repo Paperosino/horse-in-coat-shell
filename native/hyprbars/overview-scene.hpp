@@ -1094,11 +1094,7 @@ class Scene {
     bool acceptsInput() const { return m_running && !m_closing && !g_pSessionLockManager->isSessionLocked(); }
     bool contains(Vector2D point) const { const auto m=m_monitor.lock(); return m && CBox{m->m_position, m->m_size}.containsPoint(point); }
     static void dispatch(const std::string& action) {
-#ifdef HICS_HYPRLAND_057
-        Config::Actions::global("hyprstack:"+action);
-#else
         hics::keybinds::invokeDispatcher("global","hyprstack:"+action);
-#endif
     }
     double phase() const { return ease(std::chrono::duration<double>(Clock::now()-m_started).count()/m_duration); }
     static double ease(double t) { t=std::clamp(t,0.0,1.0); return 1-std::pow(1-t,3); }

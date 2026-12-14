@@ -303,4 +303,4 @@ console.log(JSON.stringify({...layout,windows,addButton:strip.addButton,desktops
      except subprocess.TimeoutExpired:process.kill();process.wait()
 
 for mode in ["stacking","tiling","scrolling"]:
- run(ROOT/'build',mode)
+ run(Path(os.environ.get('HICS_TEST_NATIVE_DIR', ROOT/'build')),mode)
