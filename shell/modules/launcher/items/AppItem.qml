@@ -176,16 +176,16 @@ Item {
         }
         StyledText {
             id: label
-            maximumLineCount: parent.grid ? 2 : 1
-            wrapMode: parent.grid ? Text.WrapAtWordBoundaryOrAnywhere : Text.NoWrap
+            maximumLineCount: parent.grid || root.presentation === "tiles" ? 2 : 1
+            wrapMode: maximumLineCount > 1 ? Text.WordWrap : Text.NoWrap
             visible: !parent.grid || LauncherPrefs.labels
             x: parent.grid ? Tokens.spacing.small : picture.x+picture.width+Tokens.spacing.medium
             y: parent.grid ? picture.y+picture.height+Tokens.spacing.small : (parent.height-height-(description.text ? description.implicitHeight : 0))/2
-            width: Math.max(0,parent.width-x-(parent.grid ? Tokens.spacing.small : 28*Tokens.scale))
+            width: Math.max(0,parent.width-x-(parent.grid || !root.starred ? Tokens.spacing.small : 28*Tokens.scale))
             horizontalAlignment: parent.grid ? Text.AlignHCenter : Text.AlignLeft
             text: root.modelData?.name ?? ""
             textFormat: Text.PlainText
-            font: parent.grid ? Tokens.font.label.medium : Tokens.font.body.medium
+            font: parent.grid ? Tokens.font.label.medium : root.presentation === "tiles" ? Tokens.font.label.large : Tokens.font.body.medium
             elide: Text.ElideRight
             color: root.highlighted ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
         }

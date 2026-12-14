@@ -24,7 +24,7 @@ Item {
     readonly property bool custom: applications && root.presentation !== "minimal"
     readonly property bool grid: root.presentation === "grid"
     readonly property bool tiles: root.presentation === "tiles"
-    readonly property int columns: !custom ? 1 : grid ? Math.min(LauncherPrefs.columns, Math.max(1,Math.floor(width/(Math.max(LauncherPrefs.labels ? 100 : 76,LauncherPrefs.size+24)*Tokens.scale)))) : tiles ? Math.max(1,Math.min(3,Math.floor(width/(200*Tokens.scale)))) : 1
+    readonly property int columns: !custom ? 1 : grid ? Math.min(LauncherPrefs.columns, Math.max(1,Math.floor(width/(Math.max(LauncherPrefs.labels ? 124 : 76,LauncherPrefs.size+24)*Tokens.scale)))) : tiles ? Math.max(1,Math.min(3,Math.floor(width/(200*Tokens.scale)))) : 1
     readonly property var view: custom ? icons : results
     readonly property int count: view.count
     readonly property var currentItem: view.currentItem
@@ -302,7 +302,9 @@ Item {
         FontMetrics { id: captionMetrics; font: Tokens.font.label.medium }
         cellHeight: root.grid && LauncherPrefs.labels
             ? (LauncherPrefs.size + 28) * Tokens.scale + 2 * captionMetrics.height
-            : Math.max(root.grid || root.tiles ? 0 : 62, LauncherPrefs.size + (root.tiles ? 36 : 24)) * Tokens.scale
+            : root.tiles ? Math.max((LauncherPrefs.size + 36) * Tokens.scale, 2 * tileMetrics.height + 16 * Tokens.scale)
+            : Math.max(root.grid ? 0 : 62, LauncherPrefs.size + 24) * Tokens.scale
+        FontMetrics { id: tileMetrics; font: Tokens.font.label.large }
         model: ScriptModel {
             values: root.active && root.custom ? results.applicationsFor(root.search.text) : []
             onValuesChanged: icons.currentIndex=0
