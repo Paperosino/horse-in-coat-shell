@@ -44,108 +44,28 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
 
-        // Big buttons
-        ButtonRow {
-            Layout.bottomMargin: Tokens.spacing.large - parent.spacing
-            Layout.alignment: Qt.AlignHCenter
-            Layout.minimumWidth: Math.round(root.cappedWidth * 0.7)
-            spacing: Tokens.spacing.small
-
-            ButtonBase {
-                id: forgetBtn
-
-                fillWidth: true
-                shapeMorph: true
-                isRound: true
-
-                inactiveColour: Colours.palette.m3errorContainer
-                inactiveOnColour: Colours.palette.m3onErrorContainer
-
-                implicitWidth: forgetBtnLayout.implicitWidth + Tokens.padding.extraLarge * 2
-                implicitHeight: forgetBtnLayout.implicitHeight + Tokens.padding.medium * 2
-
-                onClicked: {
-                    root.device?.forget();
-                    root.nState.closeSubPage();
-                }
-
-                ColumnLayout {
-                    id: forgetBtnLayout
-
-                    anchors.centerIn: parent
-                    spacing: 0
-
-                    MaterialIcon {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: "delete"
-                        color: forgetBtn.onColour
-                        fontStyle: Tokens.font.icon.medium
-                    }
-
-                    StyledText {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: Tr.trCtx("Forget", "button")
-                        color: forgetBtn.onColour
-                    }
-                }
-            }
-
-            ButtonBase {
-                id: connectBtn
-
-                fillWidth: true
-                shapeMorph: true
-                isRound: true
-
-                inactiveColour: Colours.palette.m3primaryContainer
-                inactiveOnColour: Colours.palette.m3onPrimaryContainer
-                stateLayer.disabled: root.loading
-
-                implicitWidth: connectBtnContent.implicitWidth + Tokens.padding.extraLarge * 2
-                implicitHeight: connectBtnContent.implicitHeight + Tokens.padding.medium * 2
-
-                onClicked: root.device.connected = !root.connected
-
-                AnimLoader {
-                    id: connectBtnContent
-
-                    anchors.centerIn: parent
-                    sourceComp: root.loading ? loadingComp : textComp
-                    outAnimType: Anim.SlowEffects
-                    inAnimType: Anim.SlowEffects
-                }
-
-                Component {
-                    id: loadingComp
-
-                    LoadingIndicator {
-                        implicitSize: connectBtn.height - Tokens.padding.large * 2
-                    }
-                }
-
-                Component {
-                    id: textComp
-
-                    ColumnLayout {
-                        spacing: 0
-
-                        MaterialIcon {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: root.connected ? "close" : "add"
-                            color: connectBtn.inactiveOnColour
-                            fontStyle: Tokens.font.icon.medium
-                            animate: true
-                        }
-
-                        StyledText {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: root.connected ? Tr.trCtx("Disconnect", "button") : Tr.trCtx("Connect", "button")
-                            color: connectBtn.inactiveOnColour
-                            animate: true
-                        }
-                    }
-                }
-            }
+        ConnectionHero {
+            objectName: "deviceConnection"
+            connected: root.connected
+            pending: root.loading
+            symbol: "bluetooth"
+            heading: root.loading ? Tr.tr("Updating connection…") : root.statusText
+            hint: [root.device?.address, !root.device?.batteryAvailable ? Tr.tr("Battery") + " · " + Tr.trCtx("Unavailable", "bluetooth device state") : ""].filter(Boolean).join("  ·  ")
+            Layout.bottomMargin: battery.visible ? 0 : Tokens.spacing.small
+        }
+        StyledProgressBar {
+            id: battery
+            Layout.fillWidth: true
+            visible: root.device?.batteryAvailable ?? false
+            value: root.device?.battery ?? 0
+            implicitHeight: Tokens.spacing.small
+            Accessible.name: Tr.tr("Battery")
+        }
+        RowButton {
+            text: root.connected ? Tr.trCtx("Disconnect", "button") : Tr.trCtx("Connect", "button")
+            icon: root.connected ? "link_off" : "link"
+            disabled: !root.device || root.loading || (!root.connected && root.device.blocked)
+            onClicked: if (root.device) root.device.connected = !root.connected
         }
 
         // Connection group
@@ -184,76 +104,16 @@ PageBase {
             }
         }
 
-        // Information
-        ConnectedRect {
-            Layout.topMargin: Tokens.spacing.large - parent.spacing
-            Layout.fillWidth: true
-            implicitHeight: batteryLayout.implicitHeight + Tokens.padding.large * 2
-            first: true
-
-            ColumnLayout {
-                id: batteryLayout
-
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.margins: Tokens.padding.large
-                spacing: Tokens.spacing.small
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Tokens.spacing.medium
-
-                    StyledText {
-                        Layout.fillWidth: true
-                        text: Tr.tr("Battery")
-                    }
-
-                    StyledText {
-                        text: root.device?.batteryAvailable ? Strings.percentOne(root.device.battery) : Tr.trCtx("Unavailable", "bluetooth device state")
-                        color: Colours.palette.m3outline
-                        font: Tokens.font.body.small
-                    }
-                }
-
-                Loader {
-                    Layout.fillWidth: true
-                    active: root.device?.batteryAvailable ?? false
-                    visible: active
-                    asynchronous: true
-
-                    sourceComponent: StyledProgressBar {
-                        implicitHeight: Tokens.padding.medium
-                        value: root.device.battery
-                    }
-                }
-            }
-        }
-
-        ConnectedRect {
-            Layout.fillWidth: true
-            implicitHeight: addrLayout.implicitHeight + Tokens.padding.large * 2
-            last: true
-
-            RowLayout {
-                id: addrLayout
-
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.margins: Tokens.padding.large
-                spacing: Tokens.spacing.medium
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: Tr.trCtx("Address", "bluetooth MAC address")
-                }
-
-                StyledText {
-                    text: root.device?.address ?? ""
-                    color: Colours.palette.m3outline
-                    font: Tokens.font.body.small
-                }
+        ConfirmRow {
+            text: Tr.trCtx("Forget", "button")
+            icon: "delete"
+            disabled: !root.device || root.loading
+            confirmText: Tr.tr("Forget %1").arg(root.title)
+            subtext: Tr.tr("You will need to pair this device again.")
+            onConfirmed: {
+                if (!root.device) return;
+                root.device.forget();
+                if (root.visible && root.device) root.nState.closeSubPage();
             }
         }
     }

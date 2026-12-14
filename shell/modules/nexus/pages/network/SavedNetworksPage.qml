@@ -6,6 +6,7 @@ import Quickshell
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
+import qs.components.controls
 import qs.services
 import qs.utils
 import qs.modules.nexus.common
@@ -23,6 +24,13 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
+        SearchBar {
+            id: networkSearch
+            objectName: "networkSearch"
+            Layout.fillWidth: true
+            placeholderText: Tr.tr("Search by network name")
+            readonly property string query: text.trim().toLowerCase()
+        }
 
         ItemList {
             id: savedList
@@ -31,10 +39,11 @@ PageBase {
             first: true
             last: true
             placeholderIcon: "wifi_find"
-            placeholderText: Tr.tr("No saved networks")
+            placeholderText: networkSearch.query ? Tr.tr("No networks found") : Tr.tr("No saved networks")
 
             model: ScriptModel {
-                values: [...Nmcli.savedConnectionSsids].sort((a, b) => a.localeCompare(b))
+                values: [...new Set(Nmcli.savedConnectionSsids)].filter(name => name.toLowerCase().includes(networkSearch.query))
+                    .sort((a, b) => Number(b === Nmcli.active?.ssid) - Number(a === Nmcli.active?.ssid) || a.localeCompare(b))
             }
 
             delegate: StateLayer {
@@ -56,6 +65,9 @@ PageBase {
                 bottomRightRadius: index === savedList?.list.count - 1 ? Tokens.rounding.extraLarge : radius
                 anchors.fill: undefined
 
+                keyboardFocusable: true
+                Accessible.name: saved.modelData
+                Accessible.role: Accessible.Button
                 onClicked: {
                     root.nState.selectedNetworkSsid = saved.modelData;
                     root.nState.networkDetailsFromSaved = true;

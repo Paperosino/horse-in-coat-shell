@@ -16,6 +16,8 @@ PageBase {
     id: root
     pageIcon: "lan"
 
+    property bool pending: false
+    property string operationError
     readonly property string ifaceName: nState.selectedEthernetInterface
     readonly property Nmcli.EthernetDevice device: Nmcli.ethernetDevices.find(d => d.iface === root.ifaceName) ?? null
     readonly property var details: Nmcli.ethernetDeviceDetails
@@ -111,78 +113,33 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
 
-        // ---- Action button --------------------------------------------------
-        ButtonRow {
-            Layout.bottomMargin: Tokens.spacing.large - parent.spacing
-            Layout.alignment: Qt.AlignHCenter
-            Layout.minimumWidth: Math.round(root.cappedWidth * 0.5)
-            spacing: Tokens.spacing.small
-
-            ButtonBase {
-                id: connectBtn
-
-                fillWidth: true
-                shapeMorph: true
-                isRound: true
-                inactiveColour: root.device?.connected ? Colours.palette.m3primaryContainer : Colours.palette.m3secondaryContainer
-                inactiveOnColour: root.device?.connected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSecondaryContainer
-
-                implicitWidth: connectLayout.implicitWidth + Tokens.padding.extraLarge * 2
-                implicitHeight: connectLayout.implicitHeight + Tokens.padding.medium * 2
-
-                onClicked: {
-                    if (root.device?.connected)
-                        Nmcli.disconnectEthernet(root.connectionName);
-                    else
-                        Nmcli.connectEthernet(root.connectionName, root.ifaceName);
-                }
-
-                ColumnLayout {
-                    id: connectLayout
-
-                    anchors.centerIn: parent
-                    spacing: 0
-
-                    MaterialIcon {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: root.device?.connected ? "link_off" : "link"
-                        color: connectBtn.onColour
-                        fontStyle: Tokens.font.icon.medium
-                    }
-
-                    StyledText {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: root.device?.connected ? Tr.tr("Disconnect") : Tr.tr("Connect")
-                        color: connectBtn.onColour
-                    }
-                }
+        ConnectionHero {
+            objectName: "ethernetConnection"
+            connected: root.device?.connected ?? false
+            pending: root.pending
+            symbol: "settings_ethernet"
+            heading: root.pending ? Tr.tr("Updating connection…") : connected ? Tr.trCtx("Connected", "ethernet link state") : Tr.trCtx("Not connected", "ethernet link state")
+            hint: [root.ifaceName, connected ? Nmcli.ethernetSpeed : ""].filter(Boolean).join("  ·  ")
+        }
+        FeatureError { error: root.operationError }
+        RowButton {
+            text: root.device?.connected ? Tr.tr("Disconnect") : Tr.tr("Connect")
+            icon: root.device?.connected ? "link_off" : "link"
+            disabled: !root.device || root.pending || root.savingIp
+            onClicked: {
+                root.pending = true;
+                const done = result => {
+                    if (!root) return;
+                    root.pending = false;
+                    root.operationError = result.success ? "" : result.error || Tr.tr("Network operation failed");
+                };
+                if (root.device.connected) Nmcli.disconnectEthernet(root.connectionName, done);
+                else Nmcli.connectEthernet(root.connectionName, root.ifaceName, done);
             }
         }
-
-        // ---- Connection info ------------------------------------------------
         SettingsCard {
             title: Tr.tr("Connection")
             icon: "tune"
-
-            InfoRow {
-                first: true
-                icon: "link"
-                label: Tr.tr("Status")
-                value: root.device?.connected ? Tr.trCtx("Connected", "ethernet link state") : Tr.trCtx("Not connected", "ethernet link state")
-            }
-
-            InfoRow {
-                icon: "settings_ethernet"
-                label: Tr.trCtx("Interface", "network interface")
-                value: root.ifaceName || "—"
-            }
-
-            InfoRow {
-                icon: "speed"
-                label: Tr.tr("Speed")
-                visible: Nmcli.ethernetSpeed.length > 0
-                value: Nmcli.ethernetSpeed
-            }
 
             InfoRow {
                 icon: "lan"

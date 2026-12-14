@@ -14456,3 +14456,33 @@ msgstr "Жесты рабочих столов"
 
 msgid "Reverse the direction if desktops move the wrong way."
 msgstr "Измените направление, если рабочие столы смещаются не в ту сторону."
+
+msgid "Updating connection…"
+msgstr "Изменение подключения…"
+
+msgid "Forget %1"
+msgstr "Забыть %1"
+
+msgid "You will need to pair this device again."
+msgstr "Для повторного подключения потребуется сопряжение."
+
+msgid "Not in range"
+msgstr "Вне зоны действия"
+
+msgid "Remove the saved connection and its credentials."
+msgstr "Удалить сохранённое подключение и данные для входа."
+
+msgid "Search by network name"
+msgstr "Поиск по имени сети"
+
+msgid "VPN protocols available · %1 of %2"
+msgstr "Доступные протоколы VPN · %1 из %2"
+
+msgid "New connection"
+msgstr "Новое подключение"
+
+msgid "Unsaved changes"
+msgstr "Несохранённые изменения"
+
+msgid "Saved VPN profiles · %1"
+msgstr "Сохранённые профили VPN · %1"

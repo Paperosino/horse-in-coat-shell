@@ -21,6 +21,13 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
+        SearchBar {
+            id: networkSearch
+            objectName: "networkSearch"
+            Layout.fillWidth: true
+            placeholderText: Tr.tr("Search by network name")
+            readonly property string query: text.trim().toLowerCase()
+        }
 
         Timer {
             running: root.visible && Nmcli.wifiEnabled
@@ -134,7 +141,7 @@ PageBase {
             id: networkList
 
             function networkFilter(ap: Nmcli.AccessPoint): bool {
-                return savedFilter.filter(ap) && secureFilter.filter(ap) && highFreqFilter.filter(ap) && lowFreqFilter.filter(ap);
+                return ap.ssid.toLowerCase().includes(networkSearch.query) && savedFilter.filter(ap) && secureFilter.filter(ap) && highFreqFilter.filter(ap) && lowFreqFilter.filter(ap);
             }
 
             nState: root.nState

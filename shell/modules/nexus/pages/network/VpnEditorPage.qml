@@ -148,6 +148,16 @@ PageBase {
     }
     SettingsColumn {
         width: root.cappedWidth
+        ConnectionHero {
+            objectName: "vpnConnection"
+            visible: !root.compactHeader
+            symbol: "vpn_key"
+            connected: root.connected
+            pending: root.vpnBackend.busy
+            heading: root.form.name || Tr.tr("New connection")
+            hint: [root.protocol.name || root.form.type, root.connected ? Tr.tr("Connected") : "",
+                root.dirty ? Tr.tr("Unsaved changes") : ""].filter(Boolean).join("  ·  ")
+        }
         anchors.horizontalCenter: parent.horizontalCenter
         SettingsCard {
             title: Tr.tr("Connection")

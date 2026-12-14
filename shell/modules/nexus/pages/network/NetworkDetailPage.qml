@@ -17,6 +17,12 @@ PageBase {
     id: root
     pageIcon: "wifi"
 
+    property bool pending: false
+    property string operationError
+    function finish(result: var): void {
+        pending = false;
+        operationError = result.success ? "" : result.error || Tr.tr("Network operation failed");
+    }
     readonly property string ssid: nState.selectedNetworkSsid
     readonly property var ap: Nmcli.findNetwork(root.ssid)
     readonly property var details: Nmcli.wirelessDeviceDetails
@@ -83,10 +89,9 @@ PageBase {
         });
     }
 
-    // Close if the network is no longer active (e.g. disconnected elsewhere).
-    // ...But not when the page was opened from saved networks
+    // Keep a saved network editable when the access point goes out of range.
     onApChanged: {
-        if (!nState.networkDetailsFromSaved && root.ipLoaded && !root.ap)
+        if (!nState.networkDetailsFromSaved && !root.pending && root.ipLoaded && !root.ap && !Nmcli.hasSavedProfile(root.ssid))
             nState.closeSubPage();
     }
 
@@ -103,88 +108,27 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
 
-        // ---- Action buttons --------------------------------------------------
-        ButtonRow {
-            Layout.bottomMargin: Tokens.spacing.large - parent.spacing
-            Layout.alignment: Qt.AlignHCenter
-            Layout.minimumWidth: Math.round(root.cappedWidth * (root.isActive ? 0.7 : 0.5))
-            spacing: Tokens.spacing.small
-
-            ButtonBase {
-                id: forgetBtn
-
-                fillWidth: true
-                shapeMorph: root.isActive
-                isRound: true
-                inactiveColour: Colours.palette.m3errorContainer
-                inactiveOnColour: Colours.palette.m3onErrorContainer
-
-                implicitWidth: forgetLayout.implicitWidth + Tokens.padding.extraLarge * 2
-                implicitHeight: forgetLayout.implicitHeight + Tokens.padding.medium * 2
-
-                onClicked: {
-                    Nmcli.forgetNetwork(root.ssid);
-                    root.nState.closeSubPage();
-                }
-
-                ColumnLayout {
-                    id: forgetLayout
-
-                    anchors.centerIn: parent
-                    spacing: 0
-
-                    MaterialIcon {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: "delete"
-                        color: forgetBtn.onColour
-                        fontStyle: Tokens.font.icon.medium
-                    }
-
-                    StyledText {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: Tr.tr("Forget")
-                        color: forgetBtn.onColour
-                    }
-                }
-            }
-
-            ButtonBase {
-                id: disconnectBtn
-
-                visible: root.isActive
-                fillWidth: true
-                shapeMorph: true
-                isRound: true
-                inactiveColour: Colours.palette.m3primaryContainer
-                inactiveOnColour: Colours.palette.m3onPrimaryContainer
-
-                implicitWidth: disconnectLayout.implicitWidth + Tokens.padding.extraLarge * 2
-                implicitHeight: disconnectLayout.implicitHeight + Tokens.padding.medium * 2
-
-                onClicked: {
-                    Nmcli.disconnectFromNetwork();
-                    root.nState.closeSubPage();
-                }
-
-                ColumnLayout {
-                    id: disconnectLayout
-
-                    anchors.centerIn: parent
-                    spacing: 0
-
-                    MaterialIcon {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: "link_off"
-                        color: disconnectBtn.onColour
-                        fontStyle: Tokens.font.icon.medium
-                    }
-
-                    StyledText {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: Tr.tr("Disconnect")
-                        color: disconnectBtn.onColour
-                    }
-                }
+        ConnectionHero {
+            objectName: "wifiConnection"
+            connected: root.isActive
+            pending: root.pending
+            strength: root.ap?.strength ?? -1
+            symbol: "wifi"
+            heading: root.pending ? Tr.tr("Updating connection…") : root.isActive ? Tr.tr("Connected") : Tr.tr("Not connected")
+            hint: root.ap ? [root.ap.security || Tr.trCtx("Open", "wifi security type"), Strings.percent(root.ap.strength),
+                root.ap.frequency > 0 ? Tr.tr("%1 MHz").arg(root.ap.frequency) : ""].filter(Boolean).join("  ·  ") : Tr.tr("Not in range")
+        }
+        FeatureError { error: root.operationError }
+        RowButton {
+            visible: root.isActive || (!!root.ap && Nmcli.hasSavedProfile(root.ssid))
+            text: root.isActive ? Tr.tr("Disconnect") : Tr.tr("Connect")
+            icon: root.isActive ? "link_off" : "wifi"
+            disabled: root.pending || root.savingIp || !!Nmcli.connectingSsid()
+            onClicked: {
+                root.pending = true;
+                const done = result => { if (root) root.finish(result); };
+                if (root.isActive) Nmcli.disconnectFromNetwork(root.ssid, done);
+                else Nmcli.connectToNetwork(root.ssid, "", "", done);
             }
         }
 
@@ -193,29 +137,6 @@ PageBase {
             title: Tr.tr("Connection")
             icon: "tune"
             visible: root.isActive
-
-            InfoRow {
-                first: true
-                icon: "signal_wifi_4_bar"
-                label: Tr.tr("Signal")
-                value: root.ap ? Strings.percent(root.ap.strength) : "—"
-                visible: root.isActive
-            }
-
-            InfoRow {
-                icon: "lock"
-                label: Tr.tr("Security")
-                value: root.ap?.security || Tr.trCtx("Open", "wifi security type")
-                visible: root.isActive
-            }
-
-            InfoRow {
-                icon: "graphic_eq"
-                label: Tr.tr("Frequency")
-                // TRANSLATORS: %1 = channel frequency; MHz is a unit, leave it untranslated
-                value: root.ap && root.ap.frequency > 0 ? Tr.tr("%1 MHz").arg(root.ap.frequency) : "—"
-                visible: root.isActive
-            }
 
             InfoRow {
                 icon: "lan"
@@ -487,6 +408,23 @@ PageBase {
                         }
                     }
                 }
+            }
+        }
+        ConfirmRow {
+            objectName: "forgetNetwork"
+            visible: Nmcli.hasSavedProfile(root.ssid)
+            text: Tr.tr("Forget")
+            icon: "delete"
+            disabled: root.pending || root.savingIp
+            confirmText: Tr.tr("Forget %1").arg(root.ssid)
+            subtext: Tr.tr("Remove the saved connection and its credentials.")
+            onConfirmed: {
+                root.pending = true;
+                Nmcli.forgetNetwork(root.ssid, result => {
+                    if (!root) return;
+                    root.finish(result);
+                    if (result.success && root.visible) root.nState.closeSubPage();
+                });
             }
         }
     }
