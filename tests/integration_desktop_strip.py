@@ -148,6 +148,18 @@ console.log(JSON.stringify({...layout,windows,addButton:strip.addButton,desktops
    gap=(first['x']+first['width']+second['x'])/2
    pointer(first,dict(x=gap,y=second['y'],width=0,height=second['height']))
    wait(lambda:snapshot()['workspaces']==[2,1])
+   def check_numbers(ids):
+    slots=Path(env["XDG_RUNTIME_DIR"])/f"hics-layouts-{instance['instance']}.json"
+    panel=json.loads(slots.read_text())["desktopSlots"]["WAYLAND-1"]
+    for number,physical in enumerate(ids,1):
+     assert panel[str(number)]==physical,panel
+     assert ctl(f'return hyprstack_layouts.workspace_target({number},hl.get_active_monitor())')==str(physical)
+     assert ctl(f'return hyprstack_layouts.workspace_number({physical},hl.get_active_monitor())')==str(number)
+   check_numbers([2,1])
+   ctl('hyprstack_layouts.focus(1)')
+   wait(lambda:snapshot()['workspace']==2)
+   ctl('hyprstack_layouts.focus(2)')
+   wait(lambda:snapshot()['workspace']==1)
    scene=redraw()
    ctl('hyprstack_layouts.step(-1)')
    wait(lambda:snapshot()['workspace']==2)
@@ -166,6 +178,7 @@ console.log(JSON.stringify({...layout,windows,addButton:strip.addButton,desktops
     wait(lambda:snapshot()['renderer']['cardProgress']==1)
     pointer(*scene['desktops'])
    wait(lambda:snapshot()['workspaces']==[1,2])
+   check_numbers([1,2])
    scene=redraw()
    def settled():
     wait(lambda:snapshot()['renderer']['cardProgress']==1 and not snapshot()['renderer']['flights'])
@@ -269,6 +282,7 @@ console.log(JSON.stringify({...layout,windows,addButton:strip.addButton,desktops
      ids={w['identity'] for w in scene['windows']}
      result=remove(scene['desktops'][0])
      assert result['workspaces']==[2] and result['workspace']==2,result
+     check_numbers([2,1])  # Super+2 now addresses the freed physical slot.
      assert {w['identity'] for w in result['windows'] if w['workspace']==2}==ids
      redraw()
      assert snapshot()['renderer']['flights']==2
@@ -282,6 +296,16 @@ console.log(JSON.stringify({...layout,windows,addButton:strip.addButton,desktops
      ctl('hyprstack_layouts.desktop_state(hl.get_active_monitor(), {action="add"})')
     bank=snapshot()['workspaces']
     assert len(bank)==16 and len(set(bank))==16 and bank[-1]>10,bank
+    ctl(f'hyprstack_layouts.desktop_state(hl.get_active_monitor(), {{action="reorder",source={bank[-1]},target={bank[0]}}})')
+    bank=[bank[-1],*bank[:-1]]
+    check_numbers(bank)
+    ctl('hyprstack_layouts.set_overview(false);hyprstack_layouts.focus(2)')
+    wait(lambda:snapshot()['workspace']==1 and ctl('return hl.get_active_window() ~= nil')=="true")
+    ctl('hyprstack_layouts.move(1,true)')
+    wait(lambda:snapshot()['workspace']==bank[0] and snapshot()['windows'][0]['workspace']==bank[0])
+    ctl('hyprstack_layouts.move_relative(1)')
+    wait(lambda:snapshot()['workspace']==1 and snapshot()['windows'][0]['workspace']==1)
+    ctl('hyprstack_layouts.set_overview(true)')
     delay=63 if os.getenv('HICS_TEST_SLOW_LAUNCH') else 2
     for index in [2,15]:
      request=dict(argv=['python3','-c',f'import time,os,sys;time.sleep({delay});os.execvp("kitty",["kitty","--class",sys.argv[1],"sleep","8"])',f'hics.late.{index}'],cwd=str(base),workspace=bank[index],monitor="WAYLAND-1")

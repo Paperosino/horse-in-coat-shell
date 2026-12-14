@@ -344,6 +344,12 @@ ShellRoot {
   const picker = areaPickerProbe.createObject(root);
   if (!check(picker !== null, "screenshot picker loads")) return;
   picker.destroy();
+  const originalSlots=Hypr.desktopSlots, output=Hypr.focusedMonitor;
+  Hypr.desktopSlots={[output?.name]:{"1":2,"2":1000000,"3":1}};
+  if(!check(Hypr.workspaceNumber(2,output)===1 && Hypr.workspaceNumber(1,output)===3
+            && Hypr.workspaceTarget(2,output)===1000000 && Hypr.workspaceNumber(1000000,output)===2,
+            "panel numbers and window targets follow reordered workspaces"))return;
+  Hypr.desktopSlots=originalSlots;
   const oldVideos=LiveWallpapers.videoStates, oldEngines=LiveWallpapers.engineRunning;
   LiveWallpapers.reportEngine("fixture",false);const engineState=LiveWallpapers.engineRunning;
   LiveWallpapers.reportEngine("fixture",false);
