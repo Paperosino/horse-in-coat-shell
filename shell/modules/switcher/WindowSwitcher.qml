@@ -37,25 +37,36 @@ Scope {
 
         readonly property int columns: Math.max(1, Math.min(4, WindowSwitcher.windows.length,
             Math.floor((screen.width - 80 * Tokens.scale) / (232 * Tokens.scale))))
-        implicitWidth: grid.columns * (220 * Tokens.scale) + (grid.columns - 1) * grid.columnSpacing + 40 * Tokens.scale
-        implicitHeight: Math.min(screen.height * .75, grid.implicitHeight + 70 * Tokens.scale)
+        readonly property real cardWidth: Math.max(1, Math.min(220 * Tokens.scale, screen.width - 64 * Tokens.scale))
+        implicitWidth: grid.columns * cardWidth + (grid.columns - 1) * grid.columnSpacing + 40 * Tokens.scale
+        implicitHeight: Math.min(screen.height * .75, grid.implicitHeight + heading.implicitHeight + 52 * Tokens.scale)
 
         StyledRect {
             anchors.fill: parent
             color: Colours.palette.m3surfaceContainer
             radius: Tokens.rounding.large
-            border.width: 1
-            border.color: Colours.palette.m3outlineVariant
+
 
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 20 * Tokens.scale
                 spacing: 12 * Tokens.scale
 
-                StyledText {
+                RowLayout {
+                    id: heading
                     Layout.fillWidth: true
-                    text: Tr.tr("Switch windows")
-                    font: Tokens.font.title.medium
+                    MaterialIcon { text: "view_carousel"; color: Colours.palette.m3primary }
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: Tr.tr("Switch windows")
+                        elide: Text.ElideRight
+                        font: Tokens.font.title.medium
+                    }
+                    StyledText {
+                        text: (WindowSwitcher.index + 1) + " / " + WindowSwitcher.windows.length
+                        font: Tokens.font.label.large
+                        color: Colours.palette.m3primary
+                    }
                 }
 
                 Flickable {
@@ -82,11 +93,11 @@ Scope {
                                 required property int index
                                 readonly property bool selected: index === WindowSwitcher.index
                                 readonly property bool minimized: Hypr.isMinimized(modelData)
-                                implicitWidth: 220 * Tokens.scale
+                                implicitWidth: popup.cardWidth
                                 implicitHeight: 166 * Tokens.scale
                                 radius: Tokens.rounding.medium
                                 color: selected ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainerHigh
-                                border.width: selected ? 3 : 1
+                                border.width: selected ? 3 * Tokens.scale : 0
                                 border.color: selected ? Colours.palette.m3primary : Colours.palette.m3outlineVariant
 
                                 Column {
@@ -103,7 +114,9 @@ Scope {
                                         }
                                         StyledText {
                                             Layout.fillWidth: true
-                                            text: card.modelData?.title ?? ""
+                                            textFormat: Text.PlainText
+                                            text: card.modelData?.title || card.modelData?.lastIpcObject.class || ""
+                                            color: card.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                                             elide: Text.ElideRight
                                             font: Tokens.font.body.small
                                         }
@@ -126,10 +139,14 @@ Scope {
                                         }
                                         Column {
                                             anchors.centerIn: parent
-                                            visible: card.minimized && !(previewLoader.item as ScreencopyView)?.hasContent
+                                            visible: !(previewLoader.item as ScreencopyView)?.hasContent
                                             spacing: 8 * Tokens.scale
-                                            MaterialIcon { anchors.horizontalCenter: parent.horizontalCenter; text: "minimize" }
-                                            StyledText { text: Tr.tr("Minimized") }
+                                            IconImage {
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                implicitSize: 40 * Tokens.scale
+                                                source: Icons.getAppIcon(card.modelData?.lastIpcObject.class ?? "", "application-x-executable")
+                                            }
+                                            StyledText { visible: card.minimized; text: Tr.tr("Minimized") }
                                         }
                                     }
                                 }
@@ -140,11 +157,18 @@ Scope {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: { WindowSwitcher.index = card.index; WindowSwitcher.accept(); }
                                 }
-                                onSelectedChanged: if (selected) Qt.callLater(() => {
+                                function reveal(): void {
+                                    if (!selected || !popup.visible || scroller.height <= 0) return;
                                     if (y < scroller.contentY) scroller.contentY = y;
                                     else if (y + height > scroller.contentY + scroller.height)
                                         scroller.contentY = y + height - scroller.height;
-                                })
+                                }
+                                onSelectedChanged: if (selected) Qt.callLater(reveal)
+                                onYChanged: if (selected) Qt.callLater(reveal)
+                                Connections {
+                                    target: scroller
+                                    function onHeightChanged(): void { if (card.selected) Qt.callLater(card.reveal); }
+                                }
                             }
                         }
                     }
