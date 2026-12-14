@@ -173,6 +173,18 @@ ShellRoot {
  function powerIcon(item){if(item.text==="power_settings_new"&&item.visible)return item;for(const child of item.children??[]){const found=powerIcon(child);if(found)return found;}return null;}
  function audioIcon(item){if(item.name==="audio"&&item.visible)return item;for(const child of item.children??[]){const found=audioIcon(child);if(found)return found;}return null;}
  function actions(item,result){if(item.objectName?.startsWith("windowAction_"))result.push({name:item.objectName,box:box(item),focused:item.menuFocused});for(const child of item.children??[])actions(child,result);}
+ function calendarAligned(panel) {
+    const row=find(panel,"calendarWeekdays"), grid=find(panel,"calendarDates");
+    if (!row || !grid || !grid.visible) return false;
+    const headers=row.contentItem.children, dates=grid.contentItem.children;
+    for (let i=0;i<42;i++) {
+        const date=dates[i], header=headers[i%7];
+        if (!date || !header || date.width<=0 || header.width<=0) return false;
+        const center=date.mapToItem(header,date.width/2,0).x;
+        if (Math.abs(center-header.width/2)>1) return false;
+    }
+    return true;
+ }
  function box(item){if(!item)return null;const p=item.mapToItem(win.contentItem,0,0);return {x:p.x,y:p.y,w:item.width,h:item.height,visible:item.visible};}
  IpcHandler {
   target:"interactions"
@@ -225,6 +237,7 @@ ShellRoot {
     confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,
     focusedAction:menuActions.find(row=>row.focused)?.name??"",authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
     canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
+    aligned:win.screenState.dashboard && calendarAligned(p.dashboard),
     resourcesTab:box(find(p.dashboard,"dashboardTab_2")),tab:win.screenState.dashboardTab,sidebar:win.screenState.sidebar,notices:inbox?.matches.length,clear:find(p.sidebar,"clearAllNotifications")?.visible,
     columns:search?.browser?.columns,appIndex:search?.browser?.view?.currentIndex,
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
@@ -302,6 +315,8 @@ ShellRoot {
     command('dashboard')
     wait(lambda:state()['dashboard'] and state().get('resourcesTab'),'Dashboard did not open')
     time.sleep(.6)
+    wait(lambda:state()['aligned'],'Calendar dates do not line up with weekday headers')
+    print('PASS: all 42 calendar cells align with their weekday headings',flush=True)
     tab=state()['resourcesTab']
     click(tab['x']+tab['w']/2,tab['y']+tab['h']/2)
     wait(lambda:state()['tab']==2 and state()['dashboard'],'Dashboard tab did not switch')
