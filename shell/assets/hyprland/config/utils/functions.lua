@@ -2,10 +2,14 @@ local function wsaction(action, range, i)
     return function()
         local activews = hl.get_active_workspace()
         if activews then
-            local id = activews.id
-            local s  = (i - 1) * 10 + (id % 10)
-            local t  = math.floor((id - 1) / 10) * 10 + i
-            local z  = (range == "group") and s or t
+            local z
+            if hyprstack_layouts and hyprstack_layouts.group_target then
+                z = hyprstack_layouts.group_target(activews, range, i)
+            elseif activews.id then
+                z = range == "group" and (i - 1) * 10 + (activews.id - 1) % 10 + 1
+                    or math.floor((activews.id - 1) / 10) * 10 + i
+            end
+            if not z then return end
 
             if action == "move" then
                 return hl.dispatch(hl.dsp.window.move({ workspace = z }))

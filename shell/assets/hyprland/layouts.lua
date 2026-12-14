@@ -227,14 +227,81 @@ function layouts.workspace_base(monitor)
     return base
 end
 
+-- Numeric shortcuts address positions. Window rules, restoration and overview
+-- drags still use physical IDs. Publish the same mapping to the panel.
+local save
+local desktop_slots = {}
+local function update_slots(name, roots)
+    desktop_orders[name] = roots
+    local base = per_monitor and workspace_config.monitor_bases[name] or 0
+    local slots, positions, ordinary = {}, {}, {}
+    for _, id in ipairs(roots) do
+        if id > 0 and (not per_monitor or id >= 1000000 or (id > base and id <= base + workspace_count)) then
+            ordinary[#ordinary+1] = id
+        end
+    end
+    -- In a shared bank, other outputs may own the intervening numbers.
+    local shared = {}
+    if not per_monitor and #hl.get_monitors() > 1 then
+        for i,id in ipairs(ordinary) do shared[i] = id end
+        table.sort(shared)
+    end
+    -- Swap displaced IDs into the vacated slots. A gap or an overflow
+    -- desktop must never make two shortcuts resolve to the same window set.
+    for index,id in ipairs(ordinary) do
+        local number = shared[index] or index
+        local native_number = per_monitor and id >= 1000000
+            and workspace_count + 1 + (id - 1000000) or id - base
+        local native_id = per_monitor and number > workspace_count
+            and 1000000 + (number - workspace_count - 1) or base + number
+        local previous = positions[id] or native_number
+        local displaced = slots[tostring(number)] or native_id
+        slots[tostring(previous)], positions[displaced] = displaced, previous
+        slots[tostring(number)], positions[id] = id, number
+    end
+    desktop_slots[name] = slots
+end
+for name, roots in pairs(desktop_orders) do update_slots(name, roots) end
+
+function layouts.workspace_target(number, monitor)
+    local slots = desktop_slots[monitor.name]
+    return slots and slots[tostring(number)] or layouts.workspace_base(monitor) + number
+end
+
+function layouts.workspace_number(id, monitor)
+    for number, target in pairs(desktop_slots[monitor.name] or {}) do
+        if target == id then return tonumber(number) end
+    end
+    return id - layouts.workspace_base(monitor)
+end
+
+-- The legacy group bindings select a slot in the current group of ten.
+function layouts.group_target(active, range, index)
+    local monitor = active.monitor or hl.get_active_monitor()
+    local id = layouts.fullscreen_home(active) or active.id
+    if not id or not monitor then return end
+    if range == "group" and per_monitor then return (index - 1) * 10 + (id - 1) % 10 + 1 end
+    local current = layouts.workspace_number(id, monitor)
+    local number = range == "group" and (index - 1) * 10 + (current - 1) % 10 + 1
+        or math.floor((current - 1) / 10) * 10 + index
+    if per_monitor and number > workspace_count then return number end
+    return layouts.workspace_target(number, monitor)
+end
+
 function layouts.focus(number, monitor)
     if layouts.mode() == "canvas" then return end
     monitor = monitor_for(monitor)
     if not monitor then return end
     if per_monitor and (number < 1 or number > workspace_count) then return end
+    layouts.focus_physical(layouts.workspace_target(number, monitor), monitor)
+end
+
+function layouts.focus_physical(id, monitor)
+    monitor = monitor_for(monitor)
+    if not monitor or layouts.mode() == "canvas" then return end
     navigation_since_reload = true
     hl.dispatch(hl.dsp.focus({ monitor = monitor }))
-    hl.dispatch(hl.dsp.focus({ workspace = tostring(layouts.workspace_base(monitor) + number) }))
+    layouts.focus_id(id, monitor)
 end
 
 -- Keep permanent workspace numbers stable. A fullscreen sibling carries
@@ -280,7 +347,7 @@ function layouts.step(direction, monitor)
                 if free and target == free then
                     if per_monitor and free >= 1000000 then manual[tostring(free)] = monitor.name end
                     roots[#roots+1] = free
-                    desktop_orders[monitor.name] = roots
+                    update_slots(monitor.name, roots)
                     save()
                 end
                 hl.dispatch(hl.dsp.focus({ monitor = monitor }))
@@ -344,9 +411,9 @@ function layouts.focus_column(direction)
     end
 end
 
-local function save()
+save = function()
     write(config_dir .. "/layouts.json", preferences)
-    write(runtime_path, { windows = records, desktopOrders = desktop_orders, manualDesktops = manual, tiled_views = tiled_views, canvas_snapshot = canvas_snapshot, tiled_no_warps = tiled_no_warps,
+    write(runtime_path, { windows = records, desktopOrders = desktop_orders, desktopSlots = desktop_slots, manualDesktops = manual, tiled_views = tiled_views, canvas_snapshot = canvas_snapshot, tiled_no_warps = tiled_no_warps,
         tiled_resize_on_border = tiled_resize_on_border, tiled_border_grab = tiled_border_grab, tiled_focus = tiled_focus })
 end
 
@@ -373,7 +440,7 @@ local function record_for(window)
     return record
 end
 
--- Keep physical IDs stable for rules, numeric bindings and minimized windows.
+-- Keep physical IDs stable for rules and minimized windows.
 -- A fullscreen child moves with its home, even if that home is temporarily empty.
 function layouts.desktop_state(monitor, action, specials)
     local name = monitor.name
@@ -445,7 +512,7 @@ function layouts.desktop_state(monitor, action, specials)
         if current > 0 then manual[tostring(current)] = name end
         include(free)
         free = nil
-        desktop_orders[name] = roots
+        update_slots(name, roots)
         save()
     elseif action and action.action == "reorder" then
         local src, dst
@@ -455,7 +522,7 @@ function layouts.desktop_state(monitor, action, specials)
         end
         if src and dst and src ~= dst then
             table.insert(roots, dst, table.remove(roots,src))
-            desktop_orders[name] = roots
+            update_slots(name, roots)
             save()
         end
     end
@@ -1619,7 +1686,7 @@ function layouts.merge_desktop(monitor, source, destination)
             manual[tostring(source)] = nil
             manual[target] = name
             for i,id in ipairs(roots) do if id == source then table.remove(roots,i); break end end
-            desktop_orders[name] = roots
+            update_slots(name, roots)
         end
     end)
     if complete and active then
@@ -2000,12 +2067,20 @@ function layouts.set_mode(mode, reopen)
     return true
 end
 
+function layouts.move_relative(direction)
+    local monitor = hl.get_active_monitor()
+    local ws = monitor and monitor.active_workspace
+    local id = layouts.fullscreen_home(ws) or (ws and ws.id)
+    if id and id > 0 then layouts.move(layouts.workspace_number(id, monitor) + direction, true) end
+end
+
 function layouts.move(number, follow)
     if layouts.mode() == "canvas" then return end
     local window = hl.get_active_window()
     local monitor = window and window.monitor or hl.get_active_monitor()
-    if not window or (per_monitor and (number < 1 or number > workspace_count)) then return end
-    local target = tostring(layouts.workspace_base(monitor) + number)
+    if not window or number < 1 then return end
+    if per_monitor and number > workspace_count and not (desktop_slots[monitor.name] or {})[tostring(number)] then return end
+    local target = tostring(layouts.workspace_target(number, monitor))
     hl.dispatch(hl.dsp.window.move({ window = window, workspace = target, follow = follow == true }))
     local record = record_for(window)
     if record and layouts.mode() == "stacking" then
@@ -2679,10 +2754,7 @@ for _, direction in ipairs({ { "J", 1 }, { "K", -1 } }) do
     hl.unbind(shortcut)
     hl.bind(shortcut, function()
         if layouts.mode() == "canvas" then return layouts.canvas_action("nudge " .. (direction[1] == "J" and "down" or "up")) end
-        local monitor = hl.get_active_monitor()
-        if monitor and monitor.active_workspace then
-            layouts.move(monitor.active_workspace.id - layouts.workspace_base(monitor) + direction[2], true)
-        end
+        layouts.move_relative(direction[2])
     end, { description = "Workspaces: Move window to " .. (direction[2] == 1 and "next" or "previous") .. " workspace" })
 end
 hl.unbind("SUPER + O")
@@ -2741,10 +2813,7 @@ if per_monitor then
         for _, shortcut in ipairs(direction[3]) do
             hl.unbind(shortcut)
             hl.bind(shortcut, function()
-                local monitor = hl.get_active_monitor()
-                if monitor and monitor.active_workspace then
-                    layouts.move(monitor.active_workspace.id - layouts.workspace_base(monitor) + direction[1], true)
-                end
+                layouts.move_relative(direction[1])
             end, { repeating = not shortcut:find("mouse_"), description = "Workspaces: Move window to "
                 .. (direction[1] == 1 and "next" or "previous") .. " workspace" })
         end
@@ -3170,7 +3239,7 @@ for _, window in ipairs(hl.get_windows()) do
             value = layouts.mode() == "stacking" and record and record.maximized and "0" or "unset" }))
     end
 end
-if normalized_columns then save() end
+if normalized_columns or next(desktop_orders) then save() end
 layouts.effects()
 layouts.tiling()
 layouts.shadows()
