@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import random
 import re
+import select
 import selectors
 import shutil
 import signal
@@ -467,6 +468,45 @@ def start_recording(args):
                 signal.signal(sig, handler)
 
 
+def isolated_recorder(command, log):
+    """Only replace /tmp in the capture process. Keep the real output visible."""
+    args = list(command)
+    index = args.index("-f") + 1
+    target = Path(args[index]).resolve()
+    mounts = ["--dev-bind", "/", "/", "--tmpfs", "/tmp"]
+    if target.is_relative_to("/tmp"):
+        mounts += ["--bind", str(target.parent), "/tmp/hics-output"]
+        args[index] = str(Path("/tmp/hics-output") / target.name)
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    if runtime and Path(runtime).is_relative_to("/tmp") and runtime != "/tmp":
+        mounts += ["--bind", runtime, runtime]
+    # bwrap supervises the actual recorder. Address pause/resume/stop to its
+    # child, and let the kernel tear it down if the supervisor is killed.
+    readfd, writefd = os.pipe()
+    process = None
+    try:
+        process = subprocess.Popen(["bwrap", "--die-with-parent", "--info-fd", str(writefd),
+                                    *mounts, "--", *args], pass_fds=(writefd,), cwd="/",
+                                   stdout=log, stderr=log)
+        os.close(writefd)
+        writefd = None
+        if not select.select([readfd], [], [], 2)[0]:
+            raise ValueError("Timed out preparing private recorder buffers")
+        pid = int(json.loads(os.read(readfd, 4096))["child-pid"])
+        identity = proc_identity(pid)
+        if not identity or process.poll() is not None:
+            raise ValueError("Recorder exited during setup")
+        return process, {"pid": pid, "identity": identity}
+    except BaseException:
+        if process:
+            stop_owned_process(process)
+        raise
+    finally:
+        os.close(readfd)
+        if writefd is not None:
+            os.close(writefd)
+
+
 def record_worker(command):
     os.umask(0o077)
     directory = STATE / "record"
@@ -495,12 +535,12 @@ def record_worker(command):
                         raise ValueError(_("Invalid Hyprland session signature"))
                     event = socket.socket(socket.AF_UNIX)
                     event.connect(str(Path(runtime) / "hypr" / signature / ".socket2.sock"))
-                process = subprocess.Popen(command, stdout=log, stderr=log)
+                process, recorder = isolated_recorder(command, log)
                 try:
                     return process.wait(timeout=.15)
                 except subprocess.TimeoutExpired:
                     pass
-                data = {"running": True, "paused": False, "pid": process.pid, "identity": proc_identity(process.pid),
+                data = {"running": True, "paused": False, **recorder,
                         "started": time.time(), "pause_duration": 0, "path": command[command.index("-f") + 1]}
                 themes.atomic_json(path, data)
                 with selectors.DefaultSelector() as selector:
@@ -527,8 +567,11 @@ def record_worker(command):
             finally:
                 if process and process.poll() is None:
                     # A paused recorder cannot observe a closed Wayland socket.
-                    process.send_signal(signal.SIGCONT)
-                    process.send_signal(signal.SIGINT)
+                    try:
+                        signal_recording(recorder, signal.SIGCONT)
+                        signal_recording(recorder, signal.SIGINT)
+                    except (ProcessLookupError, ValueError):
+                        pass
                     try:
                         process.wait(timeout=10)
                     except subprocess.TimeoutExpired:

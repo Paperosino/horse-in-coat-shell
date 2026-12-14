@@ -125,6 +125,16 @@ app.exec()"""],env=env)
    wait(lambda:recording()=="recording")
    wait(lambda:any((b/"recordings").glob("*.mp4")))
    assert not layer()
+   def record_cli(*args):
+    return subprocess.check_output([root/"usr/bin/hics","record",*args],env=env,text=True,timeout=5)
+   pid=json.loads(record_cli("--status"))["pid"]
+   assert Path(f"/proc/{pid}/comm").read_text().strip()=="wf-recorder"
+   assert Path(f"/proc/{pid}/root/tmp").stat().st_dev!=Path("/tmp").stat().st_dev
+   record_cli("--pause")
+   wait(lambda:Path(f"/proc/{pid}/stat").read_text().split()[2]=="T")
+   record_cli("--pause")
+   wait(lambda:Path(f"/proc/{pid}/stat").read_text().split()[2]!="T")
+   print("PASS: private capture buffers, pause and resume")
    # Trigger visible changes in the isolated client for damage-based capture.
    ctl("dispatch","hl.dsp.window.fullscreen({mode='fullscreen'})")
    wait(lambda:not focused() or not json.loads(ctl("-j","activewindow")).get("fullscreen"))
