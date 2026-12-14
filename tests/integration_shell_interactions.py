@@ -123,7 +123,7 @@ ShellRoot {
    const panels=ShellState.componentsFor(win.screen).panels;
    if(value==="utilities"){GlobalConfig.utilities.enabled=true;win.screenState.utilities=true;}
    if(value==="recordMenu")find(panels.utilities,"recordingModePicker").expanded=true;
-   if(value==="confirmFixture")panels.utilities.props.recordingConfirmDelete="fixture.mp4";
+   if(value==="confirmFixture")panels.utilities.pendingDeletion="fixture.mp4";
    if(value==="hideUtilities"){win.screenState.utilities=false;GlobalConfig.utilities.enabled=false;}
    if(value==="openForm")form.visible=true;
    if(value==="openMenu"){split.stateLayer.forceActiveFocus(Qt.TabFocusReason);split.expanded=true;}
@@ -292,6 +292,10 @@ ShellRoot {
     wait(lambda:not state()["popupFocus"],"Recorder menu did not dismiss on outside click")
     command("confirmFixture")
     wait(lambda:state()["popupFocus"],"Deletion dialog did not take input")
+    escape()
+    wait(lambda:not state()["popupFocus"],"Deletion dialog did not cancel on Escape")
+    command("confirmFixture")
+    wait(lambda:state()["popupFocus"],"Deletion dialog did not reopen")
     click(30,280)
     wait(lambda:not state()["popupFocus"],"Deletion dialog did not cancel on outside click")
     command("hideUtilities")

@@ -122,7 +122,7 @@ StyledWindow {
             const panel = panelsObject.utilities;
             const point = panel.mapFromItem(parent, event.x, event.y);
             if (panel.contains(point)) event.accepted = false;
-            else panel.props.recordingConfirmDelete = "";
+            else panel.pendingDeletion = "";
         }
     }
 

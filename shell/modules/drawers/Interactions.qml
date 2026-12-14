@@ -28,7 +28,7 @@ CustomMouseArea {
     property bool utilitiesShortcutActive
     property bool menuVisible: false
     readonly property bool utilityDialog: panels.utilities.visible && screenState.utilities
-        && !!panels.utilities.props.recordingConfirmDelete
+        && !!panels.utilities.pendingDeletion
 
     function withinPanelHeight(panel: Item, x: real, y: real): bool {
         const start = panel.mapToItem(root, 0, 0);
