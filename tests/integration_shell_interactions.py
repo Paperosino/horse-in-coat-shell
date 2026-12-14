@@ -105,8 +105,8 @@ ShellRoot {
    ]
   }
  }
- NotifData {id:mailOne;appName:"Mail";summary:"Project";body:"Review"}
- NotifData {id:mailTwo;appName:"Mail";summary:"Meeting";body:"Tomorrow"}
+ NotifData {id:mailOne;appName:"Mail";summary:"Project";body:"<b>Re</b>view"}
+ NotifData {id:mailTwo;appName:"Mail";summary:"Meeting";body:"<a href='https://example.org/review'>Tomorrow</a>"}
  NotifData {id:otherNotice;appName:"Calendar";summary:"Weekend";body:"Plans"}
  property bool checkAudio:false
  property bool feedback:false
@@ -127,6 +127,8 @@ ShellRoot {
    const panels=ShellState.componentsFor(win.screen).panels;
    if(value==="sidebar"){Notifs.list=[mailOne,mailTwo,otherNotice];win.screenState.sidebar=true;}
    if(value==="filter"){const field=find(panels.sidebar,"notificationSearch");field.forceActiveFocus();field.text="review";}
+   if(value==="tileLayout")LauncherPrefs.set("layout","tiles");
+   if(value==="minimalLayout")LauncherPrefs.set("layout","minimal");
    if(value==="enableCorner")GlobalConfig.utilities.enabled=true;
    if(value==="utilities"){GlobalConfig.session.enabled=false;GlobalConfig.utilities.enabled=true;win.screenState.utilities=true;}
    if(value==="recordMenu")find(panels.utilities,"recordingModePicker").expanded=true;
@@ -150,6 +152,7 @@ ShellRoot {
    const picker=find(p.utilities,"recordingModePicker");
    const inbox=find(p.sidebar,"sidebarNotifications"),search=find(p.dock,"dockLauncherSearch");
    return JSON.stringify({resourcesTab:box(find(p.dashboard,"dashboardTab_2")),tab:win.screenState.dashboardTab,sidebar:win.screenState.sidebar,notices:inbox?.matches.length,clear:find(p.sidebar,"clearAllNotifications")?.visible,
+    columns:search?.browser?.columns,appIndex:search?.browser?.view?.currentIndex,
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
     bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
@@ -203,6 +206,12 @@ ShellRoot {
     click(button['x']+button['w']/2,button['y']+button['h']/2)
     wait(lambda:state().get('choosing'),'Result actions did not open')
     escape();wait(lambda:not state().get('choosing') and state()['launcher'],'Escape did not return to results')
+    command("tileLayout")
+    wait(lambda:state().get("columns",0)>1 and state().get("appIndex")==0,"Launcher tiles did not load")
+    for key,index in [(106,1),(105,0)]:
+        send(keyboard,f"key {key} 1");send(keyboard,f"key {key} 0")
+        wait(lambda:state().get("appIndex")==index,"Horizontal tile navigation failed")
+    command("minimalLayout")
     escape();wait(lambda:not state()['launcher'],'Launcher Escape failed')
     command('grid');wait(lambda:state()['listOpen'],'Dock grid did not open');assert abs(state()['list']['w']-width)<2
     click(20,200);wait(lambda:not state()['listOpen'],'Outside list click failed')
