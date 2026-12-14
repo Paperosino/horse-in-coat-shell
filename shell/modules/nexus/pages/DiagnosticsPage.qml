@@ -34,6 +34,24 @@ PageBase {
    }
    FeatureError {error:root.backend.error}
   }
+  Repeater {
+   model:(root.report.checks??[]).filter(check=>root.scenario==="all"||root.scenario==="sound"&&["output","microphone"].includes(check.id)||root.scenario==="network"&&["network","internet"].includes(check.id)||root.scenario==="sharing"&&check.id.startsWith("portal")).sort((a,b)=>Number(a.ok)-Number(b.ok))
+   SettingsCard {id: checkCard; required property var modelData;collapsible:true;expanded:!modelData.ok;title:Tr.tr(modelData.name);icon:modelData.ok?"task_alt":"error";badge:modelData.ok?Tr.tr("Ready"):Tr.tr("Needs attention");InfoRow {label:Tr.tr("Next step");value:Tr.tr(checkCard.modelData.action)}}
+  }
+  SettingsCard {
+   title:Tr.tr("Try a repair");icon:"build"
+   RowButton {visible:root.scenario==="all"||root.scenario==="sound";text:Tr.tr("Unmute audio output");icon:"volume_up";disabled:root.backend.busy;onClicked:root.repair("audio-output")}
+   ConfirmRow {visible:root.scenario==="all"||root.scenario==="sound";confirmText:Tr.tr("Confirm audio service restart");text:Tr.tr("Restart audio services");subtext:Tr.tr("Active audio and microphone streams will be interrupted");icon:"restart_alt";disabled:root.backend.busy;onConfirmed:{root.repair("audio-service");}}
+   RowButton {visible:root.scenario==="all"||root.scenario==="network";text:Tr.tr("Recheck internet connectivity");icon:"wifi_find";disabled:root.backend.busy;onClicked:root.repair("internet-check")}
+   ConfirmRow {visible:root.scenario==="all"||root.scenario==="sharing";confirmText:Tr.tr("Confirm sharing portal restart");text:Tr.tr("Restart sharing portals");subtext:Tr.tr("Active screen sharing will stop");icon:"restart_alt";disabled:root.backend.busy;onConfirmed:{root.repair("screen-sharing");}}
+   RowButton {text:Tr.tr("Open relevant settings");icon:"settings";onClicked:root.nState.openPage(root.scenario==="network"?"network":root.scenario==="sharing"?"sharing":"audio")}
+  }
+  SettingsForm {
+   title:Tr.tr("Advanced service recovery");icon:"settings_suggest";expanded:false
+   RowButton {text:Tr.tr("Inspect desktop services");icon:"refresh";onClicked:root.legacy.call(["status"],null,value=>root.units=value.units??[])}
+   Repeater {model:root.units;RowButton {required property var modelData;text:modelData.id;subtext:(modelData.ActiveState??"unknown")+" · "+(modelData.SubState??"");icon:"restart_alt";disabled:root.legacy.busy;onClicked:root.legacy.call(["restart"],{unit:modelData.id,logs:false},value=>root.units=value.units??[])}}
+   FeatureError {error:root.legacy.error}
+  }
   SettingsCard {
       collapsible: true
       expanded: false
@@ -50,24 +68,6 @@ PageBase {
     })
    }
    FeatureError {error:root.plain.error}
-  }
-  Repeater {
-   model:(root.report.checks??[]).filter(check=>root.scenario==="all"||root.scenario==="sound"&&["output","microphone"].includes(check.id)||root.scenario==="network"&&["network","internet"].includes(check.id)||root.scenario==="sharing"&&check.id.startsWith("portal"))
-   SettingsCard {id: checkCard; required property var modelData;title:Tr.tr(modelData.name);icon:modelData.ok?"task_alt":"error";badge:modelData.ok?Tr.tr("Ready"):Tr.tr("Needs attention");InfoRow {label:Tr.tr("Next step");value:Tr.tr(checkCard.modelData.action)}}
-  }
-  SettingsCard {
-   title:Tr.tr("Try a repair");icon:"build"
-   RowButton {visible:root.scenario==="all"||root.scenario==="sound";text:Tr.tr("Unmute audio output");icon:"volume_up";disabled:root.backend.busy;onClicked:root.repair("audio-output")}
-   ConfirmRow {visible:root.scenario==="all"||root.scenario==="sound";confirmText:Tr.tr("Confirm audio service restart");text:Tr.tr("Restart audio services");subtext:Tr.tr("Active audio and microphone streams will be interrupted");icon:"restart_alt";disabled:root.backend.busy;onConfirmed:{root.repair("audio-service");}}
-   RowButton {visible:root.scenario==="all"||root.scenario==="network";text:Tr.tr("Recheck internet connectivity");icon:"wifi_find";disabled:root.backend.busy;onClicked:root.repair("internet-check")}
-   ConfirmRow {visible:root.scenario==="all"||root.scenario==="sharing";confirmText:Tr.tr("Confirm sharing portal restart");text:Tr.tr("Restart sharing portals");subtext:Tr.tr("Active screen sharing will stop");icon:"restart_alt";disabled:root.backend.busy;onConfirmed:{root.repair("screen-sharing");}}
-   RowButton {text:Tr.tr("Open relevant settings");icon:"settings";onClicked:root.nState.openPage(root.scenario==="network"?"network":root.scenario==="sharing"?"sharing":"audio")}
-  }
-  SettingsForm {
-   title:Tr.tr("Advanced service recovery");icon:"settings_suggest";expanded:false
-   RowButton {text:Tr.tr("Inspect desktop services");icon:"refresh";onClicked:root.legacy.call(["status"],null,value=>root.units=value.units??[])}
-   Repeater {model:root.units;RowButton {required property var modelData;text:modelData.id;subtext:(modelData.ActiveState??"unknown")+" · "+(modelData.SubState??"");icon:"restart_alt";disabled:root.legacy.busy;onClicked:root.legacy.call(["restart"],{unit:modelData.id,logs:false},value=>root.units=value.units??[])}}
-   FeatureError {error:root.legacy.error}
   }
  }
 }

@@ -26,9 +26,14 @@ PageBase {
    }
    InfoRow {visible:root.snapshot.available===false;label:"fwupd";value:Tr.tr("Install fwupd to manage supported device firmware.")}
   }
-  Repeater {model:root.snapshot.Devices??[]
+  Repeater {
+   model: (root.snapshot.Devices ?? []).slice().sort((a,b) =>
+        Number(root.releases(b.DeviceId).length > 0) - Number(root.releases(a.DeviceId).length > 0))
    SettingsCard {id:device;required property var modelData;title:modelData.Name??modelData.DeviceId;icon:"memory";badge:root.releases(modelData.DeviceId).length?Tr.tr("Update available"):""
-    InfoRow {label:Tr.tr("Installed version");value:device.modelData.Version??""}
+    collapsible: true
+    expanded: root.releases(modelData.DeviceId).length > 0 || !!modelData.UpdateError
+        || (modelData.Flags ?? []).some(flag => flag === "needs-reboot" || flag === "needs-shutdown")
+    description: Tr.tr("Installed version") + "  ·  " + (modelData.Version || "—")
     InfoRow {visible:(device.modelData.Flags??[]).some(flag=>flag==="needs-reboot"||flag==="needs-shutdown");label:Tr.tr("Complete the update");value:Tr.tr("Save your work and restart or shut down as requested by fwupd.")}
     InfoRow {visible:!!device.modelData.UpdateError;label:Tr.tr("Requirements");value:device.modelData.UpdateError??""}
     Repeater {model:root.releases(device.modelData.DeviceId)

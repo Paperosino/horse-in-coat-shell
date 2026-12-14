@@ -24,14 +24,23 @@ PageBase {
    RowButton {first:true;last:true;visible:root.authorized;text:Tr.tr("Open the password manager");subtext:Tr.tr("Create entries, change vault passwords and manage application secrets in Seahorse");icon:"key";disabled:root.backend.busy;onClicked:root.backend.call("keyring.manager",{})}
    FeatureError {error:root.backend.error}
   }
-  Repeater {
+  InfoRow {
+   visible: root.authorized && !root.backend.busy && !root.backend.error && !root.collections.length
+   label: Tr.tr("Your existing password vault")
+   value: Tr.tr("No vaults found")
+  }
+  ActionGrid {
+   Repeater {
    model:root.authorized?root.collections:[]
    SettingsCard {
+    Layout.preferredWidth: 1
+    Layout.alignment: Qt.AlignTop
     id: vaultCard; required property var modelData
     title:modelData.label;icon:modelData.locked?"lock":"lock_open"
     badge:modelData.locked?Tr.tr("Locked"):Tr.tr("Unlocked")
     RowButton {first:true;last:true;text:vaultCard.modelData.locked?Tr.tr("Unlock vault"):Tr.tr("Lock vault");icon:vaultCard.modelData.locked?"lock_open":"lock";disabled:root.backend.busy;onClicked:root.backend.call(vaultCard.modelData.locked?"keyring.unlock":"keyring.lock",{path:vaultCard.modelData.path},()=>root.reload())}
    }
+  }
   }
   SettingsCard {
    collapsible: true

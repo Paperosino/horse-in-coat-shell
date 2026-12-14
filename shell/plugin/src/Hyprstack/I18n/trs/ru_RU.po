@@ -14600,3 +14600,12 @@ msgstr "Введите текст"
 
 msgid "Inactivity timers"
 msgstr "При бездействии"
+
+msgid "Cancel print job"
+msgstr "Отменить печать"
+
+msgid "Schedule and encryption"
+msgstr "Расписание и шифрование"
+
+msgid "No vaults found"
+msgstr "Хранилища не найдены"

@@ -23,18 +23,20 @@ PageBase {
   SettingsCard {
    title:Tr.tr("People on this computer");icon:"group"
    description:Tr.tr("Account changes use the system's AccountsService and polkit authorization.")
-   Repeater {model:root.snapshot.users??[]
-    RowButton {required property var modelData;text:modelData.realName||modelData.name;subtext:modelData.name+" · "+(modelData.administrator?Tr.tr("Administrator"):Tr.tr("Standard user"))+(modelData.current?" · "+Tr.tr("You"):"");icon:root.selected?.path===modelData.path?"check_circle":"person";onClicked:root.selected=modelData}
+   badge: root.snapshot.users ? String(root.snapshot.users.length) : ""
+   Repeater {
+    model: (root.snapshot.users ?? []).slice().sort((a,b) => Number(b.current) - Number(a.current))
+    RowButton {required property var modelData;text:modelData.realName||modelData.name;subtext:modelData.name+" · "+(modelData.administrator?Tr.tr("Administrator"):Tr.tr("Standard user"))+(modelData.current?" · "+Tr.tr("You"):"");trailingIcon:"chevron_right";icon:modelData.current?"manage_accounts":"person";onClicked:root.selected=modelData}
    }
    RowButton {text:Tr.tr("Refresh");icon:"refresh";disabled:root.backend.busy;onClicked:root.refresh()}
   }
   SettingsSheet {
-      title: Tr.tr("Accounts")
+      title: root.selected?.realName || root.selected?.name || Tr.tr("Accounts")
       requested: !!root.selected
       onDismissed: root.selected = null
       FeatureError { error: root.backend.error }
       SettingsCard {
-       visible:!!root.selected;title:root.selected?.realName||root.selected?.name||"";icon:"manage_accounts"
+       visible:!!root.selected;title:root.selected?.name ? "@" + root.selected.name : "";icon:"manage_accounts"
        TextFieldRow {label:Tr.tr("Display name");maximumLength:128;value:root.selected?.realName??"";onEditingFinished:value=>{if(value.trim()&&value!==root.selected?.realName)root.change("accounts.rename",{path:root.selected.path,realName:value});}}
        ToggleRow {text:Tr.tr("Administrator");subtext:Tr.tr("The last available administrator cannot be demoted.");checked:root.selected?.administrator??false;onToggled:root.change("accounts.role",{path:root.selected.path,administrator:checked})}
        RowButton {text:root.selected?.current?Tr.tr("Change my password"):Tr.tr("Set this user's password");icon:"password";subtext:Tr.tr("Opens the system password tool. Administrator resets do not unlock an existing encrypted keyring.");disabled:root.backend.busy;onClicked:root.backend.call("accounts.password",{name:root.selected.name,current:root.selected.current})}

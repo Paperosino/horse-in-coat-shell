@@ -26,8 +26,40 @@ PageBase {
             error: system.error
         }
         SettingsCard {
+            title: Tr.tr("Your print jobs")
+            icon: "print"
+            visible: !!system.state.available
+            badge: String(system.state.jobs?.length ?? 0)
+            collapsible: true
+            expanded: (system.state.jobs?.length ?? 0) > 0
+
+            InfoRow {
+                visible: !(system.state.jobs ?? []).length
+                first: true
+                last: true
+                label: Tr.tr("Print queue is empty")
+                value: ""
+            }
+            Repeater {
+                model: system.state.jobs ?? []
+                ConfirmRow {
+                    required property var modelData
+                    first: true
+                    last: true
+                    text: modelData.title
+                    subtext: modelData.printer + " · #" + modelData.id
+                    icon: "cancel"
+                    confirmText: Tr.tr("Cancel print job")
+                    disabled: system.busy
+                    onConfirmed: system.apply("cancel-job", {
+                        id: modelData.id
+                    })
+                }
+            }
+        }
+        SettingsCard {
             title: Tr.tr("Printer queues")
-            icon: "tune"
+            icon: "print"
 
             InfoRow {
                 visible: !!system.state.available && !(system.state.printers ?? []).length
@@ -174,33 +206,6 @@ PageBase {
             icon: "refresh"
             disabled: system.busy
             onClicked: system.reload()
-        }
-        SettingsCard {
-            title: Tr.tr("Your print jobs")
-            icon: "tune"
-
-            InfoRow {
-                visible: !(system.state.jobs ?? []).length
-                first: true
-                last: true
-                label: Tr.tr("Print queue is empty")
-                value: ""
-            }
-            Repeater {
-                model: system.state.jobs ?? []
-                RowButton {
-                    required property var modelData
-                    first: true
-                    last: true
-                    text: modelData.title
-                    subtext: modelData.printer + " · #" + modelData.id
-                    trailingIcon: "cancel"
-                    disabled: system.busy
-                    onClicked: system.apply("cancel-job", {
-                        id: modelData.id
-                    })
-                }
-            }
         }
     }
 }

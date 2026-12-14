@@ -37,13 +37,20 @@ PageBase {
   SettingsCard {
    title:Tr.tr("Encrypted personal backups");icon:"backup"
    description:Tr.tr("Restic stores encrypted snapshots. The repository password is stored in your existing keyring. Keep a recovery copy: losing that password makes the backups unreadable.")
-   ActionGrid {
-       RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Choose a backup disk or folder");icon:"hard_drive";onClicked:root.repositoryPicker.open()}
-       RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Add a folder to back up");icon:"create_new_folder";onClicked:root.sourcePicker.open()}
-   }
+   RowButton {text:Tr.tr("Choose a backup disk or folder");icon:"hard_drive";onClicked:root.repositoryPicker.open()}
    TextFieldRow {label:Tr.tr("Repository folder");value:root.repository;onValueEdited:value=>root.repository=value}
+  }
+  SettingsCard {
+   title: Tr.tr("Folders to back up")
+   icon: "folder"
+   badge: String(root.folders.length)
+   RowButton {text:Tr.tr("Add a folder to back up");icon:"create_new_folder";onClicked:root.sourcePicker.open()}
    Repeater {model:root.folders;RowLayout { spacing: Tokens.spacing.small;id: folderRow; required property string modelData;Layout.fillWidth:true;MaterialIcon {text:"folder";color:Colours.palette.m3primary}StyledText {Layout.fillWidth:true;text:folderRow.modelData;wrapMode:Text.WrapAnywhere;textFormat:Text.PlainText}IconButton {icon:"close";onClicked:root.folders=root.folders.filter(path=>path!==folderRow.modelData)}}}
 
+  }
+  SettingsCard {
+   title: Tr.tr("Schedule and encryption")
+   icon: "schedule"
    TextFieldRow {label:Tr.tr("Backup interval in hours");subtext:Tr.tr("0 disables scheduling; between 1 and 168 hours");value:String(root.intervalHours);onEditingFinished:value=>root.intervalHours=Math.max(0,Math.min(168,parseInt(value)||0))}
    StyledTextField {id:password;Layout.fillWidth:true;placeholderText:Tr.tr("Repository password (leave blank to keep saved password)");echoMode:TextInput.Password;maximumLength:1024}
    RowButton {text:Tr.tr("Save configuration");icon:"save";disabled:root.backend.busy;onClicked:root.save()}
