@@ -31,7 +31,7 @@ StyledWindow {
     Config.screen: screen?.name ?? ""
     Tokens.screen: screen?.name ?? ""
     visible: !!flow && !flow.isCompleted && !flow.isCancelled
-    implicitWidth: Math.min(480 * Tokens.scale, (screen?.width ?? 528) - 48 * Tokens.scale)
+    implicitWidth: Math.min(540 * Tokens.scale, (screen?.width ?? 528) - 48 * Tokens.scale)
     implicitHeight: Math.min(contents.implicitHeight + Tokens.padding.large * 2,
         (screen?.height ?? 720) - 48 * Tokens.scale)
     WlrLayershell.layer: WlrLayer.Overlay
@@ -57,8 +57,11 @@ StyledWindow {
         // A newly loaded layer acquires its backing window after component
         // completion. Focus it again once that window has actually appeared.
         Qt.callLater(() => {
-            if (root.visible && root.backingWindowVisible && root.awaitingResponse)
+            if (root.visible && root.backingWindowVisible && root.awaitingResponse) {
                 response.forceActiveFocus();
+                scroller.contentY = Math.max(0, Math.min(scroller.contentHeight - scroller.height,
+                    response.mapToItem(contents, 0, 0).y - root.Tokens.padding.large));
+            }
         });
     }
 
@@ -98,9 +101,7 @@ StyledWindow {
         objectName: "polkitSurface"
         anchors.fill: parent
         color: Colours.palette.m3surfaceContainer
-        radius: Tokens.rounding.large
-        border.width: 1
-        border.color: Colours.palette.m3outlineVariant
+        radius: Tokens.rounding.extraLarge
 
         Flickable {
             id: scroller
@@ -110,6 +111,7 @@ StyledWindow {
             contentWidth: width
             contentHeight: contents.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
+            StyledScrollBar.vertical: StyledScrollBar { flickable: scroller }
             clip: true
 
             Keys.onEscapePressed: event => {
@@ -120,7 +122,7 @@ StyledWindow {
             ColumnLayout {
                 id: contents
 
-                width: scroller.width
+                width: scroller.width - Tokens.spacing.small
                 spacing: Tokens.spacing.large
 
                 RowLayout {
@@ -128,9 +130,9 @@ StyledWindow {
                     spacing: Tokens.spacing.medium
 
                     StyledRect {
-                        implicitWidth: 48 * Tokens.scale
+                        implicitWidth: 58 * Tokens.scale
                         implicitHeight: implicitWidth
-                        radius: Tokens.rounding.medium
+                        radius: height / 2
                         color: Colours.palette.m3primaryContainer
 
                         MaterialIcon {
@@ -145,7 +147,7 @@ StyledWindow {
                         objectName: "polkitTitle"
                         Layout.fillWidth: true
                         text: Tr.tr("Authentication required")
-                        font: Tokens.font.title.medium
+                        font: Tokens.font.title.builders.large.weight(Font.Bold).build()
                         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     }
                 }
@@ -154,6 +156,7 @@ StyledWindow {
                     objectName: "polkitMessage"
                     Layout.fillWidth: true
                     visible: text.length > 0
+                    textFormat: Text.PlainText
                     text: root.flow?.message ?? ""
                     color: Colours.palette.m3onSurfaceVariant
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -165,8 +168,10 @@ StyledWindow {
 
                     StyledText {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: Tr.tr("Authorizing as %1").arg(root.identityLabel(root.flow?.selectedIdentity))
-                        font: Tokens.font.label.medium
+                        font: Tokens.font.title.small
+                        color: Colours.palette.m3primary
                         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     }
 
@@ -179,6 +184,10 @@ StyledWindow {
                             required property var modelData
                             Layout.fillWidth: true
                             icon: root.flow?.selectedIdentity === modelData ? "check" : "person"
+                            label.textFormat: Text.PlainText
+                            label.elide: Text.ElideRight
+                            label.maximumLineCount: 1
+                            Layout.minimumWidth: 0
                             text: root.identityLabel(modelData)
                             type: root.flow?.selectedIdentity === modelData ? IconTextButton.Filled : IconTextButton.Tonal
                             activeFocusOnTab: true
@@ -213,8 +222,9 @@ StyledWindow {
 
                     IconButton {
                         objectName: "polkitReveal"
+                        hintText: Accessible.name
                         visible: !root.flow?.responseVisible
-                        type: IconButton.Text
+                        type: IconButton.Tonal
                         icon: root.revealResponse ? "visibility_off" : "visibility"
                         activeFocusOnTab: true
                         Accessible.name: root.revealResponse ? Tr.tr("Hide password") : Tr.tr("Show password")
@@ -231,6 +241,7 @@ StyledWindow {
                     objectName: "polkitFeedback"
                     Layout.fillWidth: true
                     visible: text.length > 0
+                    textFormat: Text.PlainText
                     text: root.flow?.supplementaryMessage || (root.flow?.failed ? Tr.tr("Authentication failed. Please try again.") : "")
                     color: root.flow?.supplementaryIsError || root.flow?.failed ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -261,13 +272,13 @@ StyledWindow {
                     color: Colours.palette.m3tertiary
                 }
 
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: Tokens.spacing.small
-
-                    Item { Layout.fillWidth: true }
-
+                    columns: width > 420 * Tokens.scale ? 2 : 1
+                    columnSpacing: Tokens.spacing.small
+                    rowSpacing: Tokens.spacing.small
                     TextButton {
+                        Layout.fillWidth: true
                         objectName: "polkitCancel"
                         text: Tr.trCtx("Cancel", "button")
                         type: TextButton.Tonal
@@ -278,6 +289,7 @@ StyledWindow {
                     }
 
                     TextButton {
+                        Layout.fillWidth: true
                         objectName: "polkitSubmit"
                         text: Tr.trCtx("Authenticate", "button")
                         disabled: !root.canSubmit
