@@ -107,12 +107,20 @@ Item {
 
     Item {
         id: sessionWrapperObject
+        z: root.screenState.controlCenter ? 2 : 0
 
         readonly property string position:root.screenState.controlCenter ? ControlLayout.position : "right"
         readonly property real gap:root.screenState.controlCenter ? Math.min(ControlLayout.gap*Tokens.scale,root.width/5,root.height/5) : 0
-        x:position==="top-left" ? gap : position==="center" || position==="top-center"
-            ? (root.width-width)/2 : root.width-width-gap-anchors.rightMargin
-        y:position.startsWith("top-") ? gap : (root.height-height)/2
+        // Reserve only the visible dock edge, in the same logical coordinates as the sheet.
+        readonly property real dockInset: root.screenState.controlCenter && dock.visible
+            ? (dock.vertical ? dock.width : dock.height) * (1 - dock.hiddenFraction) : 0
+        readonly property real availableWidth: root.width - (dock.vertical ? dockInset : 0)
+        readonly property real availableHeight: root.height - (dock.vertical ? 0 : dockInset)
+        readonly property real originX: DockConf.position === "left" ? dockInset : 0
+        readonly property real originY: DockConf.position === "top" ? dockInset : 0
+        x: originX + (position === "top-left" ? gap : position === "center" || position === "top-center"
+            ? (availableWidth - width) / 2 : availableWidth - width - gap - anchors.rightMargin)
+        y: originY + (position.startsWith("top-") ? gap : (availableHeight - height) / 2)
         anchors.rightMargin: sidebarObject.width * (1 - sidebarObject.offsetScale)
         clip: sidebarObject.visible
 
@@ -165,7 +173,7 @@ Item {
         panelVisible: inOverview || (!root.bar.fullscreen && !root.bar.disabled && (hiddenFraction < 1 || screenState.launcher))
         readonly property real dashboardDepth: dashboard.visible ? Math.max(0, Math.min(dashboard.height, dashboard.atBottom ? root.height - dashboard.y : dashboard.y + dashboard.height)) : 0
         readonly property real rightDepth: Math.max(sidebarObject.visible ? sidebarObject.width * (1 - sidebarObject.offsetScale) : 0,
-            session.visible ? sessionWrapperObject.width : 0, osd.visible ? osdWrapperObject.width : 0)
+            session.visible && !root.screenState.controlCenter ? sessionWrapperObject.width : 0, osd.visible ? osdWrapperObject.width : 0)
         readonly property real bottomLift: DockConf.position === "bottom" && dashboard.atBottom ? dashboardDepth : 0
         readonly property real topLift: DockConf.position === "top" && !dashboard.atBottom ? dashboardDepth : 0
         property real horizontalAnchor: DockConf.position === "left" ? 0 : DockConf.position === "right" ? 1 : 0.5
@@ -239,7 +247,8 @@ Item {
         id: toasts
 
         anchors.bottom: sidebarObject.visible || !utilities.atBottom ? parent.bottom : utilities.top
-        anchors.right: sidebarObject.left
+        anchors.right: root.screenState.controlCenter && session.visible && sessionWrapperObject.x>=width+Tokens.padding.medium
+            ? sessionWrapperObject.left : sidebarObject.left
         anchors.margins: Tokens.padding.medium
     }
 
@@ -249,7 +258,7 @@ Item {
         screenState: root.screenState
         atBottom: root.bar.atBottom
         slideDistance: root.height - root.sidebarTop + 5
-        readyToOpen: sidebarObject.contentPrepared && (!Config.utilities.enabled || utilities.contentPrepared)
+        readyToOpen: sidebarObject.contentPrepared && (Config.session.enabled || !Config.utilities.enabled || utilities.contentPrepared)
 
         anchors.top: notificationsObject.bottom
         anchors.bottom: utilities.atBottom ? utilities.top : parent.bottom

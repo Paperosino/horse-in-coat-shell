@@ -114,6 +114,7 @@ ShellRoot {
  Session.LogoutBlockersWindow {id:logout;visible:false;blockers:[{name:"Private editor",reason:"Unsaved data"}];onCancelRequested:visible=false}
  Component.onCompleted:{ShellState.shellRoot=root;GlobalConfig.utilities.enabled=false;}
  function find(item,name){if(item.objectName===name)return item;for(const child of item.children??[]){const found=find(child,name);if(found)return found;}return null;}
+ function powerIcon(item){if(item.text==="power_settings_new"&&item.visible)return item;for(const child of item.children??[]){const found=powerIcon(child);if(found)return found;}return null;}
  function audioIcon(item){if(item.name==="audio"&&item.visible)return item;for(const child of item.children??[]){const found=audioIcon(child);if(found)return found;}return null;}
  function actions(item,result){if(item.objectName?.startsWith("windowAction_"))result.push({name:item.objectName,box:box(item)});for(const child of item.children??[])actions(child,result);}
  function box(item){if(!item)return null;const p=item.mapToItem(win.contentItem,0,0);return {x:p.x,y:p.y,w:item.width,h:item.height,visible:item.visible};}
@@ -121,10 +122,11 @@ ShellRoot {
   target:"interactions"
   function command(value:string):void {
    const panels=ShellState.componentsFor(win.screen).panels;
-   if(value==="utilities"){GlobalConfig.utilities.enabled=true;win.screenState.utilities=true;}
+   if(value==="quickPanel")win.screenState.toggleControlCenter();
+   if(value==="utilities"){GlobalConfig.session.enabled=false;GlobalConfig.utilities.enabled=true;win.screenState.utilities=true;}
    if(value==="recordMenu")find(panels.utilities,"recordingModePicker").expanded=true;
    if(value==="confirmFixture")panels.utilities.pendingDeletion="fixture.mp4";
-   if(value==="hideUtilities"){win.screenState.utilities=false;GlobalConfig.utilities.enabled=false;}
+   if(value==="hideUtilities"){win.screenState.utilities=false;GlobalConfig.utilities.enabled=false;GlobalConfig.session.enabled=true;}
    if(value==="openForm")form.visible=true;
    if(value==="openMenu"){split.stateLayer.forceActiveFocus(Qt.TabFocusReason);split.expanded=true;}
    if(value==="hideForm")form.visible=false;
@@ -141,7 +143,7 @@ ShellRoot {
   function state():string {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
    const picker=find(p.utilities,"recordingModePicker");
-   return JSON.stringify({recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
+   return JSON.stringify({powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
     actions:menuActions,buttons:p.dock.motionButtons.filter(b=>b.objectName==="dockTaskButton").map(b=>({key:b.group.key,box:box(b)}))});
@@ -280,6 +282,31 @@ ShellRoot {
     action('overview');wait(lambda:state()['overview'] and state()['nativeOverview'],'Show all windows did not open native overview');escape();wait(lambda:not state()['overview'],'Overview Escape failed')
     print('PASS: context menu opens native overview; leaving a file drag cancels activation',flush=True)
     action('keep-above');action('close');wait(lambda:not window(a),'Context close did not close selected window');assert window(b),'Context close affected another application'
+    command("quickPanel")
+    wait(lambda:state().get("quick") and state()["quick"]["visible"],"Quick actions missing")
+    time.sleep(.5)
+    assert not state()["withVitals"]
+    tile=state()["quick"]
+    click(tile["x"]+tile["w"]/2,tile["y"]+tile["h"]/2,273)
+    wait(lambda:state().get("detail")=="keepAwake","Right click did not open quick actions")
+    escape()
+    wait(lambda:state().get("detail")=="","Escape did not return to tiles")
+    escape()
+    wait(lambda:not state()["session"],"Quick actions did not dismiss")
+    time.sleep(.5)
+    power=state()["powerIcon"]
+    assert power, "Missing power icon"
+    click(power["x"]+power["w"]/2,power["y"]+power["h"]/2,274)
+    wait(lambda:state()["session"] and state()["withVitals"],"Middle click did not show system load")
+    time.sleep(.5)
+    snapshot=state()
+    panel,dock=snapshot["centerBox"],snapshot["dockBox"]
+    if dock["visible"]:
+        assert (panel["x"]+panel["w"]<=dock["x"] or dock["x"]+dock["w"]<=panel["x"]
+                or panel["y"]+panel["h"]<=dock["y"] or dock["y"]+dock["h"]<=panel["y"]), (panel,dock)
+    escape()
+    wait(lambda:not state()["session"],"Load panel did not dismiss")
+    print("PASS: quick actions, secondary click, nested Escape, middle click and dock clearance",flush=True)
     command("utilities")
     wait(lambda:state()["recordPicker"] and state()["recordPicker"]["w"]>150,"Recorder controls did not fit")
     command("recordMenu")

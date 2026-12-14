@@ -131,7 +131,7 @@ StyledWindow {
         parent:root.contentItem;anchors.fill:parent;z:10001
         visible:root.screenState.session
         focus:visible
-        Keys.onEscapePressed:root.screenState.session=false
+        Keys.onEscapePressed:panelsObject.session.dismiss()
         MouseArea {
             anchors.fill:parent
             onPressed:event=>{
@@ -345,6 +345,8 @@ StyledWindow {
 
         PanelBg {
             id: sessionBg
+            // The outlined quick panel owns its surface and local button blobs.
+            visible: !root.screenState.controlCenter && panel.visible && panel.width > 0 && panel.height > 0
 
             panel: panelsObject.sessionWrapper
             deformAmount: 0.2
@@ -446,7 +448,7 @@ StyledWindow {
                 matrix: launcherBg.deformMatrix
             }
             session.transform: Matrix4x4 {
-                matrix: sessionBg.deformMatrix
+                matrix: root.screenState.controlCenter ? Qt.matrix4x4() : sessionBg.deformMatrix
             }
             sidebar.transform: Matrix4x4 {
                 matrix: sidebarBg.deformMatrix
