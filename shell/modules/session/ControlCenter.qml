@@ -87,11 +87,15 @@ FocusScope {
     BlobGroup {
         id: sheetGroup
         color: ControlLayout.panel
-        smoothing: Math.max(root.Tokens.rounding.extraLarge, 2.5 * root.edgeGap)
+        smoothing: root.Tokens.rounding.extraLarge
         cornerFill: false
     }
     BlobRect {
+        // Keep both end caps outside the circular blend so it sees two straight edges.
+        readonly property real overlap: edgeField.visible ? root.edgeGap + edgeField.reach : 0
         anchors.fill: parent
+        anchors.leftMargin: root.attachLeft ? -overlap : 0
+        anchors.rightMargin: root.attachLeft ? 0 : -overlap
         group: sheetGroup
         radius: Tokens.rounding.extraLarge
         topRightRadius: edgeField.visible && !root.attachLeft ? 0 : radius
@@ -101,7 +105,7 @@ FocusScope {
     }
     BlobRect {
         id: edgeField
-        readonly property real reach: 32 * Tokens.scale
+        readonly property real reach: Math.max(32 * Tokens.scale, Tokens.rounding.extraLarge + Tokens.scale)
         visible: root.edgeGap >= 0 && root.edgeGap <= reach && root.height > 0
         group: visible ? sheetGroup : null
         implicitWidth: reach
