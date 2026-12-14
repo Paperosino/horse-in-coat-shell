@@ -85,6 +85,7 @@ import qs.services
 import qs.modules.drawers as Drawers
 import qs.modules.session as Session
 import "modules" as Sounds
+import qs.modules.polkit as Auth
 ShellRoot {
  id:root
  FloatingWindow {
@@ -109,6 +110,48 @@ ShellRoot {
  NotifData {id:mailTwo;appName:"Mail";summary:"Meeting";body:"<a href='https://example.org/review'>Tomorrow</a>"}
  NotifData {id:otherNotice;appName:"Calendar";summary:"Weekend";body:"Plans"}
  property bool checkAudio:false
+ property bool showAuth:false
+ QtObject {
+  id:fixture
+  property bool isResponseRequired:true
+  property bool isCompleted:!root.showAuth
+  property bool isCancelled:false
+  property string inputPrompt:"Password"
+  property bool responseVisible:false
+  property bool failed:submissions>0
+  property int submissions:0
+  property string message:"Для изменения системного времени требуются права администратора."
+  property string supplementaryMessage:""
+  property bool supplementaryIsError:false
+  property var identities:[{displayName:"Paper",string:"paperos"}]
+  property var selectedIdentity:identities[0]
+  signal authenticationFailed()
+  function cancelAuthenticationRequest(){root.showAuth=false}
+  function submit(value){submissions++;authenticationFailed()}
+ }
+ Auth.AuthDialog {id:auth;flow:fixture;screen:win.screen}
+ QtObject {
+  id:changes
+  property bool pending:false
+  property bool reverted:false
+  property bool busy:false
+  property string error:""
+  property int secondsLeft:12
+  function confirm(){pending=false}
+  function revert(){reverted=true;pending=false}
+ }
+ TimedConfirmation {
+  id:activeTrial
+  modelData:win.screen
+  name:"test-confirmation"
+  controller:changes
+  heading:"Keep display settings?"
+  symbol:"desktop_windows"
+  duration:15
+  detail:"Verify all displays."
+  countdown:"12 seconds remaining"
+ }
+
  property bool feedback:false
  Sounds.InterfaceSounds {id:sounds;options:({globalKey:root.feedback,globalClick:root.feedback})}
  FrameAnimation {running:root.checkAudio;onTriggered:{const p=ShellState.componentsFor(win.screen).panels;const a=root.box(p.osdWrapper),b=root.box(p.popoutsWrapper);if(a.w>2&&b.h>2&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h){console.error("AUDIO_OVERLAP",JSON.stringify(a),JSON.stringify(b));Qt.exit(9);}}}
@@ -129,6 +172,8 @@ ShellRoot {
    if(value==="filter"){const field=find(panels.sidebar,"notificationSearch");field.forceActiveFocus();field.text="review";}
    if(value==="tileLayout")LauncherPrefs.set("layout","tiles");
    if(value==="minimalLayout")LauncherPrefs.set("layout","minimal");
+   if(value==="authFixture")root.showAuth=true;
+   if(value==="trialFixture")changes.pending=true;
    if(value==="enableCorner")GlobalConfig.utilities.enabled=true;
    if(value==="utilities"){GlobalConfig.session.enabled=false;GlobalConfig.utilities.enabled=true;win.screenState.utilities=true;}
    if(value==="recordMenu")find(panels.utilities,"recordingModePicker").expanded=true;
@@ -151,7 +196,9 @@ ShellRoot {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
    const picker=find(p.utilities,"recordingModePicker");
    const inbox=find(p.sidebar,"sidebarNotifications"),search=find(p.dock,"dockLauncherSearch");
-   return JSON.stringify({resourcesTab:box(find(p.dashboard,"dashboardTab_2")),tab:win.screenState.dashboardTab,sidebar:win.screenState.sidebar,notices:inbox?.matches.length,clear:find(p.sidebar,"clearAllNotifications")?.visible,
+   return JSON.stringify({authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
+    canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
+    resourcesTab:box(find(p.dashboard,"dashboardTab_2")),tab:win.screenState.dashboardTab,sidebar:win.screenState.sidebar,notices:inbox?.matches.length,clear:find(p.sidebar,"clearAllNotifications")?.visible,
     columns:search?.browser?.columns,appIndex:search?.browser?.view?.currentIndex,
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
     bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
@@ -393,6 +440,19 @@ ShellRoot {
     wait(lambda:not state()["expanded"] and state()["selected"]==2,"Escape committed an action")
     command("hideForm")
     print("PASS: split menu keyboard selection, reopen and cancellation",flush=True)
+    command("authFixture")
+    wait(lambda:state()["authFocused"],"Authentication field did not take focus")
+    key(30)
+    wait(lambda:state()["canSubmit"],"Test response was not accepted")
+    key(28)
+    wait(lambda:state()["authCount"]==1 and not state()["canSubmit"],"Failed response was retained")
+    escape()
+    wait(lambda:not state()["showAuth"],"Authentication did not cancel")
+    command("trialFixture")
+    wait(lambda:state()["trialFocused"],"Trial dialog did not take focus")
+    escape()
+    wait(lambda:state()["reverted"],"Escape did not revert trial")
+    print("PASS: mock authorization failure, cancellation and display rollback",flush=True)
     assert not ctl('configerrors'),ctl('configerrors')
     errors=(base/'shell.log').read_text()
     assert not any(s in errors for s in ('TypeError:','ReferenceError:','Cannot assign to non-existent','Binding loop')),errors[-6000:]
