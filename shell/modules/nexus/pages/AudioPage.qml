@@ -21,6 +21,29 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
 
+        ActionGrid {
+            NavRow {
+                Layout.fillHeight: true
+                Layout.preferredWidth: 1
+                first: true
+                last: true
+
+                icon: "tune"
+                text: Tr.tr("App volumes")
+                subtext: Audio.streams.length === 0 ? Tr.tr("No apps playing audio") : Tr.trN("%n app playing audio", "%n apps playing audio", Audio.streams.length)
+                onClicked: root.nState.openSubPage(1)
+            }
+            NavRow {
+                Layout.fillHeight: true
+                Layout.preferredWidth: 1
+                first: true
+                last: true
+                text: Tr.tr("Media & lyrics")
+                icon: "music_note"
+                onClicked: root.nState.openSubPage(2)
+            }
+        }
+
         GridLayout {
             Layout.fillWidth: true
             columns: width >= 720 * Tokens.scale ? 2 : 1
@@ -114,17 +137,6 @@ PageBase {
                 }
             }
         }
-        NavRow {
-            Layout.topMargin: Tokens.spacing.large - parent.spacing
-            first: true
-            last: true
-
-            icon: "tune"
-            text: Tr.tr("App volumes")
-            subtext: Audio.streams.length === 0 ? Tr.tr("No apps playing audio") : Tr.trN("%n app playing audio", "%n apps playing audio", Audio.streams.length)
-            onClicked: root.nState.openSubPage(1)
-        }
-
         SettingsCard {
             title: Tr.tr("Volume")
             icon: "volume_up"
@@ -140,14 +152,6 @@ PageBase {
                             Audio.sink.audio.volume = source.maxVolume;
                     }
                 }))
-            }
-
-            NavRow {
-                first: true
-                last: true
-                text: Tr.tr("Media & lyrics")
-                icon: "music_note"
-                onClicked: root.nState.openSubPage(2)
             }
         }
 

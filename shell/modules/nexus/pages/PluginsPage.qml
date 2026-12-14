@@ -39,8 +39,23 @@ PageBase {
             title: Tr.tr("Installed extensions")
             icon: "extension"
 
+            badge: String(Plugins.plugins.length)
+            SearchBar {
+                id: extensionFilter
+                objectName: "extensionFilter"
+                Layout.fillWidth: true
+                placeholderText: Tr.tr("Search")
+                readonly property string query: text.trim().toLowerCase()
+            }
+            InfoRow {
+                visible: !extensions.count && !Plugins.busy
+                label: Tr.tr("No results")
+                value: extensionFilter.text
+            }
             Repeater {
-                model: Plugins.plugins
+                id: extensions
+                model: Plugins.plugins.filter(item => !extensionFilter.query ||
+                    [Plugins.title(item), item.id, Tr.tr(item.description)].join(" ").toLowerCase().includes(extensionFilter.query))
                 delegate: ColumnLayout {
                     id: row
                     required property var modelData

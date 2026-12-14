@@ -41,6 +41,15 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
 
+        ConnectionHero {
+            objectName: "bluetoothPath"
+            readonly property var devices: Bluetooth.devices.values.filter(d => d.bonded && d.connected)
+            visible: root.btEnabled && devices.length > 0 && !root.compactHeader
+            connected: devices.length > 0
+            symbol: "bluetooth"
+            heading: devices[0]?.name || Tr.tr("Bluetooth")
+            hint: Tr.tr("Connected devices") + "  ·  " + devices.length
+        }
         ToggleRow {
             objectName: "bluetoothPowerToggle"
             first: true

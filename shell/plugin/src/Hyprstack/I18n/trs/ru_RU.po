@@ -14609,3 +14609,9 @@ msgstr "Расписание и шифрование"
 
 msgid "No vaults found"
 msgstr "Хранилища не найдены"
+
+msgid "Excluded folders"
+msgstr "Исключённые папки"
+
+msgid "Index contents"
+msgstr "Содержимое индекса"

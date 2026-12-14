@@ -39,23 +39,32 @@ PageBase {
             description: Tr.tr("Choose what runs at sign-in or inspect a running service.")
             icon: "account_circle"
 
-            NavRow {
-                text: Tr.tr("Autostart")
-                icon: "play_circle"
-                onClicked: root.nState.openPage("autostart")
-            }
-            NavRow {
-                first: true
-                last: true
-                text: Tr.tr("User services and timers")
-                icon: "settings_applications"
-                subtext: Tr.tr("Manage background services for your session")
-                onClicked: root.nState.openSubPage(2)
+            ActionGrid {
+                NavRow {
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    first: true
+                    last: true
+                    text: Tr.tr("Autostart")
+                    icon: "play_circle"
+                    onClicked: root.nState.openPage("autostart")
+                }
+                NavRow {
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    first: true
+                    last: true
+                    text: Tr.tr("User services and timers")
+                    icon: "settings_applications"
+                    subtext: Tr.tr("Manage background services for your session")
+                    onClicked: root.nState.openSubPage(2)
+                }
             }
         }
 
         SettingsForm {
             title: Tr.tr("Polling")
+            description: Gpu.name || ""
             icon: "monitor_heart"
 
             expanded: false
