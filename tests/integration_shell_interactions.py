@@ -26,6 +26,14 @@ try:
         source=source.replace('if(!root||!fileDrag||!success||!fileDrag.containsDrag||fileDrag.generation!==current)return;','console.log("DRAG_CURSOR",success,text,fileDrag.generation,current);if(!root||!fileDrag||!success||!fileDrag.containsDrag||fileDrag.generation!==current)return;')
         path.write_text(source)
     for name in ('home','config/hics','data/native','user-data/applications','cache','state'):(base/name).mkdir(parents=True)
+    history=base/'state/hics/workspace/clipboard'
+    history.mkdir(parents=True)
+    entries=[]
+    for i,text in enumerate(["<b>Example</b>", "hics shell sessionHealth ready", "Project notes"]):
+        identity=str(i+1).zfill(64)
+        (history/identity).write_text(text)
+        entries.append(dict(id=identity,timestamp=int(time.time()),mime="text/plain",text=text,isBinary=False,application="Editor",pinned=i==2))
+    (history/'index.json').write_text(json.dumps(dict(entries=entries)))
     (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
     (base/'config/hics/dock.json').write_text('{"enabled":true,"position":"bottom","iconSize":44}')
     (base/'config/hics/shell.json').write_text('{"bar":{"statusIcons":[{"id":"audio","enabled":true}]}}')
@@ -86,6 +94,7 @@ import qs.modules.drawers as Drawers
 import qs.modules.session as Session
 import "modules" as Sounds
 import qs.modules.polkit as Auth
+import qs.modules.switcher as Switcher
 ShellRoot {
  id:root
  FloatingWindow {
@@ -155,6 +164,7 @@ ShellRoot {
  property bool feedback:false
  Sounds.InterfaceSounds {id:sounds;options:({globalKey:root.feedback,globalClick:root.feedback})}
  FrameAnimation {running:root.checkAudio;onTriggered:{const p=ShellState.componentsFor(win.screen).panels;const a=root.box(p.osdWrapper),b=root.box(p.popoutsWrapper);if(a.w>2&&b.h>2&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h){console.error("AUDIO_OVERLAP",JSON.stringify(a),JSON.stringify(b));Qt.exit(9);}}}
+ Switcher.WindowSwitcher {}
  Drawers.ContentWindow {id:win;targetScreen:Quickshell.screens[0]}
  Drawers.Exclusions {screen:Quickshell.screens[0];bar:win.bar}
  Session.LogoutBlockersWindow {id:logout;visible:false;blockers:[{name:"Private editor",reason:"Unsaved data"}];onCancelRequested:visible=false}
@@ -162,12 +172,16 @@ ShellRoot {
  function find(item,name){if(item.objectName===name)return item;for(const child of item.children??[]){const found=find(child,name);if(found)return found;}return null;}
  function powerIcon(item){if(item.text==="power_settings_new"&&item.visible)return item;for(const child of item.children??[]){const found=powerIcon(child);if(found)return found;}return null;}
  function audioIcon(item){if(item.name==="audio"&&item.visible)return item;for(const child of item.children??[]){const found=audioIcon(child);if(found)return found;}return null;}
- function actions(item,result){if(item.objectName?.startsWith("windowAction_"))result.push({name:item.objectName,box:box(item)});for(const child of item.children??[])actions(child,result);}
+ function actions(item,result){if(item.objectName?.startsWith("windowAction_"))result.push({name:item.objectName,box:box(item),focused:item.menuFocused});for(const child of item.children??[])actions(child,result);}
  function box(item){if(!item)return null;const p=item.mapToItem(win.contentItem,0,0);return {x:p.x,y:p.y,w:item.width,h:item.height,visible:item.visible};}
  IpcHandler {
   target:"interactions"
   function command(value:string):void {
    const panels=ShellState.componentsFor(win.screen).panels;
+   if(value==="searchHistory")Clipboard.query="Example";
+   if(value==="clipboard")win.screenState.clipboard=true;
+   if(value==="switch")WindowSwitcher.step(1);
+   if(value==="cancelSwitch")WindowSwitcher.close(false);
    if(value==="sidebar"){Notifs.list=[mailOne,mailTwo,otherNotice];win.screenState.sidebar=true;}
    if(value==="filter"){const field=find(panels.sidebar,"notificationSearch");field.forceActiveFocus();field.text="review";}
    if(value==="tileLayout")LauncherPrefs.set("layout","tiles");
@@ -190,20 +204,34 @@ ShellRoot {
    if(value==="dashboard")win.screenState.dashboard=true;
    if(value==="logout")logout.visible=true;
    if(value==="session")win.screenState.session=true;
+   if(value.startsWith("popout/")){
+    panels.popouts.currentCenter=win.width-180;
+    panels.popouts.currentName=value.slice(7);
+    panels.popouts.hasCurrent=true;
+   }
+   if(value==="testNetwork"){
+    const state=panels.popouts.current.popouts;
+    state.pendingNetwork={ssid:"<Test network>"};
+    state.currentName="wirelesspassword";
+   }
+   if(value==="brightness")panels.osd.show("brightness");
    if(value==="audio"){root.checkAudio=true;panels.popouts.currentName="audio";panels.popouts.currentCenter=win.width-100;panels.popouts.hasCurrent=true;panels.osd.show();}
   }
   function state():string {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
    const picker=find(p.utilities,"recordingModePicker");
    const inbox=find(p.sidebar,"sidebarNotifications"),search=find(p.dock,"dockLauncherSearch");
-   return JSON.stringify({authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
+   return JSON.stringify({clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
+    confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,
+    focusedAction:menuActions.find(row=>row.focused)?.name??"",authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
     canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
     resourcesTab:box(find(p.dashboard,"dashboardTab_2")),tab:win.screenState.dashboardTab,sidebar:win.screenState.sidebar,notices:inbox?.matches.length,clear:find(p.sidebar,"clearAllNotifications")?.visible,
     columns:search?.browser?.columns,appIndex:search?.browser?.view?.currentIndex,
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
     bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
-    audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
+    audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
+    popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
     actions:menuActions,buttons:p.dock.motionButtons.filter(b=>b.objectName==="dockTaskButton").map(b=>({key:b.group.key,box:box(b)}))});
   }
  }
@@ -306,7 +334,60 @@ ShellRoot {
         return json.loads(ctl('repl','return hl.plugin.hyprbars.animate_window('+json.dumps(w['address'])+','+json.dumps(w['stableId'])+',"geometry-state")'))['settled']
     def menu():
         command('close');wait(lambda:settled(a),'Geometry did not settle');w=window(a);click(w['at'][0]+100,w['at'][1]-16,273);return wait(lambda:(s:=state()) and s['menu'] and s,'Native right click did not open menu')
-    s=menu();subprocess.run(['grim',str(base/'window-menu.png')],env=env,check=True,capture_output=True)
+    time.sleep(.55)
+    move(550,420)
+    time.sleep(.35)
+    for panel in ('layouts','bluetooth','operations','kblayout','lockstatus','network'):
+        command('popout/'+panel)
+        time.sleep(.6)
+        s=state()
+        assert s['currentPanel']==panel and s['popout']['h']>10,(panel,s['currentPanel'],s['popout'])
+        subprocess.run(['grim',str(base/(panel+'.png'))],env=env,check=True)
+    command('testNetwork')
+    time.sleep(.65)
+    assert state()['selectedNetwork']=='<Test network>','Network lost when the list unloaded'
+    subprocess.run(['grim',str(base/'wireless.png')],env=env,check=True)
+    command('close')
+    print('PASS: panel switching and retained network selection without credentials',flush=True)
+    command('brightness')
+    time.sleep(.32)
+    subprocess.run(['grim',str(base/'brightness.png')],env=env,check=True)
+    command('close')
+    command('clipboard')
+    wait(lambda:state()['clipboard'] and state()['historyCount']==3,'Private clipboard did not load')
+    time.sleep(.65)
+    subprocess.run(['grim',str(base/'clipboard.png')],env=env,check=True)
+    button=state()['clearHistory']
+    click(button['x']+button['w']/2,button['y']+button['h']/2)
+    wait(lambda:not state()['clearHistory']['visible'],'Clear action skipped confirmation')
+    subprocess.run(['grim',str(base/'clear.png')],env=env,check=True)
+    escape()
+    wait(lambda:state()['clipboard'] and state()['clearHistory']['visible'],'Escape did not cancel clear')
+    assert state()['historyCount']==3
+    command('searchHistory')
+    wait(lambda:state()['filteredCount']==1,'History filtering failed')
+    click(button['x']+button['w']/2,button['y']+button['h']/2)
+    confirm=wait(lambda:(b:=state()['confirmClear']) and b['visible'] and b,'Missing clear confirmation')
+    click(confirm['x']+confirm['w']/2,confirm['y']+confirm['h']/2)
+    wait(lambda:state()['historyCount']==1,'Clear did not preserve the pinned entry')
+    assert json.loads((history/'index.json').read_text())['entries'][0]['pinned']
+    escape()
+    wait(lambda:not state()['clipboard'],'Clipboard failed to close')
+    print('PASS: clipboard cancellation, filtering and clearing preserve pinned entries',flush=True)
+    command('switch')
+    wait(lambda:state()['switching'],'Switcher did not open')
+    selected=state()['switchIndex']
+    command('switch')
+    wait(lambda:state()['switchIndex']!=selected,'Switcher did not advance')
+    time.sleep(.45)
+    subprocess.run(['grim',str(base/'switcher.png')],env=env,check=True)
+    command('cancelSwitch')
+    wait(lambda:not state()['switching'],'Switcher did not dismiss')
+    s=menu();time.sleep(.4);subprocess.run(['grim',str(base/'window-menu.png')],env=env,check=True,capture_output=True)
+    for code,actionName in [(108,'minimize'),(107,'close'),(102,'keep-above'),(103,'close')]:
+        send(keyboard,f'key {code} 1')
+        send(keyboard,f'key {code} 0')
+        wait(lambda:state()['focusedAction']=='windowAction_'+actionName,'Menu keyboard focus failed at '+actionName)
     escape();wait(lambda:not state()['menu'],'Window menu Escape failed')
     menu();click(20,600);wait(lambda:not state()['menu'],'Window menu outside click failed')
     print('PASS: native titlebar context menu opens above windows and dismisses',flush=True)
@@ -363,7 +444,10 @@ ShellRoot {
     assert active()!=a.pid,'Leaving dock did not cancel pending file activation'
     source.terminate();source.wait(timeout=5)
     print('PASS: real file drag reveals the running application after its delay',flush=True)
-    action('overview');wait(lambda:state()['overview'] and state()['nativeOverview'],'Show all windows did not open native overview');escape();wait(lambda:not state()['overview'],'Overview Escape failed')
+    action('overview');wait(lambda:state()['overview'] and state()['nativeOverview'],'Show all windows did not open native overview')
+    time.sleep(.65)
+    subprocess.run(['grim',str(base/'overview.png')],env=env,check=True)
+    escape();wait(lambda:not state()['overview'],'Overview Escape failed')
     print('PASS: context menu opens native overview; leaving a file drag cancels activation',flush=True)
     action('keep-above');action('close');wait(lambda:not window(a),'Context close did not close selected window');assert window(b),'Context close affected another application'
     move(400,310)
