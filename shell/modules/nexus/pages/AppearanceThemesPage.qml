@@ -61,7 +61,11 @@ PageBase {
                 GridLayout {
                     Layout.fillWidth:true
                     uniformCellWidths: true
-                    columns: root.cursorThemes ? (width >= 780*Tokens.scale ? 8 : width >= 380*Tokens.scale ? 4 : 2)
+                    readonly property real captionWidth: Math.max(100 * Tokens.scale,
+                        ...Array.from(root.chosen?.previews ?? [], item => caption.advanceWidth(root.previewLabel(item.name))))
+                    FontMetrics { id: caption; font: Tokens.font.label.small }
+                    columns: root.cursorThemes ? (width >= 8 * captionWidth + 7 * columnSpacing ? 8
+                        : width >= 4 * captionWidth + 3 * columnSpacing ? 4 : 2)
                         : (width >= 590*Tokens.scale ? 6 : width >= 280*Tokens.scale ? 3 : 2)
                     columnSpacing:Tokens.spacing.small
                     rowSpacing:Tokens.spacing.small
@@ -110,6 +114,7 @@ PageBase {
                     border.width:root.choice===modelData.id ? 2*Tokens.scale : 0
                     border.color:Colours.palette.m3primary
                     transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
+                    SettingsHint { showing: pressArea1.containsMouse; message: card.modelData.name }
                     StateLayer { id: pressArea1;  onClicked:root.selected=card.modelData.id }
                     Accessible.role:Accessible.RadioButton
                     Accessible.name:modelData.name
@@ -123,7 +128,6 @@ PageBase {
                         spacing:Tokens.spacing.medium
                         RowLayout {
                             Layout.fillWidth:true
-                            SettingsHint { showing: pressArea1.containsMouse; message: card.modelData.name }
                             StyledText { Layout.fillWidth:true;Layout.minimumWidth:0;text:card.modelData.name;font:Tokens.font.body.medium;elide:Text.ElideRight;textFormat:Text.PlainText }
                             MaterialIcon { text:root.choice===card.modelData.id ? "check_circle" : "radio_button_unchecked";color:Colours.palette.m3primary;fontStyle:Tokens.font.icon.small }
                         }
