@@ -105,6 +105,9 @@ ShellRoot {
    ]
   }
  }
+ NotifData {id:mailOne;appName:"Mail";summary:"Project";body:"Review"}
+ NotifData {id:mailTwo;appName:"Mail";summary:"Meeting";body:"Tomorrow"}
+ NotifData {id:otherNotice;appName:"Calendar";summary:"Weekend";body:"Plans"}
  property bool checkAudio:false
  property bool feedback:false
  Sounds.InterfaceSounds {id:sounds;options:({globalKey:root.feedback,globalClick:root.feedback})}
@@ -122,6 +125,8 @@ ShellRoot {
   target:"interactions"
   function command(value:string):void {
    const panels=ShellState.componentsFor(win.screen).panels;
+   if(value==="sidebar"){Notifs.list=[mailOne,mailTwo,otherNotice];win.screenState.sidebar=true;}
+   if(value==="filter"){const field=find(panels.sidebar,"notificationSearch");field.forceActiveFocus();field.text="review";}
    if(value==="enableCorner")GlobalConfig.utilities.enabled=true;
    if(value==="utilities"){GlobalConfig.session.enabled=false;GlobalConfig.utilities.enabled=true;win.screenState.utilities=true;}
    if(value==="recordMenu")find(panels.utilities,"recordingModePicker").expanded=true;
@@ -143,7 +148,10 @@ ShellRoot {
   function state():string {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
    const picker=find(p.utilities,"recordingModePicker");
-   return JSON.stringify({bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
+   const inbox=find(p.sidebar,"sidebarNotifications"),search=find(p.dock,"dockLauncherSearch");
+   return JSON.stringify({resourcesTab:box(find(p.dashboard,"dashboardTab_2")),tab:win.screenState.dashboardTab,sidebar:win.screenState.sidebar,notices:inbox?.matches.length,clear:find(p.sidebar,"clearAllNotifications")?.visible,
+    resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
+    bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
     actions:menuActions,buttons:p.dock.motionButtons.filter(b=>b.objectName==="dockTaskButton").map(b=>({key:b.group.key,box:box(b)}))});
@@ -189,11 +197,31 @@ ShellRoot {
     print('PASS: opt-in key and button release pulses and disconnect',flush=True)
     command('launcher');s=wait(lambda:(s:=state()) and s['listOpen'] and s['list']['h']>100 and s,'Panel did not open dock list');width=s['list']['w']
     assert not s['normalLauncher'],'Duplicate launcher is visible'
+    wait(lambda:state().get('resultActions') and state()['resultActions']['visible'],'No launcher actions')
+    time.sleep(.5)
+    button=state()['resultActions']
+    click(button['x']+button['w']/2,button['y']+button['h']/2)
+    wait(lambda:state().get('choosing'),'Result actions did not open')
+    escape();wait(lambda:not state().get('choosing') and state()['launcher'],'Escape did not return to results')
     escape();wait(lambda:not state()['launcher'],'Launcher Escape failed')
     command('grid');wait(lambda:state()['listOpen'],'Dock grid did not open');assert abs(state()['list']['w']-width)<2
     click(20,200);wait(lambda:not state()['listOpen'],'Outside list click failed')
     print('PASS: panel/dock launcher share width, origin, Escape and outside dismissal',flush=True)
-    command('dashboard');wait(lambda:state()['dashboard'],'Dashboard did not open');time.sleep(.6);escape();wait(lambda:not state()['dashboard'],'Dashboard Escape failed')
+    command('sidebar')
+    wait(lambda:state().get('notices')==3,'Notification groups did not load')
+    time.sleep(.6)
+    command('filter')
+    wait(lambda:state().get('notices')==1 and not state().get('clear'),'Notification filter or clear scope failed')
+    escape();wait(lambda:state().get('notices')==3 and state()['sidebar'],'Escape did not clear notification filter')
+    escape();wait(lambda:not state()['sidebar'],'Notification center did not close')
+    print('PASS: filtered notification body, clear scope and nested Escape',flush=True)
+    command('dashboard')
+    wait(lambda:state()['dashboard'] and state().get('resourcesTab'),'Dashboard did not open')
+    time.sleep(.6)
+    tab=state()['resourcesTab']
+    click(tab['x']+tab['w']/2,tab['y']+tab['h']/2)
+    wait(lambda:state()['tab']==2 and state()['dashboard'],'Dashboard tab did not switch')
+    escape();wait(lambda:not state()['dashboard'],'Dashboard Escape failed')
     command('session');wait(lambda:state()['session'],'Session did not open');click(30,300);wait(lambda:not state()['session'],'Session outside click failed')
     def logout_ready():
         return any(layer['namespace']=='hics-logout-confirmation' for monitor in json.loads(ctl('-j','layers')).values() for layers in monitor['levels'].values() for layer in layers)
