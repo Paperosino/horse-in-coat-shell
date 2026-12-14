@@ -3299,7 +3299,7 @@ msgstr "Записать область"
 #: modules/utilities/cards/Record.qml
 msgctxt "recording mode"
 msgid "Region"
-msgstr "Регион"
+msgstr "Область"
 
 #: modules/utilities/cards/Record.qml
 msgid "Record fullscreen with sound"
@@ -15015,3 +15015,27 @@ msgstr "Для записи экрана в /tmp должно быть своб�
 #: assets/hics_cli.py
 msgid "Screen recording stopped because /tmp is almost full."
 msgstr "Запись экрана остановлена. В /tmp заканчивается свободное место."
+
+#: assets/hics_cli.py
+msgid "System audio is unavailable. Check the output device or record without sound."
+msgstr "Не удалось получить системный звук. Проверьте устройство вывода или запишите видео без звука."
+
+#: modules/session/ControlRecorder.qml
+msgid "Select area"
+msgstr "Выделить"
+
+#: modules/areapicker/Picker.qml
+msgid "System audio"
+msgstr "Системный звук"
+
+#: modules/areapicker/Picker.qml
+msgid "Without sound"
+msgstr "Без звука"
+
+#: modules/areapicker/Picker.qml
+msgid "Drag to move. Arrows adjust by 1, Shift by 10. Enter starts recording."
+msgstr "Перетащите рамку или сдвигайте стрелками. Shift + стрелки — шаг 10. Enter — начать запись."
+
+#: modules/areapicker/Picker.qml
+msgid "Drag to select an area. Hold Space while dragging to move it. Esc cancels."
+msgstr "Выделите область мышью. Удерживайте пробел, чтобы сдвинуть рамку. Esc — отмена."
