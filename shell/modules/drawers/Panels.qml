@@ -112,7 +112,7 @@ Item {
         readonly property string position:root.screenState.controlCenter ? ControlLayout.position : "right"
         readonly property real gap:root.screenState.controlCenter ? Math.min(ControlLayout.gap*Tokens.scale,root.width/5,root.height/5) : 0
         // Reserve only the visible dock edge, in the same logical coordinates as the sheet.
-        readonly property real dockInset: root.screenState.controlCenter && dock.visible
+        readonly property real dockInset: dock.visible && (root.screenState.controlCenter || !dock.vertical)
             ? (dock.vertical ? dock.width : dock.height) * (1 - dock.hiddenFraction) : 0
         readonly property real availableWidth: root.width - (dock.vertical ? dockInset : 0)
         readonly property real availableHeight: root.height - (dock.vertical ? 0 : dockInset)
@@ -259,6 +259,10 @@ Item {
 
     Sidebar.Wrapper {
         id: sidebarObject
+        readonly property real bottomClearance: !dock.vertical && dock.atBottom && Config.session.enabled
+            ? sessionWrapperObject.dockInset : 0
+        readonly property real topClearance: !dock.vertical && !dock.atBottom && Config.session.enabled
+            ? sessionWrapperObject.dockInset : 0
 
         screenState: root.screenState
         atBottom: root.bar.atBottom
@@ -268,7 +272,8 @@ Item {
         anchors.top: notificationsObject.bottom
         anchors.bottom: utilities.atBottom ? utilities.top : parent.bottom
         anchors.right: parent.right
-        anchors.topMargin: 5
+        anchors.topMargin: 5 + topClearance
+        anchors.bottomMargin: bottomClearance
 
         states: State {
             name: "bottom"
@@ -281,8 +286,8 @@ Item {
             }
 
             PropertyChanges {
-                sidebarObject.y: root.sidebarTop + sidebarObject.slideDistance * sidebarObject.offsetScale
-                sidebarObject.height: Math.max(0, root.height - root.sidebarTop - utilities.height)
+                sidebarObject.y: root.sidebarTop + sidebarObject.topClearance + sidebarObject.slideDistance * sidebarObject.offsetScale
+                sidebarObject.height: Math.max(0, root.height - root.sidebarTop - utilities.height - sidebarObject.topClearance - sidebarObject.bottomClearance)
             }
         }
     }

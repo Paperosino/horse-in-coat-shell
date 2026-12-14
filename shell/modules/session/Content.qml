@@ -17,7 +17,9 @@ Flickable {
     required property ScreenState screenState
     required property real maxWidth
     required property real maxHeight
-    readonly property int inset: Tokens.padding.large
+    readonly property bool compact: maxHeight < 590 * Tokens.scale
+    readonly property int inset: compact ? Tokens.padding.medium : Tokens.padding.large
+    StyledScrollBar.vertical: StyledScrollBar { flickable: root; shouldBeActive: root.contentHeight > root.height }
     implicitWidth: Math.min(maxWidth, 382 * Tokens.scale)
     implicitHeight: Math.min(maxHeight, body.implicitHeight + 2 * inset)
     contentHeight: body.implicitHeight + 2 * inset
@@ -58,7 +60,7 @@ Flickable {
         x: root.inset
         y: root.inset
         width: Math.max(1, root.width - 2 * root.inset)
-        spacing: Tokens.spacing.small
+        spacing: root.compact ? Tokens.spacing.extraSmall : Tokens.spacing.small
         RowLayout {
             Layout.fillWidth: true
             StyledText {
@@ -77,16 +79,16 @@ Flickable {
         }
         StyledRect {
             Layout.fillWidth: true
-            implicitHeight: Math.max(profile.implicitHeight, 64 * Tokens.scale) + Tokens.padding.medium * 2
+            implicitHeight: profile.implicitHeight + (root.compact ? Tokens.padding.small : Tokens.padding.medium) * 2
             color: Colours.palette.m3secondaryContainer
             radius: Tokens.rounding.extraLarge
             RowLayout {
                 id: profile
                 anchors.fill: parent
-                anchors.margins: Tokens.padding.medium
+                anchors.margins: root.compact ? Tokens.padding.small : Tokens.padding.medium
                 spacing: Tokens.spacing.medium
                 AnimatedImage {
-                    Layout.preferredWidth: 64 * Tokens.scale
+                    Layout.preferredWidth: (root.compact ? 46 : 64) * Tokens.scale
                     Layout.preferredHeight: Layout.preferredWidth
                     sourceSize.width: width * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1)
                     visible: status === Image.Ready
@@ -176,12 +178,12 @@ Flickable {
             if (!event.isAutoRepeat) clicked();
         }
         Layout.fillWidth: true
-        Layout.minimumHeight: 48 * Tokens.scale
+        Layout.minimumHeight: (root.compact ? 40 : 48) * Tokens.scale
         type: IconTextButton.Tonal
         onActiveFocusChanged: if (activeFocus) root.reveal(this)
     }
     component ConfirmAction: HoldAction {
-        Layout.minimumHeight: 48 * Tokens.scale
+        Layout.minimumHeight: (root.compact ? 40 : 48) * Tokens.scale
         onActiveFocusChanged: if (activeFocus) root.reveal(this)
     }
 }
