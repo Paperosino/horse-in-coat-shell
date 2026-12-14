@@ -20,8 +20,10 @@ PageBase {
   SettingsCard {
    title:Tr.tr("Firmware from your device vendor");icon:"verified_user"
    description:Tr.tr("fwupd verifies firmware and enforces device and power requirements. Connect AC power, keep the device connected, and save your work before updating.")
-   RowButton {text:Tr.tr("Check installed devices");icon:"refresh";disabled:root.backend.busy;onClicked:root.refresh()}
-   RowButton {text:Tr.tr("Refresh firmware metadata");icon:"sync";subtext:Tr.tr("Downloads the latest metadata from configured fwupd remotes.");disabled:root.snapshot.available===false||root.backend.busy;onClicked:root.backend.call("firmware.refresh",{},value=>{if(!value.error)root.refresh();})}
+   ActionGrid {
+       RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Check installed devices");icon:"refresh";disabled:root.backend.busy;onClicked:root.refresh()}
+       RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Refresh firmware metadata");icon:"sync";subtext:Tr.tr("Downloads the latest metadata from configured fwupd remotes.");disabled:root.snapshot.available===false||root.backend.busy;onClicked:root.backend.call("firmware.refresh",{},value=>{if(!value.error)root.refresh();})}
+   }
    InfoRow {visible:root.snapshot.available===false;label:"fwupd";value:Tr.tr("Install fwupd to manage supported device firmware.")}
   }
   Repeater {model:root.snapshot.Devices??[]

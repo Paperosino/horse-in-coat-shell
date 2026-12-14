@@ -34,6 +34,8 @@ PageBase {
    }
   }
   SettingsCard {
+   collapsible: true
+   expanded: false
    title:Tr.tr("Login and recovery");icon:"passkey"
    Repeater {model:root.pam;InfoRow {required property var modelData;label:modelData.loginManager;value:modelData.passwordless?Tr.tr("Passwordless login requires the vault password"):modelData.unlockOnLogin?(modelData.passwordSync?Tr.tr("Login unlock and password synchronization configured"):Tr.tr("Login unlock configured")):Tr.tr("No automatic login unlock hook detected")}}
    InfoRow {first:true;last:true;label:Tr.tr("Automatic unlock");value:Tr.tr("The login manager can unlock the login vault using your login password through PAM. Passwordless login may still require the vault password.")}

@@ -30,10 +30,12 @@ PageBase {
                 RowButton {required property var modelData;text:modelData.name;subtext:modelData.selected?Tr.tr("Default file manager"):Tr.tr("Use for folders");icon:modelData.selected?"check_circle":"folder";disabled:root.backend.busy;onClicked:root.prefer("manager",modelData.id)}
             }
             InfoRow {visible:!(root.snapshot.managers??[]).length;label:Tr.tr("No file manager found");value:Tr.tr("Install Nautilus, Dolphin, Thunar, Nemo, PCManFM or Caja with your package manager.")}
-            RowButton {text:Tr.tr("Open home folder");icon:"home";onClicked:root.backend.call("integration.open",{target:"home"})}
-            RowButton {text:Tr.tr("Open downloads");icon:"download";onClicked:root.backend.call("integration.open",{target:"downloads"})}
-            RowButton {text:Tr.tr("Open trash");icon:"delete";onClicked:root.backend.call("integration.open",{target:"trash"})}
-            RowButton {text:Tr.tr("Show a file in its folder");icon:"find_in_page";onClicked:root.revealPicker.open()}
+            ActionGrid {
+                RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Open home folder");icon:"home";onClicked:root.backend.call("integration.open",{target:"home"})}
+                RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Open downloads");icon:"download";onClicked:root.backend.call("integration.open",{target:"downloads"})}
+                RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Open trash");icon:"delete";onClicked:root.backend.call("integration.open",{target:"trash"})}
+                RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Show a file in its folder");icon:"find_in_page";onClicked:root.revealPicker.open()}
+            }
         }
         SettingsCard {
             collapsible: true

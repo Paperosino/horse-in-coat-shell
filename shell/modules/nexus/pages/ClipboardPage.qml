@@ -25,11 +25,16 @@ PageBase {
             description:Tr.tr("Search copied text and images, keep useful entries and control what is remembered.")
             icon:"content_paste";badge:String(root.backend.entries.length)+" · "+Tr.tr("entries")
             ToggleRow {text:Tr.tr("Clipboard history");checked:root.config.enabled??true;onToggled: root.set("enabled",checked)}
-            RowLayout {
-                spacing: Tokens.spacing.small
-                Layout.fillWidth:true
+            ActionGrid {
                 RowButton {text:Tr.tr(root.config.paused?"Resume capture":"Pause capture");icon:root.config.paused?"play_arrow":"pause";onClicked:root.set("paused",!root.config.paused)}
-                RowButton {text:Tr.tr("Clear unpinned");icon:"delete_sweep";onClicked:root.backend.clear(true)}
+                ConfirmRow {
+                    text: Tr.tr("Clear unpinned")
+                    icon: "delete_sweep"
+                    confirmText: Tr.tr("Clear unpinned")
+                    detail: Tr.tr("Pinned entries will stay in your clipboard history.")
+                    disabled: !root.backend.entries.length
+                    onConfirmed: root.backend.clear(true)
+                }
             }
             RowButton {text:Tr.tr("Remove clipboard formatting");subtext:Tr.tr("Keeps the current text for Ctrl+V and marks the converted copy sensitive. Your clipboard privacy settings remain in control.");icon:"format_clear";onClicked:Comfort.plainText()}
             FeatureError {error:root.backend.error}

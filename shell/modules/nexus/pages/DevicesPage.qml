@@ -9,7 +9,21 @@ PageBase {
     SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        NavRow { first: true; text: Tr.tr("Printers"); subtext: Tr.tr("Printer queues, default printer and print jobs"); icon: "print"; onClicked: root.nState.openSubPage(1) }
-        NavRow { last: true; text: Tr.tr("Storage"); subtext: Tr.tr("Disk space, filesystems and removable volumes"); icon: "storage"; onClicked: root.nState.openSubPage(2) }
+        ActionGrid {
+            SettingsLink {
+                category: "devices"
+                title: Tr.tr("Printers")
+                description: Tr.tr("Print queues, default printer and print jobs")
+                icon: "print"
+                onClicked: root.nState.openSubPage(1)
+            }
+            SettingsLink {
+                category: "system"
+                title: Tr.tr("Storage")
+                description: Tr.tr("Disk space, filesystems and removable volumes")
+                icon: "storage"
+                onClicked: root.nState.openSubPage(2)
+            }
+        }
     }
 }

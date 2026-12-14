@@ -23,10 +23,10 @@ PageBase {
   SettingsCard {
    title:Tr.tr("People on this computer");icon:"group"
    description:Tr.tr("Account changes use the system's AccountsService and polkit authorization.")
-   RowButton {text:Tr.tr("Refresh");icon:"refresh";disabled:root.backend.busy;onClicked:root.refresh()}
    Repeater {model:root.snapshot.users??[]
     RowButton {required property var modelData;text:modelData.realName||modelData.name;subtext:modelData.name+" · "+(modelData.administrator?Tr.tr("Administrator"):Tr.tr("Standard user"))+(modelData.current?" · "+Tr.tr("You"):"");icon:root.selected?.path===modelData.path?"check_circle":"person";onClicked:root.selected=modelData}
    }
+   RowButton {text:Tr.tr("Refresh");icon:"refresh";disabled:root.backend.busy;onClicked:root.refresh()}
   }
   SettingsSheet {
       title: Tr.tr("Accounts")

@@ -25,14 +25,6 @@ PageBase {
         FeatureError {
             error: system.error
         }
-        RowButton {
-            first: true
-            last: true
-            text: Tr.tr("Refresh")
-            icon: "refresh"
-            disabled: system.busy
-            onClicked: system.reload()
-        }
         SettingsCard {
             title: Tr.tr("Printer queues")
             icon: "tune"
@@ -174,6 +166,14 @@ PageBase {
                     }
                 }
             }
+        }
+        RowButton {
+            first: true
+            last: true
+            text: Tr.tr("Refresh")
+            icon: "refresh"
+            disabled: system.busy
+            onClicked: system.reload()
         }
         SettingsCard {
             title: Tr.tr("Your print jobs")

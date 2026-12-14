@@ -12,8 +12,10 @@ PageBase {
   width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   SettingsCard {
    title:Tr.tr("Find your way around hics");description:Tr.tr("Replay the introduction, revisit initial setup or jump to a particular topic. Skipping never prevents you from using the desktop.");icon:"explore"
-   RowButton {text:Tr.tr("Start the introduction");icon:"play_arrow";onClicked:Onboarding.open()}
-   RowButton {text:Tr.tr("Resume from the last step");icon:"play_arrow";onClicked:Onboarding.open(Onboarding.data.settings.step??0)}
+   ActionGrid {
+       RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Start the introduction");icon:"play_arrow";onClicked:Onboarding.open()}
+       RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Resume from the last step");icon:"play_arrow";onClicked:Onboarding.open(Onboarding.data.settings.step??0)}
+   }
    ToggleRow {text:Tr.tr("Show setup on the next launch");checked:Onboarding.data.settings.autoShow??false;onToggled:Onboarding.configure({autoShow:checked})}
    ToggleRow {text:Tr.tr("Play recorded demonstrations");checked:Onboarding.data.settings.showDemos??true;onToggled:Onboarding.configure({showDemos:checked})}
    NavRow {
@@ -25,7 +27,9 @@ PageBase {
   }
   SettingsCard {
    title:Tr.tr("Explore a topic");icon:"school"
-   Repeater {model:Onboarding.steps;RowButton {required property var modelData;required property int index;text:modelData.title;subtext:modelData.description;icon:modelData.icon;onClicked:Onboarding.open(index)}}
+   ActionGrid {
+       Repeater {model:Onboarding.steps;RowButton {required property var modelData;Layout.fillHeight:true;Layout.preferredWidth:1;required property int index;text:modelData.title;subtext:modelData.description;icon:modelData.icon;onClicked:Onboarding.open(index)}}
+   }
   }
  }
 }

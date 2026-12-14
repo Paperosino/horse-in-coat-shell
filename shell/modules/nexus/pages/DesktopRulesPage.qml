@@ -95,8 +95,14 @@ PageBase {
    description:Tr.tr("Device overrides follow the device name. Reset an individual value to inherit the global setting again.")
    icon:root.pageIcon
    RowButton {text:Tr.tr("Refresh connected devices and windows");icon:"refresh";onClicked:DesktopRules.refresh()}
+   InfoRow {
+    visible: root.devicesOnly && !devices.count && !DesktopRules.error
+    label: root.tabletsOnly ? Tr.tr("Graphics tablets & pens") : Tr.tr("Individual input devices")
+    value: Tr.tr("No matching devices. Connect a device and refresh the list.")
+   }
    Repeater {
-    model:root.devicesOnly?(DesktopRules.data.devices??[]).filter(d=>!root.tabletsOnly||d.kind==="tablets"):[]
+    id: devices
+    model: root.devicesOnly?(DesktopRules.data.devices??[]).filter(d=>!root.tabletsOnly||d.kind==="tablets"):[]
     RowButton {
      required property var modelData
      text:modelData.name;subtext:modelData.kind;icon:"devices"

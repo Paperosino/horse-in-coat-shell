@@ -37,12 +37,14 @@ PageBase {
             icon:"document_scanner"
             description:Tr.tr("Text and QR recognition run locally. Search requires a separate choice after selection.")
             RowButton { text:Tr.tr("Circle to Search");icon:"image_search";disabled:root.capture.running;onClicked:root.pick("search") }
-            RowButton { text:Tr.tr("Copy text from screen");icon:"text_snippet";disabled:root.capture.running;onClicked:root.pick("ocr") }
-            RowButton { text:Tr.tr("Copy QR code from screen");icon:"qr_code_scanner";disabled:root.capture.running;onClicked:root.pick("qr") }
+            ActionGrid {
+                RowButton { Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Copy text from screen");icon:"text_snippet";disabled:root.capture.running;onClicked:root.pick("ocr") }
+                RowButton { Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Copy QR code from screen");icon:"qr_code_scanner";disabled:root.capture.running;onClicked:root.pick("qr") }
+            }
             FeatureError {error:root.captureError}
         }
         SettingsCard {
-            title: Tr.tr("Desktop portals"); icon: "hub"; collapsible: true; expanded: true
+            title: Tr.tr("Desktop portals"); icon: "hub"; collapsible: true; expanded: false
             description: Tr.tr("Shared system dialogs and permissions for files, links, capture, printing, secrets and background applications. Availability below means the interface is exported; a specific request can still depend on its backend and hardware.")
             RowButton {text: Tr.tr("Refresh portal capabilities"); icon: "refresh"; disabled: root.portalBackend.busy; onClicked: root.refreshPortals()}
             FeatureError {error: root.portalBackend.error || root.portalInfo.detail || ""}

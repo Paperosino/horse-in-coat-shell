@@ -25,9 +25,13 @@ PageBase {
   SettingsCard {
    title:Tr.tr("What is not working?");icon:"healing"
    description:Tr.tr("Choose a problem, run checks and follow concrete steps. The report includes only named checks and numeric states; passwords, tokens, connection names and raw logs are excluded.")
-   Repeater {model:[{id:"sound",label:"No sound or microphone"},{id:"network",label:"No internet"},{id:"sharing",label:"Screen sharing does not work"},{id:"all",label:"Check everything"}];RowButton {required property var modelData;text:Tr.tr(modelData.label);icon:root.scenario===modelData.id?"check_circle":"troubleshoot";onClicked:{root.scenario=modelData.id;root.check();}}}
-   RowButton {text:Tr.tr("Run checks");icon:"refresh";disabled:root.backend.busy;onClicked:root.check()}
-   RowButton {text:Tr.tr("Save diagnostic report");icon:"file_save";disabled:root.backend.busy||!(root.report.checks??[]).length;onClicked:root.exporter.open()}
+   ActionGrid {
+       Repeater {model:[{id:"sound",label:"No sound or microphone"},{id:"network",label:"No internet"},{id:"sharing",label:"Screen sharing does not work"},{id:"all",label:"Check everything"}];RowButton {required property var modelData;Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr(modelData.label);disabled:root.backend.busy;icon:root.scenario===modelData.id?"check_circle":"troubleshoot";onClicked:{root.scenario=modelData.id;root.check();}}}
+   }
+   ActionGrid {
+       RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Run checks");icon:"refresh";disabled:root.backend.busy;onClicked:root.check()}
+       RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Save diagnostic report");icon:"file_save";disabled:root.backend.busy||!(root.report.checks??[]).length;onClicked:root.exporter.open()}
+   }
    FeatureError {error:root.backend.error}
   }
   SettingsCard {

@@ -37,8 +37,10 @@ PageBase {
   SettingsCard {
    title:Tr.tr("Encrypted personal backups");icon:"backup"
    description:Tr.tr("Restic stores encrypted snapshots. The repository password is stored in your existing keyring. Keep a recovery copy: losing that password makes the backups unreadable.")
-   RowButton {text:Tr.tr("Choose a backup disk or folder");icon:"hard_drive";onClicked:root.repositoryPicker.open()}
-   RowButton {text:Tr.tr("Add a folder to back up");icon:"create_new_folder";onClicked:root.sourcePicker.open()}
+   ActionGrid {
+       RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Choose a backup disk or folder");icon:"hard_drive";onClicked:root.repositoryPicker.open()}
+       RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Add a folder to back up");icon:"create_new_folder";onClicked:root.sourcePicker.open()}
+   }
    TextFieldRow {label:Tr.tr("Repository folder");value:root.repository;onValueEdited:value=>root.repository=value}
    Repeater {model:root.folders;RowLayout { spacing: Tokens.spacing.small;id: folderRow; required property string modelData;Layout.fillWidth:true;MaterialIcon {text:"folder";color:Colours.palette.m3primary}StyledText {Layout.fillWidth:true;text:folderRow.modelData;wrapMode:Text.WrapAnywhere;textFormat:Text.PlainText}IconButton {icon:"close";onClicked:root.folders=root.folders.filter(path=>path!==folderRow.modelData)}}}
 
@@ -46,8 +48,10 @@ PageBase {
    StyledTextField {id:password;Layout.fillWidth:true;placeholderText:Tr.tr("Repository password (leave blank to keep saved password)");echoMode:TextInput.Password;maximumLength:1024}
    RowButton {text:Tr.tr("Save configuration");icon:"save";disabled:root.backend.busy;onClicked:root.save()}
    RowButton {text:Tr.tr("Initialize a new repository");subtext:Tr.tr("Use once for a new, empty repository");icon:"create_new_folder";disabled:root.backend.busy;onClicked:root.backend.call("backup.init",{})}
-   RowButton {text:Tr.tr("Back up now");icon:"backup";disabled:root.backend.busy;onClicked:root.backend.call("backup.run",{})}
-   RowButton {text:Tr.tr("Check repository integrity");icon:"verified_user";disabled:root.backend.busy;onClicked:root.backend.call("backup.check",{})}
+   ActionGrid {
+       RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Back up now");icon:"backup";disabled:root.backend.busy;onClicked:root.backend.call("backup.run",{})}
+       RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;text:Tr.tr("Check repository integrity");icon:"verified_user";disabled:root.backend.busy;onClicked:root.backend.call("backup.check",{})}
+   }
    FeatureError {error:root.backend.error}
   }
   SettingsForm {
