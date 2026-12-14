@@ -108,20 +108,25 @@ Singleton {
         extras.message(`eval hyprstack_layouts.set_task_targets(${luaJsonText(monitor)}, require("utils.json").decode(${luaJsonText(payload)}), ${luaJsonText(source || "bar")})`);
     }
 
+    // Public special workspaces are launch and focus targets like any other.
+    // Only our private backing surfaces require a live minimization record.
+    function taskCandidate(t: HyprlandToplevel): bool {
+        const ipc = t?.lastIpcObject;
+        if (!ipc?.mapped) return false;
+        const workspace = ipc.workspace?.name || t.workspace?.name || "";
+        return !workspace.startsWith("special:hyprstack-minimized-") || isMinimized(t);
+    }
+
     function taskWindows(screen: ShellScreen): list<HyprlandToplevel> {
         const monitor = monitorFor(screen);
         return toplevels.values.filter(t => {
             const ipc = t?.lastIpcObject;
-            if (!ipc?.mapped || !ipc.class)
+            if (!taskCandidate(t) || !ipc.class)
                 return false;
             const hidden = windowState(t).minimized;
             if (hidden)
                 return hidden.monitor === screen.name;
-            const workspace = t.workspace?.name ?? ipc.workspace?.name ?? "";
-            // User-facing special workspaces contain ordinary running apps too.
-            // Only the private minimize workspace is excluded without a valid
-            // minimize record; otherwise Spotify and similar apps disappear.
-            return !workspace.startsWith("special:hyprstack-minimized-") && ipc.monitor === monitor?.id;
+            return ipc.monitor === monitor?.id;
         });
     }
 

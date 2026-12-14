@@ -15,8 +15,7 @@ Singleton {
     property int index
     property ShellScreen screen
     readonly property var selected: windows[index] ?? null
-    readonly property var candidates: Hypr.toplevels.values.filter(w => w.lastIpcObject.mapped
-        && (!w.workspace?.name.startsWith("special:") || Hypr.isMinimized(w)))
+    readonly property var candidates: Hypr.toplevels.values.filter(w => Hypr.taskCandidate(w))
 
     function remember(): void {
         const id = Hypr.activeToplevel?.lastIpcObject.stableId;
