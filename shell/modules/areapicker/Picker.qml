@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -338,37 +339,84 @@ MouseArea {
         }
     }
     StyledRect {
-        z:3
-        visible:root.circle && !root.pressed
-        color:Colours.palette.m3surfaceContainer
-        radius:Tokens.rounding.large
-        width:Math.min(root.width-16,600*Tokens.scale)
-        height:choices.implicitHeight+2*Tokens.padding.large
-        x:Math.max(8,Math.min(root.width-width-8,root.rsx+(root.sw-width)/2))
-        y:!root.choosing ? 16 : Math.max(0,Math.min(root.height-height,
+        z: 3
+        visible: root.dragging && root.pressed && !root.saving && !root.loader.closing
+        implicitWidth: dimensions.implicitWidth + 2 * Tokens.padding.medium
+        implicitHeight: dimensions.implicitHeight + 2 * Tokens.padding.small
+        radius: height / 2
+        color: Colours.palette.m3primaryContainer
+        x: Math.max(0, Math.min(root.width - width, root.rsx + (root.sw - width) / 2))
+        y: root.rsy > height + Tokens.spacing.small ? root.rsy - height - Tokens.spacing.small
+            : Math.min(root.height - height, root.rsy + root.sh + Tokens.spacing.small)
+        StyledText {
+            id: dimensions
+            anchors.centerIn: parent
+            text: Math.floor(root.sw) + " × " + Math.floor(root.sh)
+            font: Tokens.font.label.large
+            color: Colours.palette.m3onPrimaryContainer
+        }
+    }
+    ShellSurface {
+        id: sheet
+        z: 3
+        visible: root.circle && !root.pressed && !root.saving && !root.loader.closing
+        color: Colours.palette.m3surfaceContainerHigh
+        radius: Tokens.rounding.extraLarge
+        width: Math.min(root.width - 16, 640 * Tokens.scale)
+        height: Math.min(root.height - 24, choices.implicitHeight + 2 * inset)
+        x: Math.max(8, Math.min(root.width - width - 8, root.rsx + (root.sw - width) / 2))
+        y: !root.choosing ? 12 : Math.max(0, Math.min(root.height-height,
             root.rsy+root.sh+height+16<root.height ? root.rsy+root.sh+8 : root.rsy-height-8))
-        Column {
-            id:choices
-            anchors.centerIn:parent
-            width:parent.width-2*Tokens.padding.large
-            spacing:Tokens.spacing.small
-            StyledText {
-                width:parent.width
-                wrapMode:Text.Wrap
-                text:root.choosing ? Tr.tr("Send to Lens uploads the outlined rectangle to Google. Text search sends recognized text.") :
-                    Tr.tr("Circle an area or drag diagonally. Escape cancels.")
-            }
-            Flow {
-                width:parent.width
-                visible:root.choosing
-                spacing:Tokens.spacing.small
-                TextButton {text:Tr.tr("Search text");onClicked:root.choose("search")}
-                TextButton {text:Tr.tr("Send to Lens");onClicked:root.choose("upload")}
-                TextButton {text:Tr.tr("Copy for Lens");onClicked:root.choose("lens")}
-                TextButton {text:Tr.tr("Copy text");onClicked:root.choose("ocr")}
-                TextButton {text:Tr.tr("Read QR");onClicked:root.choose("qr")}
+        Flickable {
+            id: options
+            anchors.fill: parent
+            anchors.margins: sheet.inset
+            contentWidth: width
+            contentHeight: choices.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            ColumnLayout {
+                id: choices
+                width: options.width
+                spacing: Tokens.spacing.medium
+                RowLayout {
+                    MaterialIcon { text: root.choosing ? "travel_explore" : "gesture"; color: Colours.palette.m3primary }
+                    StyledText {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        wrapMode: Text.Wrap
+                        text: root.choosing ? Tr.tr("Send to Lens uploads the outlined rectangle to Google. Text search sends recognized text.")
+                            : Tr.tr("Circle an area or drag diagonally. Escape cancels.")
+                        font: Tokens.font.body.small
+                    }
+                    IconButton {
+                        icon: "close"
+                        type: IconButton.Tonal
+                        Accessible.name: Tr.tr("Cancel")
+                        hintText: Accessible.name
+                        onClicked: closeAnim.start()
+                    }
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    id: actionGrid
+                    visible: root.choosing
+                    columns: width > 458 * Tokens.scale ? 2 : 1
+                    rowSpacing: Tokens.spacing.small
+                    columnSpacing: Tokens.spacing.small
+                    Choice { icon: "content_copy"; text: Tr.tr("Copy text"); onClicked: root.choose("ocr") }
+                    Choice { icon: "qr_code_scanner"; text: Tr.tr("Read QR"); onClicked: root.choose("qr") }
+                    Choice { icon: "search"; text: Tr.tr("Search text"); onClicked: root.choose("search") }
+                    Choice { icon: "image"; text: Tr.tr("Copy for Lens"); onClicked: root.choose("lens") }
+                    Choice { Layout.columnSpan: actionGrid.columns; type: IconTextButton.Filled; icon: "cloud_upload"; text: Tr.tr("Send to Lens"); onClicked: root.choose("upload") }
+                }
             }
         }
+    }
+    component Choice: IconTextButton {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        type: IconTextButton.Tonal
     }
     StyledRect {
         id: overlay

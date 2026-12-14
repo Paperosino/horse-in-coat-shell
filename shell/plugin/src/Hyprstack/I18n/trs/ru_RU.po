@@ -14968,3 +14968,12 @@ msgstr "Камера выкл."
 
 msgid "Search notifications"
 msgstr "Поиск по уведомлениям"
+
+msgid "Marker colour %1"
+msgstr "Цвет маркера %1"
+
+msgid "Stroke width: %1 px"
+msgstr "Толщина линии · %1 пкс"
+
+msgid "Move toolbar"
+msgstr "Переместить панель инструментов"

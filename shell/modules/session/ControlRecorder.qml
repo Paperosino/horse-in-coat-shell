@@ -30,10 +30,10 @@ ShellSurface {
             rowSpacing:Tokens.spacing.small
             RowLayout {
                 Layout.fillWidth:true
-                MaterialIcon {text:"radio_button_checked";color:Colours.palette.m3error}
+                MaterialIcon {text:Recorder.paused?"pause_circle":"radio_button_checked";color:Recorder.paused?Colours.palette.m3tertiary:Recorder.running?Colours.palette.m3error:Colours.palette.m3primary}
                 StyledText {
                     Layout.fillWidth:true
-                    text:Tr.tr("Screen recording")
+                    text:Recorder.paused?Tr.tr("Paused"):Tr.tr("Screen recording")
                     font:Tokens.font.title.small
                     wrapMode:Text.Wrap
                 }
@@ -75,7 +75,7 @@ ShellSurface {
                     }
                 }
                 IconButton {
-                    icon:root.props.sound?"mic":"mic_off"
+                    icon:root.props.sound?"volume_up":"volume_off"
                     isToggle:true
                     checked:root.props.sound
                     Accessible.name:Tr.tr("Record with audio")
@@ -108,19 +108,28 @@ ShellSurface {
                 Layout.fillWidth:true
                 StyledText {
                     Layout.fillWidth:true
-                    text:Recorder.running?Math.floor(Recorder.elapsed/60)+":"+String(Math.floor(Recorder.elapsed%60)).padStart(2,"0"):Tr.tr("Pending")
+                    readonly property int seconds: Math.max(0, Math.floor(Recorder.elapsed))
+                    text: !Recorder.running ? Tr.tr("Pending") : (seconds >= 3600 ? Math.floor(seconds / 3600) + ":" : "")
+                        + String(Math.floor(seconds / 60) % 60).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0")
+                    font: Tokens.font.title.medium
+                    color: Recorder.paused ? Colours.palette.m3tertiary : Colours.palette.m3onSurface
                 }
                 IconButton {
                     visible:Recorder.running
                     disabled:Recorder.controlBusy
                     icon:Recorder.paused?"play_arrow":"pause"
                     Accessible.name:Recorder.paused?Tr.tr("Resume recording"):Tr.tr("Pause recording")
+                    hintText: Accessible.name
+                    type: IconButton.Tonal
                     onClicked:Recorder.togglePause()
                 }
                 IconButton {
                     icon:"stop"
                     disabled:Recorder.controlBusy
                     Accessible.name:Tr.tr("Stop recording")
+                    inactiveColour: Colours.palette.m3error
+                    inactiveOnColour: Colours.palette.m3onError
+                    hintText: Accessible.name
                     onClicked:Recorder.stop()
                 }
             }
