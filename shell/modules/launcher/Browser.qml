@@ -204,7 +204,7 @@ Item {
                     text: chip.modelData
                     color: chip.chosen ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
                 }
-                StateLayer { id:hit; radius:chip.radius; onClicked:root.choosing ? root.executeAction(chip.index) : root.choose(chip.index) }
+                StateLayer { id:hit; hintText: chip.Accessible.name; keyboardFocusable: true; radius:chip.radius; onClicked:root.choosing ? root.executeAction(chip.index) : root.choose(chip.index) }
             }
         }
     }

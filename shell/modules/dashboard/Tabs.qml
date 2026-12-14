@@ -164,6 +164,8 @@ Item {
             transform: ButtonPress { input: stateLayer; down: stateLayer.motionPressed || mouse.pressed }
             StateLayer {
                 id: stateLayer
+                Accessible.name: tab.text
+                Accessible.role: Accessible.PageTab
 
                 anchors.fill: undefined
                 anchors.left: parent.left

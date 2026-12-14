@@ -19,11 +19,13 @@ StyledRect {
     activeFocusOnTab: true
     Layout.fillWidth: true
     Layout.minimumWidth: 0
-    implicitHeight: body.implicitHeight + Tokens.padding.large * 2
+    implicitHeight: body.implicitHeight + Tokens.padding.small * 2
     color: activeFocus ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainerHigh
     radius: holding ? Tokens.rounding.medium : Tokens.rounding.large
-    scale: holding && !GlobalConfig.appearance.reducedMotion ? 0.94 : 1
-    Behavior on scale { NumberAnimation { duration: GlobalConfig.appearance.reducedMotion ? 0 : 220; easing.type:Easing.OutBack; easing.overshoot:2.2 } }
+    transform: ButtonPress { input: pointer; down: root.holding }
+    border.color: Colours.palette.m3primary
+    border.width: activeFocus ? 2 * Tokens.scale : 0
+    Behavior on radius { Anim { type: Anim.FastSpatial } }
     onActiveFocusChanged: if (!activeFocus) keyHeld=0
     onHoldingChanged: {
         fill.stop();
@@ -55,12 +57,14 @@ StyledRect {
         radius: parent.radius
         color: Qt.alpha(Colours.palette.m3primary,0.26)
     }
-    ColumnLayout {
+    RowLayout {
         id: body
+        spacing: Tokens.spacing.small
         anchors.centerIn: parent
-        width: parent.width-Tokens.padding.medium
+        width: Math.min(implicitWidth, parent.width - 2 * Tokens.padding.small)
         MaterialIcon { Layout.alignment: Qt.AlignHCenter; text:root.icon }
         StyledText {
+            Layout.minimumWidth: 0
             Layout.fillWidth:true
             text:root.label
             font:Tokens.font.label.medium

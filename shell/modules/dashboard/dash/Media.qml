@@ -90,6 +90,7 @@ Item {
 
     StyledText {
         id: album
+        visible: !!Players.active
 
         anchors.top: title.bottom
         anchors.horizontalCenter: parent.horizontalCenter
@@ -107,6 +108,7 @@ Item {
 
     StyledText {
         id: artist
+        visible: !!Players.active
 
         anchors.top: album.bottom
         anchors.horizontalCenter: parent.horizontalCenter
@@ -134,6 +136,8 @@ Item {
 
         IconButton {
             type: IconButton.Tonal
+            Accessible.name: Tr.tr("Previous track")
+            hintText: Accessible.name
             icon: "skip_previous"
             isRound: true
             shapeMorph: true
@@ -143,6 +147,8 @@ Item {
 
         IconButton {
             fillWidth: true
+            Accessible.name: Players.active?.isPlaying ? Tr.tr("Pause") : Tr.tr("Play")
+            hintText: Accessible.name
             icon: Players.active?.isPlaying ? "pause" : "play_arrow"
             isRound: true
             shapeMorph: true
@@ -153,6 +159,8 @@ Item {
 
         IconButton {
             type: IconButton.Tonal
+            Accessible.name: Tr.tr("Next track")
+            hintText: Accessible.name
             icon: "skip_next"
             isRound: true
             shapeMorph: true

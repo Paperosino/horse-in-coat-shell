@@ -57,6 +57,7 @@ FocusScope {
                 }
                 IconButton {
                     icon:root.editing ? "done" : "tune"
+                    hintText: Accessible.name
                     Accessible.name:Tr.tr("Panel settings")
                     onClicked:{ root.editing=!root.editing; scroll.contentY=0; }
                 }
@@ -183,14 +184,15 @@ FocusScope {
                 font:Tokens.font.body.small
                 wrapMode:Text.Wrap
             }
-            GridLayout {
-                Layout.fillWidth:true
-                columns:width>=560*Tokens.scale ? 6 : width>=345*Tokens.scale ? 3 : 2
+            AdaptiveActions {
+                maximumColumns: 6
+                minimumCell: 160 * Tokens.scale
                 Repeater {
                     model:["lock","suspend","hibernate","logout","reboot","shutdown"]
                     HoldAction {
                         required property string modelData
                         required property int index
+                        Layout.fillHeight: true
                         visible:ControlLayout.shown(modelData)
                         objectName:"hold-"+modelData
                         label:[Tr.tr("Lock"),Tr.tr("Suspend"),Tr.tr("Hibernate"),Tr.tr("Log out"),Tr.tr("Restart"),Tr.tr("Power off")][index]

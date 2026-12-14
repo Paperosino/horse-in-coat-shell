@@ -72,7 +72,7 @@ ColumnLayout {
 
     spacing: Tokens.spacing.medium
     implicitWidth: 400 * Tokens.scale
-    implicitHeight: content.implicitHeight + Tokens.padding.extraLargeIncreased
+    implicitHeight: content.implicitHeight + 2 * passwordCard.inset
     visible: shouldBeVisible || isClosing
     enabled: shouldBeVisible && !isClosing
     focus: enabled
@@ -126,12 +126,11 @@ ColumnLayout {
         }
     }
 
-    StyledRect {
+    ShellSurface {
+        id: passwordCard
         Layout.fillWidth: true
         Layout.preferredWidth: 400 * Tokens.scale
-        implicitHeight: content.implicitHeight + Tokens.padding.extraLargeIncreased
-        radius: Tokens.rounding.large
-        color: Colours.tPalette.m3surfaceContainer
+        implicitHeight: content.implicitHeight + 2 * passwordCard.inset
         visible: root.shouldBeVisible || root.isClosing
         opacity: root.shouldBeVisible && !root.isClosing ? 1 : 0
         scale: root.shouldBeVisible && !root.isClosing ? 1 : 0.7
@@ -174,9 +173,8 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.margins: Tokens.padding.large
-
-            spacing: Tokens.spacing.medium
+            anchors.margins: passwordCard.inset
+            spacing: passwordCard.gap
 
             MaterialIcon {
                 Layout.alignment: Qt.AlignHCenter

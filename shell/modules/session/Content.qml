@@ -23,6 +23,7 @@ Column {
     SessionButton {
         id: logout
 
+        Accessible.name: Tr.tr("Log out")
         icon: Config.session.icons.logout
         command: Config.session.commands.logout
 
@@ -43,6 +44,7 @@ Column {
     SessionButton {
         id: shutdown
 
+        Accessible.name: Tr.tr("Power off")
         icon: Config.session.icons.shutdown
         command: Config.session.commands.shutdown
 
@@ -66,7 +68,7 @@ Column {
         height: Tokens.sizes.session.button
         sourceSize.width: width * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1)
 
-        playing: visible
+        playing: visible && !GlobalConfig.appearance.reducedMotion
         asynchronous: true
         speed: Config.general.sessionGifSpeed
         source: Paths.absolutePath(Config.paths.sessionGif)
@@ -76,6 +78,7 @@ Column {
     SessionButton {
         id: hibernate
 
+        Accessible.name: Tr.tr("Hibernate")
         icon: Config.session.icons.hibernate
         command: Config.session.commands.hibernate
 
@@ -86,6 +89,7 @@ Column {
     SessionButton {
         id: reboot
 
+        Accessible.name: Tr.tr("Restart")
         icon: Config.session.icons.reboot
         command: Config.session.commands.reboot
 
@@ -96,6 +100,8 @@ Column {
         id: button
 
         required property list<string> command
+        hintText: Accessible.name
+        ShellHint { message: button.Accessible.name; showing: button.activeFocus && !button.hovered }
 
         function exec(): void {
             const selectedCommand = command;

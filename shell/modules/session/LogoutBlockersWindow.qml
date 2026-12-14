@@ -34,22 +34,22 @@ PanelWindow {
     onBackingWindowVisibleChanged: if (backingWindowVisible) card.forceActiveFocus()
     HyprlandFocusGrab {active:root.visible;windows:[root];onCleared:if(root.cancelEnabled)root.cancelRequested()}
     MouseArea {anchors.fill:parent;acceptedButtons:Qt.AllButtons;onClicked:if(root.cancelEnabled)root.cancelRequested()}
-    StyledRect {
+    ShellSurface {
         id:card
+        dialog: true
         anchors.centerIn:parent
         width:Math.min(520*Tokens.scale,parent.width-24*Tokens.scale)
-        height:Math.min(440*Tokens.scale,parent.height-24*Tokens.scale)
-        radius:Tokens.rounding.extraLarge
-        color:Colours.palette.m3surface
+        height:Math.min(dialogContent.implicitHeight + 2 * inset, parent.height-24*Tokens.scale)
         focus:root.visible
         Keys.onEscapePressed:if(root.cancelEnabled)root.cancelRequested()
         MouseArea {anchors.fill:parent;acceptedButtons:Qt.AllButtons}
 
     ColumnLayout {
+        id: dialogContent
         objectName: "logoutDialogContent"
         anchors.fill: parent
-        anchors.margins: Tokens.padding.large
-        spacing: Tokens.spacing.medium
+        anchors.margins: card.inset
+        spacing: card.gap
 
         StyledText {
             text: Tr.tr("Applications preventing sign out")
@@ -70,6 +70,7 @@ PanelWindow {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.fillHeight: true
+            Layout.preferredHeight: Math.min(contentHeight, 230 * Tokens.scale)
             Layout.minimumHeight: 0
             clip: true
             spacing: Tokens.spacing.small
@@ -90,6 +91,7 @@ PanelWindow {
                     spacing: Tokens.spacing.small
                     StyledText {
                         objectName: "logoutBlockerName"
+                        textFormat: Text.PlainText
                         text: String(row.modelData.name ?? "")
                         font: Tokens.font.title.small
                         wrapMode: Text.WrapAnywhere
@@ -98,6 +100,7 @@ PanelWindow {
                     }
                     StyledText {
                         objectName: "logoutBlockerReason"
+                        textFormat: Text.PlainText
                         text: String(row.modelData.reason ?? "")
                         visible: text.length > 0
                         color: Colours.palette.m3onSurfaceVariant
@@ -115,12 +118,14 @@ PanelWindow {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
         }
-        RowLayout {
+        GridLayout {
+            columns: width >= 350 * Tokens.scale ? 2 : 1
+            columnSpacing: card.gap
+            rowSpacing: Tokens.spacing.small
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.alignment: Qt.AlignRight
             TextButton {
                 objectName: "logoutCancel"
+                Layout.fillHeight: true
                 disabled: !root.cancelEnabled
                 type: ButtonBase.Tonal
                 text: Tr.tr("Cancel")
@@ -130,7 +135,10 @@ PanelWindow {
             }
             TextButton {
                 objectName: "logoutForce"
+                Layout.fillHeight: true
                 disabled: !root.forceEnabled
+                inactiveColour: Colours.palette.m3errorContainer
+                inactiveOnColour: Colours.palette.m3onErrorContainer
                 text: Tr.tr("Force sign out")
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
