@@ -14495,3 +14495,18 @@ msgstr "Приложения не найдены. Попробуйте друг�
 
 msgid "Choose another layout below. You can also search by its code."
 msgstr "Выберите ещё одну раскладку ниже. В поиске можно ввести её код."
+
+msgid "Current background"
+msgstr "Текущий фон"
+
+msgid "Search images and folders"
+msgstr "Поиск изображений и папок"
+
+msgid "No matching images or folders"
+msgstr "Нет подходящих изображений или папок"
+
+msgid "Search this folder"
+msgstr "Поиск в этой папке"
+
+msgid "Foreground and depth"
+msgstr "Передний план и глубина"

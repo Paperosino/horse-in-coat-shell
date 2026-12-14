@@ -31,17 +31,12 @@ PageBase {
     SettingsColumn {
         width:root.cappedWidth
         anchors.horizontalCenter:parent.horizontalCenter
-        SettingsGuide {
-            icon:root.cursorThemes ? "arrow_selector_tool" : "interests"
-            title:root.cursorThemes ? Tr.tr("One pointer, across your desktop") : Tr.tr("A matching set for your applications")
-            description:Tr.tr("1. Find a theme   2. Preview it   3. Apply")
-            badges:root.cursorThemes ? ["GTK", "Qt 5", "Qt 6", "Flatpak", "X11", "Wayland"] : ["GTK", "Qt 5", "Qt 6", "Flatpak"]
-        }
         FeatureError { error:AppearanceThemes.error }
         StyledText { Layout.fillWidth:true;visible:AppearanceThemes.notice.length>0;text:AppearanceThemes.notice;wrapMode:Text.WordWrap;font:Tokens.font.body.small;textFormat:Text.PlainText }
         ConnectedRect {
             Layout.fillWidth:true
-            implicitHeight:selection.implicitHeight+Tokens.padding.large*2
+            implicitHeight: selection.implicitHeight + Tokens.padding.large * 2
+            radius: Tokens.rounding.extraLarge
             first:true;last:true
             ColumnLayout {
                 id:selection

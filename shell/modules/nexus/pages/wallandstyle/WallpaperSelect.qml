@@ -25,10 +25,18 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
+        SettingsHero {
+            objectName: "staticWallpaper"
+            visible: !root.compactHeader && !!Wallpapers.actualCurrent
+            heading: Tr.tr("Current background")
+            hint: String(Wallpapers.actualCurrent).split("/").pop()
+            illustration: Item {
+                DesktopPreview { anchors.centerIn: parent; width: Math.min(parent.width, parent.height / 0.66) }
+            }
+        }
 
         GridLayout {
             columns: root.cappedWidth < 390 * Tokens.scale ? 1 : 2
-            Layout.bottomMargin: Tokens.spacing.medium
             Layout.alignment: Qt.AlignHCenter
             columnSpacing: Tokens.spacing.small
             rowSpacing: Tokens.spacing.small
@@ -72,10 +80,12 @@ PageBase {
             }
         }
 
-        StyledText {
-            Layout.topMargin: Tokens.spacing.large
-            text: Tr.tr("Local wallpapers")
-            font: Tokens.font.title.small
+        SectionHeader { text: Tr.tr("Local wallpapers") }
+        SearchBar {
+            id: search
+            Layout.fillWidth: true
+            placeholderText: Tr.tr("Search images and folders")
+            readonly property string query: text.trim().toLocaleLowerCase()
         }
 
         GridLayout {
@@ -84,8 +94,8 @@ PageBase {
 
             columns: root.gridColumns
             uniformCellWidths: true
-            rowSpacing: Tokens.spacing.medium
-            columnSpacing: Tokens.spacing.large
+            rowSpacing: Tokens.spacing.small
+            columnSpacing: Tokens.spacing.small
 
             Repeater {
                 id: localWalls
@@ -93,20 +103,21 @@ PageBase {
                 model: {
                     const walls = Wallpapers.list;
                     const baseDir = Paths.wallsdir;
-                    const categories = {};
+                    const categories = Object.create(null);
                     const list = [];
                     for (const w of walls) {
                         if (w.parentDir !== baseDir) {
                             const category = Wallpapers.getCategoryFor(w);
+                            if (search.query && !category.toLocaleLowerCase().includes(search.query)) continue;
                             if (category && (!(category in categories) || categories[category].name.localeCompare(w.name) > 0))
                                 categories[category] = w;
                         } else {
-                            list.push(w);
+                            if (w.name.toLocaleLowerCase().includes(search.query)) list.push(w);
                         }
                     }
                     list.push(...Object.values(categories));
                     list.sort((a, b) => ((a.parentDir === baseDir) - (b.parentDir === baseDir)) || a.name.localeCompare(b.name));
-                    while (list.length < root.gridColumns)
+                    while (list.length && list.length < root.gridColumns)
                         list.push(null);
                     return list;
                 }
@@ -170,7 +181,7 @@ PageBase {
 
                     StyledText {
                         Layout.alignment: Qt.AlignHCenter
-                        text: Tr.tr("No local wallpapers found")
+                        text: search.query ? Tr.tr("No matching images or folders") : Tr.tr("No local wallpapers found")
                         color: Colours.palette.m3outline
                         font: Tokens.font.title.small
                     }

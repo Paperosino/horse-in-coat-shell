@@ -4,6 +4,9 @@ import QtQuick
 import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.Models
+import Hyprstack.I18n
+import qs.components
+import qs.components.controls
 import qs.services
 import qs.modules.nexus.common
 
@@ -17,37 +20,53 @@ PageBase {
     isSubPage: true
     readonly property int gridColumns: Math.max(1, Math.min(Config.nexus.wallpapersPerRow, Math.floor(cappedWidth / (160 * Tokens.scale))))
 
-    GridLayout {
+    readonly property var matches: Wallpapers.list.filter(w => Wallpapers.getCategoryFor(w) === nState.selectedWallpaperCategory
+        && w.name.toLocaleLowerCase().includes(search.query)).sort((a,b) => a.name.localeCompare(b.name))
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
         width: root.cappedWidth
-
-        columns: root.gridColumns
+        SearchBar {
+            id: search
+            Layout.fillWidth: true
+            placeholderText: Tr.tr("Search this folder")
+            readonly property string query: text.trim().toLocaleLowerCase()
+        }
+        StyledText {
+            Layout.fillWidth: true
+            visible: !root.matches.length
+            text: search.query ? Tr.tr("No matching images or folders") : Tr.tr("No local wallpapers found")
+            wrapMode: Text.Wrap
+            color: Colours.palette.m3onSurfaceVariant
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: root.gridColumns
             uniformCellWidths: true
-        rowSpacing: Tokens.spacing.small
-        columnSpacing: Tokens.spacing.small
+            rowSpacing: Tokens.spacing.small
+            columnSpacing: Tokens.spacing.small
 
-        Repeater {
-            model: {
-                const walls = Wallpapers.list.filter(w => Wallpapers.getCategoryFor(w) === root.nState.selectedWallpaperCategory).sort((a, b) => a.name.localeCompare(b.name));
-                while (walls.length < root.gridColumns)
-                    walls.push(null);
-                return walls;
-            }
+            Repeater {
+                model: {
+                    const walls = root.matches.slice();
+                    while (walls.length && walls.length < root.gridColumns)
+                        walls.push(null);
+                    return walls;
+                }
 
-            WallItem {
-                required property FileSystemEntry modelData
+                WallItem {
+                    required property FileSystemEntry modelData
 
-                // Empty placeholders for sizing
-                opacity: modelData ? 1 : 0
-                enabled: modelData
+                    // Empty placeholders for sizing
+                    opacity: modelData ? 1 : 0
+                    enabled: modelData
 
-                source: String(modelData?.path ?? "")
-                text: modelData?.name ?? ""
-                onClicked: {
-                    Wallpapers.setWallpaper(modelData.path);
-                    root.nState.closeSubPage();
-                    root.nState.closeSubPage();
+                    source: String(modelData?.path ?? "")
+                    text: modelData?.name ?? ""
+                    onClicked: {
+                        Wallpapers.setWallpaper(modelData.path);
+                        root.nState.closeSubPage();
+                        root.nState.closeSubPage();
+                    }
                 }
             }
         }

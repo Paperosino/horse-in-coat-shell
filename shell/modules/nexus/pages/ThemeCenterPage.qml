@@ -27,47 +27,18 @@ PageBase {
         FeatureError {
             error: ThemeSchemes.error
         }
-        SettingsCard {
-            title: Tr.tr("Installed themes")
-            icon: "tune"
-
-            Repeater {
-                model: ThemeSchemes.themes
-                delegate: ColumnLayout {
-                    id: theme
-                    required property var modelData
-                    Layout.fillWidth: true
-                    spacing: Tokens.spacing.extraSmall
-                    InfoRow {
-                        label: theme.modelData.name
-                        value: theme.modelData.custom ? Tr.tr("Imported") : Tr.tr("Built in")
-                    }
-                    RowLayout {
-                        Layout.alignment: Qt.AlignRight
-                        Repeater {
-                            model: theme.modelData.variants.filter(v => v.accent === "default")
-                            delegate: TextButton {
-                                required property var modelData
-                                text: modelData.mode === "dark" ? Tr.tr("Dark") : Tr.tr("Light")
-                                enabled: !ThemeSchemes.busy
-                                onClicked: ThemeSchemes.apply(theme.modelData.id, modelData.mode)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        RowButton {
-            text: Tr.tr("Import a colour scheme")
-            subtext: Tr.tr("Hyprstack, Noctalia JSON or a three-color palette")
-            icon: "file_open"
-            onClicked: root.importDialog.open()
+        PaletteHero {
+            objectName: "themeSchedule"
+            visible: !root.compactHeader
+            hint: ThemeAutomation.enabled ? Tr.tr("Light") + "  " + String(ThemeAutomation.lightHour).padStart(2,"0")
+                + ":00    ·    " + Tr.tr("Dark") + "  " + String(ThemeAutomation.darkHour).padStart(2,"0") + ":00"
+                : (Colours.currentLight ? Tr.tr("Light") : Tr.tr("Dark"))
         }
         SettingsCard {
             collapsible: true
             expanded: false
             title: Tr.tr("Theme schedule")
-            icon: "tune"
+            icon: "schedule"
 
             ToggleRow {
                 text: Tr.tr("Switch themes by time")
@@ -133,5 +104,42 @@ PageBase {
                     })
             }
         }
+        SettingsCard {
+            title: Tr.tr("Installed themes")
+            icon: "palette"
+
+            Repeater {
+                model: ThemeSchemes.themes
+                delegate: ColumnLayout {
+                    id: theme
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.small
+                    InfoRow {
+                        label: theme.modelData.name
+                        value: theme.modelData.custom ? Tr.tr("Imported") : Tr.tr("Built in")
+                    }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignRight
+                        Repeater {
+                            model: theme.modelData.variants.filter(v => v.accent === "default")
+                            delegate: TextButton {
+                                required property var modelData
+                                text: modelData.mode === "dark" ? Tr.tr("Dark") : Tr.tr("Light")
+                                enabled: !ThemeSchemes.busy
+                                onClicked: ThemeSchemes.apply(theme.modelData.id, modelData.mode)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        RowButton {
+            text: Tr.tr("Import a colour scheme")
+            subtext: Tr.tr("Hyprstack, Noctalia JSON or a three-color palette")
+            icon: "file_open"
+            onClicked: root.importDialog.open()
+        }
+
     }
 }

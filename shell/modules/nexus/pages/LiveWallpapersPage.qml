@@ -88,35 +88,70 @@ PageBase {
                 root.draft = LiveWallpapers.forScreen(v);
             }
         }
+        SettingsHero {
+            objectName: "liveBackground"
+            visible: !root.compactHeader
+            heading: root.entry?.title || String(root.draft.source || "").split("/").pop() || Tr.tr("Wallpapers")
+            hint: [root.outputName, root.draft.kind === "engine" ? "Wallpaper Engine"
+                : root.draft.kind === "video" ? Tr.tr("Video") : Tr.tr("Image")].join("  ·  ")
+            illustration: Item {
+                Image {
+                    id: still
+                    anchors.fill: parent
+                    asynchronous: true
+                    sourceSize: Qt.size(400, 220)
+                    fillMode: Image.PreserveAspectFit
+                    source: root.entry?.preview ? Paths.fileUrl(root.entry.preview) : ""
+                }
+                DesktopPreview {
+                    visible: still.status !== Image.Ready && root.draft.kind === "static"
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width, parent.height / 0.66)
+                }
+                MaterialIcon {
+                    visible: still.status !== Image.Ready && root.draft.kind !== "static"
+                    anchors.centerIn: parent
+                    text: root.draft.kind === "engine" ? "wallpaper" : "movie"
+                    fontStyle: Tokens.font.icon.extraLarge
+                    color: Colours.palette.m3onSecondaryContainer
+                }
+            }
+        }
         RowButton {
             text: Tr.tr("Wallpaper properties")
-            subtext: root.entry?.title || root.draft.source || Tr.tr("Wallpaper type")
+            subtext: root.compactHeader ? root.entry?.title || root.draft.source || Tr.tr("Wallpaper type") : ""
             icon: "tune"
             trailingIcon: "chevron_right"
             onClicked: root.editWallpaper(null)
         }
-        RowButton {
-            text: root.stage.busy ? Tr.tr("Preparing foreground…") : Tr.tr("Depth · cut out foreground")
+        SettingsForm {
+            title: Tr.tr("Foreground and depth")
             icon: "layers"
-            subtext: Tr.tr("Current wallpaper or first video frame. Downloads U²-Net once (4.6 MB).")
-            disabled: root.stage.busy || (LiveWallpapers.forScreen(root.outputName).kind === "engine"
-                && !LiveWallpapers.videoSource(LiveWallpapers.forScreen(root.outputName)).toString())
-            onClicked: root.applyDepth("set", "")
+            description: root.stage.busy ? Tr.tr("Preparing foreground…") : StageDepth.outputs[root.outputName]
+                ? Tr.trCtx("Enabled", "toggle label") : Tr.tr("Choose a transparent PNG")
+            RowButton {
+                text: root.stage.busy ? Tr.tr("Preparing foreground…") : Tr.tr("Depth · cut out foreground")
+                icon: "layers"
+                subtext: Tr.tr("Current wallpaper or first video frame. Downloads U²-Net once (4.6 MB).")
+                disabled: root.stage.busy || (LiveWallpapers.forScreen(root.outputName).kind === "engine"
+                    && !LiveWallpapers.videoSource(LiveWallpapers.forScreen(root.outputName)).toString())
+                onClicked: root.applyDepth("set", "")
+            }
+            RowButton {
+                text: Tr.tr("Choose a transparent PNG")
+                icon: "image"
+                disabled: root.stage.busy
+                onClicked: root.foregroundDialog.open()
+            }
+            RowButton {
+                visible: !!StageDepth.outputs[root.outputName]
+                text: Tr.tr("Remove foreground from this display")
+                icon: "layers_clear"
+                disabled: root.stage.busy
+                onClicked: root.applyDepth("clear", "")
+            }
+            FeatureError { error: root.stage.error }
         }
-        RowButton {
-            text: Tr.tr("Choose a transparent PNG")
-            icon: "image"
-            disabled: root.stage.busy
-            onClicked: root.foregroundDialog.open()
-        }
-        RowButton {
-            visible: !!StageDepth.outputs[root.outputName]
-            text: Tr.tr("Remove foreground from this display")
-            icon: "layers_clear"
-            disabled: root.stage.busy
-            onClicked: root.applyDepth("clear", "")
-        }
-        FeatureError { error: root.stage.error }
         SettingsSheet {
             objectName: "wallpaperEditor"
             title: root.entry?.title || Tr.tr("Wallpaper properties")

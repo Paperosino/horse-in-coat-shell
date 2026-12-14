@@ -31,8 +31,12 @@ PageBase {
             return;
         const data = {};
         for (const mode of ["dark", "light"]) {
-            const colours = (theme.variants.find(v => v.mode === mode && v.accent === Colours.accent)
-                ?? theme.variants.find(v => v.mode === mode) ?? ThemeSchemes.themes[0].variants.find(v => v.mode === mode)).colours;
+            const variant = theme.variants.find(v => v.mode === mode && v.accent === Colours.accent)
+                ?? theme.variants.find(v => v.mode === mode)
+                ?? ThemeSchemes.themes.flatMap(t => t.variants).find(v => v.mode === mode)
+                ?? theme.variants[0];
+            if (!variant?.colours) return;
+            const colours = variant.colours;
             data[mode] = {background: "#" + colours.surface, foreground: "#" + colours.onSurface, accent: "#" + colours.primary};
         }
         draft = data;
@@ -53,6 +57,11 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
+        PaletteHero {
+            objectName: "activePalette"
+            visible: !root.compactHeader
+            hint: Tr.tr("Choose a palette for the shell and window decorations.")
+        }
 
         Flow {
             Layout.fillWidth: true
@@ -90,14 +99,6 @@ PageBase {
                 onClicked: root.beginCreate()
                 Accessible.name: Tr.tr("Create a colour scheme")
             }
-        }
-
-        StyledText {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            text: Tr.tr("Choose a palette for the shell and window decorations.")
-            color: Colours.palette.m3onSurfaceVariant
-            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
         }
 
         Repeater {
