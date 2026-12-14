@@ -486,6 +486,28 @@ ShellRoot {
     if(!root.check(page.editing && page.draft.kind==="engine" && page.contentChild.implicitHeight===initial,"wallpaper editor does not expand page"))return;
     page.cancelEdit();
     if(!root.check(page.draft===previous && !page.editing,"cancel restores the original wallpaper draft"))return;
+    const originalEntries=LiveWallpapers.entries;
+    LiveWallpapers.entries=Array.from({length:122},(_,i)=>({id:String(i+1000),title:"Project "+i,path:"/fixture/"+i,type:i%2?"scene":"video"}));
+    const query=root.findNamed(page,"workshopSearch");
+    query.text=" 1022 ";
+    if(!root.check(page.filteredWallpapers.length===1 && page.filteredWallpapers[0].title==="Project 22","Workshop ID search"))return;
+    query.text="PROJECT";
+    page.filterIndex=1;
+    if(!root.check(page.filteredWallpapers.length===61,"video filter with case insensitive search"))return;
+    rotation.clicked(null);
+    const gallery=root.findNamed(rotation.dialog.body,"rotationGallery");
+    const search=root.findNamed(rotation.dialog.body,"rotationSearch");
+    rotation.selected=["/fixture/0","/fixture/2"];
+    search.text="1002";
+    if(!root.check(gallery.count===1 && rotation.selected.length===2,"filter preserves the rotation selection"))return;
+    rotation.dialog.close();
+    rotation.clicked(null);
+    if(!root.check(search.text==="" && rotation.selected.length===0,"cancel discards tentative rotation changes"))return;
+    rotation.dialog.close();
+    LiveWallpapers.entries=originalEntries;
+    page.editWallpaper({local:true,path:"/fixture/movie.mp4"});
+    if(!root.check(page.draft.kind==="video" && !page.draft.rotationEnabled,"local video stops rotation in the draft"))return;
+    page.cancelEdit();
    }
    if(path==="ClipboardPage.qml"){
     root.current.backend=root.fakeClipboard;
