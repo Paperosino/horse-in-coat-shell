@@ -68,7 +68,9 @@ MouseArea {
     }
 
     property bool keyboardFocusable: false
-    activeFocusOnTab: keyboardFocusable && enabled && visible
+    // Qt skips hidden and disabled items during traversal. Keep Tab eligibility
+    // stable while a closing popup still owns the active focus item.
+    activeFocusOnTab: keyboardFocusable
     Accessible.role: Accessible.Button
     readonly property var controlOwner: parent
     Accessible.name: root.parent?.Accessible.name || controlOwner?.text || controlOwner?.label?.text || ""
