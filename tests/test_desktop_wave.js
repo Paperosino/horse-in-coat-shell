@@ -19,6 +19,10 @@ assert.equal(night.temperature({...overnight,startHour:1},1),3900);
 assert.equal(night.temperature({},12),4500);
 
 const q = load("modules/launcher/Query.js");
+for (const expr of ["1/0", "6 ÷ 0.0", "(-3 / -0)", "2 / .0 + 3"])
+    assert.equal(q.zeroDivisor(q.normalizeMath(expr)),true,expr);
+for (const expr of ["1/0.5", "0/10", "3/(0+2)", "1/0x10", "1/0!", "1/0^0"])
+    assert.equal(q.zeroDivisor(expr),false,expr);
 for (const [source,expected] of [["4+3x43","4+3*43"],["2x3x4","2*3*4"],["6×7","6*7"],
     ["10÷2","10/2"],["10% of 200","10% * 200"],["5 ft in cm","5 ft to cm"],
     ["7 % 3","7 % 3"],["100 usd to eur","100 usd to eur"]]) {

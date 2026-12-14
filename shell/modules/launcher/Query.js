@@ -29,6 +29,12 @@ function normalizeMath(input) {
         .replace(/([a-z])\s+in\s+(?=[a-z])/gi, "$1 to ");
 }
 
+// Only diagnose explicit zero divisors. More complex expressions belong to libqalculate.
+function zeroDivisor(expr) {
+    return /^[\d\s.+*/()-]+$/.test(expr)
+        && /\/\s*[+-]?\s*(?:0+(?:\.0*)?|\.0+)(?=\s*(?:$|[+*/)-]))/.test(expr);
+}
+
 function completeMath(expr) {
     if (!expr || /[+*/^,(-]$/.test(expr) || /^(sqrt|abs|sin|cos|tan|log|ln|round|exp)$/i.test(expr))
         return false;

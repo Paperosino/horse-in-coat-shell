@@ -16,7 +16,8 @@ Item {
     readonly property string input: list.displayText.replace(GlobalConfig.launcher.actionPrefix+"calc ","").replace(/^=/,"").trim()
     readonly property string math: input.length <= 512 ? Query.normalizeMath(input) : ""
     readonly property bool ready: math.length > 0 && !delay.running && !Qalculator.busy
-    readonly property string answer: ready && Query.completeMath(math) ? (Qalculator.rawResult || Query.numericFallback(math)) : ""
+    readonly property bool zeroDivisor: Query.zeroDivisor(math)
+    readonly property string answer: ready && !zeroDivisor && Query.completeMath(math) ? (Qalculator.rawResult || Query.numericFallback(math)) : ""
     readonly property bool validResult: !!answer
 
     function onClicked(): void {
@@ -29,7 +30,7 @@ Item {
     Timer {
         id: delay
         interval: 60
-        onTriggered: if (root.list.active) Qalculator.evalAsync(Query.completeMath(root.math) ? root.math : "")
+        onTriggered: if (root.list.active) Qalculator.evalAsync(!root.zeroDivisor && Query.completeMath(root.math) ? root.math : "")
     }
 
     implicitHeight: Tokens.sizes.launcher.itemHeight
@@ -69,7 +70,7 @@ Item {
                 return Colours.palette.m3onSurface;
             }
 
-            text: root.math.length > 0 ? (!root.ready ? Tr.tr("Calculating...") : root.validResult && Qalculator.rawResult ? Tr.trMarked(Qalculator.result) : root.answer || Tr.tr("No results")) : Tr.tr("Type an expression to calculate")
+            text: root.zeroDivisor ? Tr.tr("Cannot divide by zero") : root.math.length > 0 ? (!root.ready ? Tr.tr("Calculating...") : root.validResult && Qalculator.rawResult ? Tr.trMarked(Qalculator.result) : root.answer || Tr.tr("No results")) : Tr.tr("Type an expression to calculate")
             textFormat: Text.PlainText
             elide: Text.ElideRight
 

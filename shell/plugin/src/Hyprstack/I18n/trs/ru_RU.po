@@ -14989,3 +14989,15 @@ msgstr "Удалятся все незакреплённые записи, да�
 
 msgid "NetworkManager could not complete the request."
 msgstr "Не удалось выполнить запрос к NetworkManager."
+
+msgid "Cannot divide by zero"
+msgstr "Делить на ноль нельзя"
+
+msgid "Type a command after !"
+msgstr "Введите команду после !"
+
+msgid "Check the quotes in your command."
+msgstr "Проверьте кавычки в команде."
+
+msgid "Desktop service unavailable"
+msgstr "Служба рабочего стола недоступна"

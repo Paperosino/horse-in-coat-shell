@@ -50,7 +50,9 @@ StyledListView {
                 if(root.retrySearch){root.retrySearch=false;if(root.active)fileSearchDelay.restart();}
                 if(generation!==root.fileRequest||root.stateForText(root.search.text)!==mode)return;
                 if (!root.active) return;
-                root.fileMessage=value.error || Tr.tr("No results");
+                const issue = value.error?.includes("org.hics.Desktop1")
+                    ? Tr.tr("The hics desktop service is unavailable. Check your session services.") : value.error;
+                root.fileMessage=issue || Tr.tr("No results");
                 const rows=(value.items??[]).map(item=>mode==="symbols" ?
                     {name:item.text+"  "+item.name,desc:item.code??"",icon:"mood",onClicked:list=>{
                         root.filesBackend.call("input.copy",{text:item.text});
@@ -61,7 +63,7 @@ StyledListView {
                         if (!Overview.active) list.screenState.launcher=false;
                     }});
                 if (mode==="files" && !rows.length)
-                    rows.push({name:Tr.tr("File search"),desc:value.error || Tr.tr("Choose folders and build the index"),icon:"manage_search",onClicked:list=>{
+                    rows.push({name:Tr.tr("File search"),desc:value.error?.includes("org.hics.Desktop1") ? Tr.tr("Desktop service unavailable") : issue || Tr.tr("Choose folders and build the index"),icon:"manage_search",onClicked:list=>{
                         list.screenState.launcher=false;
                         WindowFactory.openPage("file-search");
                     }});

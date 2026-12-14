@@ -222,7 +222,7 @@ Item {
                 enabled: !root.choosing || root.actions[index]?.enabled !== false
                 opacity: enabled ? 1 : 0.5
                 Accessible.role: Accessible.Button
-                Accessible.name: root.choosing ? root.actions[index]?.name ?? "" : [Tr.tr("Applications"),Tr.tr("Favourites"),Tr.tr("Commands"),Tr.tr("Calculator"),Tr.tr("File search"),Tr.tr("Run command")][index]
+                Accessible.name: root.choosing ? root.actions[index]?.name ?? "" : [Tr.tr("Applications"),Tr.tr("Favourites"),Tr.tr("Commands"),Tr.trCtx("Calculator", "launcher action"),Tr.tr("File search"),Tr.tr("Run command")][index]
                 RowLayout {
                     anchors.centerIn: parent
                     width: Math.max(1, Math.min(implicitWidth, parent.width - Tokens.padding.medium))
@@ -237,7 +237,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         font: Tokens.font.label.medium
-                        text: chip.Accessible.name
+                        text: !root.choosing && chip.index === 5 && chip.width < 220 * Tokens.scale ? Tr.tr("Command") : chip.Accessible.name
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: chip.ink
@@ -346,7 +346,9 @@ Item {
             color: Colours.palette.m3onSurfaceVariant
             textFormat: Text.PlainText
             text: results.displayState === "script" ? results.scriptMessage || Tr.tr("No results")
-                : results.displayState === "files" ? results.fileMessage
+                : results.displayState === "run" ? (root.search.text.slice(1).trim()
+                    ? Tr.tr("Check the quotes in your command.") : Tr.tr("Type a command after !"))
+                : results.displayState === "files" || results.displayState === "symbols" ? results.fileMessage
                 : root.favorites && root.applications && !root.search.text
                     ? Tr.tr("Right-click an application to add it to favourites") : Tr.tr("No results")
         }
