@@ -48,7 +48,14 @@ Singleton {
     }
     function reloadAutostart(): void { backend.call(["autostart"], null, d => { if (Array.isArray(d)) autostart = d; }); }
     function setAutostart(id: string, value: bool): void { backend.call(["autostart-set", id, value ? "true" : "false"], null, d => reloadAutostart()); }
-    function addAutostart(name: string, command: string): void { backend.call(["autostart-add", name, command], null, d => reloadAutostart()); }
+    signal autostartAdded()
+    function addAutostart(name: string, command: string): void {
+        backend.call(["autostart-add", name, command], null, d => {
+            if (d.error) return;
+            root.autostartAdded();
+            root.reloadAutostart();
+        });
+    }
     function reloadUnits(): void { backend.call(["services"], null, d => { if (Array.isArray(d)) units = d; }); }
     function service(action: string, id: string): void { backend.call(["service", action, id], null, d => reloadUnits()); }
     FeatureBackend { id: backend; helper: "system_controls.py" }

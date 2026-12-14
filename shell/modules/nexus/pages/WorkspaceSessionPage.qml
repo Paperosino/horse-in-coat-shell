@@ -40,15 +40,16 @@ PageBase {
     readonly property FileDialog importer:FileDialog {title:Tr.tr("Import session snapshot");nameFilters:["hics session (*.json)"];onAccepted:root.backend.importFile(selectedFile)}
     readonly property FileDialog exporter:FileDialog {title:Tr.tr("Export session snapshot");fileMode:FileDialog.SaveFile;defaultSuffix:"json";onAccepted:root.backend.exportFile(root.form.id,selectedFile,false)}
     readonly property FolderDialog portable:FolderDialog {title:Tr.tr("Export portable application starters");onAccepted:root.backend.exportFile(root.form.id,selectedFolder,true)}
+    readonly property var saved: backend.snapshots.filter(item => projectsOnly ? !!item.project?.enabled : !item.project?.enabled)
     SettingsColumn {
         width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
         SettingsCard {
             title:Tr.tr(root.projectsOnly?"Launch a workspace project":"Pick up where you left off");description:Tr.tr(root.projectsOnly?"Keep a named set of applications, a window layout and optional colours. Projects stay separate from automatic session checkpoints.":"Save a workspace, choose what returns and recover applications after signing in.");icon:"restore";badge:root.backend.desktop
             ToggleRow {visible:!root.projectsOnly;text:Tr.tr("Session recovery");checked:root.config.enabled??false;onToggled: root.set("enabled",checked)}
-            RowLayout {
-                Layout.fillWidth:true
-                StyledTextField {Layout.fillWidth:true;placeholderText:Tr.tr("Snapshot name");onTextChanged:root.name=text}
-                IconButton {icon:"add_photo_alternate";Accessible.name:Tr.tr("Save current session");disabled:root.backend.busy;onClicked:{const name=root.name.trim()||new Date().toLocaleString();if(root.projectsOnly)root.backend.captureProject(name,root.sourceWorkspace,root.targetWorkspace,root.projectMode,root.keepTheme);else root.backend.capture(name,false);}}
+            TextFieldRow {
+                label: root.projectsOnly ? Tr.tr("Project name") : Tr.tr("Snapshot name")
+                value: root.name
+                onValueEdited: value => root.name = value
             }
             ColumnLayout {
                 spacing: Tokens.spacing.small
@@ -59,15 +60,29 @@ PageBase {
                 StepperRow {label:Tr.tr("Project workspace number");from:1;to:1000000;value:root.targetWorkspace;onMoved:value=>root.targetWorkspace=value}
                 ToggleRow {text:Tr.tr("Remember current colour scheme");checked:root.keepTheme;onToggled:root.keepTheme=checked}
             }
+            RowButton {
+                objectName: "saveWorkspace"
+                text: root.projectsOnly ? Tr.tr("Save workspace project") : Tr.tr("Save current session")
+                icon: root.projectsOnly ? "workspaces" : "add_photo_alternate"
+                disabled: root.backend.busy
+                onClicked: {
+                    const name = root.name.trim() || new Date().toLocaleString();
+                    if (root.projectsOnly)
+                        root.backend.captureProject(name, root.sourceWorkspace, root.targetWorkspace, root.projectMode, root.keepTheme);
+                    else
+                        root.backend.capture(name, false);
+                }
+            }
             FeatureError {error:root.backend.error||root.commandError}
             RowButton {visible:root.backend.busy;text:Tr.tr("Working… Cancel");icon:"stop";onClicked:root.backend.cancel()}
         }
         SettingsCard {
-            title:Tr.tr("Saved workspaces");description:Tr.tr("Inspect a snapshot before restoring. Applications can be selected individually.");icon:"view_quilt"
+            badge: String(root.saved.length)
+            title:root.projectsOnly ? Tr.tr("Saved projects") : Tr.tr("Saved workspaces");description:Tr.tr("Inspect a snapshot before restoring. Applications can be selected individually.");icon:"view_quilt"
             GridLayout {
-                Layout.fillWidth:true;columns:width>600?2:1;columnSpacing:Tokens.spacing.small;rowSpacing:Tokens.spacing.small
+                Layout.fillWidth:true;columns:width>600*Tokens.scale?2:1;columnSpacing:Tokens.spacing.small;rowSpacing:Tokens.spacing.small
                 Repeater {
-                    model:root.backend.snapshots.filter(s=>root.projectsOnly?!!s.project?.enabled:!s.project?.enabled)
+                    model: root.saved
                     RowButton {
                         required property var modelData
                         text:modelData.name;subtext:String(modelData.count)+" · "+Tr.tr("windows")+" · "+new Date(modelData.created*1000).toLocaleString()
@@ -76,7 +91,7 @@ PageBase {
                     }
                 }
             }
-            StyledText {visible:!root.backend.snapshots.length;text:Tr.tr("Your saved workspaces will appear here");color:Colours.palette.m3onSurfaceVariant}
+            StyledText {visible:!root.saved.length;text:Tr.tr("Your saved workspaces will appear here");color:Colours.palette.m3onSurfaceVariant}
         }
         SettingsSheet {
             title: Tr.tr("Session recovery")

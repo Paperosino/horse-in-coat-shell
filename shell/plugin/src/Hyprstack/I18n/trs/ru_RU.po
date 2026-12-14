@@ -14627,3 +14627,12 @@ msgstr "Голос и озвучивание"
 
 msgid "Only pinned entries"
 msgstr "Только закреплённые"
+
+msgid "Project name"
+msgstr "Название проекта"
+
+msgid "Save workspace project"
+msgstr "Сохранить проект рабочего стола"
+
+msgid "Saved projects"
+msgstr "Сохранённые проекты"

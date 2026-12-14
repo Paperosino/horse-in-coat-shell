@@ -39,9 +39,40 @@ PageBase {
             spacing: Tokens.spacing.small
             Layout.fillWidth: true
             visible: root.autostartOnly
-            SectionHeader {
-                first: true
-                text: Tr.tr("Autostart")
+            SettingsForm {
+                id: createEntry
+                objectName: "newStartupEntry"
+                title: Tr.tr("Add autostart application")
+                icon: "add"
+                FeatureError { error: SystemControls.error }
+                Connections {
+                    target: SystemControls
+                    function onAutostartAdded(): void {
+                        appName.clear();
+                        appCommand.clear();
+                        createEntry.expanded = false;
+                        query.clear();
+                    }
+                }
+                TextFieldRow {
+                    id: appName
+                    label: Tr.tr("Name")
+                    value: ""
+                }
+                TextFieldRow {
+                    id: appCommand
+                    label: Tr.tr("Command")
+                    value: ""
+                }
+                RowButton {
+                    text: Tr.tr("Add autostart application")
+                    icon: "add"
+                    disabled: !appName.field.text.trim() || !appCommand.field.text.trim() || SystemControls.busy
+                    onClicked: {
+                        SystemControls.addAutostart(appName.field.text, appCommand.field.text);
+
+                    }
+                }
             }
             Repeater {
                 id: startupItems
@@ -55,26 +86,7 @@ PageBase {
                     onToggled: SystemControls.setAutostart(modelData.id, checked)
                 }
             }
-            TextFieldRow {
-                id: appName
-                label: Tr.tr("Name")
-                value: ""
-            }
-            TextFieldRow {
-                id: appCommand
-                label: Tr.tr("Command")
-                value: ""
-            }
-            RowButton {
-                text: Tr.tr("Add autostart application")
-                icon: "add"
-                disabled: !appName.field.text.trim() || !appCommand.field.text.trim() || SystemControls.busy
-                onClicked: {
-                    SystemControls.addAutostart(appName.field.text, appCommand.field.text);
-                    appName.clear();
-                    appCommand.clear();
-                }
-            }
+
         }
         ColumnLayout {
             spacing: Tokens.spacing.small
@@ -90,22 +102,25 @@ PageBase {
             }
             Repeater {
                 id: userUnits
-                model: SystemControls.units.filter(u => (showAll.checked || u.active === "active" || u.enabled) && (!query.needle || u.id.toLocaleLowerCase().includes(query.needle)))
-                delegate: ColumnLayout {
+                model: SystemControls.units.filter(u => (showAll.checked || u.active === "failed" || u.active === "active" || u.enabled) && (!query.needle || u.id.toLocaleLowerCase().includes(query.needle)))
+                delegate: SettingsCard {
                     id: unit
                     required property var modelData
                     Layout.fillWidth: true
-                    spacing: Tokens.spacing.small
+                    title: modelData.id
+                    description: modelData.active + " · " + modelData.sub + " · " + modelData.state
+                    icon: modelData.id.endsWith(".timer") ? "schedule" : "settings"
+                    collapsible: true
+                    expanded: modelData.active === "failed"
                     ToggleRow {
-                        text: unit.modelData.id
-                        subtext: unit.modelData.active + " · " + unit.modelData.sub + " · " + unit.modelData.state
+                        text: Tr.tr("Autostart")
                         checked: unit.modelData.enabled
                         enabled: !SystemControls.busy && !["static", "indirect", "masked"].includes(unit.modelData.state)
                         onToggled: SystemControls.service(checked ? "enable" : "disable", unit.modelData.id)
                     }
-                    RowLayout {
+                    Flow {
+                        Layout.fillWidth: true
                         spacing: Tokens.spacing.small
-                        Layout.alignment: Qt.AlignRight
                         TextButton {
                             text: Tr.tr("Start")
                             enabled: !SystemControls.busy
