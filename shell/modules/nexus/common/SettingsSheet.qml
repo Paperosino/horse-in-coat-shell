@@ -60,12 +60,7 @@ Controls.Popup {
     width: Math.max(1, Math.min((compact ? 480 : 760) * unit, (Controls.Overlay.overlay?.width ?? 0) - 2 * padding))
     height: Math.max(1, Math.min(frame.implicitHeight + 2 * padding, (Controls.Overlay.overlay?.height ?? 0) - 2 * padding))
     Controls.Overlay.modal: Rectangle { color: Qt.alpha(Colours.palette.m3scrim, 0.42) }
-    background: StyledRect {
-        radius: Tokens.rounding.extraLarge
-        color: Colours.palette.m3surfaceContainerLow
-        border.width: Tokens.scale
-        border.color: Colours.palette.m3outlineVariant
-    }
+    background: ShellSurface { dialog: true }
     contentItem: Item {
         readonly property bool settingsMenuHost: true
         Tokens.screen: sheet.parent?.Tokens.screen ?? ""

@@ -22,7 +22,7 @@ PopupWindow {
     color: "transparent"
     grabFocus: true
     implicitWidth: 300 * contentItem.Tokens.scale
-    implicitHeight: column.implicitHeight + 16 * contentItem.Tokens.scale
+    implicitHeight: column.implicitHeight + 2 * contentItem.Tokens.padding.small
 
     function openAt(item: Item, x: real, y: real, above: bool): void {
         visible = false;
@@ -36,11 +36,10 @@ PopupWindow {
         visible = true;
     }
 
-    Rectangle {
+    ShellSurface {
         opacity: root.entrance
         scale: 0.94 + root.entrance * 0.06
         anchors.fill: parent
-        radius: Tokens.rounding.large
         color: Colours.palette.m3surfaceContainer
         border.width: 1
         border.color: Colours.palette.m3outlineVariant
@@ -51,8 +50,8 @@ PopupWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 8 * Tokens.scale
-            spacing: 2 * Tokens.scale
+            anchors.margins: Tokens.padding.small
+            spacing: Tokens.spacing.extraSmall
             Repeater {
                 model: root.actions
                 RowButton {

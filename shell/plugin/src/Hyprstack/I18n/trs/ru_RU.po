@@ -14867,3 +14867,24 @@ msgstr "Выбрано обоев — %1"
 
 msgid "Start rotation"
 msgstr "Начать смену"
+
+msgid "Brightness"
+msgstr "Яркость"
+
+msgid "Open menu"
+msgstr "Открыть меню"
+
+msgid "Block camera"
+msgstr "Блокировка камеры"
+
+msgid "Lock"
+msgstr "Блокировка"
+
+msgid "Play"
+msgstr "Воспроизвести"
+
+msgid "Increase"
+msgstr "Увеличить"
+
+msgid "Decrease"
+msgstr "Уменьшить"
