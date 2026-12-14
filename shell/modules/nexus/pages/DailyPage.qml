@@ -18,12 +18,12 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         FeatureError { error: SettingsUsage.error }
         SettingsCard {
-            title: Tr.tr("Frequently visited settings")
+            title: SettingsUsage.frequent.length ? Tr.tr("Frequently visited settings") : Tr.tr("Useful starting points")
             icon: "history"
-            description: SettingsUsage.frequent.length ? "" : Tr.tr("Visit a settings page to add it here.")
+            description: SettingsUsage.counting && !SettingsUsage.frequent.length ? Tr.tr("Visit a settings page to add it here.") : ""
             ActionGrid {
                 Repeater {
-                    model: SettingsUsage.frequent
+                    model: SettingsUsage.frequent.length ? SettingsUsage.frequent : PageRegistry.entries(["appearance", "shortcuts", "default-apps", "first-steps"])
                     SettingsLink {
                         required property var modelData
                         category: PageRegistry.sectionFor(modelData.id).id

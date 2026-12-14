@@ -14657,3 +14657,6 @@ msgstr "Сбросить фильтры сетей"
 
 msgid "Only networks in range"
 msgstr "Только сети в зоне доступа"
+
+msgid "Useful starting points"
+msgstr "С чего начать"
