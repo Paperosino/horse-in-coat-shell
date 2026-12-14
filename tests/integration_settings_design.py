@@ -39,7 +39,12 @@ ShellRoot {
  property int phase:0
  property bool narrow:false
  property bool controlledExpanded:false
- property var shots:["dock","network","audio","display","shortcuts","session-recovery","touchpad","apps","app-info","keyboard","panels","statusbar-layout","panel-options","panel-status-icons","panel-clock","panel-launcher","panel-tray","panel-active-window","panel-workspaces","dashboard-test","sidebar-test","utilities-test","volumes-test","mouse","cursor","gestures","region","storage","performance","application-rules","passwords","operations","backup","file-search","presentation","focus","file-integration","accessibility","clipboard","bluetooth","power","accounts","firmware","tablets","colour-profiles","configuration-history","about"]
+ readonly property var detailRoutes: ({
+  "layout-picker":["keyboard",1],"all-networks":["network",5],"saved-networks":["network",6],
+  "vpn-plugins":["network",8],"add-network":["network",2],"wifi-detail":["network",3],
+  "wallpapers":["appearance",1],"wallpaper-folder":["appearance",2],"colours":["appearance",3]
+ })
+ property var shots:["dock","network","audio","display","shortcuts","session-recovery","touchpad","apps","app-info","keyboard","panels","statusbar-layout","panel-options","panel-status-icons","panel-clock","panel-launcher","panel-tray","panel-active-window","panel-workspaces","dashboard-test","sidebar-test","utilities-test","volumes-test","mouse","cursor","gestures","region","storage","performance","application-rules","passwords","operations","backup","file-search","presentation","focus","file-integration","accessibility","clipboard","bluetooth","power","accounts","firmware","tablets","colour-profiles","configuration-history","about","layout-picker","all-networks","saved-networks","add-network","wifi-detail","vpn-plugins","wallpapers","wallpaper-folder","colours","themes","icons","cursor-theme","live-wallpapers","canvas","media","notifications","datetime","daily","printers","sharing","input-devices","appearance","desktop-profiles","windows","projects","default-apps","autostart","plugins","assistant","desktop-health","first-steps","services","settings-workbench","session-services","shell-style"]
  FloatingWindow {
   id:win;visible:true;implicitWidth:1180;implicitHeight:820;color:Colours.palette.m3surface
   contentItem.Config.screen:screen?.name??""
@@ -139,6 +144,7 @@ ShellRoot {
     if(step===0){
      if(!root.check(PageRegistry.sections.length===10 && settings.nState.showingSection,"settings must open at Home with ten sidebar categories"))return;
      const ids=PageRegistry.navigationPages.map(page=>page.id);
+     if(!root.check(ids.every(id=>root.shots.includes(id)),"missing screenshots for "+ids.filter(id=>!root.shots.includes(id)).join(", ")))return;
      if(!root.check(ids.every((id,index)=>ids.indexOf(id)===index) && PageRegistry.navigationPages.every(page=>page.pageIndex>=0),"categories contain duplicated or invalid pages"))return;
      settings.grabToImage(result=>{result.saveToFile("/tmp/hics-settings-home.png");settings.nState.openSection("system");});
     }
@@ -175,7 +181,16 @@ ShellRoot {
       if(!root.check(characters?.items.length>0&&methods?.snapshot.running&&methods.snapshot.methods.length===2,"character picker or input method group controls did not load"))return;
      }
      root.narrow=["keyboard","statusbar-layout","panel-tray","cursor"].includes(root.shots[index]);
-     if(root.shots[index]==="app-info") {
+     const route=root.detailRoutes[root.shots[index]];
+     if(route){
+      settings.nState.openPage(route[0]);
+      if(root.shots[index]==="wifi-detail"){
+       settings.nState.selectedNetworkSsid="hics fixture";
+       settings.nState.networkDetailsFromSaved=true;
+      }
+      if(root.shots[index]==="wallpaper-folder")settings.nState.selectedWallpaperCategory="fixture";
+      settings.nState.openSubPage(route[1]);
+     }else if(root.shots[index]==="app-info") {
       settings.nState.openPage("apps");
       settings.nState.selectedApp={id:"org.hics.Fixture",name:"Application permissions",icon:"application-x-executable",filePath:"/usr/share/applications/org.hics.Fixture.desktop",command:[],comment:"",genericName:""};
       settings.nState.openSubPage(2);
@@ -186,6 +201,17 @@ ShellRoot {
      } else settings.nState.openPage(root.shots[index]);
     }
     else {
+     const details={"panels":"panelOverview","focus":"focusTimer","presentation":"presentationPreview","media":"lyricsSource","notifications":"notificationPreview","canvas":"canvasPreview","colours":"activePalette","live-wallpapers":"liveBackground","themes":"themeSchedule","session-services":"serviceSearch","autostart":"serviceSearch","app-info":"appIdentity","apps":"installedAppsCatalogue","layout-picker":"layoutCatalogue","wifi-detail":"wifiConnection","vpn-plugins":"vpnSupport","all-networks":"networkSearch","saved-networks":"networkSearch"};
+     const detail=details[root.shots[index]];
+     if(detail){
+      const item=root.named(settings,detail);
+      if(!item && root.previewAttempts++<6)return;
+      if(!root.check(!!item,"missing nested page "+detail))return;
+      root.previewAttempts=0;
+      if(item.grid && item.entries.length>0){
+       if(!root.check(item.grid.count===item.entries.length && item.grid.contentItem.children.length<60,"catalogue is not bounded"))return;
+      }
+     }
      const examples={"panel-clock":"BarClock","panel-launcher":"LauncherPanel","panel-tray":"BarTray","panel-active-window":"BarActiveWindow","panel-status-icons":"BarStatusIcons","panel-workspaces":"BarWorkspaces","panel-options":"TaskbarPanel","dashboard-test":"DashboardPanel","sidebar-test":"SidebarPanel","utilities-test":"UtilitiesPanel","volumes-test":"AppVolumes",mouse:"InputDevicePage",touchpad:"InputDevicePage",cursor:"InputDevicePage",gestures:"InputDevicePage"};
      const example=examples[root.shots[index]];
      if(example){
@@ -487,7 +513,7 @@ ShellRoot {
             assert ready.returncode==0,'Nested desktop daemon not ready'
             for operation in ['diagnostics.check','unknown.fixture']:
                 subprocess.run(['gdbus','call','--session','--dest','org.hics.Desktop1','--object-path','/org/hics/Desktop1','--method','org.hics.Desktop1.Start',operation,'{}'],env=env,capture_output=True,check=True)
-        result=run_snapshot_qml(['/usr/share/hics/qs/bin/hics-qs','-p',str(base/'shell')],env,ROOT/'build',120)
+        result=run_snapshot_qml(['/usr/share/hics/qs/bin/hics-qs','-p',str(base/'shell')],env,ROOT/'build',155)
         output=result.stdout+result.stderr
         (Path('/tmp/hics-settings-design-render.log')).write_text(output)
         assert result.returncode==0 and 'SETTINGS_DESIGN_OK' in output,output[-7000:]
