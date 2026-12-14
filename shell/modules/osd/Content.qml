@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Hyprstack
 import Hyprstack.Config
+import Hyprstack.I18n
 import qs.components
 import qs.components.controls
 import qs.services
@@ -47,6 +48,9 @@ Item {
             FilledSlider {
                 anchors.fill: parent
 
+                Accessible.name: Tr.tr("Volume")
+                accent: root.muted ? Colours.palette.m3error : Colours.palette.m3primary
+                accentInk: root.muted ? Colours.palette.m3onError : Colours.palette.m3onPrimary
                 icon: Icons.getVolumeIcon(value, root.muted)
                 showNumber: root.adjustedControl === "volume"
                 value: root.volume
@@ -73,6 +77,9 @@ Item {
                 FilledSlider {
                     anchors.fill: parent
 
+                    Accessible.name: Tr.tr("Microphone")
+                    accent: root.sourceMuted ? Colours.palette.m3error : Colours.palette.m3secondary
+                    accentInk: root.sourceMuted ? Colours.palette.m3onError : Colours.palette.m3onSecondary
                     icon: Icons.getMicVolumeIcon(value, root.sourceMuted)
                     showNumber: root.adjustedControl === "sourceVolume"
                     value: root.sourceVolume
@@ -104,6 +111,9 @@ Item {
                     anchors.fill: parent
 
                     objectName: "brightnessSlider"
+                    Accessible.name: Tr.tr("Brightness")
+                    accent: Colours.palette.m3tertiary
+                    accentInk: Colours.palette.m3onTertiary
                     icon: `brightness_${(Math.round(value * 6) + 1)}`
                     showNumber: root.adjustedControl === "brightness"
                     value: root.brightness

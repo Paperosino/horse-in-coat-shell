@@ -14,11 +14,15 @@ Slider {
 
     required property string icon
     property bool showNumber: false
+    property color accent: Colours.palette.m3primary
+    property color accentInk: Colours.palette.m3onPrimary
+    readonly property bool emphasized: pressed || showNumber || visualFocus
+    Accessible.description: Math.round(value * 100) + "%"
 
     orientation: Qt.Vertical
 
     background: StyledRect {
-        color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
+        color: Colours.palette.m3surfaceContainerHighest
         radius: Tokens.rounding.full
 
         StyledRect {
@@ -28,7 +32,7 @@ Slider {
             y: root.handle.y
             implicitHeight: parent.height - y
 
-            color: Colours.palette.m3secondary
+            color: Qt.alpha(root.accent, root.emphasized ? 0.78 : 0.42)
             radius: parent.radius
         }
     }
@@ -50,7 +54,7 @@ Slider {
 
             anchors.fill: parent
 
-            color: Colours.palette.m3inverseSurface
+            color: root.emphasized ? root.accent : Colours.palette.m3inverseSurface
             radius: Tokens.rounding.full
 
             MouseArea {
@@ -68,7 +72,7 @@ Slider {
                 anchors.centerIn: parent
                 visible: !number.visible
                 text: root.icon
-                color: Colours.palette.m3inverseOnSurface
+                color: root.emphasized ? root.accentInk : Colours.palette.m3inverseOnSurface
                 fontStyle: Tokens.font.icon.medium
             }
             Text {
@@ -83,7 +87,7 @@ Slider {
                 scale: Math.min(1, width / Math.max(1, contentWidth), height / Math.max(1, contentHeight))
                 fontSizeMode: Text.Fit
                 maximumLineCount: 1
-                color: Colours.palette.m3inverseOnSurface
+                color: root.emphasized ? root.accentInk : Colours.palette.m3inverseOnSurface
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
