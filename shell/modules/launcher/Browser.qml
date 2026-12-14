@@ -24,7 +24,7 @@ Item {
     readonly property bool custom: applications && root.presentation !== "minimal"
     readonly property bool grid: root.presentation === "grid"
     readonly property bool tiles: root.presentation === "tiles"
-    readonly property int columns: !custom ? 1 : grid ? Math.min(LauncherPrefs.columns, Math.max(1,Math.floor(width/(Math.max(76,LauncherPrefs.size+24)*Tokens.scale)))) : tiles ? Math.max(1,Math.min(3,Math.floor(width/(200*Tokens.scale)))) : 1
+    readonly property int columns: !custom ? 1 : grid ? Math.min(LauncherPrefs.columns, Math.max(1,Math.floor(width/(Math.max(LauncherPrefs.labels ? 100 : 76,LauncherPrefs.size+24)*Tokens.scale)))) : tiles ? Math.max(1,Math.min(3,Math.floor(width/(200*Tokens.scale)))) : 1
     readonly property var view: custom ? icons : results
     readonly property int count: view.count
     readonly property var currentItem: view.currentItem
@@ -93,6 +93,11 @@ Item {
             if (!event.isAutoRepeat) actionIndex = choosing ? -1 : 0;
         } else if (choosing && actions.length && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
             actionIndex = (actionIndex + actions.length + (event.key === Qt.Key_Left ? -1 : 1)) % actions.length;
+        } else if (custom && columns > 1 && !choosing && event.modifiers === Qt.NoModifier
+                && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)
+                && !search.selectedText && (!search.text || event.key === Qt.Key_Left && search.cursorPosition === 0
+                    || event.key === Qt.Key_Right && search.cursorPosition === search.text.length)) {
+            move(event.key === Qt.Key_Left ? -1 : 1);
         } else return false;
         event.accepted = true;
         return true;
@@ -115,6 +120,10 @@ Item {
     Component.onCompleted: if (active) reset()
     function move(step: int): void {
         if (!count) return;
+        if (choosing && actions.length) {
+            actionIndex = (actionIndex + actions.length + Math.sign(step)) % actions.length;
+            return;
+        }
         view.currentIndex=Math.max(0,Math.min(count-1,view.currentIndex+step));
         view.positionViewAtIndex(view.currentIndex,GridView.Contain);
     }
@@ -132,11 +141,15 @@ Item {
     function choose(i: int): void {
         temporaryGrid = false;
         actionIndex = -1;
+        if (applications && i === (favorites ? 1 : 0)) {
+            search.forceActiveFocus();
+            return;
+        }
         favorites=i===1;
         // Keep the query when crossing between local applications and files.
         const fileMode = results.requestedState === "files";
         const query = applications ? search.text : fileMode ? search.text.slice((prefix+"files ").length) : "";
-        search.text = [fileMode ? query : "", "", prefix, "=", prefix+"files "+query, "! "][i];
+        search.text = [query, query, prefix, "=", prefix+"files "+query, "! "][i];
         search.forceActiveFocus();
         search.cursorPosition=search.text.length;
     }
@@ -286,7 +299,10 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         cellWidth: width/root.columns
-        cellHeight: Math.max(root.grid || root.tiles ? 0 : 62, LauncherPrefs.size+(root.grid && LauncherPrefs.labels ? 48 : root.tiles ? 36 : 24))*Tokens.scale
+        FontMetrics { id: captionMetrics; font: Tokens.font.label.medium }
+        cellHeight: root.grid && LauncherPrefs.labels
+            ? (LauncherPrefs.size + 28) * Tokens.scale + 2 * captionMetrics.height
+            : Math.max(root.grid || root.tiles ? 0 : 62, LauncherPrefs.size + (root.tiles ? 36 : 24)) * Tokens.scale
         model: ScriptModel {
             values: root.active && root.custom ? results.applicationsFor(root.search.text) : []
             onValuesChanged: icons.currentIndex=0
@@ -308,15 +324,42 @@ Item {
             }
         }
     }
-    StyledText {
+    ColumnLayout {
         visible: !root.count && !root.fileHint
         anchors.centerIn: parent
-        anchors.verticalCenterOffset: root.toolbarHeight/2
-        width: parent.width
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        color: Colours.palette.m3onSurfaceVariant
-        textFormat: Text.PlainText
-        text: results.displayState==="script" ? results.scriptMessage || Tr.tr("No results") : results.displayState==="files" ? results.fileMessage : root.favorites && root.applications ? Tr.tr("Right-click an application to add it to favourites") : Tr.tr("No results")
+        anchors.verticalCenterOffset: root.toolbarHeight / 2
+        width: Math.max(1, parent.width - 2 * Tokens.padding.medium)
+        spacing: Tokens.spacing.small
+        MaterialIcon {
+            Layout.alignment: Qt.AlignHCenter
+            visible: root.height - root.toolbarHeight > 148 * Tokens.scale
+            text: root.favorites && root.applications ? "star" : "search"
+            color: Colours.palette.m3primary
+            fontStyle: Tokens.font.icon.extraLarge
+        }
+        StyledText {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            color: Colours.palette.m3onSurfaceVariant
+            textFormat: Text.PlainText
+            text: results.displayState === "script" ? results.scriptMessage || Tr.tr("No results")
+                : results.displayState === "files" ? results.fileMessage
+                : root.favorites && root.applications && !root.search.text
+                    ? Tr.tr("Right-click an application to add it to favourites") : Tr.tr("No results")
+        }
+        IconTextButton {
+            Layout.alignment: Qt.AlignHCenter
+            visible: root.applications && root.height - root.toolbarHeight > 112 * Tokens.scale
+                && (root.favorites || !!root.search.text)
+            type: IconTextButton.Tonal
+            icon: root.favorites ? "apps" : "clear"
+            text: root.favorites ? Tr.tr("Apps") : Tr.tr("Clear")
+            onClicked: {
+                if (root.favorites) root.choose(0);
+                else root.search.clear();
+                root.search.forceActiveFocus();
+            }
+        }
     }
 }

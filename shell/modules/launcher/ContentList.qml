@@ -35,7 +35,7 @@ Item {
             name: "apps"
 
             PropertyChanges {
-                root.implicitWidth: root.Tokens.sizes.launcher.itemWidth
+                root.implicitWidth: Math.max(1, Math.min(root.Tokens.sizes.launcher.itemWidth, root.screenState.modelData.width - 2 * root.padding))
                 root.implicitHeight: Math.min(root.maxHeight, appList.implicitHeight > 0 ? appList.implicitHeight : empty.implicitHeight)
                 appList.active: true
             }

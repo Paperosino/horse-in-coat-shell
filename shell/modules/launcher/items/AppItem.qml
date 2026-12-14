@@ -41,6 +41,9 @@ Item {
     transform: ButtonPress { input: appMouse; down: appMouse.motionPressed }
     StateLayer {
         id: appMouse
+        Accessible.name: root.modelData?.name ?? ""
+        hintText: root.presentation !== "minimal" && (!label.visible || label.truncated)
+            ? root.modelData?.name ?? "" : ""
         property point pressPoint
         property bool dragged: false
         preventStealing: DockConf.enabled && !root.selectionOnly
@@ -169,10 +172,12 @@ Item {
             source: parent.visible && !root.tool ? Icons.themeIcon(root.modelData?.icon ?? "", "image-missing") : ""
             implicitSize: LauncherPrefs.size*Tokens.scale
             x: parent.grid ? (parent.width-width)/2 : Tokens.padding.medium
-            y: (parent.height-height-(parent.grid && LauncherPrefs.labels ? label.height+Tokens.spacing.small : 0))/2
+            y: parent.grid && LauncherPrefs.labels ? Tokens.spacing.small : (parent.height-height)/2
         }
         StyledText {
             id: label
+            maximumLineCount: parent.grid ? 2 : 1
+            wrapMode: parent.grid ? Text.WrapAtWordBoundaryOrAnywhere : Text.NoWrap
             visible: !parent.grid || LauncherPrefs.labels
             x: parent.grid ? Tokens.spacing.small : picture.x+picture.width+Tokens.spacing.medium
             y: parent.grid ? picture.y+picture.height+Tokens.spacing.small : (parent.height-height-(description.text ? description.implicitHeight : 0))/2
@@ -180,7 +185,7 @@ Item {
             horizontalAlignment: parent.grid ? Text.AlignHCenter : Text.AlignLeft
             text: root.modelData?.name ?? ""
             textFormat: Text.PlainText
-            font: Tokens.font.body.medium
+            font: parent.grid ? Tokens.font.label.medium : Tokens.font.body.medium
             elide: Text.ElideRight
             color: root.highlighted ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
         }
