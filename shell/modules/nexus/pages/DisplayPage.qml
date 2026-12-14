@@ -71,11 +71,10 @@ PageBase {
 
     title: Tr.tr("Display")
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
 
         StyledText {
             Layout.fillWidth: true
@@ -128,6 +127,7 @@ PageBase {
                         ToggleRow {text:Tr.tr("Use this profile automatically");checked:profile.modelData.autoApply!==false;onToggled:DisplayProfiles.update(profile.modelData.id,{autoApply:checked})}
                         RowButton {text:Tr.tr("Prefer for this display setup");subtext:Tr.tr("Choose which profile to use when several match the same screens.");icon:profile.modelData.preferred?"star":"star_outline";disabled:profile.modelData.preferred===true;onClicked:DisplayProfiles.update(profile.modelData.id,{preferred:true})}
                         RowLayout {
+                            spacing: Tokens.spacing.small
                             Layout.fillWidth:true
                             IconTextButton {text:Tr.tr("Try this layout");icon:"preview";disabled:!profile.modelData.matches||!!DisplayProfiles.pending||DisplayProfiles.busy;onClicked:{Monitors.revert();DisplayProfiles.apply(profile.modelData.id);}}
                             Item {Layout.fillWidth:true}

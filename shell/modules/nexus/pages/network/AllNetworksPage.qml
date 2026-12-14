@@ -17,11 +17,10 @@ PageBase {
     isSubPage: true
     flickable.bottomMargin: Tokens.padding.extraExtraLarge * 2 // Extra scrolling space at the bottom
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
 
         Timer {
             running: root.visible && Nmcli.wifiEnabled
@@ -58,7 +57,7 @@ PageBase {
                 Flow {
                     id: filters
                     Layout.fillWidth: true
-                    spacing: Tokens.spacing.extraSmall / 2
+                    spacing: Tokens.spacing.small
 
                     FilterButton {
                         id: savedFilter

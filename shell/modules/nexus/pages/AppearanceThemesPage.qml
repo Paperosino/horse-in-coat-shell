@@ -28,10 +28,9 @@ PageBase {
             left_ptr:Tr.tr("Arrow"),pointer:Tr.tr("Link"),text:Tr.tr("Text"),wait:Tr.tr("Waiting"),
             crosshair:Tr.tr("Crosshair"),grab:Tr.tr("Grab"),grabbing:Tr.tr("Dragging"),"ew-resize":Tr.tr("Resize")})[name] ?? name;
     }
-    ColumnLayout {
+    SettingsColumn {
         width:root.cappedWidth
         anchors.horizontalCenter:parent.horizontalCenter
-        spacing:Tokens.spacing.medium
         SettingsGuide {
             icon:root.cursorThemes ? "arrow_selector_tool" : "interests"
             title:root.cursorThemes ? Tr.tr("One pointer, across your desktop") : Tr.tr("A matching set for your applications")

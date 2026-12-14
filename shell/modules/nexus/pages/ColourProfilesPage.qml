@@ -19,8 +19,8 @@ PageBase {
  function refresh():void {backend.call("colour.status",{},value=>{if(!value.error){root.snapshot=value;if(!root.output){root.output=value.monitors?.[0]?.name??"";root.profile=value.assignments?.[root.output]??"";}}});}
  function assign():void {backend.call("colour.assign",{output:root.output,path:root.profile},value=>{if(!value.error)root.refresh();});}
  Component.onCompleted:refresh()
- ColumnLayout {
-  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.large
+ SettingsColumn {
+  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   SettingsCard {
    title:Tr.tr("Colour accuracy for your display");icon:"palette"
    description:Tr.tr("Use a display-specific RGB ICC profile from your manufacturer or calibration tool. Hyprland applies it to the selected output; an ICC profile overrides its colour preset and is incompatible with HDR gaming.")

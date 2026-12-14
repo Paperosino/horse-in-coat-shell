@@ -37,8 +37,8 @@ PageBase {
     Component.onCompleted:if (!backend.actions.length) backend.refresh()
     readonly property FileDialog importer:FileDialog {title:Tr.tr("Import keyboard shortcuts");nameFilters:["JSON (*.json)"];onAccepted:root.backend.importFile(selectedFile)}
     readonly property FileDialog exporter:FileDialog {title:Tr.tr("Export keyboard shortcuts");fileMode:FileDialog.SaveFile;defaultSuffix:"json";onAccepted:root.backend.exportFile(selectedFile)}
-    ColumnLayout {
-        width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
+    SettingsColumn {
+        width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
         SettingsCard {
             title:Tr.tr("Make the keyboard yours");description:Tr.tr("Record a combination, check conflicts and customise actions without editing configuration files.");icon:"keyboard_keys";badge:String(root.backend.actions.length)
             Flow {
@@ -56,6 +56,7 @@ PageBase {
                 }
             }
             RowLayout {
+                spacing: Tokens.spacing.small
                 Layout.fillWidth:true
                 RowButton {text:Tr.tr("Add shortcut");icon:"add";onClicked:root.begin({custom:true,description:"",command:"",keys:[],flags:{},submap:""})}
                 RowButton {text:Tr.tr("Refresh");icon:"refresh";onClicked:root.backend.refresh()}
@@ -88,7 +89,7 @@ PageBase {
                         if(value){root.chord=value;root.recording=false}
                     }
                     ColumnLayout {
-                        anchors.centerIn:parent;spacing:8
+                        anchors.centerIn:parent;spacing:Tokens.spacing.small
                         StyledText {Layout.alignment:Qt.AlignHCenter;text:root.recording?Tr.tr("Press your new shortcut…"):root.chord||Tr.tr("No combination assigned");font:Tokens.font.title.medium;color:Colours.palette.m3primary}
                         StyledText {Layout.alignment:Qt.AlignHCenter;text:root.recording?Tr.tr("Esc cancels recording"):Tr.tr("Super is the Windows / Meta key");font:Tokens.font.label.small;color:Colours.palette.m3onSurfaceVariant}
                     }
@@ -99,6 +100,7 @@ PageBase {
                 ToggleRow {text:Tr.tr("Enabled");checked:!root.editing.disabled;onToggled: root.set("disabled",!checked)}
                 RowButton {text:Tr.tr("Advanced behaviour");icon:"tune";trailingIcon:root.advanced?"expand_less":"expand_more";onClicked:root.advanced=!root.advanced}
                 ColumnLayout {
+                    spacing: Tokens.spacing.small
                     visible:root.advanced;Layout.fillWidth:true
                     ToggleRow {text:Tr.tr("Bind by physical key position");subtext:Tr.tr("Recorded keys use a keycode and work independently of the keyboard layout.");checked:root.backend.settings.physicalKeys??false;onToggled: root.backend.configure({physicalKeys:checked})}
                     ToggleRow {text:Tr.tr("Repeat while held");checked:root.editing.flags?.repeating??false;onToggled: root.flag("repeating",checked)}
@@ -109,6 +111,7 @@ PageBase {
                     TextFieldRow {visible:root.editing.custom===true;label:Tr.tr("Submap");subtext:Tr.tr("Leave empty for a global shortcut.");value:root.editing.submap??"";onValueEdited:v=>root.set("submap",v)}
                 }
                 RowLayout {
+                    spacing: Tokens.spacing.small
                     Layout.fillWidth:true
                     RowButton {objectName:"saveShortcut";text:Tr.tr("Save shortcut");icon:"check";disabled:root.conflicts.length>0;onClicked:root.save()}
                     RowButton {text:Tr.tr("Cancel");icon:"close";onClicked:{root.editing=({});root.recording=false}}
@@ -125,9 +128,9 @@ PageBase {
                 FontMetrics { id:titleMetrics; font:Tokens.font.body.medium }
                 FontMetrics { id:keyMetrics; font:Tokens.font.body.small }
                 readonly property int lines:width < 460*Tokens.scale ? 2 : 1
-                readonly property int stride:Math.ceil(Math.max(54*Tokens.scale,
+                readonly property int stride:Tokens.spacing.small + Math.ceil(Math.max(60*Tokens.scale,
                     lines*(titleMetrics.height+keyMetrics.height)+Tokens.padding.medium*2+5*Tokens.scale))
-                implicitHeight:root.filtered.length*stride
+                implicitHeight:Math.max(0, root.filtered.length*stride - Tokens.spacing.small)
                 // PageBase owns scrolling. Move a recycled viewport through the
                 // full-size spacer so the footer and scrollbar stay continuous.
                 ListView {
@@ -144,13 +147,14 @@ PageBase {
                     keyNavigationEnabled:false
                     currentIndex:-1
                     reuseItems:true
+                    spacing:Tokens.spacing.small
                     cacheBuffer:extent.stride*2
                     model:root.filtered.length
                     delegate:RowButton {
                         required property int index
                         readonly property var action:root.filtered[index] ?? ({})
                         width:rows.width
-                        height:extent.stride-2*Tokens.scale
+                        height:extent.stride - rows.spacing
                         first:index===0
                         last:index===rows.count-1
                         text:root.actionTitle(action.description)
@@ -169,7 +173,7 @@ PageBase {
         }
         SettingsCard {
             title:Tr.tr("Import, export and defaults");description:Tr.tr("Keep a portable backup of your custom keyboard setup.");icon:"settings_backup_restore"
-            RowLayout {Layout.fillWidth:true;RowButton {text:Tr.tr("Import");icon:"file_open";onClicked:root.importer.open()} RowButton {text:Tr.tr("Export");icon:"file_save";onClicked:root.exporter.open()}}
+            RowLayout { spacing: Tokens.spacing.small;Layout.fillWidth:true;RowButton {text:Tr.tr("Import");icon:"file_open";onClicked:root.importer.open()} RowButton {text:Tr.tr("Export");icon:"file_save";onClicked:root.exporter.open()}}
             RowButton {text:Tr.tr("Restore all default shortcuts");icon:"restart_alt";onClicked:root.confirmReset=!root.confirmReset}
             SettingsSheet {
                 title: Tr.tr("Restore all default shortcuts")

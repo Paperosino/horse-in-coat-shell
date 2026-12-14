@@ -49,11 +49,10 @@ PageBase {
         onAccepted: path => ThemeSchemes.importFile(Paths.toLocalFile(path), root.mode)
     }
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.medium
 
         Flow {
             Layout.fillWidth: true
@@ -367,6 +366,7 @@ PageBase {
                     }
 
                     RowLayout {
+                        spacing: Tokens.spacing.small
                         Layout.fillWidth: true
                         Item { Layout.fillWidth: true }
                         TextButton {

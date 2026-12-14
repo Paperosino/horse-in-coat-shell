@@ -18,7 +18,7 @@ ConnectedRect {
     default required property Item content
 
     Layout.fillWidth: true
-    implicitHeight: navLayout.implicitHeight + navLayout.anchors.margins * 2
+    implicitHeight: Math.max(60 * Tokens.scale, navLayout.implicitHeight + navLayout.anchors.margins * 2)
 
     pressAmount: feedback.amount
     transform: ButtonPress { id: feedback; input: stateLayer; down: stateLayer.motionPressed }

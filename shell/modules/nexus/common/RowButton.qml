@@ -25,7 +25,7 @@ ConnectedRect {
     signal clicked(event: MouseEvent)
 
     Layout.fillWidth: true
-    implicitHeight: Math.max(58 * Tokens.scale, row.implicitHeight + Tokens.padding.large * 2)
+    implicitHeight: Math.max(60 * Tokens.scale, row.implicitHeight + Tokens.padding.large * 2)
 
     pressAmount: feedback.amount
     transform: ButtonPress { id: feedback; input: stateLayer; down: stateLayer.motionPressed }
@@ -68,7 +68,7 @@ ConnectedRect {
 
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            spacing: 3 * Tokens.scale
+            spacing: Tokens.spacing.extraSmall
 
             StyledText {
                 id: label

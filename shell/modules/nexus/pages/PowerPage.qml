@@ -17,11 +17,10 @@ PageBase {
 
     title: Tr.tr("Power & lock")
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
 
         PowerProfilesSection {}
         SettingsCard {
@@ -72,6 +71,7 @@ PageBase {
             Repeater {
                 model: alerts.levels
                 delegate: ColumnLayout {
+                    spacing: Tokens.spacing.small
                     id: threshold
                     required property var modelData
                     required property int index
@@ -144,7 +144,7 @@ PageBase {
         required property string title
         required property string subtext
 
-        spacing: 0
+        spacing: Tokens.spacing.small
         Layout.fillWidth: true
 
         readonly property var entry: {

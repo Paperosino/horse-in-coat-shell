@@ -8,8 +8,8 @@ import qs.services
 import qs.modules.nexus.common
 PageBase {
  id:root;title:Tr.tr("First steps");pageIcon:"explore"
- ColumnLayout {
-  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
+ SettingsColumn {
+  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   SettingsCard {
    title:Tr.tr("Find your way around hics");description:Tr.tr("Replay the introduction, revisit initial setup or jump to a particular topic. Skipping never prevents you from using the desktop.");icon:"explore"
    RowButton {text:Tr.tr("Start the introduction");icon:"play_arrow";onClicked:Onboarding.open()}

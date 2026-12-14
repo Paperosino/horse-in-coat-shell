@@ -72,11 +72,10 @@ PageBase {
     Component.onCompleted:backend.call(["snapshot"],null,result=>{
         if (!result.error) {root.profile=result;root.hidden=result.hidden;}
     })
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter:parent.horizontalCenter
         anchors.top:parent.top
         width:root.cappedWidth
-        spacing:Tokens.spacing.large
         SettingsCard {
             objectName:"machineDossier"
             icon:"info"

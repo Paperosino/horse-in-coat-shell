@@ -32,15 +32,15 @@ PageBase {
  property string selected:""
  property DesktopBackend backend:DesktopBackend{}
  Component.onCompleted:backend.call("backup.config",{},value=>{root.prefs=value;root.repository=value.repository??"";root.folders=value.folders??[];root.intervalHours=value.intervalHours??0;})
- ColumnLayout {
-  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.large
+ SettingsColumn {
+  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   SettingsCard {
    title:Tr.tr("Encrypted personal backups");icon:"backup"
    description:Tr.tr("Restic stores encrypted snapshots. The repository password is stored in your existing keyring. Keep a recovery copy: losing that password makes the backups unreadable.")
    RowButton {text:Tr.tr("Choose a backup disk or folder");icon:"hard_drive";onClicked:root.repositoryPicker.open()}
    RowButton {text:Tr.tr("Add a folder to back up");icon:"create_new_folder";onClicked:root.sourcePicker.open()}
    TextFieldRow {label:Tr.tr("Repository folder");value:root.repository;onValueEdited:value=>root.repository=value}
-   Repeater {model:root.folders;RowLayout {id: folderRow; required property string modelData;Layout.fillWidth:true;MaterialIcon {text:"folder";color:Colours.palette.m3primary}StyledText {Layout.fillWidth:true;text:folderRow.modelData;wrapMode:Text.WrapAnywhere;textFormat:Text.PlainText}IconButton {icon:"close";onClicked:root.folders=root.folders.filter(path=>path!==folderRow.modelData)}}}
+   Repeater {model:root.folders;RowLayout { spacing: Tokens.spacing.small;id: folderRow; required property string modelData;Layout.fillWidth:true;MaterialIcon {text:"folder";color:Colours.palette.m3primary}StyledText {Layout.fillWidth:true;text:folderRow.modelData;wrapMode:Text.WrapAnywhere;textFormat:Text.PlainText}IconButton {icon:"close";onClicked:root.folders=root.folders.filter(path=>path!==folderRow.modelData)}}}
 
    TextFieldRow {label:Tr.tr("Backup interval in hours");subtext:Tr.tr("0 disables scheduling; between 1 and 168 hours");value:String(root.intervalHours);onEditingFinished:value=>root.intervalHours=Math.max(0,Math.min(168,parseInt(value)||0))}
    StyledTextField {id:password;Layout.fillWidth:true;placeholderText:Tr.tr("Repository password (leave blank to keep saved password)");echoMode:TextInput.Password;maximumLength:1024}

@@ -15,7 +15,7 @@ ColumnLayout {
     property string draftPath
     readonly property var health: volume.smart ?? ({})
     readonly property var job: volume.maintenance ?? ({})
-    spacing: Tokens.spacing.medium
+    spacing: Tokens.spacing.small
     function resetDraft(): void {
         const options = (volume.mountOptions ?? "").split(",");
         draft = {
@@ -128,7 +128,7 @@ ColumnLayout {
             visible: root.volume.mountEditable
             enabled: !root.backend.busy
             Layout.fillWidth: true
-            spacing: Tokens.spacing.extraSmall / 2
+            spacing: Tokens.spacing.small
             ToggleRow {
                 first: true
                 text: Tr.tr("Mount at startup")
@@ -205,7 +205,7 @@ ColumnLayout {
         ColumnLayout {
             visible: !!root.health.supported
             Layout.fillWidth: true
-            spacing: Tokens.spacing.extraSmall / 2
+            spacing: Tokens.spacing.small
             InfoRow {
                 first: true
                 label: Tr.tr("Overall health")

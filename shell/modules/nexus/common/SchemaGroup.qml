@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import Hyprstack.Config
 import Hyprstack.I18n
 import qs.modules.nexus
 
@@ -12,7 +13,7 @@ ColumnLayout {
     property var capabilities: ({})
     property var hostCapabilities: ({})
     Layout.fillWidth: true
-    spacing: 0
+    spacing: Tokens.spacing.small
 
     function allows(keys, available) {
         return (keys ?? []).every(key => !!available[key]);

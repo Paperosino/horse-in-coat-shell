@@ -25,8 +25,8 @@ PageBase {
  readonly property var operationNames: ({"diagnostics.check":Tr.tr("Desktop checks"),"backup.run":Tr.tr("Personal file backup"),"backup.init":Tr.tr("Create backup repository"),"backup.restore":Tr.tr("Restore files"),"backup.check":Tr.tr("Check backup integrity"),"backup.snapshots":Tr.tr("Read backup snapshots"),"backup.files":Tr.tr("Browse backup files"),"maintenance.disk":Tr.tr("Disk maintenance"),"transfer.copy":Tr.tr("Copy files"),"transfer.send":Tr.tr("Send files"),"update.install":Tr.tr("System update"),"maintenance.cleanup":Tr.tr("Disk cleanup"),"backup.configure":Tr.tr("Save backup preferences"),"search.index":Tr.tr("Index documents"),"search.clear":Tr.tr("Erase document index"),"search.configure":Tr.tr("Save search preferences"),"apps.remove":Tr.tr("Remove application"),"apps.apparmor-mode":Tr.tr("Change AppArmor profile"),"apps.flatpak-override":Tr.tr("Change application permissions"),"apps.flatpak-reset":Tr.tr("Reset application permissions"),"apps.autostart":Tr.tr("Change application autostart"),"keyring.authorize":Tr.tr("Authorize vault management"),"keyring.lock":Tr.tr("Lock vault"),"keyring.unlock":Tr.tr("Unlock vault")})
  function phaseName(phase:string):string {return ({queued:Tr.tr("Queued"),running:Tr.tr("Working"),authorizing:Tr.tr("Waiting for authorization"),completed:Tr.tr("Completed"),failed:Tr.tr("Failed"),cancelled:Tr.tr("Cancelled"),interrupted:Tr.tr("Interrupted")})[phase]??Tr.tr("Background operation");}
 
- ColumnLayout {
-  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.large
+ SettingsColumn {
+  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   SettingsCard {
    title:Tr.tr("Operations centre");icon:"pending_actions"
    InfoRow {first:true;last:true;label:Tr.tr("Service");value:DesktopJobs.available?Tr.tr("Ready"):Tr.tr("Desktop operations service is unavailable")}

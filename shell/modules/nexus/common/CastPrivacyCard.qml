@@ -62,6 +62,7 @@ SettingsCard {
             Repeater {
                 model:root.policy?.apps ?? []
                 RowLayout {
+                    spacing: Tokens.spacing.small
                     id:row
                     required property var modelData
                     visible:modelData.id.toLowerCase().includes(root.query.trim().toLowerCase())

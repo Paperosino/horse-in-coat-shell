@@ -16,10 +16,9 @@ PageBase {
     property string manualClock: Qt.formatDateTime(new Date(), "HH:mm")
     readonly property string manualTime: manualDate.split(".").reverse().join("-") + "T" + manualClock + ":00"
     readonly property bool validManualTime: /^\d{2}\.\d{2}\.\d{4}$/.test(manualDate) && /^\d{2}:\d{2}$/.test(manualClock)
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.large
         NativeSystemBackend {
             id: system
             section: "datetime"

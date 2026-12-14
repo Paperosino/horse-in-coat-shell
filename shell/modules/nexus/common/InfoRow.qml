@@ -18,7 +18,7 @@ ConnectedRect {
     property Component leadingComponent: icon ? iconComp : null
 
     Layout.fillWidth: true
-    implicitHeight: Math.max(54 * Tokens.scale, rowLayout.implicitHeight + rowLayout.anchors.margins * 2)
+    implicitHeight: Math.max(60 * Tokens.scale, rowLayout.implicitHeight + rowLayout.anchors.margins * 2)
 
     Component {
         id: iconComp
@@ -48,7 +48,7 @@ ConnectedRect {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            spacing: 3 * Tokens.scale
+            spacing: Tokens.spacing.extraSmall
 
             StyledText {
                 id: label

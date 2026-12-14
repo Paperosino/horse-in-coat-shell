@@ -10,13 +10,14 @@ PageBase {
     id:root
     title:Tr.tr("NetworkManager VPN plugins")
     Component.onCompleted:NetworkManagerVpn.refresh()
-    ColumnLayout {
-        width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.large
+    SettingsColumn {
+        width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
         FeatureError {error:NetworkManagerVpn.error}
         InfoRow {first:true;last:true;label:Tr.tr("Plugin support");value:Tr.tr("Installed NetworkManager plugins are discovered automatically. WireGuard is built into NetworkManager.")}
         Repeater {
             model:NetworkManagerVpn.plugins
             ColumnLayout {
+                spacing: Tokens.spacing.small
                 id:plugin
                 required property var modelData
                 Layout.fillWidth:true

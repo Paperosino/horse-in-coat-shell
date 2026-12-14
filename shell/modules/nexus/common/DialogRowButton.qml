@@ -218,7 +218,7 @@ Item {
 
                     RowLayout {
                         Layout.alignment: Qt.AlignRight
-                        spacing: Tokens.spacing.extraSmall
+                        spacing: Tokens.spacing.small
 
                         TextButton {
                             type: TextButton.Text

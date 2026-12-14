@@ -105,11 +105,10 @@ PageBase {
         }
     ]
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
 
         SettingsCard {
             objectName: "keyboardLayouts"
@@ -126,8 +125,7 @@ PageBase {
                     required property int index
 
                     Layout.fillWidth: true
-                    Layout.bottomMargin: Tokens.spacing.large
-                    spacing: 0
+                    spacing: Tokens.spacing.small
 
                     ConnectedRect {
                         Layout.fillWidth: true

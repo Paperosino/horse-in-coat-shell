@@ -12,10 +12,9 @@ PageBase {
     pageIcon: "view_quilt"
     title: Tr.tr("Infinite canvas")
 
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.extraSmall / 2
 
         FeatureError {
             error: LayoutModes.error

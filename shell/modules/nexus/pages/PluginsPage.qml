@@ -21,10 +21,9 @@ PageBase {
     readonly property var selected: Plugins.byId(Plugins.selectedId)
     readonly property var schema: selected?.compatible ? selected.settingsSchema ?? [] : []
     Component.onCompleted: Plugins.reload()
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.extraSmall
         FeatureError {
             error: Plugins.error
         }
@@ -46,7 +45,7 @@ PageBase {
                     id: row
                     required property var modelData
                     Layout.fillWidth: true
-                    spacing: 0
+                    spacing: Tokens.spacing.small
                     ToggleRow {
                         text: Plugins.title(row.modelData)
                         subtext: Tr.tr(row.modelData.description) + (row.modelData.compatible ? "" : " · " + (row.modelData.issues.some(i => i.startsWith("Missing dependency:")) ? Tr.tr("Dependencies are missing") : Tr.tr("Requires adaptation")))
@@ -111,6 +110,7 @@ PageBase {
                 value: ""
             }
             RowLayout {
+                spacing: Tokens.spacing.small
                 TextButton {
                     text: Tr.tr("Install")
                     enabled: !!sourceObject.field.text.trim() && !Plugins.busy
@@ -147,7 +147,7 @@ PageBase {
                 ColumnLayout {
                     Layout.fillWidth: true
                     visible: !!root.selected
-                    spacing: Tokens.spacing.extraSmall
+                    spacing: Tokens.spacing.small
                     SectionHeader {
                         text: Plugins.title(root.selected)
                     }
@@ -229,6 +229,7 @@ PageBase {
                         }
                     }
                     RowLayout {
+                        spacing: Tokens.spacing.small
                         TextButton {
                             text: Tr.tr("Roll back version")
                             enabled: !Plugins.busy && (root.selected?.backupCount ?? 0) > 0

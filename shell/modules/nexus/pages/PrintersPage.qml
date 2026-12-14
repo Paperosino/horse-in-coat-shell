@@ -14,10 +14,9 @@ PageBase {
     property string printerName
     property string printerDescription
     property string printerUri
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.large
         NativeSystemBackend {
             id: system
             section: "printers"
@@ -51,7 +50,7 @@ PageBase {
                     id: printer
                     required property var modelData
                     Layout.fillWidth: true
-                    spacing: Tokens.spacing.extraSmall / 2
+                    spacing: Tokens.spacing.small
                     InfoRow {
                         first: true
                         label: printer.modelData.description || printer.modelData.name
@@ -110,7 +109,7 @@ PageBase {
                 ColumnLayout {
                     visible: root.adding
                     Layout.fillWidth: true
-                    spacing: Tokens.spacing.extraSmall / 2
+                    spacing: Tokens.spacing.small
                     RowButton {
                         first: true
                         last: true

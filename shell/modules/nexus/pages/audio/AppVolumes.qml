@@ -17,11 +17,10 @@ PageBase {
     title: Tr.tr("App volumes")
     isSubPage: true
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
         SettingsHero {
             objectName: "hero-AppVolumes"
             visible: !root.compactHeader
@@ -56,7 +55,7 @@ PageBase {
             placeholderIcon: "music_off"
             placeholderText: Tr.tr("No apps playing audio")
             color: list.count === 0 ? Colours.tPalette.m3surfaceContainer : "transparent"
-            list.spacing: Tokens.spacing.extraSmall / 2
+            list.spacing: Tokens.spacing.small
 
             model: ScriptModel {
                 values: [...Audio.streams]

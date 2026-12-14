@@ -18,11 +18,11 @@ PageBase {
     property bool showSettings: false
     function follow(): void { Qt.callLater(() => flickable.contentY = Math.max(0, flickable.contentHeight - flickable.height)); }
     readonly property Connections responseConnection: Connections { target: Assistant; function onResponseChanged() { if (!root.showSettings) root.follow(); } }
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.medium
         RowLayout {
+            spacing: Tokens.spacing.small
             Layout.fillWidth: true
             TextButton { text: Tr.tr("Assistant settings"); isToggle: true; checked: root.showSettings; onClicked: root.showSettings = !root.showSettings }
             Item { Layout.fillWidth: true }
@@ -37,7 +37,7 @@ PageBase {
             ColumnLayout {
                 visible: root.showSettings
                 Layout.fillWidth: true
-                spacing: Tokens.spacing.extraSmall
+                spacing: Tokens.spacing.small
                 GenericSettingRow {
                     spec: ({label: "Provider", type: "choice", choices: ["ollama", "compatible"]})
                     value: Assistant.config.provider
@@ -108,6 +108,7 @@ PageBase {
             }
         }
         RowLayout {
+            spacing: Tokens.spacing.small
             Layout.alignment: Qt.AlignRight
             TextButton { visible: Assistant.busy; text: Tr.tr("Stop"); onClicked: Assistant.stop() }
             TextButton {

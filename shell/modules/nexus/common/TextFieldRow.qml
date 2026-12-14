@@ -35,7 +35,7 @@ ConnectedRect {
     }
 
     Layout.fillWidth: true
-    implicitHeight: rowLayout.implicitHeight + Tokens.padding.medium + Math.max(0, Tokens.padding.large - input.verticalPadding) * 2
+    implicitHeight: Math.max(60 * Tokens.scale, rowLayout.implicitHeight + Tokens.padding.medium + Math.max(0, Tokens.padding.large - input.verticalPadding) * 2)
 
     GridLayout {
         id: rowLayout
@@ -52,7 +52,7 @@ ConnectedRect {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            spacing: 3 * Tokens.scale
+            spacing: Tokens.spacing.extraSmall
 
             StyledText {
                 id: label

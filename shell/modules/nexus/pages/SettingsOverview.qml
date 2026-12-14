@@ -33,10 +33,9 @@ PageBase {
     pageIcon: section.icon
     pageDescription: section.description
     isSubPage: false
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.large
         Loader {
             Layout.fillWidth: true
             active: root.home

@@ -53,21 +53,19 @@ ConnectedRect {
     Layout.fillWidth: true
     first: true
     last: true
-    readonly property real inset: width < 440 * Tokens.scale ? Tokens.padding.extraSmall : 0
-    implicitHeight: frame.implicitHeight + inset * 2
+    implicitHeight: frame.implicitHeight
     color: "transparent"
     border.width: 0
-    Layout.topMargin: Tokens.spacing.small
+    Layout.topMargin: parent instanceof SettingsColumn ? (parent as SettingsColumn).beforeSection(root) : 0
     readonly property ColumnLayout frame: ColumnLayout {
         parent: root
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: root.inset
         spacing: 0
         Item {
             Layout.fillWidth: true
-            implicitHeight: heading.implicitHeight
+            implicitHeight: root.collapsible ? Math.max(44 * Tokens.scale, heading.implicitHeight) : heading.implicitHeight
             visible: !!root.title || !!root.description || !!root.headerAction || root.collapsible
             transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
             StateLayer {
@@ -82,13 +80,14 @@ ConnectedRect {
             }
             RowLayout {
                 id: heading
+                anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
                 anchors.right: parent.right
                 spacing: Tokens.spacing.medium
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    spacing: 4 * Tokens.scale
+                    spacing: Tokens.spacing.extraSmall
                     StyledText {
                         Layout.fillWidth: true
                         text: root.title
@@ -147,7 +146,7 @@ ConnectedRect {
             Layout.fillWidth: true
             // Animate a pixel extent so content updates retarget from the
             // current height instead of multiplying by a changing natural size.
-            readonly property real fullHeight: body.implicitHeight + Tokens.spacing.medium
+            readonly property real fullHeight: body.implicitHeight + (heading.visible ? Tokens.spacing.small : 0)
             property real animatedHeight: !root.collapsible || root.expanded ? fullHeight : 0
             readonly property real reveal: root.collapsible ? Math.max(0, Math.min(1, animatedHeight / Math.max(1, fullHeight))) : 1
             implicitHeight: animatedHeight
@@ -167,7 +166,7 @@ ConnectedRect {
                 id: body
                 anchors.left: parent.left
                 anchors.right: parent.right
-                y: Tokens.spacing.medium - (1 - viewport.reveal) * 8 * Tokens.scale
+                y: heading.visible ? viewport.reveal * Tokens.spacing.small : 0
                 spacing: Tokens.spacing.small
                 opacity: !root.collapsible || root.expanded ? 1 : 0
                 Behavior on opacity {

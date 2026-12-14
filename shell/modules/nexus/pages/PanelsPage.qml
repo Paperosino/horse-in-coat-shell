@@ -9,10 +9,9 @@ PageBase {
     id: root
     pageIcon: "dashboard"
     title: Tr.tr("Panels")
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.small
         SettingsGuide {
             icon: "dock_to_bottom"
             title: Tr.tr("Everything within reach")

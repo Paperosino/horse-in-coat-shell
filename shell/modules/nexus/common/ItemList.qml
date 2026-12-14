@@ -73,7 +73,7 @@ ConnectedRect {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
 
-        spacing: 0
+        spacing: Tokens.spacing.small
         interactive: false
         opacity: root.showList ? 1 : 0
 

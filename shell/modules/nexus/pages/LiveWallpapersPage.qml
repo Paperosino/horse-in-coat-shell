@@ -70,10 +70,9 @@ PageBase {
     readonly property int totalPages: Math.max(1, Math.ceil(filteredWallpapers.length / pageSize))
     readonly property var pageItems: filteredWallpapers.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
 
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.extraSmall
         FeatureError {
             error: LiveWallpapers.error
         }
@@ -194,7 +193,7 @@ PageBase {
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: root.draft.kind === "engine"
-                spacing: Tokens.spacing.extraSmall
+                spacing: Tokens.spacing.small
                 ToggleRow {
                     text: Tr.tr("Synchronize shell colors")
                     checked: root.draft.syncColors
@@ -244,7 +243,7 @@ PageBase {
                     }
                 }
             }
-            footer: GridLayout {
+            footer: GridLayout { rowSpacing: Tokens.spacing.small; columnSpacing: Tokens.spacing.small;
                 anchors.fill: parent
                 columns: width < 360 * Tokens.scale ? 1 : 2
                 IconTextButton {

@@ -29,10 +29,11 @@ SettingsForm {
  Repeater {
   model:root.snapshot.entries??[]
   ColumnLayout {
+   spacing: Tokens.spacing.small
    id: inputRow; required property var modelData
    required property int index
    Layout.fillWidth:true
-   RowLayout {Layout.fillWidth:true
+   RowLayout { spacing: Tokens.spacing.small;Layout.fillWidth:true
     RowButton {Layout.fillWidth:true;text:inputRow.modelData.id;icon:"keyboard";onClicked:root.act("input.method-select",{id:inputRow.modelData.id})}
     IconButton {icon:"arrow_upward";enabled:inputRow.index>0;onClicked:{const entries=root.snapshot.entries.slice();[entries[inputRow.index-1],entries[inputRow.index]]=[entries[inputRow.index],entries[inputRow.index-1]];root.act("input.group-save",{group:root.group,layout:root.snapshot.layout,entries});}}
     IconButton {icon:"arrow_downward";enabled:inputRow.index<root.snapshot.entries.length-1;onClicked:{const entries=root.snapshot.entries.slice();[entries[inputRow.index+1],entries[inputRow.index]]=[entries[inputRow.index],entries[inputRow.index+1]];root.act("input.group-save",{group:root.group,layout:root.snapshot.layout,entries});}}

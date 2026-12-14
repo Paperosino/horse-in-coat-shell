@@ -21,11 +21,10 @@ PageBase {
     isSubPage: true
     readonly property int gridColumns: Math.max(1, Math.min(Config.nexus.wallpapersPerRow, Math.floor(cappedWidth / (160 * Tokens.scale))))
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.small
 
         GridLayout {
             columns: root.cappedWidth < 390 * Tokens.scale ? 1 : 2

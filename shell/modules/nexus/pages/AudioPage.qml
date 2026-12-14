@@ -16,11 +16,10 @@ PageBase {
 
     title: Tr.tr("Audio")
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
 
         GridLayout {
             Layout.fillWidth: true

@@ -8,7 +8,7 @@ ColumnLayout {
     property bool ipv6:false
     property var settings:({})
     signal edited(string key,var value)
-    Layout.fillWidth:true;spacing:Tokens.spacing.extraSmall/2
+    Layout.fillWidth:true;spacing: Tokens.spacing.small
     SectionHeader { text:root.ipv6?"IPv6 / DNS":"IPv4 / DNS" }
     GenericSettingRow { spec:({label:"Address configuration",type:"choice",choices:["auto","manual","disabled","link-local"]});value:root.settings.method??"auto";onEdited:v=>root.edited("method",v) }
     VpnTextArea { label:"IP addresses";hint:"One address/prefix per line";value:root.settings.addresses??"";onEdited:v=>root.edited("addresses",v) }

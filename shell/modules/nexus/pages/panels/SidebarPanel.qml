@@ -14,11 +14,10 @@ PageBase {
     title: Tr.tr("Sidebar")
     isSubPage: true
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
         SettingsHero {
             objectName: "hero-SidebarPanel"
             visible: !root.compactHeader

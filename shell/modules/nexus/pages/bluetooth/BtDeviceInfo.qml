@@ -39,11 +39,10 @@ PageBase {
     title: device?.name ?? Tr.trCtx("Device", "unnamed bluetooth device")
     isSubPage: true
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
 
         // Big buttons
         ButtonRow {

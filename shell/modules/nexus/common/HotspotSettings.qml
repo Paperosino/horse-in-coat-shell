@@ -10,7 +10,7 @@ import qs.modules.nexus.common
 ColumnLayout {
     id: root
     property string adapter: DesktopIntegration.wifiDevices[0]?.path ?? ""
-    spacing: Tokens.spacing.extraSmall / 2
+    spacing: Tokens.spacing.small
     Layout.fillWidth: true
     SectionHeader { text: Tr.tr("Wi-Fi hotspot") }
     InfoRow { first: true; label: Tr.tr("Internet sharing"); value: Tr.tr("Starting a hotspot may disconnect Wi-Fi on this adapter") }

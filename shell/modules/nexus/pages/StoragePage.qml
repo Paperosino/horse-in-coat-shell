@@ -65,10 +65,9 @@ PageBase {
     function usage(volume: var): real {
         return volume.total > 0 ? Math.max(0, Math.min(1, 1 - (volume.free ?? 0) / volume.total)) : 0;
     }
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.large
         StorageCleanup {backend:root.backend}
         NativeSystemBackend {
             id: system

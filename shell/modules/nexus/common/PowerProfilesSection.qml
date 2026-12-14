@@ -6,7 +6,7 @@ import Hyprstack.I18n
 ColumnLayout {
     id: root
     Layout.fillWidth: true
-    spacing: Tokens.spacing.extraSmall / 2
+    spacing: Tokens.spacing.small
     NativeSystemBackend { id: system; section: "power"; watching: root.visible }
     SectionHeader { first: true; text: Tr.tr("Power profile") }
     FeatureError { error: system.error }

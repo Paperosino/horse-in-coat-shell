@@ -13,10 +13,9 @@ PageBase {
     title: Tr.tr("Windows & workspaces")
     objectName: "windowBehaviorPage"
 
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.large
 
         FeatureError {
             error: LayoutModes.error

@@ -8,7 +8,7 @@ PageBase {
     pageIcon: "vpn_key"
     id:root
     title:Tr.tr("VPN")
-    ColumnLayout {
+    SettingsColumn {
         width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
         VpnSection {nState:root.nState;editorPage:1;pluginsPage:2}
     }

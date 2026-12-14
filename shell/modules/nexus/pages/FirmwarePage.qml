@@ -15,8 +15,8 @@ PageBase {
  function refresh():void {backend.call("firmware.status",{},value=>{if(!value.error)root.snapshot=value;});}
  function releases(id):var {return (snapshot.updates?.Devices??[]).find(d=>d.DeviceId===id)?.Releases??[];}
  Component.onCompleted:refresh()
- ColumnLayout {
-  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.large
+ SettingsColumn {
+  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   SettingsCard {
    title:Tr.tr("Firmware from your device vendor");icon:"verified_user"
    description:Tr.tr("fwupd verifies firmware and enforces device and power requirements. Connect AC power, keep the device connected, and save your work before updating.")

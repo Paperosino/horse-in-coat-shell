@@ -36,11 +36,10 @@ PageBase {
     property FileDialog sender:FileDialog {fileMode:FileDialog.OpenFile;onAccepted:root.transfers.call("transfer.send",{address:root.sendAddress,path:Paths.toLocalFile(selectedFile)})}
     title: Tr.tr("Connected devices")
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
 
         ToggleRow {
             objectName: "bluetoothPowerToggle"

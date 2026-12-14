@@ -21,7 +21,7 @@ ConnectedRect {
     signal moved(value: real)
 
     Layout.fillWidth: true
-    implicitHeight: rowLayout.implicitHeight + rowLayout.anchors.margins * 2
+    implicitHeight: Math.max(60 * Tokens.scale, rowLayout.implicitHeight + rowLayout.anchors.margins * 2)
 
     GridLayout {
         id: rowLayout
@@ -37,7 +37,7 @@ ConnectedRect {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            spacing: 3 * Tokens.scale
+            spacing: Tokens.spacing.extraSmall
 
             StyledText {
                 id: label

@@ -32,11 +32,10 @@ PageBase {
     title: Tr.tr("Utilities")
     isSubPage: true
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
         SettingsHero {
             objectName: "hero-UtilitiesPanel"
             visible: !root.compactHeader

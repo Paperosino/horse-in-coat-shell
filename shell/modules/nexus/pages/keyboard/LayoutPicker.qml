@@ -23,11 +23,10 @@ PageBase {
         return q.length === 0 || layout.name.toLowerCase().includes(q) || layout.code.toLowerCase().includes(q);
     })
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall
 
         SearchBar {
             Layout.fillWidth: true

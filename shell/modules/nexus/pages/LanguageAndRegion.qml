@@ -154,11 +154,10 @@ PageBase {
 
     title: Tr.tr("Language & region")
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
 
         RegionSection {}
         // Language

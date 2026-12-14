@@ -13,7 +13,7 @@ ColumnLayout {
     signal edited(string key,var value)
     signal credentialEdited(string key,string value)
     signal fileRequested(string key)
-    Layout.fillWidth:true;spacing:Tokens.spacing.extraSmall/2
+    Layout.fillWidth:true;spacing:Tokens.spacing.small
     SectionHeader {visible:root.showSection&&!!root.spec.section;text:Tr.tr(root.spec.section??"")}
     Loader {
         Layout.fillWidth:true
@@ -39,6 +39,7 @@ ColumnLayout {
     Component {
         id:file
         RowLayout {
+            spacing: Tokens.spacing.small
             Layout.fillWidth:true
             TextFieldRow {label:Tr.tr(root.spec.label);value:root.settings[root.spec.key]??"";onValueEdited:v=>root.edited(root.spec.key,v)}
             IconButton {icon:"folder_open";type:IconButton.Text;Accessible.name:Tr.tr("Choose file");onClicked:root.fileRequested(root.spec.key)}

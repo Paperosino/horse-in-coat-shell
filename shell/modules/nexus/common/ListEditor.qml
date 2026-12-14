@@ -34,7 +34,7 @@ ListView {
     Layout.fillWidth: true
     implicitHeight: contentHeight
 
-    spacing: Tokens.spacing.extraSmall / 2
+    spacing: Tokens.spacing.small
     interactive: false
 
     model: DelegateModel {
@@ -99,7 +99,6 @@ ListView {
         property int pressIndex
         property real lastMoveY
 
-        property real topRadius: root?.first && DelegateModel.itemsIndex === 0 ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
         property real radiusLerpProg
 
         function lerpRadius(a: real, b: real): real {
@@ -108,7 +107,7 @@ ListView {
 
         anchors.left: root?.contentItem.left
         anchors.right: root?.contentItem.right
-        implicitHeight: row.implicitHeight + row.anchors.margins * 2
+        implicitHeight: Math.max(60 * Tokens.scale, row.implicitHeight + row.anchors.margins * 2)
         z: held || returnAnim.running ? 1 : 0
 
         state: held ? "held" : ""
@@ -136,20 +135,12 @@ ListView {
             }
         }
 
-        Behavior on topRadius {
-            Anim {
-                type: Anim.DefaultEffects
-            }
-        }
-
         StyledRect {
             id: placeholder
 
             anchors.fill: parent
             color: Colours.palette.m3primary
-            radius: Tokens.rounding.extraSmall
-            topLeftRadius: item.topRadius
-            topRightRadius: item.topRadius
+            radius: Tokens.rounding.large
             opacity: 0
         }
 
@@ -246,10 +237,8 @@ ListView {
                 id: itemBg
 
                 anchors.fill: parent
-                color: Colours.tPalette.m3surfaceContainer
-                radius: item.lerpRadius(Tokens.rounding.extraSmall, Tokens.rounding.large)
-                topLeftRadius: item.lerpRadius(item.topRadius, Tokens.rounding.large)
-                topRightRadius: item.lerpRadius(item.topRadius, Tokens.rounding.large)
+                color: Colours.tPalette.m3surfaceContainerHigh
+                radius: item.lerpRadius(Tokens.rounding.large, Tokens.rounding.extraLarge)
             }
 
             MouseArea {
@@ -290,7 +279,7 @@ ListView {
                     id: dragIcon
 
                     text: "drag_indicator"
-                    color: Qt.alpha(Colours.palette.m3onSurfaceVariant, enabledSwitch.checked ? 1 : 0.5)
+                    color: Qt.alpha(Colours.palette.m3onSurfaceVariant, enabledSwitch.checked ? 1 : 0.72)
                     fontStyle: Tokens.font.icon.medium
                 }
 
@@ -299,7 +288,7 @@ ListView {
 
                     Layout.fillWidth: true
                     text: root.labelFor(item.modelData)
-                    color: Qt.alpha(Colours.palette.m3onSurface, enabledSwitch.checked ? 1 : 0.5)
+                    color: Qt.alpha(Colours.palette.m3onSurface, enabledSwitch.checked ? 1 : 0.72)
                     elide: Text.ElideRight
                 }
 

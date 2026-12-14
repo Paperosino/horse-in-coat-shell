@@ -24,11 +24,10 @@ PageBase {
 
     Component.onCompleted: Keybinds.reload()
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall
 
         WindowModeSelector {
             Layout.fillWidth: true

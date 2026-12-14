@@ -45,7 +45,7 @@ ConnectedRect {
     signal selected(role: string)
 
     Layout.fillWidth: true
-    implicitHeight: borderColorLayout.implicitHeight + Tokens.padding.medium * 2
+    implicitHeight: Math.max(60 * Tokens.scale, borderColorLayout.implicitHeight + Tokens.padding.medium * 2)
 
     ColumnLayout {
         id: borderColorLayout

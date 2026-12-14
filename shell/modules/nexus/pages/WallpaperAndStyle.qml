@@ -25,10 +25,9 @@ PageBase {
     }
     pageIcon: "wallpaper"
     title: Tr.tr("Customisation")
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.large
         StyledRect {
             Layout.fillWidth: true
             implicitHeight: previewRow.implicitHeight + 2 * Tokens.padding.large
@@ -46,7 +45,7 @@ PageBase {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    spacing: Tokens.spacing.extraSmall
+                    spacing: Tokens.spacing.small
                     StyledText {
                         Layout.fillWidth: true
                         Layout.bottomMargin: Tokens.spacing.small

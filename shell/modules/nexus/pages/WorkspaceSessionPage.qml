@@ -40,8 +40,8 @@ PageBase {
     readonly property FileDialog importer:FileDialog {title:Tr.tr("Import session snapshot");nameFilters:["hics session (*.json)"];onAccepted:root.backend.importFile(selectedFile)}
     readonly property FileDialog exporter:FileDialog {title:Tr.tr("Export session snapshot");fileMode:FileDialog.SaveFile;defaultSuffix:"json";onAccepted:root.backend.exportFile(root.form.id,selectedFile,false)}
     readonly property FolderDialog portable:FolderDialog {title:Tr.tr("Export portable application starters");onAccepted:root.backend.exportFile(root.form.id,selectedFolder,true)}
-    ColumnLayout {
-        width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
+    SettingsColumn {
+        width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
         SettingsCard {
             title:Tr.tr(root.projectsOnly?"Launch a workspace project":"Pick up where you left off");description:Tr.tr(root.projectsOnly?"Keep a named set of applications, a window layout and optional colours. Projects stay separate from automatic session checkpoints.":"Save a workspace, choose what returns and recover applications after signing in.");icon:"restore";badge:root.backend.desktop
             ToggleRow {visible:!root.projectsOnly;text:Tr.tr("Session recovery");checked:root.config.enabled??false;onToggled: root.set("enabled",checked)}
@@ -51,6 +51,7 @@ PageBase {
                 IconButton {icon:"add_photo_alternate";Accessible.name:Tr.tr("Save current session");disabled:root.backend.busy;onClicked:{const name=root.name.trim()||new Date().toLocaleString();if(root.projectsOnly)root.backend.captureProject(name,root.sourceWorkspace,root.targetWorkspace,root.projectMode,root.keepTheme);else root.backend.capture(name,false);}}
             }
             ColumnLayout {
+                spacing: Tokens.spacing.small
                 visible:root.projectsOnly
                 Layout.fillWidth:true
                 GenericSettingRow {spec:({type:"choice",label:"Capture applications from",choices:[{value:-1,label:"Current workspace"},{value:0,label:"All workspaces"}],value:root.sourceWorkspace});onEdited:value=>root.sourceWorkspace=value}
@@ -87,6 +88,7 @@ PageBase {
                 title:root.form.name??"";description:Tr.tr("Only selected applications will be restored. Changes are saved to this snapshot.");icon:"preview";badge:String(root.selected.length)
                 TextFieldRow {label:Tr.tr("Snapshot name");value:root.form.name??"";onValueEdited:v=>root.form=Object.assign({},root.form,{name:v})}
                 ColumnLayout {
+                    spacing: Tokens.spacing.small
                     Layout.fillWidth:true;visible:!!root.form.project?.enabled
                     TextFieldRow {label:Tr.tr("Workspace name");value:root.form.project?.workspaceName??"";onValueEdited:value=>root.projectChange("workspaceName",value)}
                     StepperRow {label:Tr.tr("Project workspace number");from:1;to:1000000;value:root.form.project?.workspace??1;onMoved:value=>root.projectChange("workspace",value)}
@@ -107,7 +109,7 @@ PageBase {
                         icon:"apps"
                         ToggleRow {text:Tr.tr("Restore this application");checked:entry.modelData.enabled!==false;onToggled: root.windowChange(entry.index,"enabled",checked)}
                         ColumnLayout {
-                            visible:root.details;Layout.fillWidth:true;spacing:Tokens.spacing.extraSmall
+                            visible:root.details;Layout.fillWidth:true;spacing: Tokens.spacing.small
                             StyledText {Layout.fillWidth:true;text:(entry.modelData.command??[]).join(" ");textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere;color:Colours.palette.m3primary;font:Tokens.font.label.small}
                             VpnTextArea {label:"Launch arguments (JSON array)";hint:"The first element is the executable. Arguments are passed directly, without a shell.";value:JSON.stringify(entry.modelData.command??[]);onEdited:v=>{try{const argv=JSON.parse(v);if(!Array.isArray(argv)||argv.some(a=>typeof a!=="string"))throw new Error();root.windowChange(entry.index,"command",argv);root.commandError=""}catch(e){root.commandError=Tr.tr("Expected an array of command arguments")}}}
                             TextFieldRow {label:Tr.tr("Working directory");value:entry.modelData.workingDirectory??"";onValueEdited:v=>root.windowChange(entry.index,"workingDirectory",v)}
@@ -115,7 +117,7 @@ PageBase {
                             GenericSettingRow {spec:({label:"Workspace",type:"int",min:1,max:1000});value:entry.modelData.workspace??1;onEdited:v=>root.windowChange(entry.index,"workspace",v)}
                             ToggleRow {text:Tr.tr("Floating window");checked:entry.modelData.floating??false;onToggled: root.windowChange(entry.index,"floating",checked)}
                             TextFieldRow {label:Tr.tr("Monitor");value:entry.modelData.monitor??"";onValueEdited:v=>root.windowChange(entry.index,"monitor",v)}
-                            GridLayout {
+                            GridLayout { rowSpacing: Tokens.spacing.small; columnSpacing: Tokens.spacing.small;
                                 visible:entry.modelData.floating??false;columns:2;Layout.fillWidth:true
                                 GenericSettingRow {spec:({label:"X position",type:"int",min:-1000000,max:1000000,step:10});value:entry.modelData.at?.[0]??0;onEdited:v=>root.vectorChange(entry.index,"at",0,v)}
                                 GenericSettingRow {spec:({label:"Y position",type:"int",min:-1000000,max:1000000,step:10});value:entry.modelData.at?.[1]??0;onEdited:v=>root.vectorChange(entry.index,"at",1,v)}
@@ -128,6 +130,7 @@ PageBase {
                     }
                 }
                 RowLayout {
+                    spacing: Tokens.spacing.small
                     Layout.fillWidth:true
                     RowButton {text:Tr.tr("Save snapshot changes");icon:"save";disabled:root.backend.busy||!!root.commandError;onClicked:root.backend.savePreview(root.form)}
                     RowButton {text:Tr.tr("Restore selected");icon:"restore";disabled:root.backend.busy||!root.selected.length||!!root.commandError;onClicked:root.confirmRestore=!root.confirmRestore}
@@ -139,7 +142,7 @@ PageBase {
                     compact: true
                     RowButton {objectName:"confirmSessionRestore";visible:root.confirmRestore;text:Tr.tr("Start selected applications now");subtext:Tr.tr("Existing applications follow your duplicate-handling settings.");icon:"play_arrow";disabled:root.backend.busy;onClicked:{root.backend.savePreview(root.form);if(!root.backend.error){root.backend.restore(root.form.id,root.selected.map(w=>w.key));root.confirmRestore=false}}}
                 }
-                RowLayout {Layout.fillWidth:true;RowButton {text:Tr.tr("Export snapshot");icon:"file_save";disabled:root.backend.busy;onClicked:root.exporter.open()} RowButton {text:Tr.tr("Export .desktop starters");icon:"open_in_new";disabled:root.backend.busy;onClicked:root.portable.open()}}
+                RowLayout { spacing: Tokens.spacing.small;Layout.fillWidth:true;RowButton {text:Tr.tr("Export snapshot");icon:"file_save";disabled:root.backend.busy;onClicked:root.exporter.open()} RowButton {text:Tr.tr("Export .desktop starters");icon:"open_in_new";disabled:root.backend.busy;onClicked:root.portable.open()}}
                 RowButton {text:Tr.tr("Delete snapshot");icon:"delete";disabled:root.backend.busy;onClicked:root.removing=root.removing?"":root.form.id}
                 SettingsSheet {
                     title: Tr.tr("Delete snapshot")
@@ -179,7 +182,7 @@ PageBase {
         }
         SettingsCard {
             title:Tr.tr("GNOME, KDE and portable sessions");description:Tr.tr("Import saved application launch data and export standard .desktop starters. Internal application state depends on the application; window placement is specific to the compositor.");icon:"swap_horiz"
-            RowLayout {Layout.fillWidth:true;RowButton {text:"GNOME";icon:"file_open";disabled:root.backend.busy;onClicked:root.backend.importDesktop("gnome")} RowButton {text:"KDE Plasma";icon:"file_open";disabled:root.backend.busy;onClicked:root.backend.importDesktop("kde")}}
+            RowLayout { spacing: Tokens.spacing.small;Layout.fillWidth:true;RowButton {text:"GNOME";icon:"file_open";disabled:root.backend.busy;onClicked:root.backend.importDesktop("gnome")} RowButton {text:"KDE Plasma";icon:"file_open";disabled:root.backend.busy;onClicked:root.backend.importDesktop("kde")}}
             Repeater {model:root.desktopSessions;RowButton {required property var modelData;text:modelData.label;icon:"restore";disabled:root.backend.busy;onClicked:root.backend.importDesktop(modelData.value)}}
             RowButton {text:Tr.tr("Import hics snapshot");icon:"file_open";disabled:root.backend.busy;onClicked:root.importer.open()}
             ToggleRow {text:Tr.tr("Enable application recovery in other desktops");subtext:Tr.tr("Uses XDG autostart in GNOME and KDE. Avoid enabling another desktop's automatic app recovery at the same time.");checked:root.config.crossDesktop??false;onToggled: root.set("crossDesktop",checked)}

@@ -85,8 +85,8 @@ PageBase {
  function optional(key,value):void {const next=Object.assign({},form);if(value===null)delete next[key];else next[key]=value;form=next;}
  function pickDevice(d):void {deviceName=d.name;deviceKind=d.kind;deviceValues=Object.assign({},DesktopRules.data.deviceRules.find(r=>r.name===d.name)?.values??{});}
  Component.onCompleted:DesktopRules.refresh()
- ColumnLayout {
-  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
+ SettingsColumn {
+  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   FeatureError {error:DesktopRules.error}
   FeatureError {error:root.deviceError}
   SettingsCard {
@@ -116,6 +116,7 @@ PageBase {
    visible:!root.devicesOnly;title:Tr.tr("Saved application rules");icon:"rule"
    description:Tr.tr("Later rules take precedence. Editing a rule preserves its position.")
    Repeater {model:DesktopRules.data.rules;RowLayout {
+    spacing: Tokens.spacing.small
     required property var modelData
     required property int index
     Layout.fillWidth:true

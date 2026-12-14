@@ -146,10 +146,9 @@ PageBase {
         title: Tr.tr("Select certificate or key file")
         onAccepted: root.nested("data", root.fileKey, decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, "")))
     }
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.large
         SettingsCard {
             title: Tr.tr("Connection")
             icon: "vpn_key"
@@ -267,7 +266,7 @@ PageBase {
             ColumnLayout {
                 visible: root.form.type === "wireguard"
                 Layout.fillWidth: true
-                spacing: Tokens.spacing.extraSmall / 2
+                spacing: Tokens.spacing.small
                 VpnPasswordField {
                     label: Tr.tr("WireGuard private key")
                     subtext: Tr.tr("Leave empty to keep the stored credential")
@@ -286,7 +285,7 @@ PageBase {
                         required property int index
                         readonly property var modelData: root.form.wireguard?.peers[index] ?? ({})
                         Layout.fillWidth: true
-                        spacing: Tokens.spacing.extraSmall / 2
+                        spacing: Tokens.spacing.small
                         function change(key, value): void {
                             const peers = (root.form.wireguard?.peers ?? []).slice();
                             peers[index] = Object.assign({}, modelData, {
@@ -348,7 +347,7 @@ PageBase {
             ColumnLayout {
                 visible: root.wireguard
                 Layout.fillWidth: true
-                spacing: Tokens.spacing.extraSmall / 2
+                spacing: Tokens.spacing.small
                 GenericSettingRow {
                     spec: ({
                             label: "Listen port",
@@ -386,7 +385,7 @@ PageBase {
                         required property int index
                         readonly property var modelData: root.form.wireguard?.peers[index] ?? ({})
                         Layout.fillWidth: true
-                        spacing: Tokens.spacing.extraSmall / 2
+                        spacing: Tokens.spacing.small
                         function change(key, value): void {
                             const peers = (root.form.wireguard?.peers ?? []).slice();
                             peers[index] = Object.assign({}, modelData, {

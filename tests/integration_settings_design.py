@@ -30,10 +30,12 @@ ShellRoot {
  id:root
  property int hierarchyPhase:0
  property int demoStep:0
+ property bool pendingCapture:false
  property int searchStep:0
  property var demoPreference
  property bool hierarchyDone:false
  property int layoutAttempts:0
+ property int previewAttempts:0
  property int phase:0
  property bool narrow:false
  property bool controlledExpanded:false
@@ -61,6 +63,7 @@ ShellRoot {
  Timer {
   interval:400;repeat:true;running:true
   onTriggered:{
+   if(root.pendingCapture)return;
    if(!root.hierarchyDone){
     if(root.searchStep<10){
      const field=root.named(settings,"settingsSearchField");
@@ -73,7 +76,12 @@ ShellRoot {
      }else if(root.searchStep===1){
       const list=root.named(settings,"settingsSearchResults");
       if(!root.check(list.visible && list.count && list.currentItem?.modelData.target==="nightLight","keyboard-layout correction did not reach the live search list"))return;
-      settings.grabToImage(result=>{result.saveToFile("/tmp/hics-settings-search.png");list.currentItem.clicked(null);});
+      root.pendingCapture=true;
+      settings.grabToImage(result=>{
+       result.saveToFile("/tmp/hics-settings-search.png");
+       list.currentItem.clicked(null);
+       root.pendingCapture=false;
+      });
      }else if(root.searchStep===2){
       if(!root.check(!settings.nState.searchOpen && !!root.named(settings,"nightLight"),"search failed to open display settings"))return;
       const sections=root.named(settings,"settingsContents");
@@ -117,7 +125,12 @@ ShellRoot {
       demo.togglePlayback();
      }else if(root.demoStep===2){
       if(!root.check(demo.animate && Onboarding.data.settings.showDemos===root.demoPreference,"demo changed tour preferences"))return;
-      demo.grabToImage(result=>{result.saveToFile("/tmp/hics-settings-storage-demo.png");playerButton.requested=false;});
+      root.pendingCapture=true;
+      demo.grabToImage(result=>{
+       result.saveToFile("/tmp/hics-settings-storage-demo.png");
+       playerButton.requested=false;
+       Qt.callLater(()=>{root.pendingCapture=false;});
+      });
      }else if(!root.check(!playerButton.loaded && !demo,"demo not released on close"))return;
      ++root.demoStep;
      return;
@@ -177,7 +190,31 @@ ShellRoot {
      const example=examples[root.shots[index]];
      if(example){
       const hero=root.named(settings,"hero-"+example);
-      if(!root.check(hero?.visible && root.named(hero,"previewArt")?.width>0,"missing preview "+example))return;
+      const ready=hero?.visible && root.named(hero,"previewArt")?.width>0;
+      if(!ready && root.previewAttempts++<6)return;
+      if(!root.check(ready,"missing preview "+example))return;
+      root.previewAttempts=0;
+     }
+     if(["panel-clock","panel-tray","touchpad","panel-options","power"].includes(root.shots[index])){
+      let pairs=0;
+      function measure(item){
+       if(!item.visible)return true;
+       if(item instanceof ColumnLayout){
+        const rows=Array.from(item.children).filter(c=>c.visible && c.height>0 && !(c instanceof Repeater));
+        for(let j=1;j<rows.length;++j){
+         const a=rows[j-1],b=rows[j];
+         const regular=c=>c instanceof ToggleRow || c instanceof GenericSettingRow || c instanceof InfoRow || c instanceof StepperRow;
+         if(regular(a)&&regular(b)){
+          ++pairs;
+          const gap=b.y-a.y-a.height;
+          if(!root.check(Math.abs(gap-item.Tokens.spacing.small)<=1,"unequal gap "+gap+" on "+root.shots[index]))return false;
+         }
+        }
+       }
+       for(const child of item.children??[])if(!measure(child))return false;
+       return true;
+      }
+      if(!measure(settings)||!root.check(pairs>0,"missing row pairs on "+root.shots[index]))return;
      }
      if(root.shots[index]==="storage"&&Quickshell.env("HICS_TEST_STORAGE_LIFETIME")){
       const page=root.named(settings,"storageSettingsPage");
@@ -254,7 +291,11 @@ ShellRoot {
       if(!root.check(page.form.regex && new RegExp(page.form.application).test("org.example.Code") && !new RegExp(page.form.application).test("orgXexampleXCode") && page.form.pin,"PiP preset changed literal application matching"))return;
       page.form={application:"Code",name:"Code",mode:"stacking",titlebar:"hide",noShadow:false,rounding:12};
      }
-     Qt.callLater(()=>settings.grabToImage(result=>result.saveToFile("/tmp/hics-settings-"+root.shots[index]+".png")));
+     root.pendingCapture=true;
+     Qt.callLater(()=>settings.grabToImage(result=>{
+      result.saveToFile("/tmp/hics-settings-"+root.shots[index]+".png");
+      root.pendingCapture=false;
+     }));
     }
    } else {
     const step=root.phase-root.shots.length*2;
@@ -446,7 +487,7 @@ ShellRoot {
             assert ready.returncode==0,'Nested desktop daemon not ready'
             for operation in ['diagnostics.check','unknown.fixture']:
                 subprocess.run(['gdbus','call','--session','--dest','org.hics.Desktop1','--object-path','/org/hics/Desktop1','--method','org.hics.Desktop1.Start',operation,'{}'],env=env,capture_output=True,check=True)
-        result=run_snapshot_qml(['/usr/share/hics/qs/bin/hics-qs','-p',str(base/'shell')],env,ROOT/'build',90)
+        result=run_snapshot_qml(['/usr/share/hics/qs/bin/hics-qs','-p',str(base/'shell')],env,ROOT/'build',120)
         output=result.stdout+result.stderr
         (Path('/tmp/hics-settings-design-render.log')).write_text(output)
         assert result.returncode==0 and 'SETTINGS_DESIGN_OK' in output,output[-7000:]

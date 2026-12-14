@@ -88,11 +88,10 @@ PageBase {
         }
     }
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
         SettingsHero {
             objectName: "hero-AddVpnPage"
             visible: !root.compactHeader
@@ -184,7 +183,7 @@ PageBase {
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: (root.editing ? Tokens.spacing.medium : Tokens.spacing.extraSmall) - parent.spacing
+
                 spacing: Tokens.spacing.small
 
                 IconTextButton {

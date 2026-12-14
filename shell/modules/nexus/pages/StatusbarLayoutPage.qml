@@ -283,11 +283,10 @@ PageBase {
 
     Component.onCompleted: { if (panelId && !selectedPanel) panelId = ""; reloadZones(); }
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.medium
 
         SettingsCard {
             visible: !root.panelId && !root.editedScreen
@@ -364,6 +363,7 @@ PageBase {
                 }
             }
             ColumnLayout {
+                spacing: Tokens.spacing.small
                 visible:!!root.selectedPanel
                 Layout.fillWidth:true
                 TextFieldRow {label:Tr.tr("Panel name");value:root.selectedPanel?.name??"";onEditingFinished:value=>ExtraPanels.update(root.panelId,{name:value})}
@@ -651,7 +651,7 @@ PageBase {
                         // Row 2: Navigation & Reorder Buttons
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: Tokens.spacing.extraSmall
+                            spacing: Tokens.spacing.small
 
                             // Move Left
                             IconButton {

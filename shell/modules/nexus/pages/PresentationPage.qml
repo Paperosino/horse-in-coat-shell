@@ -10,8 +10,8 @@ import qs.modules.nexus.common
 PageBase {
  id:root
  title:Tr.tr("Presentation mode");pageIcon:"present_to_all"
- ColumnLayout {
-  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.large
+ SettingsColumn {
+  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   SettingsCard {
    title:Tr.tr("Present without interruptions");icon:"present_to_all"
    description:Tr.tr("Keeps the session awake and suppresses new notification popups. Your usual idle and notification preferences are restored by ending this temporary mode.")

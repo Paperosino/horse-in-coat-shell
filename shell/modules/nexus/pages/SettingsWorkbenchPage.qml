@@ -84,8 +84,8 @@ PageBase {
   target: GlobalConfig
   function onSettingsCommitted():void { Qt.callLater(root.refresh); }
  }
- ColumnLayout {
-  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
+ SettingsColumn {
+  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   FeatureError { error:root.failure }
   HyprImportCard { id:importer }
   RowButton {

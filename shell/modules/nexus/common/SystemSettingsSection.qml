@@ -30,7 +30,7 @@ ColumnLayout {
         return spec;
     }
     Layout.fillWidth: true
-    spacing: Tokens.spacing.extraSmall / 2
+    spacing: Tokens.spacing.small
     visible: fields.length > 0
     Component.onCompleted: if (!SystemControls.fields.length && !SystemControls.busy) SystemControls.reload()
     FeatureError { error: SystemControls.error }

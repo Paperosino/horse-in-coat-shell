@@ -21,10 +21,9 @@ PageBase {
         filters: ["json", "txt"]
         onAccepted: path => ThemeSchemes.importFile(Paths.toLocalFile(path), Colours.currentLight ? "light" : "dark")
     }
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.extraSmall
         FeatureError {
             error: ThemeSchemes.error
         }

@@ -20,8 +20,8 @@ PageBase {
  readonly property FileDialog exporter:FileDialog {fileMode:FileDialog.SaveFile;defaultSuffix:"json";nameFilters:["hics report (*.json)"];onAccepted:root.backend.call("diagnostics.export",{path:Paths.toLocalFile(selectedFile)})}
  function check():void {backend.call("diagnostics.check",{},value=>{if(!value.error)root.report=value;});}
  function repair(id:string):void {backend.call("diagnostics.repair",{id},()=>root.check());}
- ColumnLayout {
-  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.large
+ SettingsColumn {
+  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   SettingsCard {
    title:Tr.tr("What is not working?");icon:"healing"
    description:Tr.tr("Choose a problem, run checks and follow concrete steps. The report includes only named checks and numeric states; passwords, tokens, connection names and raw logs are excluded.")

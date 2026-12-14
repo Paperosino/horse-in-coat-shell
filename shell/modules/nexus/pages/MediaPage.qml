@@ -28,10 +28,9 @@ PageBase {
         }
     ]
 
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.large
         // Detected running players, used as default-player options
         Variants {
             id: playerVariants

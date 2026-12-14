@@ -56,11 +56,10 @@ PageBase {
     title: Tr.tr("Add network")
     isSubPage: true
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
         SettingsHero {
             objectName: "hero-AddNetworkPage"
             visible: !root.compactHeader
@@ -125,7 +124,6 @@ PageBase {
         SelectRow {
             id: securitySelect
 
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             last: !root.secured
             label: Tr.tr("Security")
             // TRANSLATORS: WPA/WPA2/WPA3 are protocol names, leave them untranslated
@@ -203,7 +201,6 @@ PageBase {
 
         RowLayout {
             Layout.alignment: Qt.AlignRight
-            Layout.topMargin: Tokens.spacing.extraSmall - parent.spacing
             spacing: Tokens.spacing.small
 
             TextButton {

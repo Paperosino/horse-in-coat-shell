@@ -19,8 +19,8 @@ PageBase {
     function refresh():void {backend.call("integration.status",{},value=>root.snapshot=value);}
     function prefer(kind,id):void {backend.call("integration.prefer",{kind,id},value=>{if(!value.error)root.refresh();});}
     Component.onCompleted:refresh()
-    ColumnLayout {
-        width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.large
+    SettingsColumn {
+        width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
         SettingsCard {
             title:Tr.tr("Your familiar file manager");icon:"folder_open"
             description:Tr.tr("hics uses installed file managers and their standard desktop integration. File operations remain in the application you choose.")

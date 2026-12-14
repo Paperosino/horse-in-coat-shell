@@ -9,7 +9,7 @@ import qs.modules.nexus.common
 ColumnLayout {
     id: root
     Layout.fillWidth: true
-    spacing: Tokens.spacing.extraSmall / 2
+    spacing: Tokens.spacing.small
     SettingsCard {
         visible: DesktopIntegration.encryptedVolumes.length > 0
         title: Tr.tr("Encrypted volumes")
@@ -21,7 +21,7 @@ ColumnLayout {
                 id: encrypted
                 required property var modelData
                 Layout.fillWidth: true
-                spacing: Tokens.spacing.extraSmall / 2
+                spacing: Tokens.spacing.small
                 InfoRow {
                     first: true
                     label: encrypted.modelData.label || encrypted.modelData.device

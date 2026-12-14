@@ -24,8 +24,8 @@ PageBase {
 
         columns: root.gridColumns
             uniformCellWidths: true
-        rowSpacing: Tokens.spacing.medium
-        columnSpacing: Tokens.spacing.large
+        rowSpacing: Tokens.spacing.small
+        columnSpacing: Tokens.spacing.small
 
         Repeater {
             model: {

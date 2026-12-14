@@ -5,14 +5,13 @@ import qs.components
 import qs.services
 
 StyledText {
+    id: header
     property bool first
 
     Layout.fillWidth: true
-    Layout.topMargin: first ? 0 : Tokens.spacing.largeIncreased - ((parent as ColumnLayout).spacing ?? 0)
-    Layout.bottomMargin: Tokens.spacing.extraSmall
-    Layout.leftMargin: Tokens.padding.small
-    color: Colours.palette.m3primary
-    font: Tokens.font.title.small
+    Layout.topMargin: parent instanceof SettingsColumn ? (parent as SettingsColumn).beforeSection(header) : first ? 0 : Tokens.spacing.small
+    color: Colours.palette.m3onSurface
+    font: Tokens.font.title.medium
     Layout.minimumWidth: 0
     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
 }

@@ -18,8 +18,8 @@ PageBase {
         if((key==="focusQuiet"||key==="focusKeepAwake") && (Comfort.running||Comfort.focus.paused))
             backend.call("comfort.focus-options",{quiet:prefs.focusQuiet,keepAwake:prefs.focusKeepAwake});
     }
-    ColumnLayout {
-        width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.large
+    SettingsColumn {
+        width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
         SettingsCard {
             title:Tr.tr("A little time to concentrate");icon:"timer"
             description:Tr.tr("Work and break timers survive shell reloads. A new work interval starts only when you choose; your normal notification and sleep settings are preserved.")

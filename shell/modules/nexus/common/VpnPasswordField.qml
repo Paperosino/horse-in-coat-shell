@@ -1,9 +1,11 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components.controls
 RowLayout {
+    spacing: Tokens.spacing.small
     id:root
     property alias label:editor.label
     property alias subtext:editor.subtext

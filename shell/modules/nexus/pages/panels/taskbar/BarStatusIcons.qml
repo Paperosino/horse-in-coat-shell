@@ -22,11 +22,10 @@ PageBase {
     title: Tr.tr("Status icons")
     isSubPage: true
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
         SettingsHero {
             objectName: "hero-BarStatusIcons"
             visible: !root.compactHeader

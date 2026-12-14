@@ -33,11 +33,10 @@ PageBase {
     Component.onDestruction: { pairing.cancel(); setScan(false); }
     onVisibleChanged: setScan(visible)
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
         SettingsHero {
             objectName: "hero-BluetoothPairing"
             visible: !root.compactHeader && !pairing.busy && !pairing.error && pairing.phase !== "connected"

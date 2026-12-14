@@ -58,6 +58,7 @@ ColumnLayout {
             enabled: DesktopFeedback.ready
             z: 2
             sourceComponent: ColumnLayout {
+                spacing: Tokens.spacing.small
                 id: soundPicker
                 property list<MenuItem> events
                 Component { id: eventOption; MenuItem {} }

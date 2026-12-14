@@ -13,11 +13,10 @@ PageBase {
     title: Tr.tr("Clock")
     isSubPage: true
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
         SettingsHero {
             objectName: "hero-BarClock"
             visible: !root.compactHeader

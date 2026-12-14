@@ -22,7 +22,7 @@ ConnectedRect {
     signal selected(MenuItem item)
 
     Layout.fillWidth: true
-    implicitHeight: rowLayout.implicitHeight + rowLayout.anchors.margins * 2
+    implicitHeight: Math.max(60 * Tokens.scale, rowLayout.implicitHeight + rowLayout.anchors.margins * 2)
     clip: false
     z: splitButton.expanded ? 1 : 0
 
@@ -40,7 +40,7 @@ ConnectedRect {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            spacing: 3 * Tokens.scale
+            spacing: Tokens.spacing.extraSmall
 
             StyledText {
                 id: label

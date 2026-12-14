@@ -106,11 +106,10 @@ PageBase {
         loadIpConfig();
     }
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
 
         // ---- Action button --------------------------------------------------
         ButtonRow {

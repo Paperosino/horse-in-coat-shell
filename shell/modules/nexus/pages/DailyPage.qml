@@ -13,10 +13,9 @@ PageBase {
     objectName: "dailyPage"
     title: Tr.tr("Daily settings")
     pageIcon: "history"
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.medium
         FeatureError { error: SettingsUsage.error }
         SettingsCard {
             title: Tr.tr("Frequently visited settings")

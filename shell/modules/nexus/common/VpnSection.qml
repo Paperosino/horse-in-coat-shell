@@ -26,7 +26,7 @@ ColumnLayout {
     onAvailableProtocolsChanged: if (availableProtocols.length && !availableProtocols.some(p => p.service === selectedService))
         selectedService = availableProtocols[0].service
     Layout.fillWidth: true
-    spacing: Tokens.spacing.extraSmall / 2
+    spacing: Tokens.spacing.small
     objectName: "networkVpnSection"
     function edit(path): void {
         openingEditor = true;
@@ -185,7 +185,7 @@ ColumnLayout {
         ColumnLayout {
             visible: root.choosingType
             Layout.fillWidth: true
-            spacing: Tokens.spacing.extraSmall / 2
+            spacing: Tokens.spacing.small
             GenericSettingRow {
                 spec: ({
                         label: "Protocol",

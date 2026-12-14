@@ -27,8 +27,8 @@ PageBase {
  function inspect(id:string):void {importing=false;selected=id;DesktopConfiguration.call(profilesOnly?"inspect-profile":"inspect-history",{id:id});}
  readonly property Connections previewChange:Connections {target:DesktopConfiguration;function onPreviewChanged():void {root.sections=DesktopConfiguration.preview.files??[];}}
  Component.onCompleted:DesktopConfiguration.refresh()
- ColumnLayout {
-  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
+ SettingsColumn {
+  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   FeatureError {error:DesktopConfiguration.error}
   FeatureError {error:DesktopConfiguration.data.recoveryWarning || ""}
   SettingsCard {

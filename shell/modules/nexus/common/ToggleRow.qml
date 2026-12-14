@@ -18,7 +18,7 @@ StyledSwitch {
     verticalPadding: Tokens.padding.large
     font: Tokens.font.body.medium
     implicitWidth: implicitContentWidth + implicitIndicatorWidth + horizontalPadding * 2
-    implicitHeight: Math.max(58 * Tokens.scale, Math.max(implicitContentHeight, implicitIndicatorHeight) + verticalPadding * 2)
+    implicitHeight: Math.max(60 * Tokens.scale, Math.max(implicitContentHeight, implicitIndicatorHeight) + verticalPadding * 2)
     cLayer: 2
     indicator.anchors.verticalCenter: verticalCenter
     indicator.anchors.right: right
@@ -55,7 +55,7 @@ StyledSwitch {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 3 * Tokens.scale
+            spacing: Tokens.spacing.extraSmall
 
             StyledText {
                 id: label

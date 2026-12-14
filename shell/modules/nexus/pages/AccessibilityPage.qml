@@ -19,10 +19,9 @@ PageBase {
     function refreshReader():void {reader.call(["status"],null,value=>{if(!value.error)readerState=value;});}
     function configureReader(values:var):void {reader.call(["configure"],values,value=>{if(!value.error)readerState=value;});}
     Component.onCompleted:refreshReader()
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
 
         SettingsCard {
             title: Tr.tr("Interface")

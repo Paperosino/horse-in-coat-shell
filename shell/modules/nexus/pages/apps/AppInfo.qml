@@ -33,11 +33,10 @@ PageBase {
     title: Tr.tr("App info")
     isSubPage: true
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
 
         // Header
         RowLayout {
@@ -55,7 +54,7 @@ PageBase {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Tokens.spacing.extraSmall / 2
+                spacing: Tokens.spacing.small
 
                 StyledText {
                     Layout.fillWidth: true

@@ -19,11 +19,10 @@ PageBase {
     property bool externalVpnExpanded: false
     property bool hotspotExpanded: false
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
 
         SettingsCard {
             title:Tr.tr("Internet access")

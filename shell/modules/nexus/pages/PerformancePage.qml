@@ -20,10 +20,9 @@ PageBase {
     function reading(key: string, unit: string): string {
         const value=Number(live[key] ?? -1);return value>=0 ? value.toFixed(0)+unit : Tr.tr("Unavailable");
     }
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.large
         FeatureError { error: root.live.error ?? "" }
         SettingsCard {
             title: Tr.tr("Ready when you play")

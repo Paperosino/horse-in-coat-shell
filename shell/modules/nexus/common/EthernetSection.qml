@@ -17,7 +17,7 @@ ColumnLayout {
     required property NexusState nState
     required property int cappedWidth
 
-    spacing: Tokens.spacing.extraSmall / 2
+    spacing: Tokens.spacing.small
 
     // Keep ethernet state fresh while the page is visible.
     Timer {

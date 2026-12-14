@@ -15,8 +15,8 @@ PageBase {
  property var pam:[]
  property DesktopBackend backend:DesktopBackend{}
  function reload():void {if(authorized)backend.call("keyring.status",{},value=>{if(!value.error){root.collections=value.collections??[];root.pam=value.pam??[];}});}
- ColumnLayout {
-  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.large
+ SettingsColumn {
+  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   SettingsCard {
    title:Tr.tr("Your existing password vault");icon:"encrypted"
    description:Tr.tr("Uses the active Secret Service. hics does not create its own cryptography or send passwords to the system broker.")

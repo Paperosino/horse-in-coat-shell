@@ -17,11 +17,10 @@ PageBase {
 
     title: Tr.tr("Shell appearance")
 
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
 
         SettingsCard {
             title: Tr.tr("Interface scale")
@@ -54,7 +53,6 @@ PageBase {
             onToggled: GlobalConfig.background.wallpaperEnabled = checked
         }
         ToggleRow {
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
 
             text: Tr.tr("Transparency")
             objectName: "appearanceTransparency"
@@ -64,7 +62,6 @@ PageBase {
             onToggled: GlobalConfig.appearance.transparency.enabled = checked
         }
         SliderRow {
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             icon: "opacity"
             objectName: "appearanceOpacity"
             label: Tr.tr("Opacity")
@@ -74,7 +71,6 @@ PageBase {
             onMoved: value => GlobalConfig.appearance.transparency.base = value
         }
         ToggleRow {
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             text: Tr.tr("Blur")
             objectName: "appearanceBlur"
             checked: Effects.blurEnabled
@@ -130,7 +126,6 @@ PageBase {
         }
 
         ToggleRow {
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             objectName: "appearanceTilingGaps"
             text: Tr.tr("Gaps in tiling mode")
             subtext: Tr.tr("Toggle with Win+G")
@@ -139,7 +134,6 @@ PageBase {
         }
 
         StepperRow {
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             objectName: "appearanceFocusBorderWidth"
             label: Tr.tr("Window border width")
             subtext: Tr.tr("Scrolling mode only; 0 hides the window border")
@@ -150,7 +144,6 @@ PageBase {
         }
 
         PaletteRow {
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             objectName: "appearanceFocusBorderColor"
             label: Tr.tr("Window border colour")
             subtext: Tr.tr("Scrolling mode; choose a colour from the current scheme independently of the theme accent")
@@ -164,7 +157,6 @@ PageBase {
         }
 
         StepperRow {
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             objectName: "appearanceWindowRounding"
             label: Tr.tr("Window corner rounding")
             subtext: Tr.tr("Radius in pixels; 0 makes window corners square")
@@ -192,7 +184,6 @@ PageBase {
             }
 
             StepperRow {
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
                 last: true
                 objectName: "appearanceGapsOut"
                 label: Tr.tr("Outer gaps")
@@ -219,7 +210,6 @@ PageBase {
             }
 
             ToggleRow {
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
                 objectName: "appearanceUiShadows"
                 text: Tr.tr("Interface shadows")
                 subtext: Tr.tr("Panels, menus and desktop widgets")
@@ -228,7 +218,6 @@ PageBase {
             }
 
             StepperRow {
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
                 objectName: "appearanceShadowSize"
                 label: Tr.tr("Shadow size")
                 subtext: Tr.tr("Pixels; 0 disables shadows")
@@ -239,7 +228,6 @@ PageBase {
             }
 
             SliderRow {
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
                 last: true
                 objectName: "appearanceShadowOpacity"
                 icon: "shadow"

@@ -15,14 +15,14 @@ PageBase {
     title: autostartOnly ? Tr.tr("Autostart") : Tr.tr("User services and timers")
     objectName: "sessionServicesPage"
     Component.onCompleted: autostartOnly ? SystemControls.reloadAutostart() : SystemControls.reloadUnits()
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.extraSmall
         FeatureError {
             error: SystemControls.error
         }
         ColumnLayout {
+            spacing: Tokens.spacing.small
             Layout.fillWidth: true
             visible: root.autostartOnly
             SectionHeader {
@@ -62,6 +62,7 @@ PageBase {
             }
         }
         ColumnLayout {
+            spacing: Tokens.spacing.small
             Layout.fillWidth: true
             visible: !root.autostartOnly
             SectionHeader {
@@ -92,6 +93,7 @@ PageBase {
                         onToggled: SystemControls.service(checked ? "enable" : "disable", unit.modelData.id)
                     }
                     RowLayout {
+                        spacing: Tokens.spacing.small
                         Layout.alignment: Qt.AlignRight
                         TextButton {
                             text: Tr.tr("Start")

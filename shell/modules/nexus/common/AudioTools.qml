@@ -10,7 +10,7 @@ import qs.modules.nexus.common
 ColumnLayout {
     id: root
     Layout.fillWidth: true
-    spacing: Tokens.spacing.extraSmall / 2
+    spacing: Tokens.spacing.small
     Component.onDestruction: DesktopIntegration.stopMicrophoneTest()
     SettingsCard {
         title: Tr.tr("Microphone test")

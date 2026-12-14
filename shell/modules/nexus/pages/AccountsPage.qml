@@ -18,8 +18,8 @@ PageBase {
  function refresh():void {backend.call("accounts.status",{},value=>{if(!value.error){root.snapshot=value;if(root.selected)root.selected=(value.users??[]).find(u=>u.path===root.selected.path)??null;}});}
  function change(operation,args):void {backend.call(operation,args,value=>{if(!value.error)root.refresh();});}
  Component.onCompleted:refresh()
- ColumnLayout {
-  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.large
+ SettingsColumn {
+  width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   SettingsCard {
    title:Tr.tr("People on this computer");icon:"group"
    description:Tr.tr("Account changes use the system's AccountsService and polkit authorization.")

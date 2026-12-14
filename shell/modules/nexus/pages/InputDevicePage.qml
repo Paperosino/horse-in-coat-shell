@@ -67,10 +67,9 @@ PageBase {
         Cursor: [Tr.tr("Pointer magnification"), Tr.tr("The preview shows your current zoom factor.")],
         Gestures: [Tr.tr("Swipe between desktops"), Tr.tr("Reverse the direction if desktops move the wrong way.")]
     })
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.large
         SettingsHero {
             objectName: "hero-InputDevicePage"
             visible: !root.compactHeader

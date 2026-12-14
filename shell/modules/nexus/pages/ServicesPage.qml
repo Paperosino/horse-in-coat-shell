@@ -30,10 +30,9 @@ PageBase {
     pageIcon: "build"
     title: Tr.tr("Services")
 
-    ColumnLayout {
+    SettingsColumn {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Tokens.spacing.large
 
         SettingsCard {
             title: Tr.tr("Session")

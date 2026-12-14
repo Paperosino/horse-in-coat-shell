@@ -27,10 +27,9 @@ PageBase {
     function refreshPortals(): void { portalBackend.call("apps.portal-status", {}, value => portalInfo = value); }
     Component.onCompleted: { Recorder.refCount++; refreshPortals(); }
     Component.onDestruction: Recorder.refCount--
-    ColumnLayout {
+    SettingsColumn {
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.cappedWidth
-        spacing: Tokens.spacing.large
         CastPrivacyCard {}
         SettingsCard {
             objectName:"screenRecognition"

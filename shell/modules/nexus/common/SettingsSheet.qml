@@ -99,7 +99,7 @@ Controls.Popup {
                 ColumnLayout {
                     id: fields
                     width: Math.max(0, scroll.width - Tokens.spacing.small)
-                    spacing: Tokens.spacing.medium
+                    spacing: Tokens.spacing.small
                 }
             }
             Item {

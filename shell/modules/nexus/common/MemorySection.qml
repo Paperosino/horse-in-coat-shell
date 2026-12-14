@@ -121,6 +121,7 @@ ColumnLayout {
         GenericSettingRow { spec: ({type:"bool",label:"Take over systemd ZRAM0",value:root.draft.takeOver ?? false}); onEdited: value => root.edit("takeOver",value) }
     }
     RowLayout {
+        spacing: Tokens.spacing.small
         Layout.fillWidth: true
         IconTextButton { text:Tr.tr("Apply memory settings"); icon:"check"; disabled:backend.busy || !root.dirty; onClicked:backend.apply("configure",root.draft) }
         IconTextButton { text:Tr.tr("Reset changes"); icon:"undo"; disabled:backend.busy || !root.dirty; onClicked:{root.dirty=false;root.draft=Object.assign({},backend.state.config ?? {});} }
