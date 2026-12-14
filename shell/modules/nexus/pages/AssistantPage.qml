@@ -17,8 +17,11 @@ PageBase {
     objectName: "assistantPage"
     property bool showSettings: false
     property bool confirmClear: false
-    function follow(): void { Qt.callLater(() => flickable.contentY = Math.max(0, flickable.contentHeight - flickable.height)); }
-    readonly property Connections responseConnection: Connections { target: Assistant; function onResponseChanged() { if (!root.showSettings) root.follow(); } }
+    function follow(): void {
+        Qt.callLater(() => {
+            if (conversation && conversation.visible) conversation.positionViewAtEnd();
+        });
+    }
     SettingsColumn {
         width: root.cappedWidth
         SettingsHero {
@@ -63,6 +66,7 @@ PageBase {
                 visible: root.showSettings
                 Layout.fillWidth: true
                 spacing: Tokens.spacing.small
+                SectionHeader { text: Tr.tr("Provider") }
                 GenericSettingRow {
                     spec: ({label: "Provider", type: "choice", choices: ["ollama", "compatible"]})
                     value: Assistant.config.provider
@@ -71,10 +75,33 @@ PageBase {
                 TextFieldRow { label: Tr.tr("Server URL"); value: Assistant.config.endpoint ?? ""; onEditingFinished: value => Assistant.configure({endpoint: value}) }
                 TextFieldRow { label: Tr.tr("Model"); value: Assistant.config.model ?? ""; onEditingFinished: value => Assistant.configure({model: value}) }
                 RowButton { text: Tr.tr("Load available models"); icon: "refresh"; disabled: Assistant.settingsBusy; onClicked: Assistant.reloadModels() }
-                Repeater {
-                    model: Assistant.models
-                    delegate: RowButton { required property string modelData; text: modelData; icon: "smart_toy"; onClicked: Assistant.configure({model: modelData}) }
+                SearchBar {
+                    id: modelFilter
+                    visible: Assistant.models.length > 4 || !!text
+                    Layout.fillWidth: true
+                    placeholderText: Tr.tr("Filter models")
                 }
+                ListView {
+                    objectName: "availableModels"
+                    Layout.fillWidth: true
+                    implicitHeight: Math.min(230 * Tokens.scale, contentHeight)
+                    visible: count > 0
+                    spacing: Tokens.spacing.small
+                    clip: true
+                    reuseItems: true
+                    model: Assistant.models.filter(name => name.toLocaleLowerCase().includes(modelFilter.text.trim().toLocaleLowerCase()))
+                    QQC.ScrollBar.vertical: QQC.ScrollBar {}
+                    delegate: RowButton {
+                        required property string modelData
+                        width: ListView.view.width
+                        text: modelData
+                        trailingIcon: Assistant.config.model === modelData ? "check_circle" : ""
+                        icon: "smart_toy"
+                        disabled: Assistant.settingsBusy
+                        onClicked: Assistant.configure({model: modelData})
+                    }
+                }
+                SectionHeader { text: Tr.tr("API key") }
                 TextFieldRow {
                     label: Tr.tr("API key")
                     value: ""
@@ -82,65 +109,107 @@ PageBase {
                     field.echoMode: TextInput.Password
                     onEditingFinished: value => { if (value) { Assistant.configure({apiKey: value}); clear(); } }
                 }
-                RowButton { text: Tr.tr("Forget API key"); icon: "key_off"; onClicked: Assistant.forgetKey() }
-                GenericSettingRow { spec: ({label: "Temperature", type: "number", min: 0, max: 2}); value: Assistant.config.temperature; onEdited: v => Assistant.configure({temperature: v}) }
-                GenericSettingRow { spec: ({label: "Maximum response tokens", type: "int", min: 128, max: 65536, step: 128}); value: Assistant.config.maxTokens; onEdited: v => Assistant.configure({maxTokens: v}) }
-                TextFieldRow { label: Tr.tr("System prompt"); value: Assistant.config.systemPrompt ?? ""; onEditingFinished: value => Assistant.configure({systemPrompt: value}) }
+                ConfirmRow { visible: !!Assistant.config.hasKey; text: Tr.tr("Forget API key"); confirmText: text; icon: "key_off"; onConfirmed: Assistant.forgetKey() }
+                SettingsCard {
+                    title: Tr.tr("Response settings")
+                    icon: "tune"
+                    collapsible: true
+                    expanded: false
+                    GenericSettingRow { spec: ({label: "Temperature", type: "number", min: 0, max: 2}); value: Assistant.config.temperature; onEdited: v => Assistant.configure({temperature: v}) }
+                    GenericSettingRow { spec: ({label: "Maximum response tokens", type: "int", min: 128, max: 65536, step: 128}); value: Assistant.config.maxTokens; onEdited: v => Assistant.configure({maxTokens: v}) }
+                    TextFieldRow { label: Tr.tr("System prompt"); value: Assistant.config.systemPrompt ?? ""; onEditingFinished: value => Assistant.configure({systemPrompt: value}) }
+                }
+                SectionHeader { text: Tr.tr("Context and history") }
                 ToggleRow { text: Tr.tr("Share display and shell settings with the assistant"); checked: !!Assistant.config.includeSystemContext; onToggled: Assistant.configure({includeSystemContext: checked}) }
                 ToggleRow { text: Tr.tr("Save conversation history"); checked: !!Assistant.config.rememberHistory; onToggled: Assistant.configure({rememberHistory: checked}) }
             }
         }
-        Repeater {
+        ListView {
+            id: conversation
+            objectName: "conversation"
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.max(190 * Tokens.scale, Math.min(480 * Tokens.scale, root.flickable.height - 260 * Tokens.scale))
+            visible: count > 0 || Assistant.busy
+            clip: true
+            spacing: Tokens.spacing.small
+            reuseItems: true
+            currentIndex: -1
+            boundsBehavior: Flickable.StopAtBounds
+            QQC.ScrollBar.vertical: QQC.ScrollBar {}
+            property bool following: true
+            onMovementEnded: following = atYEnd
+            onMovementStarted: following = false
+            onContentHeightChanged: if (following && !moving) root.follow()
             model: Assistant.messages
             delegate: StyledRect {
                 id: messageRow; required property var modelData
-                Layout.fillWidth: true
+                readonly property bool mine: modelData.role === "user"
+                width: conversation.width * (conversation.width > 460 * Tokens.scale ? 0.9 : 1)
+                x: mine ? conversation.width - width : 0
                 implicitHeight: Math.max(32 * Tokens.scale, message.implicitHeight) + Tokens.padding.large * 2
                 radius: Tokens.rounding.large
-                color: modelData.role === "user" ? Colours.palette.m3surfaceContainerHigh : Colours.palette.m3surfaceContainerLow
+                color: mine ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainerHigh
                 StyledText {
                     id: message
                     anchors.fill: parent
                     anchors.margins: Tokens.padding.large
                     anchors.rightMargin: Tokens.padding.large + 32 * Tokens.scale
+                    color: messageRow.mine ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                     text: messageRow.modelData.content
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     font: Tokens.font.body.medium
                 }
-                IconButton { anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Tokens.padding.small; icon: "content_copy"; onClicked: Quickshell.clipboardText = messageRow.modelData.content }
+                IconButton { anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Tokens.padding.small; icon: "content_copy"; Accessible.name: Tr.tr("Copy"); onClicked: Quickshell.clipboardText = messageRow.modelData.content }
+            }
+            footer: StyledText {
+                width: conversation.width
+                height: Assistant.busy ? implicitHeight : 0
+                visible: Assistant.busy
+                text: Assistant.response || Tr.tr("Thinking…")
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
             }
         }
-        StyledText { Layout.fillWidth: true; visible: Assistant.busy; text: Assistant.response || Tr.tr("Thinking…"); wrapMode: Text.Wrap; textFormat: Text.PlainText }
         StyledRect {
             Layout.fillWidth: true
             implicitHeight: 130 * Tokens.scale
             radius: Tokens.rounding.large
             color: Colours.palette.m3surfaceContainer
-            QQC.TextArea {
-                id: prompt
+            QQC.ScrollView {
                 anchors.fill: parent
-                padding: Tokens.padding.large
-                color: Colours.palette.m3onSurface
-                selectionColor: Colours.palette.m3primary
-                font: Tokens.font.body.medium
-                placeholderText: Tr.tr("Ask a question… (Ctrl+Enter to send)")
-                wrapMode: TextEdit.Wrap
-                background: Item {}
-                Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Return && (event.modifiers & Qt.ControlModifier)) { send.clicked(); event.accepted = true; }
+                clip: true
+                contentWidth: availableWidth
+                QQC.TextArea {
+                    id: prompt
+                    padding: Tokens.padding.large
+                    color: Colours.palette.m3onSurface
+                    selectionColor: Colours.palette.m3primary
+                    font: Tokens.font.body.medium
+                    placeholderText: Tr.tr("Ask a question… (Ctrl+Enter to send)")
+                    wrapMode: TextEdit.Wrap
+                    background: Item {}
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Return && (event.modifiers & Qt.ControlModifier)) { send.clicked(); event.accepted = true; }
+                    }
                 }
             }
         }
         RowLayout {
             spacing: Tokens.spacing.small
-            Layout.alignment: Qt.AlignRight
+            Layout.fillWidth: true
+            TextButton {
+                visible: conversation.visible && !conversation.atYEnd
+                text: Tr.tr("Latest message")
+                onClicked: { conversation.following = true; root.follow(); }
+            }
+            Item { Layout.fillWidth: true }
             TextButton { visible: Assistant.busy; text: Tr.tr("Stop"); onClicked: Assistant.stop() }
             TextButton {
                 id: send
                 text: Tr.tr("Send")
                 enabled: !Assistant.busy && !Assistant.settingsBusy && !!Assistant.config.model && !!prompt.text.trim()
-                onClicked: if (enabled) { Assistant.send(prompt.text); prompt.clear(); root.showSettings = false; root.follow(); }
+                onClicked: if (enabled) { conversation.following = true; Assistant.send(prompt.text); prompt.clear(); root.showSettings = false; root.follow(); }
             }
         }
     }

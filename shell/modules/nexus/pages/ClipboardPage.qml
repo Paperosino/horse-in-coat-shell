@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC
 import Hyprstack.Config
 import Hyprstack.I18n
 import Hyprstack.Services
@@ -44,6 +45,19 @@ PageBase {
             title:Tr.tr("Recent and pinned")
             description:Tr.tr("Pinned entries stay available when ordinary history expires or is cleared.")
             icon:"keep"
+            SearchBar {
+                id: historyQuery
+                objectName: "historyQuery"
+                Layout.fillWidth: true
+                placeholderText: Tr.tr("Find text or a source application")
+                property string query: ""
+                onTextChanged: filterDelay.restart()
+                Timer {
+                    id: filterDelay
+                    interval: 120
+                    onTriggered: historyQuery.query = historyQuery.text.trim().toLocaleLowerCase()
+                }
+            }
             ToggleRow {
                 id: pinnedOnly
                 objectName: "pinnedOnly"
@@ -51,21 +65,34 @@ PageBase {
                 visible: root.backend.entries.length > 0
             }
             InfoRow {
-                visible: root.backend.entries.length > 0 && pinnedOnly.checked && !recent.count
-                label: pinnedOnly.text
+                visible: root.backend.entries.length > 0 && !recent.count
+                label: pinnedOnly.checked ? pinnedOnly.text : Tr.tr("Clipboard history")
                 value: Tr.tr("No results")
             }
-            Repeater {
+            ListView {
                 id: recent
-                model: (pinnedOnly.checked ? root.backend.entries.filter(e => e.pinned) : root.backend.entries).slice(0,8)
-                ConnectedRect {
+                objectName: "historyResults"
+                Layout.fillWidth: true
+                visible: count > 0
+                implicitHeight: Math.min(contentHeight, 340 * Tokens.scale)
+                clip: true
+                spacing: Tokens.spacing.small
+                reuseItems: true
+                currentIndex: -1
+                boundsBehavior: Flickable.StopAtBounds
+                QQC.ScrollBar.vertical: QQC.ScrollBar {}
+                model: root.backend.entries.filter(item => (!pinnedOnly.checked || item.pinned)
+                    && (!historyQuery.query || [item.text, item.application].join(" ").toLocaleLowerCase().includes(historyQuery.query)))
+                delegate: ConnectedRect {
                     id:entry
                     required property var modelData
-                    Layout.fillWidth:true;first:true;last:true
-                    implicitHeight:row.implicitHeight+20
+                    width: recent.width
+                    first: true
+                    last: true
+                    implicitHeight: row.implicitHeight + 2 * Tokens.padding.medium
                     RowLayout {
-                        id:row;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:10;spacing: Tokens.spacing.small
-                        Image {visible:entry.modelData.isBinary;source:entry.modelData.imagePath??"";Layout.preferredWidth:48;Layout.preferredHeight:48;fillMode:Image.PreserveAspectFit;asynchronous:true}
+                        id:row;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:Tokens.padding.medium;spacing: Tokens.spacing.small
+                        Image {visible:entry.modelData.isBinary;source:entry.modelData.imagePath??"";Layout.preferredWidth:48 * Tokens.scale;Layout.preferredHeight:48 * Tokens.scale;sourceSize: Qt.size(96,96);fillMode:Image.PreserveAspectFit;asynchronous:true}
                         MaterialIcon {visible:!entry.modelData.isBinary;text:entry.modelData.pinned?"keep":"text_snippet";color:Colours.palette.m3primary}
                         ColumnLayout {
                             Layout.fillWidth:true;Layout.minimumWidth:0;spacing:2
@@ -91,6 +118,8 @@ PageBase {
             ToggleRow {text:Tr.tr("Keep history between logins");subtext:Tr.tr("Disabled: new history is stored in the runtime directory. Previous disk history is kept until explicitly cleared.");checked:root.config.persistent??true;onToggled: root.set("persistent",checked)}
         }
         SettingsCard {
+            collapsible: true
+            expanded: false
             title:Tr.tr("Privacy and exclusions");description:Tr.tr("Keep sensitive content out of the history and pause collection while locked.");icon:"shield_lock"
             ToggleRow {text:Tr.tr("Ignore content marked as secret");checked:root.config.ignoreSecrets??true;onToggled: root.set("ignoreSecrets",checked)}
             ToggleRow {text:Tr.tr("Pause while the screen is locked");checked:root.config.pauseWhenLocked??true;onToggled: root.set("pauseWhenLocked",checked)}

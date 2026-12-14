@@ -14699,3 +14699,18 @@ msgstr "Адреса, DNS и маршруты"
 
 msgid "Manage saved connection"
 msgstr "Управление сохранённым подключением"
+
+msgid "Filter models"
+msgstr "Найти модель"
+
+msgid "Response settings"
+msgstr "Настройки ответа"
+
+msgid "Context and history"
+msgstr "Контекст и история"
+
+msgid "Latest message"
+msgstr "К последнему сообщению"
+
+msgid "Find text or a source application"
+msgstr "Найти текст или приложение"
