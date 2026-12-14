@@ -174,6 +174,8 @@ PageBase {
         StyledRect {
             Layout.fillWidth: true
             implicitHeight: 130 * Tokens.scale
+            border.width: Tokens.scale
+            border.color: prompt.activeFocus ? Colours.palette.m3primary : Colours.palette.m3outline
             radius: Tokens.rounding.large
             color: Colours.palette.m3surfaceContainer
             QQC.ScrollView {
@@ -186,6 +188,7 @@ PageBase {
                     color: Colours.palette.m3onSurface
                     selectionColor: Colours.palette.m3primary
                     font: Tokens.font.body.medium
+                    placeholderTextColor: Colours.palette.m3onSurfaceVariant
                     placeholderText: Tr.tr("Ask a question… (Ctrl+Enter to send)")
                     wrapMode: TextEdit.Wrap
                     background: Item {}
@@ -207,6 +210,7 @@ PageBase {
             TextButton { visible: Assistant.busy; text: Tr.tr("Stop"); onClicked: Assistant.stop() }
             TextButton {
                 id: send
+                opacity: enabled ? 1 : 0.55
                 text: Tr.tr("Send")
                 enabled: !Assistant.busy && !Assistant.settingsBusy && !!Assistant.config.model && !!prompt.text.trim()
                 onClicked: if (enabled) { conversation.following = true; Assistant.send(prompt.text); prompt.clear(); root.showSettings = false; root.follow(); }

@@ -14729,3 +14729,21 @@ msgstr "Сделать обычным пользователем"
 
 msgid "Make administrator"
 msgstr "Сделать администратором"
+
+msgid "Bluetooth authentication is unavailable. Start Blueman and try again."
+msgstr "Подтверждение Bluetooth недоступно. Запустите Blueman и повторите попытку."
+
+msgid "The hics desktop service is unavailable. Check your session services."
+msgstr "Служба рабочего стола hics недоступна. Проверьте службы сеанса."
+
+msgid "Could not reach the system bus. System settings are unavailable."
+msgstr "Нет связи с системной шиной D-Bus. Системные настройки недоступны."
+
+msgid "Could not reach the service. Check that it is running."
+msgstr "Не удалось связаться со службой. Проверьте, запущена ли она."
+
+msgid "Technical details"
+msgstr "Технические подробности"
+
+msgid "Sign out and back in to load hics capture rules"
+msgstr "Выйдите из сеанса и войдите снова, чтобы применить правила захвата экрана hics."

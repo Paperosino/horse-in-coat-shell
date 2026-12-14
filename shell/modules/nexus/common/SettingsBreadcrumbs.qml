@@ -17,7 +17,10 @@ Flow {
         const items = [{label:Tr.tr("Settings home"), section:"home", current:nState.showingSection && section.id === "home"}];
         if (section.id !== "home") items.push({label:section.label, section:section.id, current:nState.showingSection});
         if (!nState.showingSection) {
-            if (detail && page?.label !== title) items.push({label:page.label, page:page.id});
+            if (detail && page && page.label !== title) {
+                const label = page.id === "apps" ? Tr.tr("All apps") : page.label;
+                if (label !== section.label) items.push({label, page:page.id});
+            }
             // The current title is already the heading below the breadcrumb.
         }
         return items;
