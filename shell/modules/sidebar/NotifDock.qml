@@ -19,7 +19,8 @@ Item {
 
     readonly property string query: search.text.trim().toLocaleLowerCase()
     readonly property var matches: !query ? Notifs.notClosed : Notifs.notClosed.filter(n =>
-        [n.appName, n.summary, n.body].some(field => (field ?? "").toLocaleLowerCase().includes(query)))
+        n.appName.toLocaleLowerCase().includes(query) || n.summary.toLocaleLowerCase().includes(query)
+        || n.searchBody.includes(query))
     onQueryChanged: view.contentY = 0
     Connections {
         target: root.screenState
@@ -74,9 +75,11 @@ Item {
             }
         }
 
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: Tokens.spacing.small
+            columns: width >= 362 * Tokens.scale ? 2 : 1
+            rowSpacing: Tokens.spacing.small
+            columnSpacing: Tokens.spacing.small
 
             IconTextButton {
                 objectName: "notificationDoNotDisturb"

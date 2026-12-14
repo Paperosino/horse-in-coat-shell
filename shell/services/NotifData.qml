@@ -47,6 +47,10 @@ QtObject {
     property string notificationId
     property string summary
     property string body
+    // Ignore link targets and markup when matching the visible notification text.
+    readonly property string searchBody: body.replace(/<br\s*\/?>/gi, " ").replace(/<[^<>]*>/g, "")
+        .replace(/&nbsp;/gi, " ").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+        .replace(/&quot;/gi, '"').replace(/&amp;/gi, "&").toLocaleLowerCase()
     property string appIcon
     property string appName
     property string image
