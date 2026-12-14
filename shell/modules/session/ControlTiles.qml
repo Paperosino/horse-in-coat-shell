@@ -253,6 +253,9 @@ ColumnLayout {
                             textFormat:Text.PlainText
                             horizontalAlignment:tile.wide?Text.AlignLeft:Text.AlignHCenter
                             font:tile.wide?Tokens.font.title.medium:Tokens.font.label.large
+                            fontSizeMode: tile.wide ? Text.FixedSize : Text.HorizontalFit
+                            minimumPixelSize: Math.round(14 * Tokens.scale)
+                            maximumLineCount: 1
                             color:tile.ink
                             elide:Text.ElideRight
                         }

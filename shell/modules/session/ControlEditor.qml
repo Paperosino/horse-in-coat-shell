@@ -71,18 +71,21 @@ ColumnLayout {
                     pluginCards:"extension",actions:"power_settings_new"})
                 radius:Tokens.rounding.medium
                 z:drag.active ? 1 : 0
-                color:root.selected===modelData ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainerHigh
+                readonly property bool selected: root.selected === modelData
+                readonly property color ink: selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                color:selected ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainerHigh
                 transform:Translate {y:drag.active ? drag.translation.y : 0}
                 RowLayout {
                     id:row
                     anchors.fill:parent
                     anchors.margins:Tokens.padding.small
-                    MaterialIcon {text:"drag_indicator"}
-                    MaterialIcon {text:tile.symbols[tile.modelData]}
+                    MaterialIcon {text:"drag_indicator";color:tile.ink}
+                    MaterialIcon {text:tile.symbols[tile.modelData];color:tile.ink}
                     StyledText {
                         Layout.fillWidth:true
                         Layout.minimumWidth:0
                         text:Tr.tr(root.labels[tile.modelData])
+                        color:tile.ink
                         elide:Text.ElideRight
                         opacity:ControlLayout.shown(tile.modelData) ? 1 : 0.55
                     }
@@ -95,12 +98,16 @@ ColumnLayout {
                     }
                     IconButton {
                         type:IconButton.Text
+                        inactiveOnColour:tile.ink
+                        disabledOnColour:Qt.alpha(tile.ink, 0.38)
                         icon:"arrow_upward"
                         disabled:tile.index===0
                         onClicked:ControlLayout.move(tile.modelData,tile.index-1)
                     }
                     IconButton {
                         type:IconButton.Text
+                        inactiveOnColour:tile.ink
+                        disabledOnColour:Qt.alpha(tile.ink, 0.38)
                         icon:"arrow_downward"
                         disabled:tile.index===ControlLayout.order.length-1
                         onClicked:ControlLayout.move(tile.modelData,tile.index+1)
