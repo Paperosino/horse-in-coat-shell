@@ -10,10 +10,10 @@ Item {
     required property Flickable viewport
     required property var entries
     required property Component tile
-    readonly property int columns: width >= 720 * Tokens.scale ? 2 : 1
+    property int columns: width >= 720 * Tokens.scale ? 2 : 1
     readonly property real gap: Tokens.spacing.small
     readonly property int tileWidth: Math.floor((width + gap) / columns - gap)
-    readonly property real tileHeight: Math.ceil(Math.max(72 * Tokens.scale,
+    property real tileHeight: Math.ceil(Math.max(72 * Tokens.scale,
         titleMetrics.height + detailMetrics.height + Tokens.spacing.extraSmall + Tokens.padding.medium * 2))
     readonly property alias grid: results
     Layout.fillWidth: true
@@ -38,7 +38,13 @@ Item {
         currentIndex: -1
         cacheBuffer: Math.ceil(2 * cellHeight)
         reuseItems: true
-        model: root.entries
+        // Wait for the page layout before GridView estimates how many tiles fit.
+        property bool ready: false
+        FrameAnimation {
+            running: !results.ready && root.visible && root.tileWidth > 0 && results.height > 0
+            onTriggered: results.ready = true
+        }
+        model: ready && root.tileWidth > 0 && height > 0 ? root.entries : null
         delegate: root.tile
     }
 }

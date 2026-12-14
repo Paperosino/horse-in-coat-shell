@@ -11,6 +11,8 @@ import qs.services
 Item {
     id: root
 
+    property bool folder: false
+    property bool current: false
     property alias source: img.source
     property alias text: label.text
     property alias radius: imgWrapper.radius
@@ -42,7 +44,7 @@ Item {
                 anchors.centerIn: parent
 
                 opacity: img.status === Image.Ready ? 0 : 1
-                active: opacity > 0
+                active: img.status === Image.Loading
 
                 sourceComponent: StyledRect {
                     implicitWidth: loadingIndicator.implicitSize + Tokens.padding.large * 2
@@ -67,6 +69,13 @@ Item {
                 }
             }
 
+            MaterialIcon {
+                visible: img.status === Image.Error
+                anchors.centerIn: parent
+                text: "image"
+                color: Colours.palette.m3onSurfaceVariant
+                fontStyle: Tokens.font.icon.large
+            }
             Image {
                 id: img
 
@@ -77,7 +86,7 @@ Item {
                     const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
                     return Qt.size(width * dpr, height * dpr);
                 }
-                retainWhileLoading: true
+                retainWhileLoading: false
                 opacity: status === Image.Ready ? 1 : 0
 
                 Behavior on opacity {
@@ -86,10 +95,25 @@ Item {
                     }
                 }
             }
+            Rectangle {
+                visible: root.folder || root.current
+                anchors { top: parent.top; left: parent.left; margins: Tokens.padding.small }
+                width: 34 * Tokens.scale
+                height: width
+                radius: width / 2
+                color: root.current ? Colours.palette.m3primary : Colours.palette.m3surface
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    text: root.folder ? "folder" : "check"
+                    color: root.current ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                    fontStyle: Tokens.font.icon.medium
+                }
+            }
         }
 
         StyledText {
             id: label
+            textFormat: Text.PlainText
 
             Layout.bottomMargin: Tokens.padding.small
             Layout.fillWidth: true
@@ -104,6 +128,10 @@ Item {
     transform: ButtonPress { input: pressTarget; down: pressTarget.motionPressed }
     StateLayer {
         id: pressTarget
+        keyboardFocusable: true
+        Accessible.name: root.text
+        Accessible.role: Accessible.Button
+        Accessible.selected: root.current
         anchors.bottomMargin: root.fillLabel ? 0 : layout.implicitHeight - imgWrapper.implicitHeight
         onClicked: root.clicked()
     }

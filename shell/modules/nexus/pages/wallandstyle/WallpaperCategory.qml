@@ -38,35 +38,28 @@ PageBase {
             wrapMode: Text.Wrap
             color: Colours.palette.m3onSurfaceVariant
         }
-        GridLayout {
-            Layout.fillWidth: true
+        SettingsCatalogue {
+            id: localWalls
+            objectName: "wallpaperCatalogue"
+            viewport: root.flickable
             columns: root.gridColumns
-            uniformCellWidths: true
-            rowSpacing: Tokens.spacing.small
-            columnSpacing: Tokens.spacing.small
-
-            Repeater {
-                model: {
-                    const walls = root.matches.slice();
-                    while (walls.length && walls.length < root.gridColumns)
-                        walls.push(null);
-                    return walls;
-                }
-
-                WallItem {
-                    required property FileSystemEntry modelData
-
-                    // Empty placeholders for sizing
-                    opacity: modelData ? 1 : 0
-                    enabled: modelData
-
-                    source: String(modelData?.path ?? "")
-                    text: modelData?.name ?? ""
-                    onClicked: {
-                        Wallpapers.setWallpaper(modelData.path);
-                        root.nState.closeSubPage();
-                        root.nState.closeSubPage();
-                    }
+            readonly property real previewHeight: Math.min(tileWidth * 0.68, 200 * Tokens.scale)
+            tileHeight: previewHeight + caption.height + Tokens.spacing.small + Tokens.padding.small
+            FontMetrics { id: caption; font: Tokens.font.label.builders.small.weight(Font.Medium).build() }
+            entries: root.matches
+            tile: WallItem {
+                required property FileSystemEntry modelData
+                width: localWalls.tileWidth
+                height: localWalls.tileHeight
+                imgHeight: localWalls.previewHeight
+                folder: false
+                current: !folder && String(modelData.path) === String(Wallpapers.actualCurrent)
+                source: String(modelData?.path ?? "")
+                text: modelData?.name ?? ""
+                onClicked: {
+                    Wallpapers.setWallpaper(modelData.path);
+                    root.nState.closeSubPage();
+                    root.nState.closeSubPage();
                 }
             }
         }

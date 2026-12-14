@@ -88,66 +88,55 @@ PageBase {
             readonly property string query: text.trim().toLocaleLowerCase()
         }
 
-        GridLayout {
-            Layout.fillWidth: true
-            visible: localWalls.count > 0
-
+        SettingsCatalogue {
+            id: localWalls
+            objectName: "wallpaperCatalogue"
+            viewport: root.flickable
             columns: root.gridColumns
-            uniformCellWidths: true
-            rowSpacing: Tokens.spacing.small
-            columnSpacing: Tokens.spacing.small
-
-            Repeater {
-                id: localWalls
-
-                model: {
-                    const walls = Wallpapers.list;
-                    const baseDir = Paths.wallsdir;
-                    const categories = Object.create(null);
-                    const list = [];
-                    for (const w of walls) {
-                        if (w.parentDir !== baseDir) {
-                            const category = Wallpapers.getCategoryFor(w);
-                            if (search.query && !category.toLocaleLowerCase().includes(search.query)) continue;
-                            if (category && (!(category in categories) || categories[category].name.localeCompare(w.name) > 0))
-                                categories[category] = w;
-                        } else {
-                            if (w.name.toLocaleLowerCase().includes(search.query)) list.push(w);
-                        }
+            readonly property real previewHeight: Math.min(tileWidth * 0.68, 200 * Tokens.scale)
+            tileHeight: previewHeight + caption.height + Tokens.spacing.small + Tokens.padding.small
+            FontMetrics { id: caption; font: Tokens.font.label.builders.small.weight(Font.Medium).build() }
+            entries: {
+                const walls = Wallpapers.list;
+                const baseDir = Paths.wallsdir;
+                const categories = Object.create(null);
+                const list = [];
+                for (const w of walls) {
+                    if (w.parentDir !== baseDir) {
+                        const category = Wallpapers.getCategoryFor(w);
+                        if (search.query && !category.toLocaleLowerCase().includes(search.query)) continue;
+                        if (category && (!(category in categories) || categories[category].name.localeCompare(w.name) > 0))
+                            categories[category] = w;
+                    } else {
+                        if (w.name.toLocaleLowerCase().includes(search.query)) list.push(w);
                     }
-                    list.push(...Object.values(categories));
-                    list.sort((a, b) => ((a.parentDir === baseDir) - (b.parentDir === baseDir)) || a.name.localeCompare(b.name));
-                    while (list.length && list.length < root.gridColumns)
-                        list.push(null);
-                    return list;
                 }
-
-                WallItem {
-                    required property FileSystemEntry modelData
-
-                    // Empty placeholders for sizing
-                    opacity: modelData ? 1 : 0
-                    enabled: modelData
-
-                    source: String(modelData?.path ?? "")
-                    text: {
-                        if (!modelData)
-                            return "";
-
-                        if (modelData.parentDir !== Paths.wallsdir) {
-                            const category = Wallpapers.getCategoryFor(modelData);
-                            return category.slice(0, 1).toUpperCase() + category.slice(1);
-                        }
-                        return modelData.name;
+                list.push(...Object.values(categories));
+                list.sort((a, b) => ((a.parentDir === baseDir) - (b.parentDir === baseDir)) || a.name.localeCompare(b.name));
+                return list;
+            }
+            tile: WallItem {
+                required property FileSystemEntry modelData
+                width: localWalls.tileWidth
+                height: localWalls.tileHeight
+                imgHeight: localWalls.previewHeight
+                folder: modelData.parentDir !== Paths.wallsdir
+                current: !folder && String(modelData.path) === String(Wallpapers.actualCurrent)
+                source: String(modelData?.path ?? "")
+                text: {
+                    if (modelData.parentDir !== Paths.wallsdir) {
+                        const category = Wallpapers.getCategoryFor(modelData);
+                        return category.slice(0, 1).toUpperCase() + category.slice(1);
                     }
-                    onClicked: {
-                        if (modelData.parentDir !== Paths.wallsdir) {
-                            root.nState.selectedWallpaperCategory = Wallpapers.getCategoryFor(modelData);
-                            root.nState.openSubPage(2); // Category page
-                        } else {
-                            Wallpapers.setWallpaper(modelData.path);
-                            root.nState.closeSubPage();
-                        }
+                    return modelData.name;
+                }
+                onClicked: {
+                    if (modelData.parentDir !== Paths.wallsdir) {
+                        root.nState.selectedWallpaperCategory = Wallpapers.getCategoryFor(modelData);
+                        root.nState.openSubPage(2); // Category page
+                    } else {
+                        Wallpapers.setWallpaper(modelData.path);
+                        root.nState.closeSubPage();
                     }
                 }
             }
@@ -157,7 +146,7 @@ PageBase {
             Layout.fillWidth: true
 
             asynchronous: true
-            active: localWalls.count === 0
+            active: localWalls.entries.length === 0
             visible: active
 
             sourceComponent: StyledRect {
