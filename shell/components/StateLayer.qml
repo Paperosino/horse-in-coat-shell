@@ -7,6 +7,7 @@ import qs.services
 MouseArea {
     id: root
 
+    property string hintText: ""
     property bool disabled
     property bool showHoverBackground: true
     property bool keyPressPulse
@@ -14,6 +15,7 @@ MouseArea {
 
     function activateButton(): void {
         if (!enabled || !visible) return;
+        if (!GlobalConfig.appearance.reducedMotion) press(width / 2, height / 2);
         keyPressPulse = true;
         keyPressPulse = false;
         clicked(null);
@@ -55,6 +57,7 @@ MouseArea {
     }
 
     function press(x: real, y: real): void {
+        if (GlobalConfig.appearance.reducedMotion) return;
         pressX = x;
         pressY = y;
         fadeAnim.complete();
@@ -72,16 +75,21 @@ MouseArea {
     Accessible.focusable: keyboardFocusable && !disabled
     Accessible.focused: activeFocus
     Accessible.onPressAction: root.activateButton()
-    Keys.onReturnPressed: event => { root.activateButton(); event.accepted = true; }
-    Keys.onEnterPressed: event => { root.activateButton(); event.accepted = true; }
-    Keys.onSpacePressed: event => { root.activateButton(); event.accepted = true; }
+    Keys.onPressed: event => {
+        if (!keyboardFocusable || ![Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) return;
+        event.accepted = true;
+        if (!event.isAutoRepeat) activateButton();
+    }
 
-    Rectangle {
-        anchors.fill: parent
-        color: "transparent"
-        border.width: root.activeFocus ? 2 : 0
-        border.color: Colours.palette.m3primary
+    ShellHint {
+        message: root.hintText
+        showing: root.enabled && !root.motionPressed && (root.containsMouse || root.activeFocus)
+    }
+
+    ControlFocusRing {
+        visible: root.keyboardFocusable && root.activeFocus && root.enabled
         radius: root.radius
+        border.color: root.color
     }
 
     anchors.fill: parent
@@ -132,7 +140,7 @@ MouseArea {
         id: base
 
         anchors.fill: parent
-        opacity: root.stateOpacity
+        opacity: root.enabled ? ((root.motionPressed || root.activeFocus) && GlobalConfig.appearance.reducedMotion ? 0.16 : root.stateOpacity) : 0
         color: Colours.palette.m3onSurface
         // Pick up radius from parent if it has one (parent can be anything with radius props)
 
@@ -167,12 +175,12 @@ MouseArea {
                     color: Qt.alpha(base.color, 1)
                 }
                 GradientStop {
-                    position: CUtils.clamp(1 - 0.2 * root.endRadius / root.circleRadius, 0.01, 0.99)
+                    position: CUtils.clamp(1 - 0.2 * root.endRadius / Math.max(1, root.circleRadius), 0.01, 0.99)
                     color: Qt.alpha(base.color, 1)
                 }
                 GradientStop {
                     position: 1
-                    color: Qt.alpha(base.color, CUtils.clamp((root.circleRadius / root.endRadius - 0.9) / 0.1, 0, 1))
+                    color: Qt.alpha(base.color, CUtils.clamp((root.circleRadius / Math.max(1, root.endRadius) - 0.9) / 0.1, 0, 1))
                 }
             }
 

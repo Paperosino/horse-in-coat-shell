@@ -7,6 +7,11 @@ import qs.services
 Slider {
     id: root
 
+    ControlFocusRing {
+        visible: root.visualFocus && root.enabled
+        radius: Tokens.rounding.full
+    }
+
     required property string icon
     property bool showNumber: false
 

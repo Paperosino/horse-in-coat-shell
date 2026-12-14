@@ -12,6 +12,7 @@ StyledRect {
         Text
     }
 
+    property alias hintText: stateLayer.hintText
     property bool checked
     property alias disabled: stateLayer.disabled
     property bool isToggle
@@ -41,8 +42,9 @@ StyledRect {
     property color disabledOnColour: Qt.alpha(Colours.palette.m3onSurface, 0.38)
 
     property bool internalChecked
-    property real shapeMorphExpansion: shapeMorph && pressed ? 24 : 0 // Apparently it's always 24px no matter the width of the button
-    readonly property color onColour: disabled ? disabledOnColour : internalChecked ? activeOnColour : inactiveOnColour
+    property real shapeMorphExpansion: shapeMorph && pressed && !GlobalConfig.appearance.reducedMotion ? 24 * Tokens.scale : 0
+    readonly property bool unavailable: disabled || !enabled
+    readonly property color onColour: unavailable ? disabledOnColour : internalChecked ? activeOnColour : inactiveOnColour
 
     property real pressedRadius: Tokens.rounding.small
     property real checkedRadius: Tokens.rounding.medium
@@ -57,7 +59,7 @@ StyledRect {
             ? (height || implicitHeight) / 2 * Math.min(1, Tokens.rounding.scale) : defaultRadius;
         return radiusMorph ? normal + (pressedRadius - normal) * Math.max(0, feedback.amount) : normal;
     }
-    color: type === ButtonBase.Text ? "transparent" : disabled ? disabledColour : internalChecked ? activeColour : inactiveColour
+    color: type === ButtonBase.Text ? "transparent" : unavailable ? disabledColour : internalChecked ? activeColour : inactiveColour
 
     // Make size required so we don't forget to set it
     required implicitWidth
@@ -69,7 +71,8 @@ StyledRect {
         keyboardFocusable: true
 
         color: root.internalChecked ? root.activeOnColour : root.inactiveOnColour
-        disabled: root.disabled
+        Accessible.checkable: root.isToggle
+        Accessible.checked: root.isToggle && root.internalChecked
         onClicked: {
             if (root.isToggle)
                 root.internalChecked = !root.internalChecked;

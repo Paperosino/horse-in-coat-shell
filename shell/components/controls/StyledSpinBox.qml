@@ -1,11 +1,17 @@
 import QtQuick
 import QtQuick.Templates
 import Hyprstack.Config
+import Hyprstack.I18n
 import qs.components
 import qs.services
 
 DoubleSpinBox {
     id: root
+
+    ControlFocusRing {
+        visible: root.visualFocus && root.enabled
+        radius: Tokens.rounding.medium
+    }
 
     property int repeatRate: 400
     property int repeatDecay: 50
@@ -60,6 +66,9 @@ DoubleSpinBox {
 
     down.indicator: IconButton {
         id: downButton
+        Accessible.name: Tr.tr("Decrease")
+        hintText: Accessible.name
+        stateLayer.keyboardFocusable: false
 
         topRightRadius: pressed ? Tokens.rounding.small : Tokens.rounding.extraSmall
         bottomRightRadius: pressed ? Tokens.rounding.small : Tokens.rounding.extraSmall
@@ -94,6 +103,9 @@ DoubleSpinBox {
 
     up.indicator: IconButton {
         id: upButton
+        Accessible.name: Tr.tr("Increase")
+        hintText: Accessible.name
+        stateLayer.keyboardFocusable: false
 
         anchors.right: parent.right
 

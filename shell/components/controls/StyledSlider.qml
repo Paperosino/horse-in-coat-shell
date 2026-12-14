@@ -11,6 +11,11 @@ import qs.services
 Slider {
     id: root
 
+    ControlFocusRing {
+        visible: root.visualFocus && root.enabled
+        radius: root.radius
+    }
+
     property bool wavy
     property bool animateWave
     property real waveFrequency: 6
@@ -128,7 +133,7 @@ Slider {
 
                 Anim on waveProgress {
                     running: true
-                    paused: !root.visible || !root.animateWave
+                    paused: !root.visible || !root.animateWave || GlobalConfig.appearance.reducedMotion
                     from: 0
                     to: 1
                     duration: root.waveDuration

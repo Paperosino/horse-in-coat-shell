@@ -7,6 +7,11 @@ import qs.services
 RadioButton {
     id: root
 
+    ControlFocusRing {
+        visible: root.visualFocus && root.enabled
+        radius: Tokens.rounding.small
+    }
+
     font: Tokens.font.body.small
 
     implicitWidth: implicitIndicatorWidth + implicitContentWidth + contentItem.anchors.leftMargin
