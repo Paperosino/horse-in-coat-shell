@@ -42,6 +42,7 @@ ColumnLayout {
         Loader {
             asynchronous: true
             anchors.centerIn: parent
+            width: clipRect.width
             active: opacity > 0
             opacity: Notifs.list.length > 0 && !Config.lock.hideNotifs ? 0 : 1
 
@@ -49,6 +50,9 @@ ColumnLayout {
                 spacing: Tokens.spacing.largeIncreased
 
                 Image {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.maximumWidth: clipRect.width * 0.8
+                    Layout.maximumHeight: clipRect.height * 0.5
                     asynchronous: true
                     source: Paths.absolutePath(Config.paths.lockNoNotifsPic)
                     fillMode: Image.PreserveAspectFit
@@ -64,8 +68,11 @@ ColumnLayout {
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
                     text: Config.lock.hideNotifs ? Tr.tr("Unlock for notifications") : Tr.tr("No notifications")
-                    color: Colours.palette.m3outlineVariant
-                    font: Tokens.font.mono.builders.large.weight(Font.Medium).build()
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    color: Colours.palette.m3onSurfaceVariant
+                    font: Tokens.font.body.medium
                 }
             }
 
