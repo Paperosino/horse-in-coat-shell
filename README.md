@@ -1,50 +1,52 @@
-[English](README.en.md)
-
 <p align="center">
-  <img src="shell/assets/logo.svg" width="104" alt="Логотип hics">
+  <img src="shell/assets/logo.svg" width="86" alt="hics">
 </p>
-
 <h1 align="center">hics</h1>
-
-<p align="center">Четыре способа работать с окнами. Одно рабочее окружение для Hyprland.</p>
-
-<p align="center">
-  <a href="INSTALL.md">Установка</a> ·
-  <a href="MAINTENANCE.md#обновление">Обновление</a> ·
-  <a href="CONFIGURATION.md">Настройки и клавиши</a> ·
-  <a href="#demo">Демонстрация</a>
-</p>
-
-hics развивается как самостоятельный проект со своим направлением разработки. Актуальные исходники и обновления: [Paperosino/hics](https://github.com/Paperosino/horse-in-coat-shell).
-
-hics — оболочка для Hyprland с четырьмя режимами окон:
-**scrolling** — прокручиваемая лента колонок; **stacking** — плавающие окна
-с заголовками; **tiling** — классический тайлинг; **canvas** — бесконечный
-холст с масштабом, панорамой и миникартой. Режимы переключаются одним
-сочетанием клавиш и сохраняют расположение окон.
-Русский язык включён по умолчанию; английский и язык системы доступны в настройках.
-
-**Подсказка:** нажмите **Super+F1**, чтобы открыть сочетания клавиш для текущего режима окон. В этом же окне можно переключить режим; список сочетаний обновится автоматически. Super — обычно клавиша Windows.
+<p align="center"><strong>Рабочий стол для Hyprland с четырьмя режимами окон</strong></p>
+<p align="center"><a href="INSTALL.md">Установка</a>　·　<a href="docs/media/README.md">Галерея</a>　·　<a href="#первые-действия">Клавиши</a>　·　<a href="MAINTENANCE.md#обновление">Обновление</a>　·　<a href="README.en.md">English</a></p>
 
 <a id="demo"></a>
 
-## Как это выглядит
+<p align="center">
+  <a href="docs/media/desktop/dashboard.gif"><img src="docs/media/desktop/dashboard.png" width="100%" alt="Дашборд hics с календарём, часами и системными показателями"></a>
+  <br>
+  <a href="docs/media/desktop/dashboard.gif">▶ Дашборд в движении</a>　·　
+  <a href="docs/media/desktop/modes.png">Выбор режима окон</a>　·　
+  <a href="docs/media/README.md#stills">Снимки без анимации</a>
+</p>
 
-![lavat, Cava и pipes: смена тем и переключение stacking / tiling](docs/media/showcase.gif)
+В **stacking** окна свободно перемещаются и перекрывают друг друга. **Tiling** делит экран между приложениями, **scrolling** размещает их в прокручиваемых колонках, а **canvas** даёт бесконечный холст с масштабированием и миникартой.
+
+Нажмите **Super+F1**, чтобы увидеть сочетания клавиш текущего режима и переключиться в другой. Оболочка запоминает расположение окон. В настройках можно выбрать русский, английский или язык системы.
+
+## Попробуйте в hics
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/media/dashboard.gif" width="100%" alt="Дашборд hics: календарь и вкладка производительности"><br>Дашборд · календарь и производительность</td>
-    <td align="center" width="50%"><img src="docs/media/panel-tools.gif" width="100%" alt="Крупные планы центра уведомлений и быстрых действий панели"><br>Панель задач · уведомления и быстрые действия</td>
+    <td width="50%" valign="top">
+      <a href="docs/media/desktop/control.gif"><img src="docs/media/desktop/control.png" width="100%" alt="Панель управления"></a>
+      <br><strong><a href="docs/media/desktop/control.gif">▶ Панель управления</a></strong><br>Нажмите средней кнопкой на питание, затем на карандаш. Расставьте блоки и выберите быстрые действия.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/media/desktop/launcher.gif"><img src="docs/media/desktop/launcher.png" width="100%" alt="Меню приложений"></a>
+      <br><strong><a href="docs/media/desktop/launcher.gif">▶ Меню приложений</a></strong><br>Откройте меню через Super+D. Сравните сетку, плитки, список с описаниями и минимальный вид.
+    </td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/media/customization.gif" width="100%" alt="Настройка прозрачности, теней и масштаба интерфейса с видимым результатом"><br>Настройки · прозрачность, тени и масштаб</td>
-    <td align="center"><img src="docs/media/overview.gif" width="100%" alt="Обзор открытых окон в светлой теме Catppuccin Latte"><br>Обзор пространства · все окна перед глазами</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/media/trackpad-swipes.gif" width="100%" alt="Прокрутка колонок и рабочих столов, навигация в обзоре жестами тачпада"><br>Жесты тачпада</td>
+    <td width="50%" valign="top">
+      <a href="docs/media/desktop/sidebar.gif"><img src="docs/media/desktop/sidebar.png" width="100%" alt="Центр уведомлений"></a>
+      <br><strong><a href="docs/media/desktop/sidebar.gif">▶ Центр уведомлений</a></strong><br>Нажмите на колокольчик и найдите сообщение по приложению или фрагменту текста.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/media/desktop/editor.png"><img src="docs/media/desktop/editor.png" width="100%" alt="Редактор раскладки"></a>
+      <br><strong><a href="docs/media/desktop/editor.png">Редактор раскладки</a></strong><br>Меняйте порядок блоков стрелками. Значок глаза скрывает ненужные элементы.
+    </td>
   </tr>
 </table>
+
+[Все четыре записи и архив демонстраций](docs/media/README.md) · [Настройки и сочетания клавиш](CONFIGURATION.md)
+
+Снимки сделаны в отдельном сеансе hics с тестовым профилем, уведомлениями и состояниями устройств. Нажмите на карточку с ▶, чтобы открыть запись.
 
 ## Возможности
 

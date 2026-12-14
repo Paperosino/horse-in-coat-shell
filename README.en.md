@@ -1,51 +1,52 @@
-[Русский](README.md)
-
 <p align="center">
-  <img src="shell/assets/logo.svg" width="104" alt="hics logo">
+  <img src="shell/assets/logo.svg" width="86" alt="hics">
 </p>
-
 <h1 align="center">hics</h1>
-
-<p align="center">Four ways to work with windows. One working environment for Hyprland.</p>
-
-<p align="center">
-  <a href="INSTALL.en.md">Installation</a> ·
-  <a href="MAINTENANCE.md#обновление">Updates</a> ·
-  <a href="CONFIGURATION.md">Configuration &amp; keys (Russian)</a> ·
-  <a href="#demo">Demo</a>
-</p>
-
-hics is developed as an independent project with its own direction. Current source and updates: [Paperosino/hics](https://github.com/Paperosino/horse-in-coat-shell).
-
-hics is a shell for Hyprland with four window modes:
-**scrolling** — an infinitely scrollable strip of columns; **stacking** —
-floating windows with title bars; **tiling** — classic tiling; **canvas** —
-an infinite spatial canvas with zoom, panning and a minimap. Modes switch with
-a single key binding and preserve window placement.
-Russian is the default language; English and the system language are available
-in the settings.
-
-**Tip:** press **Super+F1** to open keyboard shortcuts for the current window mode. You can also switch modes in this window; the shortcut list updates automatically. Super is usually the Windows key.
+<p align="center"><strong>A Hyprland desktop with four window layouts</strong></p>
+<p align="center"><a href="INSTALL.en.md">Installation</a>　·　<a href="docs/media/README.md">Gallery</a>　·　<a href="#first-steps">Shortcuts</a>　·　<a href="MAINTENANCE.md#обновление">Updates</a>　·　<a href="README.md">Русский</a></p>
 
 <a id="demo"></a>
 
-## Showcase
+<p align="center">
+  <a href="docs/media/desktop/dashboard.gif"><img src="docs/media/desktop/dashboard.png" width="100%" alt="The hics dashboard with calendar, clock and system gauges"></a>
+  <br>
+  <a href="docs/media/desktop/dashboard.gif">▶ Watch the dashboard</a>　·　
+  <a href="docs/media/desktop/modes.png">Window layout picker</a>　·　
+  <a href="docs/media/README.md#stills">Still images</a>
+</p>
 
-![lavat, Cava and pipes: theme switching and stacking / tiling toggle](docs/media/showcase.gif)
+Move and overlap windows in **stacking**, divide the screen in **tiling**, or browse columns in **scrolling**. **Canvas** gives you an infinite workspace with zoom, pan and a minimap.
+
+Press **Super+F1** to see the current shortcuts or switch layouts. The shell remembers window placement. Choose Russian, English or the system language in Settings.
+
+## Explore hics
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/media/dashboard.gif" width="100%" alt="HICS dashboard: calendar and performance tab"><br>Dashboard · calendar and performance</td>
-    <td align="center" width="50%"><img src="docs/media/panel-tools.gif" width="100%" alt="Close-ups of the notification centre and panel quick actions"><br>Taskbar · notifications and quick actions</td>
+    <td width="50%" valign="top">
+      <a href="docs/media/desktop/control.gif"><img src="docs/media/desktop/control.png" width="100%" alt="Control center"></a>
+      <br><strong><a href="docs/media/desktop/control.gif">▶ Control center</a></strong><br>Middle-click Power, then select the pencil to rearrange blocks and choose quick actions.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/media/desktop/launcher.gif"><img src="docs/media/desktop/launcher.png" width="100%" alt="Launcher"></a>
+      <br><strong><a href="docs/media/desktop/launcher.gif">▶ Launcher</a></strong><br>Press Super+D to open the launcher. Compare the grid, tiles, detailed list and minimal view.
+    </td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/media/customization.gif" width="100%" alt="Tuning transparency, shadows and UI scale with visible results"><br>Settings · transparency, shadows and scale</td>
-    <td align="center"><img src="docs/media/overview.gif" width="100%" alt="Overview of open windows in the light Catppuccin Latte theme"><br>Spatial overview · every window in sight</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/media/trackpad-swipes.gif" width="100%" alt="Scrolling columns and workspaces, navigating the overview with touchpad gestures"><br>Touchpad gestures</td>
+    <td width="50%" valign="top">
+      <a href="docs/media/desktop/sidebar.gif"><img src="docs/media/desktop/sidebar.png" width="100%" alt="Notifications"></a>
+      <br><strong><a href="docs/media/desktop/sidebar.gif">▶ Notifications</a></strong><br>Select the bell and filter messages by app or text.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/media/desktop/editor.png"><img src="docs/media/desktop/editor.png" width="100%" alt="Layout editor"></a>
+      <br><strong><a href="docs/media/desktop/editor.png">Layout editor</a></strong><br>Use the arrows to reorder blocks and the eye button to hide individual controls.
+    </td>
   </tr>
 </table>
+
+[All four recordings and earlier demos](docs/media/README.md) · [Configuration and shortcuts (Russian)](CONFIGURATION.md)
+
+Captured in a separate hics session with a sample profile, notifications and device states. Select a card marked ▶ to play a recording.
 
 ## Features
 
