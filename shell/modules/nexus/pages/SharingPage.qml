@@ -68,7 +68,7 @@ PageBase {
                 text: Tr.tr("Select recording region")
                 icon: "crop"
                 disabled: Recorder.busy
-                onClicked: Recorder.start(sound.checked ? ["-r", "-s"] : ["-r"])
+                onClicked: root.pick(sound.checked ? "recordAreaAudio" : "recordArea")
             }
             Repeater {
                 model: DesktopIntegration.recordingSources

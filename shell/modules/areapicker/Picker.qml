@@ -31,6 +31,26 @@ MouseArea {
     }
     Component.onDestruction:releaseFrame()
     readonly property bool circle:loader.mode==="circle"
+    readonly property bool recording: loader.mode === "area" || loader.mode === "areaAudio"
+    readonly property bool selected: recording && loader.selection === root
+    property bool movingBox: false
+    property bool spaceHeld: false
+    property point lastPointer
+    function recordingBox(): string {
+        if (!selected || sw < 4 || sh < 4) return "";
+        return (screen.x + Math.ceil(rsx)) + "," + (screen.y + Math.ceil(rsy))
+                + " " + Math.floor(sw) + "x" + Math.floor(sh);
+    }
+    function translateBox(dx: real, dy: real): void {
+        dx = Math.max(-rsx, Math.min(width - rsx - sw, dx));
+        dy = Math.max(-rsy, Math.min(height - rsy - sh, dy));
+        sx += dx;
+        ex += dx;
+        sy += dy;
+        ey += dy;
+        ssx = sx;
+        ssy = sy;
+    }
     property bool choosing:false
     property var points:[]
     function choose(mode) {
@@ -77,7 +97,7 @@ MouseArea {
     }
 
     function checkClientRects(x: real, y: real, click=false): void {
-        if (circle || saving || loader.closing || (pressed && !click)) return;
+        if (recording || circle || saving || loader.closing || (pressed && !click)) return;
         for (const client of clients) {
             if (!client)
                 continue;
@@ -150,6 +170,10 @@ MouseArea {
 
         opacity = 1;
 
+        if (recording) {
+            sx = sy = ex = ey = 0;
+            return;
+        }
         const ipc = clients[0]?.lastIpcObject;
         if (ipc?.at && ipc?.size) {
             const cx = ipc.at[0] - screen.x;
@@ -169,6 +193,16 @@ MouseArea {
 
     onPressed: event => {
         dragging=false;
+        if (recording) {
+            lastPointer = Qt.point(event.x, event.y);
+            movingBox = selected && (spaceHeld || (event.x >= rsx && event.x <= rsx + sw
+                                                  && event.y >= rsy && event.y <= rsy + sh));
+            if (movingBox) return;
+            if (loader.selection) loader.selection.clearBox();
+            loader.selection = null;
+            sx = ex = event.x;
+            sy = ey = event.y;
+        }
         checkClientRects(event.x,event.y,true);
         if (circle) {
             choosing=false;
@@ -181,10 +215,26 @@ MouseArea {
         ssy = event.y;
     }
 
+    function clearBox(): void {
+        sx = ex = sy = ey = 0;
+    }
+
     onReleased: event => {
         if (closeAnim.running || saving || loader.closing)
             return;
 
+        if (recording) {
+            if (movingBox || (spaceHeld && dragging)) {
+                translateBox(event.x - lastPointer.x, event.y - lastPointer.y);
+            } else if (dragging) {
+                ex = Math.max(0, Math.min(width, event.x));
+                ey = Math.max(0, Math.min(height, event.y));
+            }
+            movingBox = dragging = false;
+            if (sw >= 4 && sh >= 4) loader.selection = root;
+            else clearBox();
+            return;
+        }
         if (circle) {
             choosing=sw>=4 && sh>=4;
             if (!choosing) points=[];
@@ -215,6 +265,15 @@ MouseArea {
         const y = event.y;
 
         if (pressed) {
+            if (recording) {
+                const dx = x - lastPointer.x;
+                const dy = y - lastPointer.y;
+                lastPointer = Qt.point(x, y);
+                if (movingBox || (spaceHeld && dragging)) {
+                    translateBox(dx, dy);
+                    return;
+                }
+            }
             if (circle) {
                 const px=Math.max(0,Math.min(width,x)), py=Math.max(0,Math.min(height,y));
                 sx=Math.min(sx,px);sy=Math.min(sy,py);
@@ -237,7 +296,31 @@ MouseArea {
     }
 
     focus: true
-    Keys.onReturnPressed: if (choosing) choose("ocr")
+    Keys.onPressed: event => {
+        if (!recording) return;
+        const target = loader.selection;
+        const step = (event.modifiers & Qt.ShiftModifier) ? 10 : 1;
+        switch (event.key) {
+        case Qt.Key_Space: spaceHeld = true; break;
+        case Qt.Key_Enter: if (!event.isAutoRepeat) loader.startRecording(); break;
+        case Qt.Key_Left: target?.translateBox(-step, 0); break;
+        case Qt.Key_Right: target?.translateBox(step, 0); break;
+        case Qt.Key_Up: target?.translateBox(0, -step); break;
+        case Qt.Key_Down: target?.translateBox(0, step); break;
+        default: return;
+        }
+        event.accepted = true;
+    }
+    Keys.onReleased: event => {
+        if (recording && event.key === Qt.Key_Space && !event.isAutoRepeat) {
+            spaceHeld = false;
+            event.accepted = true;
+        }
+    }
+    Keys.onReturnPressed: event => {
+        if (recording && !event.isAutoRepeat) loader.startRecording();
+        else if (choosing) choose("ocr");
+    }
     Keys.onEscapePressed: closeAnim.start()
 
     SequentialAnimation {
@@ -359,13 +442,14 @@ MouseArea {
     ShellSurface {
         id: sheet
         z: 3
-        visible: root.circle && !root.pressed && !root.saving && !root.loader.closing
+        visible: (root.circle || (root.recording && (!root.loader.selection || root.selected)))
+                 && !root.pressed && !root.saving && !root.loader.closing
         color: Colours.palette.m3surfaceContainerHigh
         radius: Tokens.rounding.extraLarge
         width: Math.min(root.width - 16, 640 * Tokens.scale)
         height: Math.min(root.height - 24, choices.implicitHeight + 2 * inset)
         x: Math.max(8, Math.min(root.width - width - 8, root.rsx + (root.sw - width) / 2))
-        y: !root.choosing ? 12 : Math.max(0, Math.min(root.height-height,
+        y: !root.choosing && !root.selected ? 12 : Math.max(0, Math.min(root.height-height,
             root.rsy+root.sh+height+16<root.height ? root.rsy+root.sh+8 : root.rsy-height-8))
         Flickable {
             id: options
@@ -380,12 +464,15 @@ MouseArea {
                 width: options.width
                 spacing: Tokens.spacing.medium
                 RowLayout {
-                    MaterialIcon { text: root.choosing ? "travel_explore" : "gesture"; color: Colours.palette.m3primary }
+                    MaterialIcon { text: root.recording ? "crop" : root.choosing ? "travel_explore" : "gesture"; color: Colours.palette.m3primary }
                     StyledText {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         wrapMode: Text.Wrap
-                        text: root.choosing ? Tr.tr("Send to Lens uploads the outlined rectangle to Google. Text search sends recognized text.")
+                        text: root.recording ? (root.selected
+                            ? Math.floor(root.sw) + " × " + Math.floor(root.sh) + " · " + Tr.tr("Drag to move. Arrows adjust by 1, Shift by 10. Enter starts recording.")
+                            : Tr.tr("Drag to select an area. Hold Space while dragging to move it. Esc cancels."))
+                            : root.choosing ? Tr.tr("Send to Lens uploads the outlined rectangle to Google. Text search sends recognized text.")
                             : Tr.tr("Circle an area or drag diagonally. Escape cancels.")
                         font: Tokens.font.body.small
                     }
@@ -395,6 +482,32 @@ MouseArea {
                         Accessible.name: Tr.tr("Cancel")
                         hintText: Accessible.name
                         onClicked: closeAnim.start()
+                    }
+                }
+                RowLayout {
+                    visible: root.selected
+                    Layout.fillWidth: true
+                    IconButton {
+                        icon: root.loader.sound ? "volume_up" : "volume_off"
+                        isToggle: true
+                        checked: root.loader.sound
+                        Accessible.name: Tr.tr("Record system audio")
+                        hintText: Accessible.name
+                        onClicked: root.loader.sound = !root.loader.sound
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        wrapMode: Text.Wrap
+                        font: Tokens.font.body.small
+                        text: root.loader.sound ? Tr.tr("System audio") : Tr.tr("Without sound")
+                    }
+                    IconTextButton {
+                        icon: "fiber_manual_record"
+                        text: Tr.tr("Record")
+                        inactiveColour: Colours.palette.m3error
+                        inactiveOnColour: Colours.palette.m3onError
+                        onClicked: root.loader.startRecording()
                     }
                 }
                 GridLayout {

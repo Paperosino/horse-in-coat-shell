@@ -83,8 +83,11 @@ ShellRoot {
             switch(key) {
             case "region":case "freeze":areaPicker.openPicker(key==="freeze",false,false);break;
             case "circle":case "qr":case "ocr":areaPicker.openPicker(true,true,true,key);break;
-            case "record":case "audio":case "area":case "areaAudio":
-                Recorder.start({record:[],audio:["-s"],area:["-r"],areaAudio:["-sr"]}[key]);break;
+            case "record":case "audio":
+                Recorder.start(key === "audio" ? ["-s"] : []); break;
+            case "area":case "areaAudio":
+                areaPicker.recordArea(key === "areaAudio");
+                break;
             case "stop":if(Recorder.busy)Recorder.stop();break;
             case "pause":Recorder.togglePause();break;
             }

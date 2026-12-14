@@ -10,7 +10,7 @@ require_wayland_session()
 root=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix="ocr-fixture-") as tmp:
  d=Path(tmp)
- env=dict(os.environ,HOME=tmp,XDG_RUNTIME_DIR=tmp,XDG_CONFIG_HOME=tmp,XDG_DATA_HOME=tmp,XDG_CACHE_HOME=tmp,XDG_STATE_HOME=tmp,AQ_BACKEND='wayland',WAYLAND_DISPLAY=os.path.join(os.environ['XDG_RUNTIME_DIR'],os.environ['WAYLAND_DISPLAY']),HYPRSTACK_DATA_DIR='/usr/share/hics')
+ env=dict(os.environ,HOME=tmp,HICS_NO_ONBOARDING='1',XDG_RUNTIME_DIR=tmp,XDG_CONFIG_HOME=tmp,XDG_DATA_HOME=tmp,XDG_CACHE_HOME=tmp,XDG_STATE_HOME=tmp,AQ_BACKEND='wayland',WAYLAND_DISPLAY=os.path.join(os.environ['XDG_RUNTIME_DIR'],os.environ['WAYLAND_DISPLAY']),HYPRSTACK_DATA_DIR='/usr/share/hics')
  env.pop('HYPRLAND_INSTANCE_SIGNATURE',None)
  sp.run(['zint','-b','58','--scale=2','--quietzones','-d','https://example.invalid/qr','-o',d/'qr.png'],check=True)
  opener=d/'xdg-open'
@@ -25,12 +25,15 @@ with tempfile.TemporaryDirectory(prefix="ocr-fixture-") as tmp:
  for file in ['assets/ocr.py','modules/areapicker/AreaPicker.qml','modules/areapicker/Picker.qml','modules/areapicker/RopeFrame.qml','services/Overview.qml','services/OverviewLayout.js','services/Hypr.qml','modules/bar/components/workspaces/Workspaces.qml','modules/bar/components/workspaces/Workspace.qml']:
   shutil.copy(root/'shell'/file,shell/file)
  picker=shell/'modules/areapicker/Picker.qml'
- source=picker.read_text().replace('TextButton {text:Tr.tr("Search text")','TextButton {id:searchButton;text:Tr.tr("Search text")')
- source=source.replace('TextButton {text:Tr.tr("Send to Lens")','TextButton {id:uploadButton;text:Tr.tr("Send to Lens")')
+ source=picker.read_text().replace('Choice { icon: "search"; text: Tr.tr("Search text")','Choice { id:searchButton; icon: "search"; text: Tr.tr("Search text")')
+ source=source.replace('icon: "cloud_upload"; text: Tr.tr("Send to Lens")','id:uploadButton; icon: "cloud_upload"; text: Tr.tr("Send to Lens")')
  helper=shell/'assets/ocr.py'
  helper.write_text(helper.read_text().replace('page = lens_form(path)', 'page = lens_form(path); (Path.home()/"fixture.html").write_bytes(page); return 0'))
  picker.write_text(source.replace("    focus: true", """    IpcHandler {
         target:"fixture"
+        function region():string {return root.recordingBox()}
+        function audio():bool {return root.loader.sound}
+        function cancel():void {closeAnim.start()}
         function captured():bool {return root.frameReady && root.opacity>0.95}
         function marked():bool {return root.pressed && root.sw>100 && root.sh>100}
         function button():string {
@@ -147,6 +150,16 @@ ShellRoot {
    return selection.width>300 and selection.getextrema()[1]>220
   wait(captured_region)
   assert not list(d.glob("hics-freeze-*.png"))
+  for action in ("recordArea", "recordAreaAudio"):
+   select(action, "move 248 260\nbutton 272 1\nmove 824 450\nbutton 272 0\n")
+   box=wait(lambda:fixture("region"))
+   assert fixture("audio")==("true" if action=="recordAreaAudio" else "false")
+   sp.run([d/'pointer'],env=env,input="move 330 352\nbutton 272 1\nmove 380 382\nbutton 272 0\n",text=True,check=True,timeout=3)
+   moved=wait(lambda:(value:=fixture("region")) and value!=box and value)
+   assert moved.split()[1]==box.split()[1],(box,moved)
+   fixture("cancel")
+   wait(lambda:not ready())
+  print("PASS: recording waits for confirmation, carries audio selection and moves without resizing")
   print("PASS: QR copy, confirmed freehand text search and Lens clipboard with mock browser")
  finally:
   for p in reversed(procs):

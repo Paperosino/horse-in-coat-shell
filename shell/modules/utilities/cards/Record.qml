@@ -104,7 +104,7 @@ ShellSurface {
                         icon: "screenshot_region"
                         text: Tr.tr("Record region")
                         activeText: Tr.trCtx("Region", "recording mode")
-                        onClicked: Recorder.start(["-r"])
+                        onClicked: ShellState.runLauncherTool(root.screenState, "area")
                     },
                     MenuItem {
                         icon: "select_to_speak"
@@ -116,7 +116,7 @@ ShellSurface {
                         icon: "volume_up"
                         text: Tr.tr("Record region with sound")
                         activeText: Tr.trCtx("Region", "recording mode")
-                        onClicked: Recorder.start(["-sr"])
+                        onClicked: ShellState.runLauncherTool(root.screenState, "areaAudio")
                     }
                 ]
             }

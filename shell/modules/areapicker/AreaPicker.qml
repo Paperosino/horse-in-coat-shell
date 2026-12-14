@@ -15,6 +15,11 @@ Scope {
     id: pickerScope
     readonly property bool selecting:root.active
 
+    function recordArea(sound: bool): void {
+        if (!Recorder.busy && !ShellState.privateInput && !Onboarding.running)
+            openPicker(false, false, false, sound ? "areaAudio" : "area");
+    }
+
     function openPicker(frozen: bool, clipboardOnly: bool, recognize: bool, mode="ocr"): void {
         if (recognize && recognition.running) {
             Notifs.lastError = Tr.tr("Text recognition is already running");
@@ -22,6 +27,8 @@ Scope {
         }
         if (root.active || clipboardCopy.running)
             return;
+        root.selection = null;
+        root.sound = mode === "areaAudio";
         root.mode=mode;
         root.ocr = recognize;
         root.freeze = frozen;
@@ -103,6 +110,22 @@ Scope {
         id: root
 
         property string mode
+        property Picker selection
+        property bool sound
+        function startRecording(): void {
+            if (!selection || closing || Recorder.busy || ShellState.privateInput) return;
+            const box = selection.recordingBox();
+            if (!box) return;
+            const args = ["-r", box];
+            if (sound) args.push("-s");
+            closing = true;
+            capturing = true;
+            activeAsync = false;
+            Qt.callLater(() => {
+                if (!ShellState.privateInput && !Onboarding.running && !Recorder.busy)
+                    Recorder.start(args);
+            });
+        }
         property bool ocr
         property bool freeze
         property bool capturing
@@ -165,6 +188,8 @@ Scope {
     }
 
     IpcHandler {
+        function recordArea(): void { pickerScope.recordArea(false) }
+        function recordAreaAudio(): void { pickerScope.recordArea(true) }
         function qr(): void { pickerScope.openPicker(true,true,true,"qr") }
         function search(): void { pickerScope.openPicker(true,true,true,"circle") }
         function ocr(): void { pickerScope.openPicker(true, true, true) }

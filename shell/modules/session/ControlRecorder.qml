@@ -80,18 +80,22 @@ ShellSurface {
                     icon:root.props.sound?"volume_up":"volume_off"
                     isToggle:true
                     checked:root.props.sound
-                    Accessible.name:Tr.tr("Record with audio")
+                    objectName: "centerRecordSound"
+                    Accessible.name: Tr.tr("Record system audio")
                     hintText:Accessible.name
                     onClicked:root.props.sound=!root.props.sound
                 }
                 IconTextButton {
                     icon:"fiber_manual_record"
-                    text:Tr.tr("Record")
+                    objectName: "centerRecordStart"
+                    text:root.props.region ? Tr.tr("Select area") : Tr.tr("Record")
                     inactiveColour:Colours.palette.m3error
                     inactiveOnColour:Colours.palette.m3onError
                     onClicked:{
-                        root.screenState.session=false;
-                        ShellState.runLauncherTool(root.screenState,root.props.region?(root.props.sound?"areaAudio":"area"):(root.props.sound?"audio":"record"));
+                        const tool = root.props.region ? (root.props.sound ? "areaAudio" : "area")
+                                                       : (root.props.sound ? "audio" : "record");
+                        ShellState.runLauncherTool(root.screenState, tool);
+                        root.screenState.session = false;
                     }
                 }
                 IconButton {
