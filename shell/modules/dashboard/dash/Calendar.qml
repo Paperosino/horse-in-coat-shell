@@ -169,8 +169,10 @@ CustomMouseArea {
 
         DayOfWeekRow {
             id: daysRow
+            objectName: "calendarWeekdays"
 
             Layout.fillWidth: true
+            spacing: grid.spacing
             locale: grid.locale
 
             delegate: StyledText {
@@ -194,6 +196,7 @@ CustomMouseArea {
 
             MonthGrid {
                 id: grid
+                objectName: "calendarDates"
 
                 month: root.currMonth
                 year: root.currYear
@@ -209,7 +212,7 @@ CustomMouseArea {
 
                     required property var model
 
-                    implicitWidth: implicitHeight
+                    implicitWidth: (grid.availableWidth - 6 * grid.spacing) / 7
                     implicitHeight: root.dayHeight
 
                     StyledText {
@@ -246,7 +249,7 @@ CustomMouseArea {
                 x: today ? today.x + (today.width - implicitWidth) / 2 : 0
                 y: today ? today.y - Tokens.padding.extraSmall - 1 : 0
 
-                implicitSize: today ? Math.max(today.implicitWidth, today.implicitHeight) + Tokens.padding.extraSmall * 2 : 0
+                implicitSize: today ? today.implicitHeight + Tokens.padding.extraSmall * 2 : 0
                 shape: MaterialShape.Sunny
 
                 clip: true
