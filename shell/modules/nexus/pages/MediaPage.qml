@@ -1,4 +1,6 @@
+pragma ComponentBehavior: Bound
 import QtQuick
+import qs.components
 import QtQuick.Layouts
 import Quickshell
 import Hyprstack.Config
@@ -46,7 +48,45 @@ PageBase {
             }
         }
 
-        // Media & lyrics
+        SettingsHero {
+            objectName: "lyricsSource"
+            visible: !root.compactHeader
+            heading: GlobalConfig.services.defaultPlayer || Tr.trCtx("Auto", "default media player")
+            hint: Tr.tr("Lyrics backend") + " · " + (root.lyricsItems[Lyrics.preferredBackend] ?? root.lyricsItems[0]).text
+            warm: true
+            illustration: RowLayout {
+                spacing: Tokens.spacing.small
+                Rectangle {
+                    Layout.preferredHeight: 68 * Tokens.scale
+                    Layout.preferredWidth: height
+                    color: Colours.palette.m3surface
+                    radius: height / 2
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: parent.width * 0.55
+                        height: width
+                        radius: width / 2
+                        color: Colours.palette.m3primaryContainer
+                        MaterialIcon { anchors.centerIn:parent; text:"music_note"; color:Colours.palette.m3onPrimaryContainer }
+                    }
+                }
+                Column {
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.small
+                    Repeater {
+                        model: 3
+                        Rectangle {
+                            required property int index
+                            width: parent.width * [0.72, 0.95, 0.55][index]
+                            height: 6 * Tokens.scale
+                            radius: height / 2
+                            color: Colours.palette.m3onTertiaryContainer
+                            opacity: index === 1 ? 1 : 0.35
+                        }
+                    }
+                }
+            }
+        }
         SettingsCard {
             title: Tr.tr("Media & lyrics")
             icon: "music_note"

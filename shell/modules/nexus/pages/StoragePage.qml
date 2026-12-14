@@ -272,11 +272,42 @@ PageBase {
                 Layout.fillWidth: true
                 RowLayout {
                     Layout.fillWidth: true
-                    StyledText {
-                        Layout.fillWidth: true
-                        text: root.selectedVolume?.label || root.selectedVolume?.device || ""
-                        font: Tokens.font.title.medium
-                        elide: Text.ElideMiddle
+                    SettingsHero {
+                        id: volumePreview
+                        objectName: "volumeSummary"
+                        readonly property var disk: root.selectedVolume ?? ({})
+                        readonly property real used: root.usage(disk)
+                        heading: disk.label || disk.device || Tr.tr("Drive")
+                        hint: [disk.filesystem?.toUpperCase(), disk.mountPoint,
+                            disk.total > 0 && disk.free != null ? Tr.tr("%1 available of %2").arg(root.size(disk.free)).arg(root.size(disk.total))
+                                : disk.size ? root.size(disk.size) : ""].filter(Boolean).join("  ·  ")
+                        illustration: Item {
+                            Column {
+                                anchors.centerIn: parent
+                                width: parent.width * 0.8
+                                spacing: Tokens.spacing.small
+                                StyledText {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: volumePreview.disk.total > 0 && volumePreview.disk.free != null
+                                        ? Math.round(volumePreview.used * 100) + "%" : Tr.tr("Not available")
+                                    color: volumePreview.ink
+                                    font: Tokens.font.title.medium
+                                }
+                                Rectangle {
+                                    visible: volumePreview.disk.total > 0 && volumePreview.disk.free != null
+                                    width: parent.width
+                                    height: Tokens.spacing.medium
+                                    radius: height / 2
+                                    color: Qt.alpha(volumePreview.ink, 0.2)
+                                    Rectangle {
+                                        width: parent.width * volumePreview.used
+                                        height: parent.height
+                                        radius: height / 2
+                                        color: volumePreview.used > 0.9 ? Colours.palette.m3error : volumePreview.ink
+                                    }
+                                }
+                            }
+                        }
                     }
                     IconButton {
                         icon: "close"

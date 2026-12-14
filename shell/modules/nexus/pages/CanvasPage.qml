@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import Hyprstack.Config
 import Hyprstack.I18n
 import QtQuick
@@ -20,34 +21,84 @@ PageBase {
             error: LayoutModes.error
         }
 
+        SettingsHero {
+            id: canvasExample
+            objectName: "canvasPreview"
+            visible: !root.compactHeader
+            heading: Tr.tr("Camera") + " · " + Math.round((LayoutModes.config.canvasZoom ?? 1) * 100) + "%"
+            hint: Tr.tr("Super+O: overview; Super+middle-drag: pan; Ctrl+wheel: zoom")
+            illustration: Rectangle {
+                id: world
+                color: Colours.palette.m3surfaceContainer
+                radius: Tokens.rounding.large
+                Grid {
+                    visible: LayoutModes.config.canvasGrid ?? true
+                    anchors.centerIn: parent
+                    columns: 10
+                    spacing: Tokens.spacing.medium
+                    Repeater {
+                        model: 50
+                        Rectangle { width: 2 * Tokens.scale; height: width; radius: width; color: Colours.palette.m3outline }
+                    }
+                }
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        required property int index
+                        readonly property real zoom: Math.max(0.5, Math.min(1.3, LayoutModes.config.canvasZoom ?? 1))
+                        width: world.width * 0.24 * zoom
+                        height: world.height * 0.38 * zoom
+                        radius: Tokens.rounding.small
+                        color: [Colours.palette.m3primary, Colours.palette.m3secondary, Colours.palette.m3tertiary][index]
+                        x: world.width * (0.22 + index * 0.27) - width / 2
+                        y: world.height * (index === 1 ? 0.64 : 0.39) - height / 2
+                    }
+                }
+                Rectangle {
+                    visible: LayoutModes.config.canvasMinimap ?? true
+                    anchors { right:parent.right; bottom:parent.bottom; margins: Tokens.spacing.small }
+                    width: world.width * 0.2
+                    height: world.height * 0.26
+                    radius: Tokens.rounding.extraSmall
+                    color: Colours.palette.m3surfaceContainerHighest
+                    border.color: Colours.palette.m3outline
+                    Rectangle { anchors.centerIn:parent; width:parent.width*0.55; height:parent.height*0.6; color:Colours.palette.m3primary }
+                }
+            }
+        }
         InfoRow {
-            first: true
-            last: true
+            visible: root.compactHeader
             label: Tr.tr("Controls")
-            value: Tr.tr("Super+O: overview; Super+middle-drag: pan; Ctrl+wheel: zoom")
+            value: canvasExample.hint
         }
 
         RowButton {
+            visible: LayoutModes.mode !== "canvas"
             text: Tr.tr("Activate canvas")
             icon: "gesture"
             disabled: LayoutModes.busy || !LayoutModes.config.canvasAvailable
             onClicked: LayoutModes.select("canvas")
         }
 
-        InfoRow {
-            first: true
-            last: true
-            label: Tr.tr("Keyboard")
-            value: Tr.tr("Super+arrows: focus; Super+Ctrl+arrows: pan; Super+Ctrl + / - / 0: zoom")
-        }
+        SettingsCard {
+            title: Tr.tr("Keyboard shortcuts")
+            icon: "keyboard"
+            collapsible: true
+            expanded: false
+            InfoRow {
+                first: true
+                last: true
+                label: Tr.tr("Keyboard")
+                value: Tr.tr("Super+arrows: focus; Super+Ctrl+arrows: pan; Super+Ctrl + / - / 0: zoom")
+            }
 
-        InfoRow {
-            first: true
-            last: true
-            label: Tr.tr("Keyboard shortcuts")
-            value: Tr.tr("Super+F1: shortcut help and window modes")
+            InfoRow {
+                first: true
+                last: true
+                label: Tr.tr("Keyboard shortcuts")
+                value: Tr.tr("Super+F1: shortcut help and window modes")
+            }
         }
-
         SettingsCard {
             collapsible: true
             expanded: false

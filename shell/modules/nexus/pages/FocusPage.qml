@@ -20,12 +20,30 @@ PageBase {
     }
     SettingsColumn {
         width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
+        SettingsHero {
+            id: timer
+            objectName: "focusTimer"
+            readonly property bool running: Comfort.running || !!Comfort.focus.paused
+            readonly property int remaining: running ? Comfort.secondsLeft : root.prefs.focusMinutes * 60
+            heading: Comfort.focus.paused ? Tr.tr("Timer paused") : Comfort.focus.phase === "work" ? Tr.tr("Focus time")
+                : Comfort.focus.phase === "break" ? Tr.tr("Break time") : Tr.tr("Ready to start")
+            hint: Tr.tr("Work for %1 min, then take a %2 min break.").arg(root.prefs.focusMinutes).arg(root.prefs.breakMinutes)
+            warm: Comfort.focus.phase === "break"
+            illustration: Rectangle {
+                radius: height / 2
+                color: Colours.palette.m3surfaceContainerHigh
+                StyledText {
+                    anchors.centerIn: parent
+                    text: Math.floor(timer.remaining / 60) + ":" + String(timer.remaining % 60).padStart(2, "0")
+                    font: Tokens.font.headline.large
+                    color: Colours.palette.m3primary
+                }
+            }
+        }
         SettingsCard {
-            title:Tr.tr("A little time to concentrate");icon:"timer"
-            description:Tr.tr("Work and break timers survive shell reloads. A new work interval starts only when you choose; your normal notification and sleep settings are preserved.")
-            InfoRow {label:Tr.tr("Current interval");value:Comfort.focus.phase==="work"?Tr.tr("Focus time"):Comfort.focus.phase==="break"?Tr.tr("Break time"):Tr.tr("Ready to start")}
-            StyledText {Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;text:Math.floor(Comfort.secondsLeft/60)+":"+String(Comfort.secondsLeft%60).padStart(2,"0");font:Tokens.font.headline.large;color:Colours.palette.m3primary}
-            RowButton {text:Tr.tr("Start focus time");icon:"play_arrow";disabled:Comfort.running||!!Comfort.focus.paused||root.backend.busy;onClicked:root.backend.call("comfort.focus-start",{minutes:root.prefs.focusMinutes,breakMinutes:root.prefs.breakMinutes,longBreakMinutes:root.prefs.longBreakMinutes,rounds:root.prefs.focusRounds,quiet:root.prefs.focusQuiet,keepAwake:root.prefs.focusKeepAwake})}
+            title: Tr.tr("A little time to concentrate")
+            icon: "timer"
+            RowButton {visible:!timer.running;text:Tr.tr("Start focus time");icon:"play_arrow";disabled:Comfort.running||!!Comfort.focus.paused||root.backend.busy;onClicked:root.backend.call("comfort.focus-start",{minutes:root.prefs.focusMinutes,breakMinutes:root.prefs.breakMinutes,longBreakMinutes:root.prefs.longBreakMinutes,rounds:root.prefs.focusRounds,quiet:root.prefs.focusQuiet,keepAwake:root.prefs.focusKeepAwake})}
             RowButton {visible:Comfort.running||!!Comfort.focus.paused;text:Comfort.focus.paused?Tr.tr("Resume timer"):Tr.tr("Pause timer");icon:Comfort.focus.paused?"play_arrow":"pause";onClicked:root.backend.call(Comfort.focus.paused?"comfort.focus-resume":"comfort.focus-pause",{})}
             RowButton {visible:Comfort.running||!!Comfort.focus.paused;text:Tr.tr("Stop timer");icon:"stop";onClicked:root.backend.call("comfort.focus-stop",{})}
             StepperRow {label:Tr.tr("Focus duration (minutes)");from:1;to:240;value:root.prefs.focusMinutes;onMoved:value=>root.set("focusMinutes",value)}
@@ -41,7 +59,9 @@ PageBase {
         SettingsCard {
             title:Tr.tr("Stay awake for a while");icon:"coffee"
             description:Tr.tr("Temporarily prevent idle sleep without changing your regular power settings. This does not override lid handling or a manual suspend request.")
-            Repeater {model:[15,30,60,120];RowButton {required property int modelData;text:Tr.tr("Stay awake for %1 minutes").arg(modelData);icon:"schedule";onClicked:root.backend.call("comfort.awake",{minutes:modelData})}}
+            ActionGrid {
+                Repeater {model:[15,30,60,120];RowButton {Layout.fillHeight:true;Layout.preferredWidth:1;required property int modelData;text:Tr.tr("Stay awake for %1 minutes").arg(modelData);icon:"schedule";onClicked:root.backend.call("comfort.awake",{minutes:modelData})}}
+            }
             StepperRow {label:Tr.tr("Custom wake lock (minutes)");from:1;to:1440;stepSize:5;value:root.awakeMinutes;onMoved:value=>root.awakeMinutes=value}
             RowButton {text:Tr.tr("Start temporary wake lock");icon:"coffee";onClicked:root.backend.call("comfort.awake",{minutes:root.awakeMinutes})}
             InfoRow {visible:Comfort.awake;label:Tr.tr("Until");value:Qt.formatTime(new Date(Comfort.state.awakeDeadline??0),"hh:mm")}

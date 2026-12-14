@@ -21,6 +21,33 @@ PageBase {
  Component.onCompleted:refresh()
  SettingsColumn {
   width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
+  SettingsHero {
+   objectName: "profileMonitor"
+   visible: !root.compactHeader && !!root.output
+   heading: root.output
+   hint: root.profile ? String(root.profile).split("/").pop() : Tr.tr("Choose a colour profile")
+   illustration: Item {
+    Rectangle {
+     anchors.centerIn: parent
+     width: Math.min(parent.width, 136 * Tokens.scale)
+     height: parent.height * 0.9
+     color: Colours.palette.m3surface
+     radius: Tokens.rounding.medium
+     Row {
+      anchors.centerIn: parent
+      Repeater {
+       model: ["#ececec","#dacf49","#4dc6d4","#4fb974","#b964b7","#d25260","#526ac7"]
+       Rectangle {
+        required property string modelData
+        width: 16 * Tokens.scale
+        height: 54 * Tokens.scale
+        color: modelData
+       }
+      }
+     }
+    }
+   }
+  }
   SettingsCard {
    title:Tr.tr("Colour accuracy for your display");icon:"palette"
    description:Tr.tr("Use a display-specific RGB ICC profile from your manufacturer or calibration tool. Hyprland applies it to the selected output; an ICC profile overrides its colour preset and is incompatible with HDR gaming.")

@@ -76,11 +76,19 @@ PageBase {
         anchors.horizontalCenter:parent.horizontalCenter
         anchors.top:parent.top
         width:root.cappedWidth
+        SettingsHero {
+            objectName: "systemIdentity"
+            visible: !root.compactHeader
+            heading: SysInfo.hostname || SysInfo.device || "hics"
+            hint: [SysInfo.osPrettyName || SysInfo.osName, "hics " + CUtils.version].filter(Boolean).join("  ·  ")
+            illustration: Item {
+                DesktopPreview { anchors.centerIn: parent; width: Math.min(parent.width, parent.height / 0.66) }
+            }
+        }
         SettingsCard {
             objectName:"machineDossier"
             icon:"info"
             title:Tr.tr("Machine dossier")
-            AnimatedLogo {Layout.alignment:Qt.AlignHCenter}
             description:Tr.tr("Only visible sections are exported. Review identifiers before sharing.")
             RowButton {
                 text:root.editing ? Tr.tr("Done") : Tr.tr("Edit sections")

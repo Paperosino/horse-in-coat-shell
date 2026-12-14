@@ -14510,3 +14510,84 @@ msgstr "Поиск в этой папке"
 
 msgid "Foreground and depth"
 msgstr "Передний план и глубина"
+
+msgid "Popups paused"
+msgstr "Всплывающие уведомления приостановлены"
+
+msgid "Notification preview"
+msgstr "Пример уведомления"
+
+msgid "Pause ends at %1"
+msgstr "Пауза до %1"
+
+msgid "Turn off Do not disturb to see popups."
+msgstr "Чтобы снова видеть всплывающие уведомления, выключите режим «Не беспокоить»."
+
+msgid "Work for %1 min, then take a %2 min break."
+msgstr "Работа — %1 мин, затем перерыв — %2 мин."
+
+msgid "Nothing matches this filter."
+msgstr "Ничего не найдено. Попробуйте другой фильтр."
+
+msgid "Popup behaviour"
+msgstr "Поведение уведомлений"
+
+msgid "Pause for 30 minutes"
+msgstr "Пауза на 30 минут"
+
+msgid "Pause for one hour"
+msgstr "Пауза на час"
+
+msgid "Notification popups will be hidden during the presentation."
+msgstr "Во время показа всплывающие уведомления будут скрыты."
+
+msgid "Notification popups can appear on screen."
+msgstr "Во время показа на экране могут появляться уведомления."
+
+msgid "The session stays awake until you end the presentation or the timer expires."
+msgstr "Пока идёт показ, компьютер не переходит в спящий режим. Режим завершится по таймеру или вручную."
+
+msgid "Choose a model to start"
+msgstr "Выберите модель для начала работы"
+
+msgid "Open assistant settings and load the models available from your provider."
+msgstr "Откройте настройки помощника и загрузите список моделей у выбранного провайдера."
+
+msgid "Delete all messages in this conversation"
+msgstr "Удалить все сообщения этой беседы"
+
+msgid "Everyday applications"
+msgstr "Основные приложения"
+
+msgid "Images, video and music"
+msgstr "Изображения, видео и музыка"
+
+msgid "Documents and archives"
+msgstr "Документы и архивы"
+
+msgid "Communication and tools"
+msgstr "Связь и инструменты"
+
+msgid "No matching devices. Connect a device and refresh the list."
+msgstr "Нет подходящих устройств. Подключите устройство и обновите список."
+
+msgid "No operations to display"
+msgstr "Нет операций для отображения"
+
+msgid "Timer paused"
+msgstr "Таймер приостановлен"
+
+msgid "Clear visits and recent searches on this device."
+msgstr "Удалить историю посещённых страниц и поисковых запросов на этом устройстве."
+
+msgid "Choose a colour profile"
+msgstr "Выберите цветовой профиль"
+
+msgid "Pinned entries will stay in your clipboard history."
+msgstr "Закреплённые записи останутся в истории буфера обмена."
+
+msgid "Save your current settings above to create the first entry."
+msgstr "Сохраните текущие настройки выше, чтобы создать первую запись."
+
+msgid "Choose what runs at sign-in or inspect a running service."
+msgstr "Выберите, что запускать при входе, или проверьте работу службы."

@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
+import qs.services
 import qs.components.controls
 import qs.modules.nexus.common
 
@@ -27,19 +28,26 @@ PageBase {
         FeatureError {
             error: system.error
         }
+        SettingsHero {
+            id: localClock
+            objectName: "localClock"
+            visible: !!system.state.localTime
+            readonly property string stamp: (system.state.localTime ?? "").replace("T", " ").replace(/[+-]\d{2}:\d{2}$/, "")
+            heading: stamp.split(" ")[0]
+            hint: system.state.timezone || Tr.tr("Time zone")
+            warm: true
+            illustration: Item {
+                StyledText {
+                    anchors.centerIn: parent
+                    text: localClock.stamp.split(" ")[1] ?? ""
+                    font: Tokens.font.headline.medium
+                    color: Colours.palette.m3onTertiaryContainer
+                }
+            }
+        }
         SettingsCard {
             title: Tr.tr("System time")
             icon: "schedule"
-            InfoRow {
-                first: true
-                label: Tr.tr("System time")
-                value: (system.state.localTime ?? "").replace("T", " ").replace(/[+-]\d{2}:\d{2}$/, "")
-            }
-            InfoRow {
-                last: true
-                label: Tr.tr("Time zone")
-                value: system.state.timezone ?? ""
-            }
             ToggleRow {
                 first: true
                 text: Tr.tr("Automatic network time")
@@ -57,6 +65,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Time zone")
+            description: localClock.visible ? "" : system.state.timezone ?? ""
             icon: "schedule"
 
             SearchBar {

@@ -1,4 +1,6 @@
+pragma ComponentBehavior: Bound
 import QtQuick
+import qs.components
 import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
@@ -47,25 +49,76 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
 
+        SettingsHero {
+            id: notice
+            objectName: "notificationPreview"
+            visible: !root.compactHeader
+            readonly property bool quiet: Notifs.dnd || NotificationPolicy.paused
+            warm: quiet
+            heading: Notifs.dnd ? Tr.tr("Do not disturb") : NotificationPolicy.paused
+                ? Tr.tr("Popups paused") : Tr.tr("Notification preview")
+            hint: NotificationPolicy.paused ? Tr.tr("Pause ends at %1").arg(Qt.formatTime(new Date(NotificationPolicy.pausedUntil * 1000), "hh:mm"))
+                : Notifs.dnd ? Tr.tr("Turn off Do not disturb to see popups.") : Tr.tr("Show in fullscreen") + " · " + (root.notifFullscreenItems[GlobalConfig.notifs.fullscreen]?.text ?? "")
+            illustration: Item {
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width * 0.94
+                    height: parent.height * (GlobalConfig.notifs.openExpanded ? 0.96 : 0.68)
+                    color: Colours.palette.m3surfaceContainerHigh
+                    radius: Tokens.rounding.large
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: Tokens.padding.medium
+                        spacing: Tokens.spacing.medium
+                        MaterialIcon {
+                            text: notice.quiet ? "notifications_off" : "notifications"
+                            color: Colours.palette.m3primary
+                            fontStyle: Tokens.font.icon.large
+                        }
+                        Column {
+                            Layout.fillWidth: true
+                            spacing: Tokens.spacing.extraSmall
+                            Repeater {
+                                model: GlobalConfig.notifs.openExpanded ? 4 : 2
+                                Rectangle {
+                                    required property int index
+                                    height: 5 * Tokens.scale
+                                    width: parent.width * [0.52, 1, 0.82, 0.6][index]
+                                    radius: height / 2
+                                    color: index === 0 ? Colours.palette.m3onSurface : Colours.palette.m3outline
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         SettingsCard {
             title: Tr.tr("Do not disturb")
-            icon: "tune"
-
-            ToggleRow {
-                first: true
-                text: Tr.tr("Do not disturb")
+            icon: "notifications_off"
+            headerAction: StyledSwitch {
+                Accessible.name: Tr.tr("Do not disturb")
                 checked: Notifs.dnd
                 onToggled: Notifs.dnd = checked
             }
-            RowButton {
-                text: Tr.tr("Pause popups for 30 minutes")
-                icon: "snooze"
-                onClicked: NotificationPolicy.pauseFor(30)
-            }
-            RowButton {
-                text: Tr.tr("Pause popups for 1 hour")
-                icon: "snooze"
-                onClicked: NotificationPolicy.pauseFor(60)
+            GridLayout {
+                Layout.fillWidth: true
+                columns: root.cappedWidth < 540 * Tokens.scale ? 1 : 2
+                columnSpacing: Tokens.spacing.small
+                rowSpacing: Tokens.spacing.small
+                uniformCellWidths: true
+                RowButton {
+                    text: Tr.tr("Pause for 30 minutes")
+                    Layout.fillHeight: true
+                    icon: "snooze"
+                    onClicked: NotificationPolicy.pauseFor(30)
+                }
+                RowButton {
+                    text: Tr.tr("Pause for one hour")
+                    Layout.fillHeight: true
+                    icon: "snooze"
+                    onClicked: NotificationPolicy.pauseFor(60)
+                }
             }
             RowButton {
                 last: true
@@ -77,13 +130,12 @@ PageBase {
             }
         }
         SettingsCard {
-            title: Tr.tr("Notifications")
+            title: Tr.tr("Popup behaviour")
             icon: "notifications"
 
             SelectRow {
                 first: true
                 label: Tr.tr("Show in fullscreen")
-                subtext: Tr.tr("Whether notifications appear over fullscreen apps")
                 menuItems: root.notifFullscreenItems
                 active: root.notifFullscreenItems[GlobalConfig.notifs.fullscreen]
                 onSelected: item => GlobalConfig.notifs.fullscreen = root.notifFullscreenItems.indexOf(item)
@@ -98,7 +150,6 @@ PageBase {
 
             ToggleRow {
                 text: Tr.tr("Expire automatically")
-                subtext: Tr.tr("Dismiss notifications after their timeout")
                 checked: GlobalConfig.notifs.expire
                 onToggled: GlobalConfig.notifs.expire = checked
             }
