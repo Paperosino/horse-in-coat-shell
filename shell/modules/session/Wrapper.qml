@@ -44,6 +44,8 @@ Item {
         ControlCenter {
             screenState:root.screenState
             running:root.shouldBeActive
+            edgeGap:root.container.edgeGap
+            attachLeft:root.container.position === "top-left"
             maxWidth:Math.max(1,root.container.availableWidth-2*(root.container?.gap ?? 0))
             maxHeight:Math.max(1,root.container.availableHeight-2*(root.container?.gap ?? 0))
         }

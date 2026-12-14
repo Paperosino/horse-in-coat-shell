@@ -80,12 +80,30 @@ FocusScope {
         const command=Config.session.commands[action];
         if (command.length && !SessionManager.exec(command)) CUtils.execDetached(command);
     }
-    StyledRect {
-        anchors.fill:parent
-        color:ControlLayout.panel
-        radius:Tokens.rounding.extraLarge
-        border.width:Tokens.scale
-        border.color:Colours.palette.m3outlineVariant
+    // Keep the sheet and its edge attachment in one outline-free field.
+    // Neither the dock nor the desktop frame participates in this group.
+    property real edgeGap: -1
+    property bool attachLeft: false
+    BlobGroup {
+        id: sheetGroup
+        color: ControlLayout.panel
+        smoothing: root.Tokens.rounding.extraLarge
+        cornerFill: false
+    }
+    BlobRect {
+        anchors.fill: parent
+        group: sheetGroup
+        radius: Tokens.rounding.extraLarge
+    }
+    BlobRect {
+        readonly property real reach: 32 * Tokens.scale
+        visible: root.edgeGap >= 0 && root.edgeGap <= reach && root.height > 4 * reach
+        group: visible ? sheetGroup : null
+        implicitWidth: 2 * reach
+        implicitHeight: 2 * reach
+        x: root.attachLeft ? -root.edgeGap - 1.5 * reach : root.width + root.edgeGap - 0.5 * reach
+        y: 1.5 * reach
+        radius: reach
     }
     // The two header actions share a liquid outline as the editor opens.
     BlobGroup {
@@ -140,6 +158,7 @@ FocusScope {
             icon:root.editing?"undo":"settings"
             type:IconButton.Tonal
             inactiveColour:ControlLayout.raised
+            inactiveOnColour:Colours.palette.m3onSurface
             hintText:Accessible.name
             Accessible.name:root.editing?Tr.tr("Cancel"):Tr.tr("Panel settings")
             onClicked:{
@@ -315,38 +334,66 @@ FocusScope {
                 implicitHeight:Tokens.scale
                 color:Colours.palette.m3outlineVariant
             }
-            RowLayout {
-                Layout.fillWidth:true
-                spacing:Tokens.spacing.small
-                Loader {active:root.joined;visible:active;Layout.fillWidth:true;Layout.minimumWidth:0;sourceComponent:identityBlock}
-                Item {Layout.fillWidth:true;visible:!root.joined}
-                IconButton {
-                    visible:ControlLayout.shown("lock")
-                    icon:"lock"
-                    type:IconButton.Tonal
-                    inactiveColour:ControlLayout.raised
-                    hintText:Tr.tr("Lock")
-                    onClicked:root.execute("lock")
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: powerRow.implicitHeight
+                BlobGroup {
+                    id: powerGroup
+                    color: ControlLayout.raised
+                    smoothing: root.Tokens.rounding.medium
+                    cornerFill: false
                 }
-                IconButton {
-                    visible:ControlLayout.shown("suspend")
-                    icon:"bedtime"
-                    type:IconButton.Tonal
-                    inactiveColour:ControlLayout.raised
-                    hintText:Tr.tr("Suspend")
-                    Accessible.name:hintText
-                    onClicked:root.execute("suspend")
+                Repeater {
+                    model: [lockButton, sleepButton, powerButton]
+                    BlobRect {
+                        required property var modelData
+                        group: modelData.visible ? powerGroup : null
+                        x: powerRow.x + modelData.x
+                        y: powerRow.y + modelData.y
+                        implicitWidth: modelData.width
+                        implicitHeight: modelData.height
+                        radius: height / 2
+                    }
                 }
-                IconButton {
-                    icon:root.powerOpen?"expand_less":"power_settings_new"
-                    type:IconButton.Tonal
-                    inactiveColour:ControlLayout.raised
-                    inactiveOnColour:Colours.palette.m3error
-                    Accessible.name:Tr.tr("Session")
-                    hintText:Accessible.name
-                    onClicked:{
-                        root.powerOpen=!root.powerOpen;
-                        if(root.powerOpen)Qt.callLater(()=>scroll.contentY=Math.max(0,scroll.contentHeight-scroll.height));
+                RowLayout {
+                    id: powerRow
+                    anchors.fill: parent
+                    spacing:Tokens.spacing.extraSmall
+                    Loader {active:root.joined;visible:active;Layout.fillWidth:true;Layout.minimumWidth:0;sourceComponent:identityBlock}
+                    Item {Layout.fillWidth:true;visible:!root.joined}
+                    IconButton {
+                        id: lockButton
+                        visible:ControlLayout.shown("lock")
+                        icon:"lock"
+                        type:IconButton.Tonal
+                        inactiveColour:ControlLayout.raised
+                        inactiveOnColour:Colours.palette.m3onSurface
+                        hintText:Tr.tr("Lock")
+                        onClicked:root.execute("lock")
+                    }
+                    IconButton {
+                        id: sleepButton
+                        visible:ControlLayout.shown("suspend")
+                        icon:"bedtime"
+                        type:IconButton.Tonal
+                        inactiveColour:ControlLayout.raised
+                        inactiveOnColour:Colours.palette.m3onSurface
+                        hintText:Tr.tr("Suspend")
+                        Accessible.name:hintText
+                        onClicked:root.execute("suspend")
+                    }
+                    IconButton {
+                        id: powerButton
+                        icon:root.powerOpen?"expand_less":"power_settings_new"
+                        type:IconButton.Tonal
+                        inactiveColour:ControlLayout.raised
+                        inactiveOnColour:Colours.palette.m3error
+                        Accessible.name:Tr.tr("Session")
+                        hintText:Accessible.name
+                        onClicked:{
+                            root.powerOpen=!root.powerOpen;
+                            if(root.powerOpen)Qt.callLater(()=>scroll.contentY=Math.max(0,scroll.contentHeight-scroll.height));
+                        }
                     }
                 }
             }

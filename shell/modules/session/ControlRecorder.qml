@@ -44,6 +44,7 @@ ShellSurface {
                     Accessible.name:hintText
                     type:IconButton.Tonal
                     inactiveColour:Colours.palette.m3surfaceContainerHighest
+                    inactiveOnColour:Colours.palette.m3onSurface
                     onClicked:root.history=!root.history
                 }
             }
@@ -58,6 +59,7 @@ ShellSurface {
                     Layout.minimumWidth:0
                     type:IconTextButton.Tonal
                     inactiveColour:Colours.palette.m3surfaceContainerHighest
+                    inactiveOnColour:Colours.palette.m3onSurface
                     text:root.props.region?Tr.trCtx("Region","recording mode"):Tr.tr("Entire screen")
                     icon:"expand_more"
                     onClicked:options.expanded=!options.expanded
@@ -95,6 +97,7 @@ ShellSurface {
                     icon:"folder"
                     type:IconButton.Tonal
                     inactiveColour:Colours.palette.m3surfaceContainerHighest
+                    inactiveOnColour:Colours.palette.m3onSurface
                     hintText:Tr.tr("Recordings")
                     Accessible.name:hintText
                     onClicked:root.history=!root.history

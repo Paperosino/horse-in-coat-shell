@@ -116,6 +116,11 @@ Item {
             ? (dock.vertical ? dock.width : dock.height) * (1 - dock.hiddenFraction) : 0
         readonly property real availableWidth: root.width - (dock.vertical ? dockInset : 0)
         readonly property real availableHeight: root.height - (dock.vertical ? 0 : dockInset)
+        readonly property real edgeGap: {
+            if (position === "center" || position === "top-center" || sidebarObject.visible) return -1;
+            if (dockInset > 0 && DockConf.position === (position === "top-left" ? "left" : "right")) return -1;
+            return gap + root.borderThickness;
+        }
         readonly property real originX: DockConf.position === "left" ? dockInset : 0
         readonly property real originY: DockConf.position === "top" ? dockInset : 0
         x: originX + (position === "top-left" ? gap : position === "center" || position === "top-center"
