@@ -184,6 +184,13 @@ FocusScope {
     }
     Flickable {
         id:scroll
+        onMovementStarted: tileScroll.stop()
+        Anim {
+            id: tileScroll
+            target: scroll
+            property: "contentY"
+            type: Anim.DefaultEffects
+        }
         anchors.top:header.bottom
         anchors.left:parent.left
         anchors.right:parent.right
@@ -238,7 +245,12 @@ FocusScope {
             onEditRequested:key=>root.edit(key)
             onDetailChanged:{
                 root.expandedTile=detail;
-                if(detail)Qt.callLater(()=>{if(tiles)scroll.contentY=Math.min(Math.max(0,scroll.contentHeight-scroll.height),tiles.mapToItem(body,0,0).y);});
+                tileScroll.stop();
+                if (detail) Qt.callLater(() => {
+                    if (!tiles || !tiles.detail || scroll.moving) return;
+                    tileScroll.to = Math.min(Math.max(0, scroll.contentHeight - scroll.height), tiles.mapToItem(body, 0, 0).y);
+                    tileScroll.start();
+                });
             }
             Connections {
                 target:root
@@ -274,12 +286,12 @@ FocusScope {
                 id:mixer
                 title:Tr.tr("Audio mixer")
                 icon:"tune"
-                visible:root.mixerOpen || (!ControlLayout.shown("volume") && !!Audio.sink?.audio) || (!Audio.sink?.audio && !!Audio.source?.audio)
+                visible:root.mixerOpen || expansionExtent > 0 || (!ControlLayout.shown("volume") && !!Audio.sink?.audio) || (!Audio.sink?.audio && !!Audio.source?.audio)
                 collapsible:true
                 expanded:root.mixerOpen
                 expansionHandler:value=>root.mixerOpen=value
                 Loader {
-                    active:mixer.expanded && root.running
+                    active:(mixer.expanded || mixer.expansionExtent > 0) && root.running
                     Layout.fillWidth:true
                     sourceComponent:ColumnLayout {
                         AudioDeviceList {
@@ -399,38 +411,47 @@ FocusScope {
                         inactiveOnColour:Colours.palette.m3error
                         Accessible.name:Tr.tr("Session")
                         hintText:Accessible.name
-                        onClicked:{
-                            root.powerOpen=!root.powerOpen;
-                            if(root.powerOpen)Qt.callLater(()=>scroll.contentY=Math.max(0,scroll.contentHeight-scroll.height));
-                        }
+                        objectName: "centerPower"
+                        onClicked: root.powerOpen = !root.powerOpen
                     }
                 }
             }
-            StyledText {
-                Layout.fillWidth:true
-                visible:root.powerOpen
-                text:Tr.tr("Hold for 0.8 seconds to confirm. Space and Enter also work.")
-                font:Tokens.font.body.small
-                wrapMode:Text.Wrap
-            }
-            AdaptiveActions {
-                visible:root.powerOpen
-                maximumColumns: 6
-                minimumCell: 160 * Tokens.scale
-                Repeater {
-                    model:["lock","suspend","hibernate","logout","reboot","shutdown"]
-                    HoldAction {
-                        required property string modelData
-                        required property int index
-                        Layout.fillHeight: true
-                        visible:ControlLayout.shown(modelData)
-                        objectName:"hold-"+modelData
-                        label:[Tr.tr("Lock"),Tr.tr("Suspend"),Tr.tr("Hibernate"),Tr.tr("Log out"),Tr.tr("Restart"),Tr.tr("Power off")][index]
-                        icon:index===0 ? "lock" : Config.session.icons[modelData]
-                        onConfirmed:root.execute(modelData)
-                        onActiveFocusChanged: if (activeFocus) {
-                            const y=mapToItem(body,0,0).y;
-                            scroll.contentY=Math.max(0,Math.min(y,Math.max(scroll.contentY,y+height-scroll.height)));
+            ControlReveal {
+                id: powerActions
+                expanded: root.powerOpen
+                function ensureVisible() {
+                    if (!expanded || scroll.moving || !visible) return;
+                    const bottom = mapToItem(body, 0, height).y;
+                    scroll.contentY = Math.max(scroll.contentY, Math.min(bottom, scroll.contentHeight) - scroll.height);
+                }
+                onProgressChanged: if (expanded) Qt.callLater(ensureVisible)
+                content: ColumnLayout {
+                    spacing: Tokens.spacing.small
+                    StyledText {
+                        Layout.fillWidth:true
+                        text:Tr.tr("Hold for 0.8 seconds to confirm. Space and Enter also work.")
+                        font:Tokens.font.body.small
+                        wrapMode:Text.Wrap
+                    }
+                    AdaptiveActions {
+                        maximumColumns: 6
+                        minimumCell: 160 * Tokens.scale
+                        Repeater {
+                            model:["lock","suspend","hibernate","logout","reboot","shutdown"]
+                            HoldAction {
+                                required property string modelData
+                                required property int index
+                                Layout.fillHeight: true
+                                visible:ControlLayout.shown(modelData)
+                                objectName:"hold-"+modelData
+                                label:[Tr.tr("Lock"),Tr.tr("Suspend"),Tr.tr("Hibernate"),Tr.tr("Log out"),Tr.tr("Restart"),Tr.tr("Power off")][index]
+                                icon:index===0 ? "lock" : Config.session.icons[modelData]
+                                onConfirmed:root.execute(modelData)
+                                onActiveFocusChanged: if (activeFocus) {
+                                    const y=mapToItem(body,0,0).y;
+                                    scroll.contentY=Math.max(0,Math.min(y,Math.max(scroll.contentY,y+height-scroll.height)));
+                                }
+                            }
                         }
                     }
                 }

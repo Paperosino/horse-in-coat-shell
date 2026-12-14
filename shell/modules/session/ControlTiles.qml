@@ -12,7 +12,7 @@ import qs.services
 import qs.modules.nexus
 import qs.modules.nexus.common
 
-ColumnLayout {
+Item {
     id: root
     property ScreenState screenState
     property bool editing: false
@@ -21,7 +21,12 @@ ColumnLayout {
     property string detail: ""
     property string failure: ""
     signal editRequested(string key)
-    spacing: Tokens.spacing.small
+    property string shownDetail: ""
+    onDetailChanged: if (detail) shownDetail = detail
+    property real reveal: detail ? 1 : 0
+    Behavior on reveal { Anim { type: Anim.DefaultEffects } }
+    implicitHeight: grid.implicitHeight + (sheetLoader.implicitHeight - grid.implicitHeight) * reveal
+    clip: reveal > 0 && reveal < 1
     readonly property var names: ({
         wifi:"Wi-Fi", ethernet:"Ethernet", bluetooth:"Bluetooth", keepAwake:"Keep awake",
         nightLight:"Night light", dnd:"Silent", gameMode:"Gaming", mic:"Microphone", camera:"Camera",
@@ -130,8 +135,12 @@ ColumnLayout {
     }
     Item {
         id: grid
-        Layout.fillWidth:true
-        visible:!root.detail
+        width: root.width
+        visible: root.reveal < 1
+        enabled: !root.detail
+        opacity: Math.max(0, 1 - 2 * root.reveal)
+        scale: 1 - 0.035 * root.reveal
+        transformOrigin: Item.Top
         readonly property real gap: Tokens.spacing.small
         readonly property int columns:Math.max(1,Math.min(4,Math.floor((width+gap)/(112*Tokens.scale))))
         readonly property real cell:(width+gap)/columns
@@ -298,9 +307,12 @@ ColumnLayout {
         }
     }
     Loader {
-        active:!!root.detail
-        visible:active
-        Layout.fillWidth:true
+        id: sheetLoader
+        width: root.width
+        active: !!root.detail || root.reveal > 0
+        enabled: !!root.detail
+        opacity: Math.max(0, 2 * root.reveal - 1)
+        y: (1 - root.reveal) * Tokens.spacing.large
         sourceComponent:ShellSurface {
             id: sheet
             implicitHeight:details.implicitHeight+2*inset
@@ -313,7 +325,7 @@ ColumnLayout {
                     IconButton {icon:"arrow_back";onClicked:root.detail=""}
                     StyledText {
                         Layout.fillWidth:true
-                        text:root.title(root.detail)
+                        text:root.title(root.shownDetail)
                         font:Tokens.font.title.medium
                         textFormat:Text.PlainText
                         elide:Text.ElideRight
@@ -322,20 +334,20 @@ ColumnLayout {
                         icon:"edit"
                         Accessible.name:Tr.tr("Edit layout")
                         hintText:Accessible.name
-                        onClicked:root.editRequested(root.detail)
+                        onClicked:root.editRequested(root.shownDetail)
                     }
                 }
-                FeatureError {error:root.failure || (root.detail==="wifi"?Nmcli.lastError:"")}
+                FeatureError {error:root.failure || (root.shownDetail==="wifi"?Nmcli.lastError:"")}
                 RowButton {
-                    visible:root.detail!=="ethernet"
-                    icon:root.symbols[root.detail]??"open_in_new"
-                    text:ControlLayout.isApp(root.detail)?Tr.tr("Open application"):root.title(root.detail)
-                    subtext:root.caption(root.detail)
-                    trailingIcon:root.isOn(root.detail)?"toggle_on":""
-                    onClicked:root.invoke(root.detail)
+                    visible:root.shownDetail!=="ethernet"
+                    icon:root.symbols[root.shownDetail]??"open_in_new"
+                    text:ControlLayout.isApp(root.shownDetail)?Tr.tr("Open application"):root.title(root.shownDetail)
+                    subtext:root.caption(root.shownDetail)
+                    trailingIcon:root.isOn(root.shownDetail)?"toggle_on":""
+                    onClicked:root.invoke(root.shownDetail)
                 }
                 Repeater {
-                    model:root.detail==="bluetooth"?root.devices:[]
+                    model:root.shownDetail==="bluetooth"?root.devices:[]
                     RowButton {
                         required property var modelData
                         text:modelData.name
@@ -347,7 +359,7 @@ ColumnLayout {
                     }
                 }
                 Repeater {
-                    model:root.detail==="wifi" && Nmcli.wifiEnabled?Nmcli.networks.slice(0,10):[]
+                    model:root.shownDetail==="wifi" && Nmcli.wifiEnabled?Nmcli.networks.slice(0,10):[]
                     RowButton {
                         required property var modelData
                         text:modelData.ssid
@@ -365,7 +377,7 @@ ColumnLayout {
                     }
                 }
                 Repeater {
-                    model:root.detail==="keepAwake"?[15,30,60,120]:[]
+                    model:root.shownDetail==="keepAwake"?[15,30,60,120]:[]
                     RowButton {
                         required property int modelData
                         text:Tr.tr("Stay awake for %1 minutes").arg(modelData)
@@ -374,7 +386,7 @@ ColumnLayout {
                     }
                 }
                 Repeater {
-                    model:root.detail==="draw"?["undo","clear"]:root.detail==="screenshot"?["freeze","ocr","qr","circle"]:[]
+                    model:root.shownDetail==="draw"?["undo","clear"]:root.shownDetail==="screenshot"?["freeze","ocr","qr","circle"]:[]
                     RowButton {
                         required property string modelData
                         text:Tr.tr(({undo:"Undo stroke",clear:"Clear drawing",freeze:"Screenshot frozen region",ocr:"Copy text from screen",qr:"Read QR code",circle:"Circle to Search"})[modelData])
@@ -383,7 +395,7 @@ ColumnLayout {
                     }
                 }
                 Repeater {
-                    model:root.application(root.detail)?.actions??[]
+                    model:root.application(root.shownDetail)?.actions??[]
                     RowButton {
                         required property var modelData
                         text:modelData.name
@@ -395,12 +407,12 @@ ColumnLayout {
                     text:Tr.tr("Open settings")
                     icon:"tune"
                     trailingIcon:"chevron_right"
-                    onClicked:root.settings(root.detail)
+                    onClicked:root.settings(root.shownDetail)
                 }
                 RowButton {
                     text:Tr.tr("Hide from panel")
                     icon:"visibility_off"
-                    onClicked:{ControlLayout.flip(root.detail);root.detail="";}
+                    onClicked:{ControlLayout.flip(root.shownDetail);root.detail="";}
                 }
             }
         }
