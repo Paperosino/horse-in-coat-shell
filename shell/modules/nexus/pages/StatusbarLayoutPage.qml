@@ -255,7 +255,7 @@ PageBase {
             id: "plugins",
             icon: "extension",
             name: Tr.tr("Plugin widgets"),
-            desc: Tr.tr("Widgets provided by active Hyprstack plugins")
+            desc: Tr.tr("Widgets from enabled hics extensions")
         }
     ]
 

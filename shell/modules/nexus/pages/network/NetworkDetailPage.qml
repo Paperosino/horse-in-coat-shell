@@ -114,7 +114,7 @@ PageBase {
             pending: root.pending
             strength: root.ap?.strength ?? -1
             symbol: "wifi"
-            heading: root.pending ? Tr.tr("Updating connection…") : root.isActive ? Tr.tr("Connected") : Tr.tr("Not connected")
+            heading: root.pending ? Tr.tr("Updating connection…") : root.isActive ? Tr.trCtx("Connected", "network connected") : Tr.tr("Disconnected")
             hint: root.ap ? [root.ap.security || Tr.trCtx("Open", "wifi security type"), Strings.percent(root.ap.strength),
                 root.ap.frequency > 0 ? Tr.tr("%1 MHz").arg(root.ap.frequency) : ""].filter(Boolean).join("  ·  ") : Tr.tr("Not in range")
         }

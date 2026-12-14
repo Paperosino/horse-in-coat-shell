@@ -91,7 +91,7 @@ PageBase {
                     }
                 }
             }
-            StyledText {visible:!root.saved.length;text:Tr.tr("Your saved workspaces will appear here");color:Colours.palette.m3onSurfaceVariant}
+            StyledText {visible:!root.saved.length;text:root.projectsOnly ? Tr.tr("Your saved projects will appear here") : Tr.tr("Your saved workspaces will appear here");color:Colours.palette.m3onSurfaceVariant}
         }
         SettingsSheet {
             title: Tr.tr("Session recovery")

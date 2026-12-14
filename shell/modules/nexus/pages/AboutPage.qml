@@ -88,7 +88,7 @@ PageBase {
         SettingsCard {
             objectName:"machineDossier"
             icon:"info"
-            title:Tr.tr("Machine dossier")
+            title:Tr.tr("Report settings")
             description:Tr.tr("Only visible sections are exported. Review identifiers before sharing.")
             RowButton {
                 text:root.editing ? Tr.tr("Done") : Tr.tr("Edit sections")
@@ -111,7 +111,7 @@ PageBase {
                 id:section
                 required property var modelData
                 readonly property bool shown:!root.hidden.includes(modelData.id)
-                visible:shown || root.editing
+                visible:root.editing || (shown && (modelData.keys.some(key => !!root.format(key)) || (modelData.id === "identity" && !!root.profile.barcode)))
                 opacity:shown ? 1 : 0.52
                 title:Tr.tr(modelData.label)
                 icon:modelData.icon
@@ -136,7 +136,7 @@ PageBase {
                     model:section.modelData.keys
                     InfoRow {
                         required property string modelData
-                        label:Tr.tr(root.labels[modelData])
+                        label:modelData === "device" ? Tr.trCtx("Device", "system model name") : Tr.tr(root.labels[modelData])
                         value:root.format(modelData)
                         visible:value.length>0
                     }

@@ -65,7 +65,7 @@ PageBase {
    }
   }
   SettingsCard {
-   title:Tr.tr("Operations centre");icon:"pending_actions"
+   title:Tr.tr("Progress and recovery");icon:"pending_actions"
    InfoRow {first:true;last:true;label:Tr.tr("Service");value:DesktopJobs.available?Tr.tr("Ready"):Tr.tr("Desktop operations service is unavailable")}
    ToggleRow {text:Tr.tr("Automatically show the panel widget");checked:GlobalConfig.utilities.operations.autoShow;onToggled:GlobalConfig.utilities.operations.autoShow=checked}
    ToggleRow {text:Tr.tr("Keep failed operations visible until reviewed");checked:GlobalConfig.utilities.operations.retainErrors;onToggled:GlobalConfig.utilities.operations.retainErrors=checked}

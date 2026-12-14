@@ -166,7 +166,8 @@ PageBase {
             sourceComponent: SettingsHero {
                 id: spotlight
                 objectName: "sectionHero-" + root.section.id
-                heading: (root.section.id === "privacy" ? Tr.tr("Application permissions")
+                heading: (root.section.id === "applications" ? Tr.tr("All apps")
+                    : root.section.id === "privacy" ? Tr.tr("Application permissions")
                     : root.featured?.label ?? "") + "   ›"
                 hint: root.featuredHint()
                 warm: ["personalisation", "privacy", "language"].includes(root.section.id)

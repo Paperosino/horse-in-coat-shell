@@ -109,7 +109,7 @@ PageBase {
    objectName: "hardwareGuide"
    visible: root.devicesOnly && !root.compactHeader
    warm: root.tabletsOnly
-   heading: root.tabletsOnly ? Tr.tr("Map to monitor") : Tr.tr("Individual input devices")
+   heading: root.tabletsOnly ? Tr.tr("Map to monitor") : Tr.tr("A different feel for each device")
    hint: root.tabletsOnly ? Tr.tr("Choose a pen tablet, then match its active area in millimetres to a screen region in pixels.") : Tr.tr("Device overrides follow the device name. Reset an individual value to inherit the global setting again.")
    illustration: WidgetSample {
     symbols: root.tabletsOnly ? ["edit", "arrow_forward", "monitor"] : ["keyboard", "mouse", "tune"]
@@ -132,7 +132,7 @@ PageBase {
     id: deviceFilter
     Layout.fillWidth: true
     objectName: "deviceFilter"
-    visible: (DesktopRules.data.devices?.length ?? 0) > 1 || !!text
+    visible: (DesktopRules.data.devices ?? []).filter(d => !root.tabletsOnly || d.kind === "tablets").length > 1 || !!text
     placeholderText: Tr.tr("Find a device")
    }
    Repeater {
@@ -141,7 +141,8 @@ PageBase {
     RowButton {
      required property var modelData
      text: modelData.name
-     subtext: modelData.kind
+     subtext: ({keyboards: Tr.tr("Keyboard"), mice: Tr.tr("Mouse"), tablets: Tr.tr("Graphics tablets & pens"),
+        touchpads: Tr.tr("Touchpad")})[modelData.kind] ?? modelData.kind
      trailingIcon: "chevron_right"
      icon: modelData.kind === "tablets" ? "edit" : modelData.kind === "mice" ? "mouse"
           : modelData.kind === "keyboards" ? "keyboard" : "devices"

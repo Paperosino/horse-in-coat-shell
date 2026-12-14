@@ -88,7 +88,7 @@ PageBase {
             }
         }
         SettingsCard {
-            title: Tr.tr("Media & lyrics")
+            title: Tr.tr("Player and lyrics source")
             icon: "music_note"
 
             SelectRow {

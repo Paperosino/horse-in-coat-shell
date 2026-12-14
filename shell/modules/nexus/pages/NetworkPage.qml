@@ -33,7 +33,7 @@ PageBase {
             symbol: "public"
         }
         SettingsCard {
-            title:Tr.tr("Internet access")
+            title:Tr.tr("Connectivity and sign-in")
             icon:"public"
             RowButton {visible:CaptivePortal.requiresSignIn;text:Tr.tr("Sign in to network");icon:"login";onClicked:CaptivePortal.signIn()}
             RowButton {text:Tr.tr("Check Internet access");icon:"refresh";onClicked:CaptivePortal.check()}
@@ -78,7 +78,7 @@ PageBase {
         }
 
         SettingsCard {
-            title: Tr.tr("Wi-Fi")
+            title: Tr.tr("Wireless networks")
             icon: "wifi"
             ToggleRow {
                 first: true

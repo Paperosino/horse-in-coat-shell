@@ -14747,3 +14747,30 @@ msgstr "Технические подробности"
 
 msgid "Sign out and back in to load hics capture rules"
 msgstr "Выйдите из сеанса и войдите снова, чтобы применить правила захвата экрана hics."
+
+msgid "Report settings"
+msgstr "Настройки отчёта"
+
+msgid "Connectivity and sign-in"
+msgstr "Проверка соединения и вход"
+
+msgid "Wireless networks"
+msgstr "Беспроводные сети"
+
+msgid "Title only on hover"
+msgstr "Заголовок только при наведении"
+
+msgid "Window details on hover"
+msgstr "Карточка окна при наведении"
+
+msgid "Progress and recovery"
+msgstr "Прогресс и восстановление"
+
+msgid "Player and lyrics source"
+msgstr "Плеер и источник текстов"
+
+msgid "Widgets from enabled hics extensions"
+msgstr "Виджеты включённых расширений hics"
+
+msgid "Your saved projects will appear here"
+msgstr "Здесь появятся сохранённые проекты"
