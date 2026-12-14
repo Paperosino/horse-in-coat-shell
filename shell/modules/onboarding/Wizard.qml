@@ -29,6 +29,7 @@ Variants {
   WlrLayershell.keyboardFocus:primary?WlrKeyboardFocus.Exclusive:WlrKeyboardFocus.None
   visible:Onboarding.running
   color:Colours.palette.m3surface
+  readonly property bool compact:width < 610 * Tokens.scale || height < 560 * Tokens.scale
   NexusState {id:stateObject;screen:window.screen;isWindow:true;onClose:Onboarding.skip()}
   Connections {target:Onboarding;function onStepChanged():void {window.inspectionPage="";stateObject.subPageIdxStack=[];stateObject.pageHistory=[];}}
   Loader {
@@ -38,7 +39,7 @@ Variants {
   ColumnLayout {
    visible:window.primary
    anchors.fill:parent
-   anchors.margins:Math.min(40*Tokens.scale,window.width*.03)
+   anchors.margins:Math.min((window.compact?14:36)*Tokens.scale,window.width*.035)
    spacing:Tokens.spacing.medium
    Item {
     Layout.fillWidth:true
@@ -46,14 +47,31 @@ Variants {
     RowLayout {
      anchors.fill:parent
      spacing:Tokens.spacing.medium
-     MaterialIcon {text:Onboarding.steps[Onboarding.step].icon;fontStyle:Tokens.font.icon.large;color:Colours.palette.m3primary}
+     StyledRect {
+      implicitWidth:(window.compact?46:62)*Tokens.scale
+      implicitHeight:implicitWidth
+      radius:height/2
+      color:Colours.palette.m3primaryContainer
+      MaterialIcon {
+       anchors.centerIn:parent
+       text:Onboarding.steps[Onboarding.step].icon
+       fontStyle:Tokens.font.icon.large
+       color:Colours.palette.m3onPrimaryContainer
+      }
+     }
      ColumnLayout {
       id:heading
-      StyledText {text:"hics";font:Tokens.font.headline.small}
+      Layout.fillWidth:true
+      Layout.minimumWidth:0
+      spacing:Tokens.spacing.extraSmall
+      StyledText {
+       Layout.fillWidth:true
+       text:"hics"
+       font:Tokens.font.title.builders.large.weight(Font.Bold).build()
+      }
       StyledText {text:Tr.tr("Step %1 of %2").arg(Onboarding.step+1).arg(Onboarding.steps.length);color:Colours.palette.m3onSurfaceVariant}
      }
-     Item {Layout.fillWidth:true}
-     IconButton {id:exitButton;icon:"close";Accessible.name:Tr.tr("Skip setup");onClicked:Onboarding.skip()}
+     IconButton {id:exitButton;icon:"close";type:IconButton.Tonal;hintText:Accessible.name;Accessible.name:Tr.tr("Skip setup");onClicked:Onboarding.skip()}
     }
    }
    RowLayout {
@@ -63,18 +81,27 @@ Variants {
      Layout.preferredWidth:Math.min(340*Tokens.scale,window.width*.28)
      Layout.fillHeight:true;Layout.minimumHeight:0
      visible:window.width>850*Tokens.scale
-     radius:Tokens.rounding.extraLarge;color:Colours.palette.m3surfaceContainerLow;clip:true
+     radius:Tokens.rounding.extraLarge;color:Colours.palette.m3surfaceContainerHigh;clip:true
      VerticalFadeFlickable {
       id:story
       objectName:"onboarding-story"
+      Connections {
+       target:Onboarding
+       function onStepChanged():void {story.cancelFlick();story.contentY=0;}
+      }
       anchors.fill:parent;anchors.margins:Tokens.padding.large
       fadeAmount:0.03;clip:true
       contentWidth:width;contentHeight:storyContent.implicitHeight
       StyledScrollBar.vertical:StyledScrollBar {flickable:story;shouldBeActive:true}
       ColumnLayout {
        id:storyContent
-       width:story.width;spacing:Tokens.spacing.large
-       StyledText {Layout.fillWidth:true;text:Onboarding.steps[Onboarding.step].title;font:Tokens.font.title.large;wrapMode:Text.WordWrap}
+       width:story.width-Tokens.spacing.small;spacing:Tokens.spacing.large
+       StyledText {
+        Layout.fillWidth:true
+        text:Onboarding.steps[Onboarding.step].title
+        font:Tokens.font.title.builders.large.weight(Font.Bold).build()
+        wrapMode:Text.Wrap
+       }
        DemoCard {Layout.fillWidth:true;Layout.preferredHeight:width*9/16;demoId:Onboarding.steps[Onboarding.step].demo;playing:window.visible&&window.primary}
        StyledText {Layout.fillWidth:true;text:Onboarding.steps[Onboarding.step].description;wrapMode:Text.WordWrap;color:Colours.palette.m3onSurfaceVariant;font:Tokens.font.body.medium}
        ToggleRow {text:Tr.tr("Play demonstrations");checked:Onboarding.data.settings.showDemos??true;onToggled:Onboarding.configure({showDemos:checked})}
@@ -94,9 +121,21 @@ Variants {
     }
    }
    FeatureError {error:Onboarding.error}
-   Rectangle {
-    Layout.fillWidth:true;implicitHeight:4*Tokens.scale;radius:height/2;color:Colours.palette.m3surfaceContainerHighest
-    Rectangle {width:parent.width*(Onboarding.step+1)/Onboarding.steps.length;height:parent.height;radius:height/2;color:Colours.palette.m3primary;Behavior on width {Anim {}}}
+   RowLayout {
+    Layout.fillWidth:true
+    spacing:Tokens.spacing.extraSmall
+    Repeater {
+     model:Onboarding.steps.length
+     StyledRect {
+      required property int index
+      Layout.fillWidth:true
+      Layout.horizontalStretchFactor:index===Onboarding.step?2:1
+      implicitHeight:8*Tokens.scale
+      radius:height/2
+      color:index===Onboarding.step?Colours.palette.m3primary:
+       index<Onboarding.step?Colours.palette.m3secondary:Colours.palette.m3surfaceContainerHighest
+     }
+    }
    }
    Item {
     Layout.fillWidth:true
@@ -104,10 +143,10 @@ Variants {
     RowLayout {
      anchors.fill:parent
      spacing:Tokens.spacing.small
-     TextButton {id:skipButton;objectName:"onboarding-skip";Layout.maximumWidth:window.width*.42;text:Tr.tr("Skip setup");type:TextButton.Tonal;inactiveColour:Colours.palette.m3secondaryContainer;inactiveOnColour:Colours.palette.m3onSecondaryContainer;onClicked:Onboarding.skip()}
+     TextButton {id:skipButton;visible:!window.compact;objectName:"onboarding-skip";Layout.maximumWidth:window.width*.42;text:Tr.tr("Skip setup");type:TextButton.Tonal;inactiveColour:Colours.palette.m3secondaryContainer;inactiveOnColour:Colours.palette.m3onSecondaryContainer;onClicked:Onboarding.skip()}
      Item {Layout.fillWidth:true}
-     TextButton {id:backButton;objectName:"onboarding-back";text:Tr.tr("Back");type:TextButton.Tonal;disabled:Onboarding.step===0||(Onboarding.step===1&&(body.page?.localeBusy??false));onClicked:if(window.inspectionPage)window.inspectionPage="";else Onboarding.go(Onboarding.step-1)}
-     TextButton {id:nextButton;objectName:"onboarding-next";text:Onboarding.step===Onboarding.steps.length-1?Tr.tr("Start using hics"):Tr.tr("Continue");type:TextButton.Filled;disabled:!!DisplayProfiles.pending||!!DesktopConfiguration.pending||(Onboarding.step===2&&(KeyboardConf.busy||!!KeyboardConf.error))||(Onboarding.step===1&&(body.page?.localeBusy??false));onClicked:{if(Onboarding.step===1&&body.page?.applyLocale&&body.page.applyLocale())return;if(Onboarding.step===Onboarding.steps.length-1)Onboarding.finish();else Onboarding.go(Onboarding.step+1);}}
+     TextButton {id:backButton;Layout.minimumWidth:0;objectName:"onboarding-back";text:Tr.tr("Back");type:TextButton.Tonal;disabled:Onboarding.step===0||(Onboarding.step===1&&(body.page?.localeBusy??false));onClicked:if(window.inspectionPage)window.inspectionPage="";else Onboarding.go(Onboarding.step-1)}
+     TextButton {id:nextButton;Layout.minimumWidth:0;objectName:"onboarding-next";text:Onboarding.step===Onboarding.steps.length-1?Tr.tr("Start using hics"):Tr.tr("Continue");type:TextButton.Filled;disabled:!!DisplayProfiles.pending||!!DesktopConfiguration.pending||(Onboarding.step===2&&(KeyboardConf.busy||!!KeyboardConf.error))||(Onboarding.step===1&&(body.page?.localeBusy??false));onClicked:{if(Onboarding.step===1&&body.page?.applyLocale&&body.page.applyLocale())return;if(Onboarding.step===Onboarding.steps.length-1)Onboarding.finish();else Onboarding.go(Onboarding.step+1);}}
     }
    }
   }
@@ -142,6 +181,7 @@ Variants {
     function applyLocale():bool {if(!regionEditor.selected||regionEditor.succeeded&&regionEditor.selected===regionEditor.currentLocale)return false;advanceAfterLocale=true;regionEditor.applySelected();return true;}
     ColumnLayout {
      width:page.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
+     ToggleRow {visible:window.width<=850*Tokens.scale;text:Tr.tr("Play demonstrations");checked:Onboarding.data.settings.showDemos??true;onToggled:Onboarding.configure({showDemos:checked})}
      DemoCard {Layout.fillWidth:true;Layout.maximumWidth:360*Tokens.scale;Layout.preferredHeight:width*9/16;visible:window.width<=850*Tokens.scale;demoId:Onboarding.steps[Onboarding.step].demo;playing:visible&&window.visible}
      StyledText {Layout.fillWidth:true;visible:window.width<=850*Tokens.scale;text:Onboarding.steps[Onboarding.step].description;wrapMode:Text.WordWrap;color:Colours.palette.m3onSurfaceVariant}
      Loader {
