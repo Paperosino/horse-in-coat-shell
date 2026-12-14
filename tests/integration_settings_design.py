@@ -31,6 +31,15 @@ ShellRoot {
  property int hierarchyPhase:0
  property int demoStep:0
  property bool pendingCapture:false
+ property bool checkedHistory:false
+ property bool checkedConversation:false
+ property QtObject historyFixture: QtObject {
+  property var settings:({enabled:true})
+  property bool capturing:true
+  property bool busy:false
+  property string error:""
+  property var entries:Array.from({length:256},(_,i)=>({id:String(i),text:"Notes "+i,pinned:i%3===0,isBinary:false,application:i===255?"Editor":"Mail",timestamp:1730000000+i}))
+ }
  property int searchStep:0
  property var demoPreference
  property bool hierarchyDone:false
@@ -151,13 +160,14 @@ ShellRoot {
     }
     if(step===1){
      if(!root.check(!!root.named(settings,"settingsSectionOverview"),"system overview did not load"))return;
+     if(!root.check(!!root.named(settings,"sectionHero-system"),"system overview missing display shortcut"))return;
      const link=root.named(settings,"settings-link-storage");
      if(!root.check(!!link,"storage is missing from System"))return;
      settings.grabToImage(result=>{result.saveToFile("/tmp/hics-settings-system-overview.png");link.clicked();});
     }
     if(step===2){if(!root.check(!settings.nState.showingSection && settings.nState.sectionId==="system" && PageRegistry.pages[settings.nState.currentPageIdx].id==="storage","category link did not open its settings"))return;settings.nState.goBack();}
     if(step===3){if(!root.check(settings.nState.showingSection && settings.nState.sectionId==="system","Back did not restore the category"))return;root.narrow=true;settings.nState.openSection("personalisation");}
-    if(step===4){if(!root.check(settings.compactNavigation,"narrow settings did not collapse navigation"))return;settings.grabToImage(result=>{result.saveToFile("/tmp/hics-settings-category-narrow.png");settings.nState.openPage("themes");});}
+    if(step===4){if(!root.check(settings.compactNavigation && !!root.named(settings,"sectionHero-personalisation"),"narrow settings did not collapse navigation"))return;settings.grabToImage(result=>{result.saveToFile("/tmp/hics-settings-category-narrow.png");settings.nState.openPage("themes");});}
     if(step===5){if(!root.check(!settings.nState.showingSection&&settings.nState.subPageIdxStack[0]===4,"saved theme route did not open its detail page"))return;settings.nState.goBack();}
     if(step===6){if(!root.check(settings.nState.subPageIdxStack.length===0,"Back did not close the detail page"))return;settings.nState.goBack();}
     if(step===7){if(!root.check(settings.nState.showingSection&&settings.nState.sectionId==="personalisation","Back lost the source category"))return;settings.nState.openPage("appearance");}
@@ -171,6 +181,7 @@ ShellRoot {
      if((step-12)%2===0)settings.nState.openSection(id);
      else if(!root.check(settings.nState.sectionId===id && (PageRegistry.section(id).landing || !!root.named(settings,"settingsSectionOverview")),"category failed to load: "+id))return;
      else if(!PageRegistry.section(id).landing){
+      if(!root.check(!!root.named(settings,"sectionHero-"+id),"missing category action "+id))return;
       root.pendingCapture=true;
       settings.grabToImage(result=>{
        result.saveToFile("/tmp/hics-settings-"+id+"-overview.png");
@@ -214,6 +225,10 @@ ShellRoot {
       "projects":"saveWorkspace","configuration-history":"checkpointSearch","desktop-profiles":"checkpointSearch",
       "ethernet-detail": "ethernetConnection", "vpn-provider": "hero-AddVpnPage", "vpn-editor": "vpnConnection", "bt-detail": "deviceConnection", "bt-pair": "hero-BluetoothPairing", "network": "internetPath", "windows": "layoutChoices", "region": "formatPreview", "keyboard": "layoutTest", "power": "idleSchedule", "plugins": "extensionFilter", "shell-style": "surfaceSample", "first-steps": "tourProgress", "file-search": "documentQuery", "clipboard": "pinnedOnly", "tablets": "deviceFilter", "input-devices": "deviceFilter",
       "panels":"panelOverview","focus":"focusTimer","presentation":"presentationPreview","media":"lyricsSource","notifications":"notificationPreview","canvas":"canvasPreview","colours":"activePalette","live-wallpapers":"liveBackground","themes":"themeSchedule","session-services":"serviceSearch","autostart":"serviceSearch","app-info":"appIdentity","apps":"installedAppsCatalogue","layout-picker":"layoutCatalogue","wifi-detail":"wifiConnection","vpn-plugins":"vpnSupport","all-networks":"networkSearch","saved-networks":"networkSearch"};
+     const extras={services:"monitoringInterval",keyboard:"keyRepeat",bluetooth:"bluetoothTransfers","bt-detail":"devicePolicy",
+       "ethernet-detail":"ipAssignment","vpn-editor":"vpnAddressSettings",plugins:"extensionCatalogue"};
+     const extra=extras[root.shots[index]];
+     if(extra&&!root.check(!!root.named(settings,extra),"missing redesigned section "+extra))return;
      const detail=details[root.shots[index]];
      if(detail){
       const item=root.named(settings,detail);
@@ -305,6 +320,73 @@ ShellRoot {
       if(!root.check(Presentation.active&&Presentation.privateOn(Quickshell.screens[0])&&!Presentation.privateOn({name:"other-fixture-output"})&&IdleInhibitor.effectiveEnabled&&!Notifs.shouldShowPopup(),"presentation policy did not activate"))return;
       Presentation.end();
       if(!root.check(!Presentation.active&&Notifs.dnd===dnd&&IdleInhibitor.enabled===idle,"presentation changed persistent preferences"))return;
+     }
+     if(root.shots[index]==="accounts"){
+      function findAccounts(item){
+       if(item.draftName!==undefined && item.inspect)return item;
+       for(const child of item.children??[]){const match=findAccounts(child);if(match)return match;}
+       return null;
+      }
+      const accounts=findAccounts(settings);
+      if(!root.check(!!accounts,"accounts page missing"))return;
+      if(!accounts.selected){
+       const person={name:"alex",realName:"Alex",path:"test",administrator:true,current:true};
+       accounts.snapshot={users:[person]};
+       accounts.inspect(person);
+       return;
+      }
+      const role=root.named(settings.Controls.Overlay.overlay,"changeAccountRole");
+      if(!root.check(role?.disabled && accounts.lastAdmin,"last admin action unavailable or enabled"))return;
+      accounts.selected=null;
+     }
+     if(root.shots[index]==="clipboard"){
+      const history=root.named(settings,"historyResults"),filter=root.named(settings,"historyQuery");
+      if(!root.check(!!history && !!filter,"history controls missing"))return;
+      if(!root.checkedHistory){
+       let page=history.parent;
+       while(page && !page.backend)page=page.parent;
+       if(!root.check(!!page,"clipboard page missing"))return;
+       page.backend=root.historyFixture;
+       filter.text="Editor";
+       root.checkedHistory=true;
+       return;
+      }
+      if(!root.check(history.count===1 && history.model[0].id==="255" && history.height>0,"search stopped before the end of history"))return;
+      filter.text="";
+      filter.query="";
+     }
+     if(root.shots[index]==="assistant"){
+      const list=root.named(settings,"conversation");
+      if(!root.check(!!list,"conversation missing"))return;
+      if(!root.checkedConversation){
+       if(Assistant.settingsBusy)return;
+       Assistant.messages=Array.from({length:100},(_,i)=>({role:i%2?"assistant":"user",content:"Sample message "+i}));
+       root.checkedConversation=true;
+       return;
+      }
+      if(!root.check(list.count===100 && list.contentItem.children.length<60 && list.atYEnd,"long conversation count="+list.count+" delegates="+list.contentItem.children.length+" end="+list.atYEnd+" position="+list.contentY+" height="+list.contentHeight))return;
+      Assistant.messages=[];
+     }
+     if(["input-devices","tablets"].includes(root.shots[index])){
+      const guide=root.named(settings,"hardwareGuide");
+      const page=guide?.parent?.parent;
+      let editor=page;
+      while(editor && !editor.pickDevice)editor=editor.parent;
+      if(!root.check(!!editor,"missing device editor"))return;
+      const tablet=root.shots[index]==="tablets";
+      if(!editor.deviceName){editor.pickDevice({kind:tablet?"tablets":"keyboards",name:tablet?"Pen tablet":"USB keyboard"});return;}
+      const overlay=settings.Controls.Overlay.overlay;
+      const save=root.named(overlay,"saveOverrides");
+      if(!root.check(save && !save.disabled,"override form unavailable "+root.shots[index]+" "+save+" "+save?.valid))return;
+      if(tablet){
+       const size=root.named(overlay,"pair-active_area_size");
+       if(!root.check(!!size,"missing pen area"))return;
+       size.field.text="12, ";
+       if(!root.check(save.disabled,"empty tablet coordinate accepted"))return;
+       size.field.text="210, 148";
+       if(!root.check(!save.disabled,"valid tablet area rejected"))return;
+      }
+      editor.deviceName="";
      }
      if(root.shots[index]==="application-rules"){
       function findRulePage(item){if(item.form!==undefined && item.devicesOnly!==undefined)return item;for(const child of item.children??[]){const found=findRulePage(child);if(found)return found;}return null;}
