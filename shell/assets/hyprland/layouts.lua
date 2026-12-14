@@ -375,7 +375,7 @@ end
 
 -- Keep physical IDs stable for rules, numeric bindings and minimized windows.
 -- A fullscreen child moves with its home, even if that home is temporarily empty.
-function layouts.desktop_state(monitor, action)
+function layouts.desktop_state(monitor, action, specials)
     local name = monitor.name
     local current = layouts.workspace_id(monitor.active_workspace)
     local used, occupied, parent, roots, families = {}, {}, {}, {}, {}
@@ -420,10 +420,17 @@ function layouts.desktop_state(monitor, action)
         if owner == name and not occupied[id] and id ~= current and not used[id] then include(id) end
         used[id] = true
     end
+    -- Public special cards participate in strip order, but never in the
+    -- numbered desktop bank, merge targets or ordinary keyboard stepping.
+    for id in pairs(specials or {}) do include(id) end
     local rank = {}
     for i,id in ipairs(desktop_orders[name] or {}) do rank[id] = i end
     table.sort(roots, function(a,b)
         if rank[a] or rank[b] then return (rank[a] or math.huge) < (rank[b] or math.huge) end
+        if specials and (specials[a] or specials[b]) then
+            if specials[a] and specials[b] then return specials[a] < specials[b] end
+            return not specials[a]
+        end
         return a < b
     end)
     local base = layouts.workspace_base(monitor)
@@ -459,10 +466,13 @@ function layouts.desktop_state(monitor, action)
         for _,child in ipairs(families[home]) do ids[#ids+1] = child end
     end
     -- Keep fullscreen children attached. Never merge a home out from under them.
-    local destinations = {}
-    for i,id in ipairs(roots) do
+    local destinations, ordinary = {}, {}
+    for _,id in ipairs(roots) do
+        if not specials or not specials[id] then ordinary[#ordinary+1] = id end
+    end
+    for i,id in ipairs(ordinary) do
         if id > 0 and not launching[id] and #families[id] == 0 then
-            local dst = roots[i-1] or roots[i+1]
+            local dst = ordinary[i-1] or ordinary[i+1]
             if dst and dst > 0 then destinations[tostring(id)] = dst end
         end
     end
@@ -1503,7 +1513,7 @@ function layouts.overview_scene(action, value)
     return renderer(action, value)
 end
 
--- Keep scratchpads out of numbered desktop allocation and merge/reorder.
+-- Keep scratchpads out of numbered desktop allocation and merging.
 -- Resolve the live workspace again before acting on a card from a snapshot.
 function layouts.overview_special(monitor, id)
     if not monitor or not id or id >= 0 then return end
@@ -1651,7 +1661,6 @@ function layouts.overview_snapshot(name)
         renderer = json.decode(layouts.overview_scene("status")),
         input = input }
     local free, roots
-    result.workspaces, free, roots, result.mergeTargets = layouts.desktop_state(monitor, overview_active and input or nil)
     result.canAdd = true
     result.dynamicDesktops = true
     local specials = {}
@@ -1690,12 +1699,10 @@ function layouts.overview_snapshot(name)
                 width = math.max(1, box.width), height = math.max(1, box.height) }
         end
     end
-    local ordered = {}
-    for id in pairs(specials) do ordered[#ordered+1] = id end
-    table.sort(ordered, function(a,b) return specials[a] < specials[b] end)
-    for _,id in ipairs(ordered) do
-        result.workspaces[#result.workspaces+1] = id
-        if active_special and active_special.name == specials[id] then result.workspace = id end
+    result.workspaces, free, roots, result.mergeTargets = layouts.desktop_state(monitor, overview_active and input or nil, specials)
+    if active_special then
+        local id = layouts.workspace_id(active_special)
+        if specials[id] then result.workspace = id end
     end
     table.sort(result.windows, function(a, b)
         if a.workspace ~= b.workspace then return a.workspace < b.workspace end

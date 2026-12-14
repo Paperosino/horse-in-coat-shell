@@ -250,8 +250,10 @@ class Scene {
                 return;
             }
             if (m_cardPress) {
-                m_cardDelta = point - m_cardStart;
-                if (const auto monitor = m_monitor.lock()) g_pHyprRenderer->damageMonitor(monitor);
+                if (const auto monitor = m_monitor.lock()) {
+                    updateCardDrag(point, point - monitor->m_position);
+                    g_pHyprRenderer->damageMonitor(monitor);
+                }
                 return;
             }
             if (m_dragActive && !m_dragAddress.empty()) {
@@ -287,18 +289,19 @@ class Scene {
             if (event.state == WL_POINTER_BUTTON_STATE_RELEASED) {
                 m_buttons.erase(event.button);
                 if (event.button == 272 && m_cardPress) {
-                    const auto source = std::exchange(m_cardPress, 0);
+                    updateCardDrag(point, local);
+                    const auto source = m_cardPress, target = m_cardTarget;
+                    const bool dragged = m_cardMoved;
+                    if (dragged) startCardMotion();
+                    m_cardPress = m_cardTarget = 0;
+                    m_cardMoved = false;
                     g_pHyprRenderer->damageMonitor(monitor);
-                    for (const auto& card : m_desktops) {
-                        if (!cardBounds(card).containsPoint(local)) continue;
-                        if (source != card.workspace)
-                            m_input = {{"action","reorder"}, {"source",source}, {"target",card.workspace}};
-                        else if ((point - m_cardStart).size() < 8)
-                            m_input = {{"action","accept"}, {"workspace",source}, {"address",""}};
-                        else return;
-                        dispatch("overviewPointer");
-                        break;
-                    }
+                    if (dragged && target && source != target)
+                        m_input = {{"action","reorder"}, {"source",source}, {"target",target}};
+                    else if (!dragged)
+                        m_input = {{"action","accept"}, {"workspace",source}, {"address",""}};
+                    else return;
+                    dispatch("overviewPointer");
                     return;
                 }
                 if (event.button == 272 && m_dragActive) {
@@ -444,7 +447,10 @@ class Scene {
             }
             for (const auto& card : m_desktops) {
                 if (!cardBounds(card).containsPoint(local)) continue;
-                m_cardPress = card.workspace;
+                m_cardPress = m_cardTarget = card.workspace;
+                m_cardMoved = false;
+                m_cardOrigin = card.world.x;
+                m_cardSlot = m_cardOrigin;
                 m_cardStart = point;
                 m_cardDelta = {};
                 return;
@@ -537,7 +543,7 @@ class Scene {
 #endif
         }
         m_running = m_closing = false;
-        m_cardPress = m_entering = m_menuId = m_landId = m_anchor = 0;
+        m_cardPress = m_cardTarget = m_entering = m_menuId = m_landId = m_anchor = 0;
         m_shrink = m_shrinkTarget = 0;
         m_leaving = {};
         m_cardStarted = {};
@@ -991,7 +997,7 @@ class Scene {
                 }
             } else m_liquid.release();
             const auto drawCard = [&](const Row& desktop,CBox area,double round) {
-                const bool selected = desktop.workspace == m_workspace || (m_dragActive && m_shrinkTarget && area.containsPoint(m_dragCurrent-monitor->m_position));
+                const bool selected = (m_cardPress && desktop.workspace == m_cardPress) || desktop.workspace == m_workspace || (m_dragActive && m_shrinkTarget && area.containsPoint(m_dragCurrent-monitor->m_position));
                 const bool liquid=joined && (desktop.workspace==m_anchor || desktop.workspace==m_entering || desktop.workspace==m_leaving.workspace);
                 if (!liquid) {
                     tile(area,selected ? m_colour : CHyprColor(.52,.54,.60,.85),round);
@@ -1331,7 +1337,9 @@ class Scene {
     std::vector<ClosedWindow> m_closed;
     CBox m_add;
     Json m_pendingClose = Json::array();
-    int64_t m_cardPress = 0, m_entering = 0;
+    int64_t m_cardPress = 0, m_cardTarget = 0, m_entering = 0;
+    bool m_cardMoved = false;
+    double m_cardOrigin = 0, m_cardSlot = 0;
     Vector2D m_cardStart, m_cardDelta;
     Clock::time_point m_cardStarted{},m_landStart{};
     int64_t m_menuId=0,m_mergeId=0,m_anchor=0,m_landId=0;
@@ -1396,8 +1404,48 @@ class Scene {
             std::lerp(seed.h,goal.h,smooth(u/.82))+goal.h*.045*recoil};
         return {center-size*.5,size};
     }
+    void startCardMotion() {
+        // Retarget from what is on screen, including a previous unfinished slide.
+        for (auto& card : m_desktops) card.from = cardBounds(card);
+        m_entering = m_anchor = 0;
+        m_leaving = {};
+        m_cardStarted = m_reduced ? Clock::time_point{} : Clock::now();
+    }
+    void updateCardDrag(Vector2D point, Vector2D local) {
+        const auto delta = point - m_cardStart;
+        if (!m_cardMoved && delta.size() < 8) return;
+        m_cardMoved = true;
+        m_cardDelta = {delta.x, 0.0};
+        // Hit-test fixed slots, never the cards moving out of the way. Gaps
+        // belong to the next slot in the direction of travel.
+        int64_t target = 0;
+        double slot = m_cardOrigin;
+        for (const auto& card : m_desktops) {
+            const auto& box = card.world;
+            if (local.y < box.y-16 || local.y > box.y+box.h+16) continue;
+            if (local.x < box.x-(delta.x>0 ? 10 : 0) || local.x > box.x+box.w+(delta.x<0 ? 10 : 0)) continue;
+            target = card.workspace;
+            slot = box.x;
+            if (box.containsPoint(local) || target != m_cardPress) break;
+        }
+        if (target == m_cardTarget) return;
+        startCardMotion();
+        m_cardSlot = slot;
+        m_cardTarget = target;
+    }
     CBox cardBounds(const Row& card) const {
         auto area=card.world;
+        if (m_cardPress && m_cardMoved) {
+            if (card.workspace == m_cardPress) {
+                area.translate(m_cardDelta);
+                return area;
+            }
+            if (m_desktops.size() > 1) {
+                const auto stride = m_desktops[1].world.x - m_desktops[0].world.x;
+                if (area.x > m_cardOrigin && area.x <= m_cardSlot) area.x -= stride;
+                else if (area.x < m_cardOrigin && area.x >= m_cardSlot) area.x += stride;
+            }
+        }
         const double t=cardProgress();
         if (t<1 && card.from.w>0) {
             area=mix(card.from,area,smooth(t));
@@ -1406,7 +1454,7 @@ class Scene {
                 if (parent!=m_desktops.end()) area=lobe(cardBounds(*parent),card.world,t);
             }
         }
-        if (card.workspace==m_cardPress) area.translate(m_cardDelta);
+
         return area;
     }
     CBox addBounds() const {

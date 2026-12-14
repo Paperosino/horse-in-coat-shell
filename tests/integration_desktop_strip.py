@@ -143,7 +143,10 @@ console.log(JSON.stringify({...layout,windows,addButton:strip.addButton,desktops
    capture_frames("add")
    wait(lambda:snapshot()['renderer']['cardProgress']==1)
    assert snapshot()['renderer']['liquidFrames']>0
-   pointer(*scene['desktops'])
+   # Release in the gutter, just outside both cards.
+   first,second=scene['desktops']
+   gap=(first['x']+first['width']+second['x'])/2
+   pointer(first,dict(x=gap,y=second['y'],width=0,height=second['height']))
    wait(lambda:snapshot()['workspaces']==[2,1])
    scene=redraw()
    ctl('hyprstack_layouts.step(-1)')
