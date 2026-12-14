@@ -175,14 +175,17 @@ Loader {
 
                 StyledText {
                     text: Tr.tr("Delete recording?")
+                    color: Colours.palette.m3error
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    font: Tokens.font.title.medium
+                    font: Tokens.font.title.builders.medium.weight(Font.Bold).build()
                 }
 
                 StyledText {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
+                    maximumLineCount: 4
+                    elide: Text.ElideMiddle
                     text: Tr.tr("Recording '%1' will be permanently deleted.").arg(deleteConfirmation.path.split("/").pop())
                     color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.body.small

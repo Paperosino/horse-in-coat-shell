@@ -37,6 +37,7 @@ PanelWindow {
     ShellSurface {
         id:card
         dialog: true
+        border.width: 0
         anchors.centerIn:parent
         width:Math.min(520*Tokens.scale,parent.width-24*Tokens.scale)
         height:Math.min(dialogContent.implicitHeight + 2 * inset, parent.height-24*Tokens.scale)
@@ -52,8 +53,8 @@ PanelWindow {
         spacing: card.gap
 
         StyledText {
-            text: Tr.tr("Applications preventing sign out")
-            font: Tokens.font.title.large
+            text: root.title
+            font: Tokens.font.title.builders.large.weight(Font.Bold).build()
             wrapMode: Text.Wrap
             Layout.fillWidth: true
             Layout.minimumWidth: 0
@@ -80,7 +81,7 @@ PanelWindow {
                 required property var modelData
                 width: list.width
                 implicitHeight: rowContent.implicitHeight + Tokens.padding.medium * 2
-                color: Colours.palette.m3surfaceContainer
+                color: Colours.palette.m3surfaceContainerHigh
                 radius: Tokens.rounding.medium
                 ColumnLayout {
                     id: rowContent
@@ -112,6 +113,7 @@ PanelWindow {
             }
         }
         StyledText {
+            font: Tokens.font.label.large
             text: Tr.tr("Forcing sign out can cause unsaved work to be lost.")
             color: Colours.palette.m3error
             wrapMode: Text.Wrap
