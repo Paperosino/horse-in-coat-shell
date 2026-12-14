@@ -16,6 +16,8 @@ StyledRect {
     readonly property string explanation: {
         if (displayedError.includes("org.blueman.Applet"))
             return Tr.tr("Bluetooth authentication is unavailable. Start Blueman and try again.");
+        if (displayedError.includes("org.hics.System1") && (displayedError.includes("not provided") || displayedError.includes("ServiceUnknown")))
+            return Tr.tr("System settings service is unavailable");
         if (displayedError.includes("org.hics.Desktop1"))
             return Tr.tr("The hics desktop service is unavailable. Check your session services.");
         if (displayedError === "Not connected to D-Bus server")
