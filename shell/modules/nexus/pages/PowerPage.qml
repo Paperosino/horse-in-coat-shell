@@ -24,28 +24,21 @@ PageBase {
 
         PowerProfilesSection {}
         SettingsCard {
-            title: Tr.tr("Lock screen")
-            icon: "lock"
+            objectName: "idleSchedule"
+            title: Tr.tr("Inactivity timers")
+            icon: "schedule"
 
             IdleTimeoutChooser {
                 idleAction: "lock"
                 title: Tr.tr("Lock screen after")
                 subtext: Tr.tr("Lock the session after a period of inactivity")
             }
-        }
-        SettingsCard {
-            title: Tr.tr("Screen")
-            icon: "monitor"
 
             IdleTimeoutChooser {
                 idleAction: "dpms off"
                 title: Tr.tr("Turn off screen after")
                 subtext: Tr.tr("Put displays to sleep; they wake on input")
             }
-        }
-        SettingsCard {
-            title: Tr.tr("Power")
-            icon: "battery_charging_full"
 
             IdleTimeoutChooser {
                 idleAction: ["suspend"]
@@ -159,12 +152,14 @@ PageBase {
         ToggleRow {
             text: chooser.title
             subtext: chooser.subtext
+            first: true
+            last: !checked
             checked: chooser.entry?.enabled ?? false
             enabled: chooser.entry !== null
             onToggled: if (chooser.entry) chooser.entry.enabled = checked
         }
         StepperRow {
-            visible: chooser.entry !== null
+            visible: chooser.entry?.enabled ?? false
             label: Tr.tr("On battery (minutes)")
             subtext: Tr.tr("0 disables this action")
             value: Math.round((chooser.entry?.batteryTimeout >= 0 ? chooser.entry.batteryTimeout : chooser.entry?.timeout ?? 0)/60)
@@ -173,7 +168,7 @@ PageBase {
         }
         StepperRow {
             last:true
-            visible: chooser.entry !== null
+            visible: chooser.entry?.enabled ?? false
             label: Tr.tr("Plugged in (minutes)")
             subtext: Tr.tr("0 disables this action")
             value: Math.round((chooser.entry?.acTimeout >= 0 ? chooser.entry.acTimeout : chooser.entry?.timeout ?? 0)/60)

@@ -228,6 +228,15 @@ PageBase {
             }
 
         }
+        TextFieldRow {
+            objectName: "layoutTest"
+            first: true
+            last: true
+            label: Tr.tr("Test your layout")
+            placeholderText: Tr.tr("Type here")
+            maximumLength: 120
+        }
+
         SettingsCard {
             title: Tr.tr("Switching")
             icon: "keyboard"

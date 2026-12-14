@@ -22,6 +22,37 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
 
+        SettingsHero {
+            id: sample
+            objectName: "surfaceSample"
+            visible: !root.compactHeader
+            heading: Tr.tr("Shell scale") + "  ·  " + Math.round(GlobalConfig.appearance.scale * 100) + "%"
+            hint: [Tr.tr("Opacity") + " " + Math.round((Colours.transparency.enabled ? Colours.transparency.base : 1) * 100) + "%",
+                   Tr.tr("Blur") + " " + (Effects.blurEnabled ? "✓" : "–")].join("  ·  ")
+            illustration: Item {
+                Rectangle {
+                    x: parent.width * 0.12
+                    y: parent.height * 0.09
+                    width: parent.width * 0.46
+                    height: parent.height * 0.82
+                    radius: Tokens.rounding.large
+                    color: Colours.palette.m3primary
+                }
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width * 0.65
+                    height: parent.height * 0.74
+                    radius: Tokens.rounding.large
+                    color: Qt.alpha(Colours.palette.m3surface, Colours.transparency.enabled ? Colours.transparency.base : 1)
+                    StyledText {
+                        anchors.centerIn: parent
+                        text: "Aa  123"
+                        color: Colours.palette.m3onSurface
+                        font: Tokens.font.title.large
+                    }
+                }
+            }
+        }
         SettingsCard {
             title: Tr.tr("Interface scale")
             icon: "style"
@@ -39,42 +70,46 @@ PageBase {
                 onMoved: v => GlobalConfig.appearance.scale = v / 100
             }
         }
-        ToggleRow {
-            last: true
-            objectName: "appearanceDarkTheme"
-            text: Tr.tr("Dark theme")
-            checked: !Colours.light
-            onToggled: Colours.setMode(checked ? "dark" : "light")
-        }
-        ToggleRow {
-            first: true
-            text: Tr.tr("Display wallpaper")
-            checked: Config.background.wallpaperEnabled
-            onToggled: GlobalConfig.background.wallpaperEnabled = checked
-        }
-        ToggleRow {
+        SettingsCard {
+            title: Tr.tr("Interface")
+            icon: "contrast"
+            ToggleRow {
+                first: true
+                objectName: "appearanceDarkTheme"
+                text: Tr.tr("Dark theme")
+                checked: !Colours.light
+                onToggled: Colours.setMode(checked ? "dark" : "light")
+            }
+            ToggleRow {
+                text: Tr.tr("Display wallpaper")
+                checked: Config.background.wallpaperEnabled
+                onToggled: GlobalConfig.background.wallpaperEnabled = checked
+            }
+            ToggleRow {
 
-            text: Tr.tr("Transparency")
-            objectName: "appearanceTransparency"
-            // TRANSLATORS: %1/%2 = opacity values from 0 to 1 for the base surface and layered surfaces
-            subtext: Tr.tr("Base %1, layers %2").arg(Colours.transparency.base).arg(Colours.transparency.layers)
-            checked: Colours.transparency.enabled
-            onToggled: GlobalConfig.appearance.transparency.enabled = checked
-        }
-        SliderRow {
-            icon: "opacity"
-            objectName: "appearanceOpacity"
-            label: Tr.tr("Opacity")
-            valueLabel: `${Math.round(value * 100)}%`
-            value: GlobalConfig.appearance.transparency.base
-            enabled: Colours.transparency.enabled
-            onMoved: value => GlobalConfig.appearance.transparency.base = value
-        }
-        ToggleRow {
-            text: Tr.tr("Blur")
-            objectName: "appearanceBlur"
-            checked: Effects.blurEnabled
-            onToggled: Effects.setBlurEnabled(checked)
+                text: Tr.tr("Transparency")
+                objectName: "appearanceTransparency"
+                // TRANSLATORS: %1/%2 = opacity values from 0 to 1 for the base surface and layered surfaces
+                subtext: Tr.tr("Base %1, layers %2").arg(Colours.transparency.base).arg(Colours.transparency.layers)
+                checked: Colours.transparency.enabled
+                onToggled: GlobalConfig.appearance.transparency.enabled = checked
+            }
+            SliderRow {
+                icon: "opacity"
+                objectName: "appearanceOpacity"
+                label: Tr.tr("Opacity")
+                valueLabel: `${Math.round(value * 100)}%`
+                value: GlobalConfig.appearance.transparency.base
+                enabled: Colours.transparency.enabled
+                onMoved: value => GlobalConfig.appearance.transparency.base = value
+            }
+            ToggleRow {
+                last: true
+                text: Tr.tr("Blur")
+                objectName: "appearanceBlur"
+                checked: Effects.blurEnabled
+                onToggled: Effects.setBlurEnabled(checked)
+            }
         }
         SettingsCard {
             collapsible: true

@@ -14591,3 +14591,12 @@ msgstr "Сохраните текущие настройки выше, чтоб�
 
 msgid "Choose what runs at sign-in or inspect a running service."
 msgstr "Выберите, что запускать при входе, или проверьте работу службы."
+
+msgid "Test your layout"
+msgstr "Проверить раскладку"
+
+msgid "Type here"
+msgstr "Введите текст"
+
+msgid "Inactivity timers"
+msgstr "При бездействии"

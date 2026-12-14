@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import Hyprstack.Config
 import Hyprstack.I18n
 import QtQuick
@@ -25,21 +26,22 @@ PageBase {
             title: Tr.tr("Window layout")
             icon: "view_quilt"
 
-            GenericSettingRow {
-                spec: ({
-                        "label": "Layout mode",
-                        "type": "choice",
-                        "choices": LayoutModes.modes.map(m => {
-                            return ({
-                                    "value": m.id,
-                                    "label": m.label
-                                });
-                        })
-                    })
-                value: LayoutModes.mode
-                enabled: !LayoutModes.busy
-                onEdited: v => {
-                    return LayoutModes.select(v);
+            ActionGrid {
+                objectName: "layoutChoices"
+                Repeater {
+                    model: LayoutModes.modes
+                    RowButton {
+                        required property var modelData
+                        Layout.preferredWidth: 1
+                        Layout.fillHeight: true
+                        text: modelData.label
+                        icon: modelData.icon
+                        trailingIcon: LayoutModes.mode === modelData.id ? "check_circle" : ""
+                        disabled: LayoutModes.busy
+                        first: true
+                        last: true
+                        onClicked: if (LayoutModes.mode !== modelData.id) LayoutModes.select(modelData.id)
+                    }
                 }
             }
 
