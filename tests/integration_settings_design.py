@@ -40,11 +40,12 @@ ShellRoot {
  property bool narrow:false
  property bool controlledExpanded:false
  readonly property var detailRoutes: ({
+  "ethernet-detail": ["network", 1], "vpn-provider": ["network", 4], "vpn-editor": ["network", 7], "bt-detail": ["bluetooth", 1], "bt-pair": ["bluetooth", 2],
   "layout-picker":["keyboard",1],"all-networks":["network",5],"saved-networks":["network",6],
   "vpn-plugins":["network",8],"add-network":["network",2],"wifi-detail":["network",3],
   "wallpapers":["appearance",1],"wallpaper-folder":["appearance",2],"colours":["appearance",3]
  })
- property var shots:["dock","network","audio","display","shortcuts","session-recovery","touchpad","apps","app-info","keyboard","panels","statusbar-layout","panel-options","panel-status-icons","panel-clock","panel-launcher","panel-tray","panel-active-window","panel-workspaces","dashboard-test","sidebar-test","utilities-test","volumes-test","mouse","cursor","gestures","region","storage","performance","application-rules","passwords","operations","backup","file-search","presentation","focus","file-integration","accessibility","clipboard","bluetooth","power","accounts","firmware","tablets","colour-profiles","configuration-history","about","layout-picker","all-networks","saved-networks","add-network","wifi-detail","vpn-plugins","wallpapers","wallpaper-folder","colours","themes","icons","cursor-theme","live-wallpapers","canvas","media","notifications","datetime","daily","printers","sharing","input-devices","appearance","desktop-profiles","windows","projects","default-apps","autostart","plugins","assistant","desktop-health","first-steps","services","settings-workbench","session-services","shell-style"]
+ property var shots:["dock","network","audio","display","shortcuts","session-recovery","touchpad","apps","app-info","keyboard","panels","statusbar-layout","panel-options","panel-status-icons","panel-clock","panel-launcher","panel-tray","panel-active-window","panel-workspaces","dashboard-test","sidebar-test","utilities-test","volumes-test","mouse","cursor","gestures","region","storage","performance","application-rules","passwords","operations","backup","file-search","presentation","focus","file-integration","accessibility","clipboard","bluetooth","power","accounts","firmware","tablets","colour-profiles","configuration-history","about","layout-picker","all-networks","saved-networks","add-network","wifi-detail","vpn-plugins","wallpapers","wallpaper-folder","colours","themes","icons","cursor-theme","live-wallpapers","canvas","media","notifications","datetime","daily","printers","sharing","input-devices","appearance","desktop-profiles","windows","projects","default-apps","autostart","plugins","assistant","desktop-health","first-steps","services","settings-workbench","session-services","shell-style","ethernet-detail", "vpn-provider", "vpn-editor", "bt-detail", "bt-pair"]
  FloatingWindow {
   id:win;visible:true;implicitWidth:1180;implicitHeight:820;color:Colours.palette.m3surface
   contentItem.Config.screen:screen?.name??""
@@ -169,6 +170,13 @@ ShellRoot {
      const index=Math.floor((step-12)/2),id=categories[index];
      if((step-12)%2===0)settings.nState.openSection(id);
      else if(!root.check(settings.nState.sectionId===id && (PageRegistry.section(id).landing || !!root.named(settings,"settingsSectionOverview")),"category failed to load: "+id))return;
+     else if(!PageRegistry.section(id).landing){
+      root.pendingCapture=true;
+      settings.grabToImage(result=>{
+       result.saveToFile("/tmp/hics-settings-"+id+"-overview.png");
+       root.pendingCapture=false;
+      });
+     }
     }
     if(step===12+categories.length*2){root.hierarchyDone=true;settings.nState.openSection("home");console.log("SETTINGS_HIERARCHY_OK");}
     return;
@@ -201,15 +209,20 @@ ShellRoot {
      } else settings.nState.openPage(root.shots[index]);
     }
     else {
-     const details={"panels":"panelOverview","focus":"focusTimer","presentation":"presentationPreview","media":"lyricsSource","notifications":"notificationPreview","canvas":"canvasPreview","colours":"activePalette","live-wallpapers":"liveBackground","themes":"themeSchedule","session-services":"serviceSearch","autostart":"serviceSearch","app-info":"appIdentity","apps":"installedAppsCatalogue","layout-picker":"layoutCatalogue","wifi-detail":"wifiConnection","vpn-plugins":"vpnSupport","all-networks":"networkSearch","saved-networks":"networkSearch"};
+     const details={
+      "wallpapers":"wallpaperCatalogue","wallpaper-folder":"wallpaperCatalogue","session-recovery":"saveWorkspace",
+      "projects":"saveWorkspace","configuration-history":"checkpointSearch","desktop-profiles":"checkpointSearch",
+      "ethernet-detail": "ethernetConnection", "vpn-provider": "hero-AddVpnPage", "vpn-editor": "vpnConnection", "bt-detail": "deviceConnection", "bt-pair": "hero-BluetoothPairing", "network": "internetPath", "windows": "layoutChoices", "region": "formatPreview", "keyboard": "layoutTest", "power": "idleSchedule", "plugins": "extensionFilter", "shell-style": "surfaceSample", "first-steps": "tourProgress", "file-search": "documentQuery", "clipboard": "pinnedOnly", "tablets": "deviceFilter", "input-devices": "deviceFilter",
+      "panels":"panelOverview","focus":"focusTimer","presentation":"presentationPreview","media":"lyricsSource","notifications":"notificationPreview","canvas":"canvasPreview","colours":"activePalette","live-wallpapers":"liveBackground","themes":"themeSchedule","session-services":"serviceSearch","autostart":"serviceSearch","app-info":"appIdentity","apps":"installedAppsCatalogue","layout-picker":"layoutCatalogue","wifi-detail":"wifiConnection","vpn-plugins":"vpnSupport","all-networks":"networkSearch","saved-networks":"networkSearch"};
      const detail=details[root.shots[index]];
      if(detail){
       const item=root.named(settings,detail);
       if(!item && root.previewAttempts++<6)return;
       if(!root.check(!!item,"missing nested page "+detail))return;
       root.previewAttempts=0;
+      if(root.shots[index]==="wallpaper-folder" && !root.check(item.entries.length===96,"wallpaper folder was not loaded"))return;
       if(item.grid && item.entries.length>0){
-       if(!root.check(item.grid.count===item.entries.length && item.grid.contentItem.children.length<60,"catalogue is not bounded"))return;
+       if(!root.check(item.grid.count===item.entries.length && item.grid.contentItem.children.length<60,"catalogue "+root.shots[index]+" count="+item.grid.count+" entries="+item.entries.length+" children="+item.grid.contentItem.children.length))return;
       }
      }
      const examples={"panel-clock":"BarClock","panel-launcher":"LauncherPanel","panel-tray":"BarTray","panel-active-window":"BarActiveWindow","panel-status-icons":"BarStatusIcons","panel-workspaces":"BarWorkspaces","panel-options":"TaskbarPanel","dashboard-test":"DashboardPanel","sidebar-test":"SidebarPanel","utilities-test":"UtilitiesPanel","volumes-test":"AppVolumes",mouse:"InputDevicePage",touchpad:"InputDevicePage",cursor:"InputDevicePage",gestures:"InputDevicePage"};
@@ -479,6 +492,12 @@ ShellRoot {
     try:
         # No activation directories: UI tests cannot start host user services.
         home=base/'home';home.mkdir()
+        walls=home/'pictures'
+        (walls/'fixture').mkdir(parents=True)
+        shutil.copyfile(ROOT/'shell/assets/hics-mascot.png',walls/'hics.png')
+        for number in range(96):
+            shutil.copyfile(ROOT/'shell/assets/dino.png',walls/'fixture'/f'dino-{number:02}.png')
+        env['HYPRSTACK_WALLPAPERS_DIR']=str(walls)
         bus_config=base/'bus.conf'
         bus_config.write_text('<busconfig><type>session</type><listen>unix:path='+str(base/'session-bus')+'</listen><auth>EXTERNAL</auth><policy context="default"><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>')
         private_bus=subprocess.Popen(['dbus-daemon','--nofork','--print-address=1','--config-file='+str(bus_config)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
