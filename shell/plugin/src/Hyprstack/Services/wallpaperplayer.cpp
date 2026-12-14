@@ -13,7 +13,7 @@ QUrl WallpaperPlayer::resolveVideo(const QString &path) {
         QFile project(QDir(path).filePath(u"project.json"_s));
         if (!project.open(QIODevice::ReadOnly)) return {};
         const auto data = QJsonDocument::fromJson(project.readAll()).object();
-        if (data[u"type"_s].toString() != u"video"_s) return {};
+        if (data[u"type"_s].toString().toLower() != u"video"_s) return {};
         info.setFile(QDir(path).filePath(data[u"file"_s].toString()));
         if (!info.canonicalFilePath().startsWith(QFileInfo(path).canonicalFilePath() + u'/' )) return {};
     }

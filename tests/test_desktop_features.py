@@ -109,6 +109,18 @@ class Features(unittest.TestCase):
         root=self.root/'431960';item=root/'42';item.mkdir(parents=True);(item/'project.json').write_text(json.dumps({'title':'Test','type':'video','general':None}));(item/'preview.jpg').write_bytes(b'preview')
         self.common.atomic_json(self.walls.CONFIG_FILE,{'workshopPaths':[str(root)]})
         library=self.walls.library();fixture=next(e for e in library['entries'] if e['id']=='42');self.assertEqual(fixture['properties'],{});self.assertTrue(fixture['preview'].endswith('preview.jpg'))
+    def test_rotation_respects_background_kind_and_saved_choice(self):
+        folder=self.root/'project';folder.mkdir();(folder/'project.json').write_text('{}')
+        video=self.root/'movie.mp4';video.touch()
+        draft={'kind':'engine','source':str(folder),'playlist':['a','a','b']}
+        self.assertTrue(self.walls.validate(draft)['rotationEnabled'])
+        self.assertFalse(self.walls.validate(dict(draft,rotationEnabled=False))['rotationEnabled'])
+        self.assertFalse(self.walls.validate(dict(draft,playlist=['a','a']))['rotationEnabled'])
+        for kind in ['static','video']:
+            result=self.walls.validate(dict(draft,kind=kind,source=str(video)))
+            self.assertFalse(result['rotationEnabled'])
+            self.assertEqual(result['playlist'],['a','b'])
+
     def test_engine_arguments_keep_properties_separate(self):
         source=self.root/'wallpaper';source.mkdir();(source/'project.json').write_text('{}')
         cmd=self.walls.engine_command('DP-3',{'kind':'engine','source':str(source),'properties':{'text':'a; $(touch /tmp/not-a-command)','enabled':True},'muted':True})

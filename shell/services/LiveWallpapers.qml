@@ -51,7 +51,7 @@ Singleton {
             disableMouse: false, disableParticles: false, disableParallax: false, syncColors: true, properties: {}, playlist: [], cycleMinutes: 15, shuffle: false}, config.defaults, config.outputs?.[name]);
     }
     function reloadLibrary(): void { backend.call(["library"], null, d => { if (!d.error) { entries = d.entries; capabilities = d; } }); }
-    function setPaths(paths: var): void { backend.call(["paths"], paths, d => { if (!d.error) { config = d; reloadLibrary(); } }); }
+    function setPaths(paths: var, onSaved = null): void { backend.call(["paths"], paths, d => { if (!d.error) { config = d; reloadLibrary(); if (onSaved) onSaved(); } }); }
     function save(name: string, settings: var, onSaved = null): void {
         playbackError = "";
         backend.call(["save", name], settings, d => {
@@ -62,6 +62,10 @@ Singleton {
             if (settings.kind === "engine" && settings.syncColors && item?.preview) Wallpapers.setWallpaper(item.preview);
             if (onSaved) onSaved();
         });
+    }
+    // Old profiles have a playlist but no explicit on/off switch.
+    function rotating(settings: var): bool {
+        return settings.kind === "engine" && settings.rotationEnabled !== false && settings.playlist?.length > 1;
     }
     function engineCommand(name: string): var {
         const c = forScreen(name);
@@ -89,17 +93,21 @@ Singleton {
     Timer {
         interval: 60000
         repeat: true
-        running: Object.values(root.config.outputs ?? {}).some(c => c.playlist?.length > 1)
+        running: Object.keys(root.config.outputs ?? {}).some(name => root.rotating(root.forScreen(name)))
         onTriggered: {
+            if (root.busy) return;
             for (const name of Object.keys(root.config.outputs ?? {})) {
                 const c = root.forScreen(name);
-                if (c.playlist.length < 2) continue;
+                if (!root.rotating(c)) continue;
                 root.elapsed[name] = (root.elapsed[name] ?? 0) + 1;
                 if (root.elapsed[name] < c.cycleMinutes) continue;
                 root.elapsed[name] = 0;
                 const previous = c.playlist.indexOf(c.source);
-                const next = c.shuffle ? (previous + 1 + Math.floor(Math.random() * (c.playlist.length - 1))) % c.playlist.length : (previous + 1) % c.playlist.length;
-                root.save(name, Object.assign({}, c, {source: c.playlist[next]}));
+                const choices = c.playlist.filter(path => path !== c.source);
+                const next = c.shuffle ? choices[Math.floor(Math.random() * choices.length)]
+                    : c.playlist[(previous + 1) % c.playlist.length];
+                if (next && next !== c.source)
+                    root.save(name, Object.assign({}, c, {source: next, properties: {}}));
             }
         }
     }
