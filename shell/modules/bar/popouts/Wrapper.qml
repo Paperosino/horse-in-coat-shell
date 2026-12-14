@@ -30,6 +30,7 @@ Item {
     property alias taskButton: popoutState.taskButton
     property real currentCenter
 
+    property HyprlandToplevel inspectedClient
     property string detachedMode
     property string queuedMode
 
@@ -48,6 +49,7 @@ Item {
     function detach(mode: string): void {
         setAnims(true);
         if (mode === "winfo") {
+            inspectedClient = Hypr.activeToplevelFor(screen);
             detachedMode = mode;
         } else {
             queuedMode = mode;
@@ -127,7 +129,7 @@ Item {
 
         sourceComponent: WindowInfo {
             screen: root.screen
-            client: Hypr.activeToplevelFor(root.screen)
+            client: root.inspectedClient
         }
     }
 

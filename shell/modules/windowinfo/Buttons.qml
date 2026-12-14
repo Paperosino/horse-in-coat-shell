@@ -40,6 +40,8 @@ ColumnLayout {
             StateLayer {
                 id: pressArea2
                 color: Colours.palette.m3onPrimary
+                keyboardFocusable: true
+                Accessible.name: Tr.tr("Move to workspace")
                 onClicked: root.moveToWsExpanded = !root.moveToWsExpanded
             }
 
@@ -63,7 +65,9 @@ ColumnLayout {
         Layout.leftMargin: Tokens.padding.large
         Layout.rightMargin: Tokens.padding.large
         Layout.bottomMargin: root.moveToWsExpanded ? Tokens.spacing.medium : 0
+        Layout.minimumHeight: 0
         Layout.preferredHeight: root.moveToWsExpanded ? implicitHeight : 0
+        enabled: root.moveToWsExpanded
         opacity: root.moveToWsExpanded ? 1 : 0
         clip: true
 
@@ -110,13 +114,16 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
+    GridLayout {
+        id: actions
+        columns: width < 300 * Tokens.scale ? 1 : 2
         Layout.fillWidth: true
         Layout.leftMargin: Tokens.padding.large
         Layout.rightMargin: Tokens.padding.large
         Layout.bottomMargin: Tokens.padding.large
 
-        spacing: root.client?.lastIpcObject.floating ? Tokens.spacing.medium : Tokens.spacing.small
+        rowSpacing: Tokens.spacing.small
+        columnSpacing: Tokens.spacing.small
 
         Button {
             color: Colours.palette.m3secondaryContainer
@@ -131,9 +138,8 @@ ColumnLayout {
         Loader {
             asynchronous: true
             active: root.client?.lastIpcObject.floating ?? false
-            Layout.fillWidth: active
-            Layout.leftMargin: active ? 0 : -parent.spacing
-            Layout.rightMargin: active ? 0 : -parent.spacing
+            visible: active
+            Layout.fillWidth: true
 
             sourceComponent: Button {
                 color: Colours.palette.m3secondaryContainer
@@ -144,6 +150,7 @@ ColumnLayout {
         }
 
         Button {
+            Layout.columnSpan: root.client?.lastIpcObject.floating ? actions.columns : 1
             color: Colours.palette.m3errorContainer
             foregroundColor: Colours.palette.m3onErrorContainer
             text: Tr.tr("Kill")
@@ -161,12 +168,14 @@ ColumnLayout {
         radius: Tokens.rounding.medium
 
         Layout.fillWidth: true
-        implicitHeight: label.implicitHeight + Tokens.padding.small
+        implicitHeight: Math.max(40 * Tokens.scale, label.implicitHeight + Tokens.padding.small)
 
         transform: ButtonPress { input: stateLayer; down: stateLayer.motionPressed }
         StateLayer {
             id: stateLayer
 
+            keyboardFocusable: true
+            Accessible.name: label.text
             color: parent.foregroundColor
             onClicked: parent.clicked()
         }
@@ -175,6 +184,9 @@ ColumnLayout {
             id: label
 
             anchors.centerIn: parent
+            width: parent.width - Tokens.padding.small
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignHCenter
 
             animate: true
             color: parent.foregroundColor

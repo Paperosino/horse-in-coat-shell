@@ -11,19 +11,19 @@ ColumnLayout {
 
     required property HyprlandToplevel client
 
-    anchors.fill: parent
     spacing: Tokens.spacing.small
 
-    StyledText {
+    Label {
         Layout.topMargin: Tokens.padding.extraLargeIncreased
 
+        maximumLineCount: 2
         text: root.client?.title ?? Tr.tr("No active client")
         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
 
         font: Tokens.font.body.builders.large.weight(Font.Medium).build()
     }
 
-    StyledText {
+    Label {
         text: root.client?.lastIpcObject.class ?? Tr.tr("No active client")
         color: Colours.palette.m3tertiary
 
@@ -174,13 +174,19 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
 
+            Layout.minimumWidth: 0
+            textFormat: Text.PlainText
             text: detail.text
+            maximumLineCount: 3
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             elide: Text.ElideRight
             font: Tokens.font.body.medium
         }
     }
 
     component Label: StyledText {
+        Layout.minimumWidth: 0
+        textFormat: Text.PlainText
         Layout.leftMargin: Tokens.padding.large
         Layout.rightMargin: Tokens.padding.large
         Layout.fillWidth: true

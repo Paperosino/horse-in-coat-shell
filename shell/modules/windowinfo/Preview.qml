@@ -28,7 +28,7 @@ Item {
         anchors.topMargin: Tokens.padding.large
         anchors.bottomMargin: Tokens.spacing.medium
 
-        implicitWidth: view.implicitWidth
+        width: parent.width
 
         color: Colours.tPalette.m3surfaceContainer
         radius: Tokens.rounding.medium
@@ -79,7 +79,7 @@ Item {
             captureSource: root.client?.wayland ?? null
             live: root.visible && !!root.client
 
-            constraintSize.width: root.client ? parent.height * Math.min(root.screen.width / root.screen.height, root.client?.lastIpcObject.size[0] / root.client?.lastIpcObject.size[1]) : parent.height
+            constraintSize.width: parent.width
             constraintSize.height: parent.height
         }
     }
@@ -91,6 +91,10 @@ Item {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Tokens.padding.large
 
+        width: parent.width
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        horizontalAlignment: Text.AlignHCenter
         animate: true
         text: {
             const client = root.client;
@@ -99,7 +103,7 @@ Item {
 
             const mon = client.monitor;
             // TRANSLATORS: %1 = window title, %2 = monitor name, %3/%4 = x/y position in pixels
-            return Tr.tr("%1 on monitor %2 at %3, %4").arg(client.title).arg(mon.name).arg(client.lastIpcObject.at[0]).arg(client.lastIpcObject.at[1]);
+            return Tr.tr("%1 on monitor %2 at %3, %4").arg(client.title).arg(mon?.name ?? root.screen.name).arg(client.lastIpcObject.at[0]).arg(client.lastIpcObject.at[1]);
         }
     }
 }
