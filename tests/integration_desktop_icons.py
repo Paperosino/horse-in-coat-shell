@@ -38,6 +38,7 @@ ShellRoot {
   if(request.op==="copy")DesktopFiles.copy(request.urls,request.cut??false);
   if(request.op==="open")DesktopFiles.open(request.url);
   if(request.op==="paste")DesktopIcons.paste();
+  if(request.op==="ask")icons.ask(request.action);
   if(request.op==="menu")icons.openMenu(100,100);
   if(request.op==="full"){win.visible=false;GlobalConfig.background.wallpaperEnabled=false;full.active=true;}
  }}
@@ -143,6 +144,13 @@ ShellRoot {
   send('button 273 1');send('button 273 0');wait(lambda s:s.get('menu'))
   subprocess.run(['grim','-o','WAYLAND-1',str(base/'preview.png')],env=env,check=True,capture_output=True,timeout=6);shutil.copy2(base/'preview.png','/tmp/hics-desktop-icons-preview.png')
   send('move 1100 700');send('button 272 1');send('button 272 0');wait(lambda s:not s.get('menu'))
+  # Open each dialog against the selected private fixture, never accepting.
+  for action in ('rename','trash','mkdir'):
+   command(op='ask',action=action)
+   wait(lambda s:s.get('editor'))
+   send('move 1100 700');send('button 272 1');send('button 272 0')
+   wait(lambda s:not s.get('editor'))
+  print('PASS: desktop rename, trash and new folder dismiss without applying')
   if not canvas:
    send('move 70 70');send('button 273 1');send('button 273 0');wait(lambda s:s.get('menu'))
    client=subprocess.Popen(['kitty','--class','org.hics.DesktopFocusFixture','-o','confirm_os_window_close=0','sleep','300'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

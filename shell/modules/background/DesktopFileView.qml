@@ -60,9 +60,11 @@ FocusScope {
     }
     function ask(action:string):void {
         if(action!=="mkdir"&&!selectedEntries.length)return;
-        editor.action=action;editor.paths=selectedEntries.map(entry=>entry.path);
-        input.text=action==="rename"?selectedEntries[0].fileName:"";editor.open();
-        if(action!=="trash")Qt.callLater(()=>{input.forceActiveFocus();input.selectAll();});
+        editor.action = action;
+        editor.paths = selectedEntries.map(entry => entry.path);
+        editor.names = selectedEntries.map(entry => entry.fileName);
+        input.text = action === "rename" ? editor.names[0] : "";
+        editor.open();
     }
     function openMenu(x:real,y:real):void {focusDesktop();menu.x=Math.min(width-menu.width,Math.max(0,x));menu.y=Math.min(height-menu.height,Math.max(0,y));menu.open();}
     Keys.onPressed:event=>{
@@ -192,18 +194,92 @@ FocusScope {
         id:editor
         objectName:"desktopFileEditor"
         property string action:""
-        property var paths:[]
-        anchors.centerIn:parent;width:Math.min(root.width-32*Tokens.scale,440*Tokens.scale);padding:24*Tokens.scale
-        modal:true;closePolicy:QQC.Popup.CloseOnEscape|QQC.Popup.CloseOnPressOutside
-        background:Rectangle {radius:Tokens.rounding.extraLarge;color:Colours.palette.m3surfaceContainerHigh}
-        contentItem:Column {
-            spacing:16*Tokens.scale
-            StyledText {width:parent.width;wrapMode:Text.Wrap;text:editor.action==="trash"?Tr.tr("Move selected items to trash?"):editor.action==="mkdir"?Tr.tr("New folder"):Tr.tr("Rename");font:Tokens.font.title.medium}
-            StyledTextField {id:input;width:parent.width;visible:editor.action!=="trash";onAccepted:confirm.clicked()}
-            Row {
-                spacing:12*Tokens.scale
-                TextButton {text:Tr.tr("Cancel");onClicked:editor.close()}
-                TextButton {id:confirm;text:Tr.tr("Confirm");onClicked:{DesktopIcons.operation(editor.action,{path:editor.paths[0]??"",sources:editor.paths,name:input.text});editor.close();}}
+        property var paths: []
+        property var names: []
+        readonly property bool trash: action === "trash"
+        readonly property bool invalidName: !input.text.trim() || input.text.includes("/")
+            || input.text === "." || input.text === ".."
+        anchors.centerIn: parent
+        width: Math.min(root.width - 24 * Tokens.scale, 480 * Tokens.scale)
+        padding: Tokens.padding.largeIncreased
+        modal: true
+        focus: true
+        closePolicy: QQC.Popup.CloseOnEscape | QQC.Popup.CloseOnPressOutside
+        onOpened: {
+            if (trash) cancel.stateLayer.forceActiveFocus(Qt.PopupFocusReason);
+            else {
+                input.forceActiveFocus();
+                input.selectAll();
+            }
+        }
+        background: Rectangle {
+            radius: Tokens.rounding.extraLarge
+            color: Colours.palette.m3surfaceContainerHigh
+        }
+        contentItem: ColumnLayout {
+            spacing: Tokens.spacing.medium
+            RowLayout {
+                Layout.fillWidth: true
+                MaterialIcon {
+                    text: editor.trash ? "delete" : editor.action === "mkdir" ? "create_new_folder" : "edit"
+                    color: editor.trash ? Colours.palette.m3error : Colours.palette.m3primary
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    wrapMode: Text.Wrap
+                    text: editor.trash ? Tr.tr("Move selected items to trash?")
+                        : editor.action === "mkdir" ? Tr.tr("New folder") : Tr.tr("Rename")
+                    font: Tokens.font.title.medium
+                }
+            }
+            StyledText {
+                visible: editor.trash
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                textFormat: Text.PlainText
+                text: editor.names.slice(0, 3).join("\n") + (editor.names.length > 3 ? "\n+" + (editor.names.length - 3) : "")
+                maximumLineCount: 4
+                elide: Text.ElideMiddle
+                color: Colours.palette.m3onSurfaceVariant
+            }
+            StyledTextField {
+                id: input
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                visible: !editor.trash
+                placeholderText: Tr.tr("Name")
+                supportingText: text.length > 0 && editor.invalidName
+                    ? Tr.tr("Choose a non-empty name without / and avoid . and ..") : ""
+                onAccepted: if (!confirm.disabled) confirm.clicked()
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: editor.availableWidth < 360 * Tokens.scale ? 1 : 2
+                columnSpacing: Tokens.spacing.small
+                rowSpacing: Tokens.spacing.small
+                TextButton {
+                    id: cancel
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    type: TextButton.Tonal
+                    text: Tr.tr("Cancel")
+                    onClicked: editor.close()
+                }
+                TextButton {
+                    id: confirm
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: editor.trash ? Tr.tr("Move to trash") : editor.action === "mkdir" ? Tr.tr("Create folder") : Tr.tr("Rename")
+                    disabled: !editor.trash && (editor.invalidName || (editor.action === "rename" && input.text === editor.names[0]))
+                    inactiveColour: editor.trash ? Colours.palette.m3error : Colours.palette.m3primary
+                    inactiveOnColour: editor.trash ? Colours.palette.m3onError : Colours.palette.m3onPrimary
+                    onClicked: {
+                        if (disabled) return;
+                        DesktopIcons.operation(editor.action, {path: editor.paths[0] ?? "", sources: editor.paths, name: input.text});
+                        editor.close();
+                    }
+                }
             }
         }
     }

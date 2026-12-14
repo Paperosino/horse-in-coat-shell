@@ -15001,3 +15001,9 @@ msgstr "Проверьте кавычки в команде."
 
 msgid "Desktop service unavailable"
 msgstr "Служба рабочего стола недоступна"
+
+msgid "Create folder"
+msgstr "Создать папку"
+
+msgid "Choose a non-empty name without / and avoid . and .."
+msgstr "Введите непустое имя без символа «/». Имена «.» и «..» недопустимы."
