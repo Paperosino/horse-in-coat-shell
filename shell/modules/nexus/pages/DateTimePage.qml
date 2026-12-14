@@ -60,7 +60,7 @@ PageBase {
             InfoRow {
                 last: true
                 label: Tr.tr("Clock synchronization")
-                value: system.state.synchronized ? Tr.tr("Synchronized") : Tr.tr("Not synchronized")
+                value: system.state.synchronized === undefined ? Tr.tr("Unavailable") : system.state.synchronized ? Tr.tr("Synchronized") : Tr.tr("Not synchronized")
             }
         }
         SettingsCard {
@@ -70,10 +70,17 @@ PageBase {
 
             SearchBar {
                 Layout.fillWidth: true
+                enabled: (system.state.timezones?.length ?? 0) > 0
                 placeholderText: Tr.tr("Search time zones")
                 onTextChanged: root.zoneQuery = text
             }
+            InfoRow {
+                visible: root.zoneQuery.length > 1 && !zoneResults.count
+                label: Tr.tr("Time zone")
+                value: Tr.tr("No results")
+            }
             Repeater {
+                id: zoneResults
                 model: root.zoneQuery.length > 1 ? (system.state.timezones ?? []).filter(z => z.toLowerCase().includes(root.zoneQuery.toLowerCase())).slice(0, 12) : []
                 RowButton {
                     required property string modelData
@@ -115,7 +122,7 @@ PageBase {
                 text: Tr.tr("Set system time")
                 subtext: Tr.tr("Turn off automatic network time before setting the clock manually")
                 icon: "schedule"
-                disabled: system.busy || system.state.ntp || !root.validManualTime
+                disabled: system.busy || !system.state.available || !!system.state.ntp || !root.validManualTime
                 onClicked: system.apply("time", {
                     time: root.manualTime
                 })

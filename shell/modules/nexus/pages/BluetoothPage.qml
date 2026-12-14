@@ -69,6 +69,7 @@ PageBase {
         RowButton {
             last: true
             icon: "add"
+            visible: !!root.adapter
             text: Tr.tr("Pair new device")
             disabled: !root.btEnabled
             onClicked: root.nState.openSubPage(2)
@@ -83,6 +84,7 @@ PageBase {
         }
         ItemList {
             id: savedList
+            visible: root.btEnabled
 
             showList: root.btEnabled
             placeholderIcon: root.btEnabled ? "devices_other" : "bluetooth_disabled"
@@ -222,6 +224,7 @@ PageBase {
         }
         SettingsCard {
             objectName: "bluetoothTransfers"
+            visible: root.btEnabled
             title: Tr.tr("Send & receive files")
             icon: "send"
             ActionGrid {
@@ -254,6 +257,7 @@ PageBase {
             FeatureError { error: DesktopConveniences.error }
         }
         SettingsCard {
+            visible: root.btEnabled
             title: Tr.tr("Visibility and pairing")
             icon: "bluetooth"
             collapsible: true

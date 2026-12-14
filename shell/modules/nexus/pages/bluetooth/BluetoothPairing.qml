@@ -18,6 +18,7 @@ PageBase {
 
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
     property var selectedDevice: null
+    readonly property bool available: adapter?.enabled ?? false
 
     property HicsServices.BluetoothPairing pairingController: HicsServices.BluetoothPairing { id: pairing }
 
@@ -29,7 +30,7 @@ PageBase {
     title: Tr.tr("Pair new device")
     isSubPage: true
 
-    Component.onCompleted: { pairing.prepareAgent(); setScan(true); }
+    Component.onCompleted: if (available) { pairing.prepareAgent(); setScan(true); }
     Component.onDestruction: { pairing.cancel(); setScan(false); }
     onVisibleChanged: setScan(visible)
 
@@ -40,8 +41,8 @@ PageBase {
         SettingsHero {
             objectName: "hero-BluetoothPairing"
             visible: !root.compactHeader && !pairing.busy && !pairing.error && pairing.phase !== "connected"
-            heading: Tr.tr("Ready to pair")
-            hint: Tr.tr("Put your accessory in pairing mode, then choose its name below.")
+            heading: !root.adapter ? Tr.tr("No Bluetooth adapter available") : root.available ? Tr.tr("Ready to pair") : Tr.tr("Bluetooth disabled")
+            hint: !root.available ? Tr.tr("Check that a Bluetooth adapter is connected and the Bluetooth service is running.") : Tr.tr("Put your accessory in pairing mode, then choose its name below.")
             illustration: WidgetSample {
                 symbols: ["computer", "bluetooth", "headphones"]
             }
@@ -49,8 +50,12 @@ PageBase {
 
         Connections {
             function onEnabledChanged(): void {
-                if (root.adapter && !root.adapter.enabled)
+                if (root.adapter && !root.adapter.enabled) {
                     root.nState.closeSubPage();
+                } else if (root.visible && root.available) {
+                    pairing.prepareAgent();
+                    root.setScan(true);
+                }
             }
 
             target: root.adapter
@@ -91,6 +96,7 @@ PageBase {
         }
 
         ConnectedRect {
+            visible: root.available
             Layout.fillWidth: true
             implicitHeight: headerText.implicitHeight + Tokens.padding.medium * 2
             first: true
@@ -111,13 +117,14 @@ PageBase {
 
         ItemList {
             id: deviceList
+            visible: root.available
 
             Layout.fillWidth: true
             showList: true
             extraHeight: scanIndicator.implicitHeight
             last: true
             placeholderIcon: "bluetooth_searching"
-            placeholderText: Tr.tr("Searching for devices…")
+            placeholderText: root.adapter?.discovering ? Tr.tr("Searching for devices…") : Tr.tr("No results")
             list.anchors.top: scanIndicator.bottom
 
             model: ScriptModel {
@@ -219,7 +226,8 @@ PageBase {
                 anchors.top: parent.top
                 anchors.margins: 1 * Tokens.scale
                 implicitHeight: Tokens.rounding.extraSmall
-                indeterminate: true
+                visible: root.adapter?.discovering ?? false
+                indeterminate: visible
 
                 Behavior on implicitHeight {
                     Anim {

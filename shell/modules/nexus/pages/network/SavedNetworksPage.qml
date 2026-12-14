@@ -26,6 +26,7 @@ PageBase {
         width: root.cappedWidth
         SearchBar {
             id: networkSearch
+            visible: Nmcli.savedConnectionSsids.length > 0 || !!text
             objectName: "networkSearch"
             Layout.fillWidth: true
             placeholderText: Tr.tr("Search by network name")

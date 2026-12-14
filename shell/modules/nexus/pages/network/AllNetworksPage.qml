@@ -21,7 +21,14 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
+        ToggleRow {
+            visible: !Nmcli.wifiEnabled && Nmcli.hasWirelessHardware
+            text: Tr.tr("Wi-Fi")
+            checked: Nmcli.wifiEnabled
+            onToggled: Nmcli.enableWifi(checked)
+        }
         SearchBar {
+            visible: Nmcli.wifiEnabled
             id: networkSearch
             objectName: "networkSearch"
             Layout.fillWidth: true
@@ -38,6 +45,7 @@ PageBase {
         }
 
         ConnectedRect {
+            visible: Nmcli.wifiEnabled
             Layout.fillWidth: true
             implicitHeight: headerLayout.implicitHeight + Tokens.padding.medium * 2
             first: true

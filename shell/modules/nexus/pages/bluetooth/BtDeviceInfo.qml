@@ -52,8 +52,8 @@ PageBase {
             connected: root.connected
             pending: root.loading
             symbol: "bluetooth"
-            heading: root.loading ? Tr.tr("Updating connection…") : root.statusText || Tr.tr("No saved devices")
-            hint: [root.device?.address, !root.device?.batteryAvailable ? Tr.tr("Battery") + " · " + Tr.trCtx("Unavailable", "bluetooth device state") : ""].filter(Boolean).join("  ·  ")
+            heading: !root.device ? Tr.tr("Device unavailable") : root.loading ? Tr.tr("Updating connection…") : root.statusText
+            hint: !root.device ? Tr.tr("Return to Bluetooth and choose a saved device.") : [root.device?.address, !root.device?.batteryAvailable ? Tr.tr("Battery") + " · " + Tr.trCtx("Unavailable", "bluetooth device state") : ""].filter(Boolean).join("  ·  ")
             Layout.bottomMargin: battery.visible ? 0 : Tokens.spacing.small
         }
         StyledProgressBar {
@@ -65,6 +65,7 @@ PageBase {
             Accessible.name: Tr.tr("Battery")
         }
         RowButton {
+            visible: !!root.device
             text: root.connected ? Tr.trCtx("Disconnect", "button") : Tr.trCtx("Connect", "button")
             icon: root.connected ? "link_off" : "link"
             disabled: !root.device || root.loading || (!root.connected && root.device.blocked)
@@ -73,6 +74,7 @@ PageBase {
 
         SettingsCard {
             objectName: "devicePolicy"
+            visible: !!root.device
             title: Tr.tr("Connection permissions")
             icon: "shield"
             enabled: !!root.device && !root.loading
@@ -112,6 +114,7 @@ PageBase {
             }
         }
         ConfirmRow {
+            visible: !!root.device
             text: Tr.trCtx("Forget", "button")
             icon: "delete"
             disabled: !root.device || root.loading

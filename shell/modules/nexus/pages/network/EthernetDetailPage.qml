@@ -141,6 +141,7 @@ PageBase {
             }
         }
         SettingsCard {
+            visible: !!root.device
             title: Tr.tr("Connection")
             icon: "lan"
             collapsible: true
@@ -178,6 +179,7 @@ PageBase {
 
             SelectRow {
                 id: methodSelect
+                visible: root.ipLoaded
 
                 Layout.fillWidth: true
                 first: true

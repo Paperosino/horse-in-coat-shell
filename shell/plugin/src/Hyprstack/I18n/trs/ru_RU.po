@@ -14774,3 +14774,9 @@ msgstr "Виджеты включённых расширений hics"
 
 msgid "Your saved projects will appear here"
 msgstr "Здесь появятся сохранённые проекты"
+
+msgid "Device unavailable"
+msgstr "Устройство недоступно"
+
+msgid "Return to Bluetooth and choose a saved device."
+msgstr "Вернитесь в Bluetooth и выберите сохранённое устройство."

@@ -25,6 +25,7 @@ PageBase {
         PowerProfilesSection {}
         SettingsCard {
             objectName: "idleSchedule"
+            description: Tr.tr("0 disables this action")
             title: Tr.tr("Inactivity timers")
             icon: "schedule"
 
@@ -161,7 +162,6 @@ PageBase {
         StepperRow {
             visible: chooser.entry?.enabled ?? false
             label: Tr.tr("On battery (minutes)")
-            subtext: Tr.tr("0 disables this action")
             value: Math.round((chooser.entry?.batteryTimeout >= 0 ? chooser.entry.batteryTimeout : chooser.entry?.timeout ?? 0)/60)
             from:0;to:720;stepSize:1
             onMoved: v => {if(chooser.entry){chooser.entry.enabled=true;chooser.entry.batteryTimeout=Math.round(v*60);}}
@@ -170,7 +170,6 @@ PageBase {
             last:true
             visible: chooser.entry?.enabled ?? false
             label: Tr.tr("Plugged in (minutes)")
-            subtext: Tr.tr("0 disables this action")
             value: Math.round((chooser.entry?.acTimeout >= 0 ? chooser.entry.acTimeout : chooser.entry?.timeout ?? 0)/60)
             from:0;to:720;stepSize:1
             onMoved: v => {if(chooser.entry){chooser.entry.enabled=true;chooser.entry.acTimeout=Math.round(v*60);}}
