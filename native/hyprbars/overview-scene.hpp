@@ -596,8 +596,25 @@ class Scene {
         m_selected = data.value("selected", ""); m_workspace = data.value("workspace", int64_t{1});
         const auto wallpaper = data.value("wallpaper", "");
         if (wallpaper != m_wallpaper) { m_wallpaper = wallpaper; m_backgroundDirty = true; }
-        const auto colour = data.value("colour", Json::array({0.5, 0.6, 0.9}));
-        m_colour = CHyprColor(colour[0].get<float>(), colour[1].get<float>(), colour[2].get<float>(), 1);
+        const auto theme = [&](const char* name, CHyprColor fallback) {
+            const auto it = data.find(name);
+            if (it == data.end() || !it->is_array() || it->size() != 3) return fallback;
+            for (const auto& channel : *it)
+                if (!channel.is_number() || channel < 0 || channel > 1) return fallback;
+            return CHyprColor((*it)[0].get<float>(), (*it)[1].get<float>(), (*it)[2].get<float>(), 1);
+        };
+        m_colour = theme("colour", CHyprColor(.5,.6,.9,1.));
+        m_surface = theme("surface", CHyprColor(.11,.12,.16,1.));
+        m_highlight = theme("highlight", CHyprColor(.30,.31,.38,1.));
+        m_outline = theme("outline", CHyprColor(.52,.54,.60,.85));
+        const auto ink = theme("ink", CHyprColor(.96,.96,1.,1.));
+        const auto danger = theme("danger", CHyprColor(1.,.67,.65,1.));
+        if (fresh || ink != m_ink || danger != m_danger) {
+            m_labels[0].reset();
+            m_labels[1].reset();
+            m_ink = ink;
+            m_danger = danger;
+        }
         if (fresh) {
             m_home = camera(data.value("originCamera", Json::object()));
             m_cameraFrom = m_cameraTo = m_home;
@@ -916,8 +933,8 @@ class Scene {
             };
             const auto button = [&](CBox b, bool close) {
                 const Vector2D center{b.x+b.w/2,b.y+b.h/2};
-                tile(b, CHyprColor(.12,.13,.17,.94), b.w/2);
-                const auto ink = CHyprColor(.98,.98,1.,1.);
+                tile(b, m_surface, b.w/2);
+                const auto ink = close ? m_danger : m_ink;
                 const double r = b.w*.22;
                 for (double angle : {0., 1.57079632679}) {
                     CBox line{center.x-r,center.y-1,2*r,2};
@@ -1000,9 +1017,9 @@ class Scene {
                 const bool selected = (m_cardPress && desktop.workspace == m_cardPress) || desktop.workspace == m_workspace || (m_dragActive && m_shrinkTarget && area.containsPoint(m_dragCurrent-monitor->m_position));
                 const bool liquid=joined && (desktop.workspace==m_anchor || desktop.workspace==m_entering || desktop.workspace==m_leaving.workspace);
                 if (!liquid) {
-                    tile(area,selected ? m_colour : CHyprColor(.52,.54,.60,.85),round);
+                    tile(area,selected ? m_colour : m_outline,round);
                     auto inside=area.copy().expand(selected ? -3 : -1);
-                    tile(inside,CHyprColor(.10,.11,.15,1.),round-1);
+                    tile(inside,m_surface,round-1);
                     for (const auto& weak : m_backgroundSources) texture(weak.lock(),inside,round-1);
                 }
                 for (const auto* state : previews) {
@@ -1048,11 +1065,11 @@ class Scene {
             }
             if (m_menuId) {
                 tile(m_menu.copy().expand(2),m_colour,19);
-                tile(m_menu,CHyprColor(.11,.12,.16,1.),17);
+                tile(m_menu,m_surface,17);
                 for (int i=0;i<(m_mergeId ? 2 : 1);++i) {
                     CBox line{m_menu.x+6,m_menu.y+6+i*42,m_menu.w-12,42};
-                    if (i==m_hover) tile(line,CHyprColor(.30,.31,.38,1.),12);
-                    if (!m_labels[i]) m_labels[i]=renderer->renderText(m_text[i],i ? CHyprColor(1.,.67,.65,1.) : CHyprColor(.96,.96,1.,1.),
+                    if (i==m_hover) tile(line,m_highlight,12);
+                    if (!m_labels[i]) m_labels[i]=renderer->renderText(m_text[i],i ? m_danger : m_ink,
                         std::round(15*monitor->m_scale),false,"",int((line.w-24)*monitor->m_scale));
                     if (!m_labels[i]) continue;
                     CTexPassElement::SRenderData tex;
@@ -1468,7 +1485,7 @@ class Scene {
     }
     std::vector<Row> m_rows, m_desktops;
     Camera m_home,m_cameraFrom,m_cameraTo;
-    CHyprColor m_colour;
+    CHyprColor m_colour, m_surface, m_highlight, m_outline, m_ink, m_danger;
     std::string m_wallpaper;
     SP<Render::IFramebuffer> m_background;
     Vector2D m_backgroundSourceSize;

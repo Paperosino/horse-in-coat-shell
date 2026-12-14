@@ -90,13 +90,17 @@ Singleton {
         if (!active || !snapshot.monitor)
             return;
         const world = stacking ? frames : layout.worldFrames;
-        const colour = Colours.palette.m3primary;
+        const palette = Colours.palette;
+        const rgb = c => [c.r, c.g, c.b];
         const scene = {dragMs: LayoutModes.config.overviewDragMs ?? 35, motionMs: LayoutModes.config.overviewMotionMs ?? 320, monitor: monitorName, mode: snapshot.mode, selected: selectedAddress,
             workspace: selectedWorkspace, originalWorkspace: originalWorkspace,
             camera: layout.camera ?? {zoom: 1, x: 0, y: 0}, originCamera: layout.originCamera ?? {zoom: 1, x: 0, y: 0},
             launcherOpen: launcherOpen, openLabel: Tr.tr("Open workspace"), removeLabel: Tr.tr("Remove workspace"),
             desktops: strip.cards, addButton: strip.addButton, reducedMotion: GlobalConfig.appearance.reducedMotion,
-            worldRows: layout.worldRows ?? [], colour: [colour.r, colour.g, colour.b], wallpaper: Wallpapers.current,
+            worldRows: layout.worldRows ?? [], colour: rgb(palette.m3primary),
+            surface: rgb(palette.m3surfaceContainer), ink: rgb(palette.m3onSurface),
+            highlight: rgb(palette.m3surfaceContainerHighest), outline: rgb(palette.m3outlineVariant),
+            danger: rgb(palette.m3error), wallpaper: Wallpapers.current,
             windows: snapshot.windows.map(w => Object.assign({}, w, {
                 preview: strip.previews[w.address],
                 frame: frames.find(f => f.address === w.address),
