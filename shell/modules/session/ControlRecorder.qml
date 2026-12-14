@@ -143,11 +143,9 @@ ShellSurface {
             Layout.fillWidth:true
             wrapMode:Text.Wrap
         }
-        Loader {
-            Layout.fillWidth:true
-            visible:active
-            active:root.history
-            sourceComponent:Cards.RecordingList {props:root.props;screenState:root.screenState}
+        ControlReveal {
+            expanded: root.history
+            content: Cards.RecordingList {props:root.props;screenState:root.screenState}
         }
     }
 }
