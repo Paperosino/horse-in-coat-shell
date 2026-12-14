@@ -47,7 +47,7 @@ Flickable {
         if (![Qt.Key_J, Qt.Key_N, Qt.Key_K, Qt.Key_P].includes(event.key)) return;
         const forward = event.key === Qt.Key_J || event.key === Qt.Key_N;
         const actions = [lockButton, suspend, hibernate, logout, restart, shutdown];
-        const index = actions.findIndex(item => item.activeFocus);
+        const index = actions.findIndex(item => item.activeFocus || item.stateLayer?.activeFocus);
         actions[Math.min(actions.length - 1, Math.max(0, index + (forward ? 1 : -1)))].forceActiveFocus();
         event.accepted = true;
     }
@@ -172,6 +172,15 @@ Flickable {
         }
     }
     component QuickAction: IconTextButton {
+        id: quick
+        inactiveColour: activeFocus || stateLayer.activeFocus ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
+        inactiveOnColour: activeFocus || stateLayer.activeFocus ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
+        Connections {
+            target: quick.stateLayer
+            function onActiveFocusChanged(): void {
+                if (quick.stateLayer.activeFocus) root.reveal(quick);
+            }
+        }
         Keys.onPressed: event => {
             if (![Qt.Key_Enter, Qt.Key_Return, Qt.Key_Space].includes(event.key)) return;
             event.accepted = true;
