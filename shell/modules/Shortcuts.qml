@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Hyprstack
 import Hyprstack.Services
+import Hyprstack.Config
 import qs.components.misc
 import qs.services
 import qs.modules.nexus
@@ -10,6 +11,10 @@ import qs.modules.nexus
 Scope {
     id: root
 
+    IpcHandler {
+        target: "applets"
+        function publish(id: string, payload: string): string { return ControlLayout.publish(id,payload); }
+    }
     property bool launcherInterrupted
     readonly property bool hasFullscreen: Hypr.focusedWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
 
@@ -144,7 +149,8 @@ Scope {
             if (root.hasFullscreen)
                 return;
             const screenState = ShellState.forActive();
-            screenState.utilities = !screenState.utilities;
+            if(GlobalConfig.session.enabled)screenState.toggleControlCenter();
+            else screenState.utilities = !screenState.utilities;
         }
     }
 
@@ -152,12 +158,12 @@ Scope {
         function toggle(drawer: string): void {
             if (Onboarding.running) return;
             if (list().split("\n").includes(drawer)) {
-                if (root.hasFullscreen && !(Overview.active && drawer==="launcher") && ["launcher", "session", "controlCenter", "dashboard"].includes(drawer))
+                if (root.hasFullscreen && !(Overview.active && drawer==="launcher") && ["launcher", "session", "controlCenter", "utilities", "dashboard"].includes(drawer))
                     return;
                 const screenState = ShellState.forActive();
                 if (drawer === "launcher")
                     ShellState.setLauncher(screenState, !screenState.launcher);
-                else if (drawer === "controlCenter")
+                else if (drawer === "controlCenter" || (drawer === "utilities" && GlobalConfig.session.enabled))
                     screenState.toggleControlCenter();
                 else if (drawer === "clipboard")
                     ShellState.toggleClipboard(screenState);
@@ -175,7 +181,7 @@ Scope {
 
         function isOpen(drawer: string): string {
             const screenState = ShellState.forActive();
-            if (drawer==="controlCenter") return screenState.controlCenter && screenState.session ? "1" : "0";
+            if (drawer==="controlCenter" || (drawer==="utilities" && GlobalConfig.session.enabled)) return screenState.controlCenter && screenState.session ? "1" : "0";
             if (typeof screenState[drawer] !== "boolean")
                 return "unknown";
             return screenState[drawer] ? "1" : "0";
