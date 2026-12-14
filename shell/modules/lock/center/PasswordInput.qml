@@ -15,14 +15,11 @@ StyledRect {
     required property int centerWidth
     required property var lock
 
-    implicitWidth: {
-        const w = centerWidth * 0.8;
-        return lock.pam.buffer ? w : Math.min(w, inputField.placeholderWidth + iconWrapper.implicitWidth + enterButton.implicitWidth + input.spacing * 2 + (layoutBadge.visible ? layoutBadge.implicitWidth + input.spacing : 0) + Tokens.padding.medium * 2);
-    }
+    implicitWidth: Math.min(centerWidth, 448 * Tokens.scale)
     implicitHeight: input.implicitHeight + Tokens.padding.small
 
-    color: Colours.tPalette.m3surfaceContainer
-    radius: Tokens.rounding.full
+    color: Colours.palette.m3surfaceContainerHigh
+    radius: Tokens.rounding.extraLarge
 
     focus: true
     onActiveFocusChanged: {

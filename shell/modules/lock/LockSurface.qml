@@ -144,12 +144,12 @@ WlSessionLockSurface {
                 Anim {
                     target: lockContent
                     property: "implicitWidth"
-                    to: (root.screen?.height ?? 0) * lockContent.Tokens.sizes.lock.heightMult * lockContent.Tokens.sizes.lock.ratio
+                    to: lockContent.panelWidth
                 }
                 Anim {
                     target: lockContent
                     property: "implicitHeight"
-                    to: (root.screen?.height ?? 0) * lockContent.Tokens.sizes.lock.heightMult
+                    to: lockContent.panelHeight
                 }
             }
         }
@@ -195,6 +195,10 @@ WlSessionLockSurface {
     Item {
         id: lockContent
 
+        readonly property real panelHeight: Math.max(1, Math.min(root.height - 2 * Tokens.padding.medium,
+            Math.max(520 * Tokens.scale, root.height * Tokens.sizes.lock.heightMult)))
+        readonly property real panelWidth: Math.max(1, Math.min(root.width - 2 * Tokens.padding.medium,
+            panelHeight * Tokens.sizes.lock.ratio))
         readonly property int size: lockIcon.implicitHeight + Tokens.padding.large * 4
         readonly property int radius: size / 4 * Tokens.rounding.scale
 
@@ -202,6 +206,17 @@ WlSessionLockSurface {
         implicitWidth: size
         implicitHeight: size
 
+        // Keep the card in sync when a locked output changes orientation or scale.
+        Binding on implicitWidth {
+            when: !initAnim.running && !unlockAnim.running
+            value: lockContent.panelWidth
+            restoreMode: Binding.RestoreNone
+        }
+        Binding on implicitHeight {
+            when: !initAnim.running && !unlockAnim.running
+            value: lockContent.panelHeight
+            restoreMode: Binding.RestoreNone
+        }
         visible: Config.lock.enabled
         rotation: 180
         scale: 0
@@ -235,8 +250,8 @@ WlSessionLockSurface {
             id: content
 
             anchors.centerIn: parent
-            width: (root.screen?.height ?? 0) * Tokens.sizes.lock.heightMult * Tokens.sizes.lock.ratio - Tokens.padding.extraLargeIncreased
-            height: (root.screen?.height ?? 0) * Tokens.sizes.lock.heightMult - Tokens.padding.extraLargeIncreased
+            width: Math.max(1, lockContent.panelWidth - Tokens.padding.extraLargeIncreased)
+            height: Math.max(1, lockContent.panelHeight - Tokens.padding.extraLargeIncreased)
 
             lock: root
             opacity: 0

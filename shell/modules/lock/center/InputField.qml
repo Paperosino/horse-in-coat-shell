@@ -57,7 +57,7 @@ Item {
                 return Tr.tr("Max tries reached");
             return Tr.tr("Enter your password");
         }
-        font: placeholder.font
+        font: Tokens.font.body.builders.medium.scale(root.centerScale).width(110).build()
     }
 
     StyledText {
@@ -66,7 +66,11 @@ Item {
         anchors.centerIn: parent
         anchors.verticalCenterOffset: 1
 
-        text: nonAnimPlaceholder.text
+        width: Math.max(0, parent.width)
+        horizontalAlignment: Text.AlignHCenter
+        elide: Text.ElideRight
+        text: root.width < 220 * Tokens.scale && !root.pam.passwd.active && !root.pam.howdy.active
+            && root.pam.state !== Pam.MaxTries ? Tr.tr("Password") : nonAnimPlaceholder.text
 
         animate: true
         color: root.pam.passwd.active ? Colours.palette.m3secondary : Colours.palette.m3outline

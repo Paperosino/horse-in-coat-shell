@@ -15,7 +15,23 @@ Item {
         return metrics.tightBoundingRect.y - metrics.boundingRect.y;
     }
 
-    implicitWidth: hours.implicitWidth + minutes.implicitWidth + Tokens.spacing.small
+    implicitWidth: hours.implicitWidth + minutes.implicitWidth + separator.width + 2 * Tokens.spacing.small
+    Column {
+        id: separator
+        anchors.left: hours.right
+        anchors.leftMargin: Tokens.spacing.small
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Math.max(2, root.height * 0.16)
+        Repeater {
+            model: 2
+            Rectangle {
+                width: Math.max(3, root.height * 0.085)
+                height: width
+                radius: width / 2
+                color: Colours.palette.m3tertiary
+            }
+        }
+    }
     implicitHeight: hourMetrics.tightBoundingRect.height
 
     StyledText {

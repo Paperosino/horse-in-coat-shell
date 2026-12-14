@@ -29,20 +29,24 @@ with tempfile.TemporaryDirectory(prefix='hics-transition-') as directory:
   env.update(WAYLAND_DISPLAY=instance['wl_socket'],HYPRLAND_INSTANCE_SIGNATURE=instance['instance'],QT_QPA_PLATFORM='wayland')
   for mode,code in [('on',75),('resume',76)]:
    entry=base/mode;entry.mkdir()
-   (entry/'shell.qml').write_text(('''import QtQuick
+   (entry/'TestLock.qml').write_text(('''import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-ShellRoot {
- Scope {
-  id:lock
+Scope {
+  id:root
   property bool transitioning:false
-  property alias lock:nativeLock
+  property alias lock:lockObject
 __REQUEST_LOCK__
-  WlSessionLock {id:nativeLock;locked:true;WlSessionLockSurface {color:"#1c1b22"}}
+  WlSessionLock {id:lockObject;locked:true;WlSessionLockSurface {color:"#1c1b22"}}
  }
- IpcHandler {target:"fixture";function unlock():void{lock.lock.locked=false;}function lock():void{lock.requestLock();}}
-'''+handler+'\n}\n').replace('__REQUEST_LOCK__',request_lock))
+''').replace('__REQUEST_LOCK__',request_lock))
+   (entry/'shell.qml').write_text('''import Quickshell
+import Quickshell.Io
+ShellRoot {
+ TestLock {id:lockObject}
+ IpcHandler {target:"fixture";function unlock():void{lockObject.lock.locked=false;}function lock():void{lockObject.requestLock();}}
+'''+handler+'\n}\n')
    with (base/(mode+'.log')).open('w') as log:shell=subprocess.Popen([QS,'-p',str(entry)],env=env,stdout=log,stderr=subprocess.STDOUT)
    def call(target,method,*args):
     return subprocess.run([QS,'ipc','-p',str(entry),'call',target,method,*args],env=env,text=True,capture_output=True,timeout=4)

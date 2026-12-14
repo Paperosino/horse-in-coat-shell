@@ -16,7 +16,7 @@ StyledClippingRect {
 
     implicitHeight: layout.implicitHeight + layout.anchors.margins * 2
     radius: Tokens.rounding.extraLarge
-    color: Colours.tPalette.m3surfaceContainer
+    color: Colours.palette.m3surfaceContainerHigh
 
     FadeImage {
         anchors.fill: parent
@@ -57,6 +57,7 @@ StyledClippingRect {
         StyledText {
             Layout.fillWidth: true
             animate: true
+            textFormat: Text.PlainText
             text: (Players.active?.trackTitle ?? Tr.tr("Nothing playing")) || Tr.tr("Unknown track")
             color: Colours.palette.m3primary
             horizontalAlignment: Text.AlignHCenter
@@ -67,6 +68,7 @@ StyledClippingRect {
         StyledText {
             Layout.fillWidth: true
             animate: true
+            textFormat: Text.PlainText
             text: (Players.active?.trackArtist ?? Tr.tr("Try playing some music!")) || Tr.tr("Unknown artist")
             color: Colours.palette.m3onSurfaceVariant
             horizontalAlignment: Text.AlignHCenter
@@ -75,6 +77,7 @@ StyledClippingRect {
         }
 
         ButtonRow {
+            visible: !!Players.active
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: Tokens.spacing.medium
 
