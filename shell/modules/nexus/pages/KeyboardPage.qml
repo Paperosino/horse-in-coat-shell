@@ -113,6 +113,7 @@ PageBase {
         SettingsCard {
             objectName: "keyboardLayouts"
             title: Tr.tr("Layouts")
+            badge: String(KeyboardConf.layoutCodes.length)
             icon: "keyboard"
 
             Repeater {
@@ -254,35 +255,24 @@ PageBase {
 
         }
         SettingsCard {
-            objectName: "shortcutHints"
-            title:Tr.tr("Show shortcut hints")
-            icon:"keyboard"
-            description:Tr.tr("Toggle with Super+F2. Shows registered shortcuts and common Ctrl combinations.")
-            headerAction: StyledSwitch {
-                Accessible.name:Tr.tr("Toggle shortcut hints")
-                checked:ShellState.hintsEnabled
-                onToggled:{if(ShellState.hintsEnabled!==checked) Hypr.extras.message("eval if hics_shortcuts and hics_shortcuts.toggleHints then hics_shortcuts.toggleHints() end")}
-            }
-            StepperRow {
-                label:Tr.tr("Shortcut text size (%)")
-                from:75;to:200;stepSize:25
-                value:GlobalConfig.utilities.comfort.hintTextPercent
-                onMoved:value=>GlobalConfig.utilities.comfort.hintTextPercent=value
-            }
-            ToggleRow {
-                text:Tr.tr("Show shortcut hints on all monitors")
-                checked:GlobalConfig.utilities.comfort.hintAllOutputs
-                onToggled: GlobalConfig.utilities.comfort.hintAllOutputs=checked
-            }
-        }
-        SettingsCard {
             title:Tr.tr("A keyboard layout for each application");icon:"keyboard"
             description:Tr.tr("Remember layout choices per application during this session. Changing the configured layout list clears incompatible choices; at most 128 applications are kept.")
             headerAction: StyledSwitch {Accessible.name:Tr.tr("Restore the layout when switching applications");checked:GlobalConfig.utilities.comfort.applicationLayouts;onToggled:GlobalConfig.utilities.comfort.applicationLayouts=checked}
-            RowButton {text:Tr.tr("Forget remembered layouts");icon:"restart_alt";onClicked:ApplicationLayouts.clear()}
+            ConfirmRow {
+                visible: GlobalConfig.utilities.comfort.applicationLayouts
+                text: Tr.tr("Forget remembered layouts")
+                confirmText: text
+                icon: "restart_alt"
+                onConfirmed: ApplicationLayouts.clear()
+            }
         }
         SettingsCard {
+            objectName: "keyRepeat"
             title: Tr.tr("Typing")
+            collapsible: true
+            expanded: false
+            description: Tr.tr("Repeat delay") + "  " + KeyboardConf.repeatDelay + " ms  ·  " +
+                Tr.tr("Repeat rate") + "  " + KeyboardConf.repeatRate
             icon: "keyboard"
 
             ToggleRow {
@@ -317,9 +307,34 @@ PageBase {
 
         }
         SettingsCard {
+            objectName: "shortcutHints"
+            collapsible: true
+            expanded: false
+            title:Tr.tr("Show shortcut hints")
+            icon:"keyboard"
+            description:Tr.tr("Toggle with Super+F2. Shows registered shortcuts and common Ctrl combinations.")
+            headerAction: StyledSwitch {
+                Accessible.name:Tr.tr("Toggle shortcut hints")
+                checked:ShellState.hintsEnabled
+                onToggled:{if(ShellState.hintsEnabled!==checked) Hypr.extras.message("eval if hics_shortcuts and hics_shortcuts.toggleHints then hics_shortcuts.toggleHints() end")}
+            }
+            StepperRow {
+                label:Tr.tr("Shortcut text size (%)")
+                from:75;to:200;stepSize:25
+                value:GlobalConfig.utilities.comfort.hintTextPercent
+                onMoved:value=>GlobalConfig.utilities.comfort.hintTextPercent=value
+            }
+            ToggleRow {
+                text:Tr.tr("Show shortcut hints on all monitors")
+                checked:GlobalConfig.utilities.comfort.hintAllOutputs
+                onToggled: GlobalConfig.utilities.comfort.hintAllOutputs=checked
+            }
+        }
+        SettingsCard {
             collapsible: true
             expanded: false
             title: Tr.tr("Caps Lock")
+            badge: root.capsItems.find(i => i.value === KeyboardConf.capsOption)?.text ?? Tr.tr("Custom")
             icon: "keyboard"
 
             SelectRow {
@@ -341,6 +356,7 @@ PageBase {
             collapsible: true
             expanded: false
             title: Tr.tr("Compose key")
+            badge: root.composeItems.find(i => i.value === KeyboardConf.composeOption)?.text ?? Tr.tr("Custom")
             icon: "keyboard"
 
             SelectRow {

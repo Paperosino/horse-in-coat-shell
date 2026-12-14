@@ -71,7 +71,13 @@ PageBase {
   else form=Object.assign({},form,{mode:"stacking",titlebar:"hide"});
  }
  property string deviceName:""
- property string deviceError:""
+ property int saveRequest: 0
+ readonly property Connections savedDevice: Connections {
+  target: DesktopRules
+  function onDeviceSaved(request: int): void {
+   if (root.saveRequest === request) root.deviceName = "";
+  }
+ }
  property DesktopBackend tools:DesktopBackend {}
  property string matchScope:"application"
  property string deviceKind:""
@@ -83,16 +89,38 @@ PageBase {
   form=next;
  }
  function optional(key,value):void {const next=Object.assign({},form);if(value===null)delete next[key];else next[key]=value;form=next;}
- function pickDevice(d):void {deviceName=d.name;deviceKind=d.kind;deviceValues=Object.assign({},DesktopRules.data.deviceRules.find(r=>r.name===d.name)?.values??{});}
+ function pickDevice(d):void {
+  saveRequest = 0;
+  deviceKind = d.kind;
+  deviceValues = Object.assign({}, DesktopRules.data.deviceRules.find(r=>r.name===d.name)?.values ?? {});
+  deviceName = d.name;
+ }
+ function readPair(text: string, size: bool): var {
+  const pieces = text.split(",").map(part => part.trim());
+  if (pieces.length !== 2 || pieces.some(part => !part)) return null;
+  const pair = pieces.map(Number);
+  return pair.every(n => Number.isFinite(n) && Math.abs(n) <= 100000 && (!size || n >= 0)) ? pair : null;
+ }
  Component.onCompleted:DesktopRules.refresh()
  SettingsColumn {
   width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   FeatureError {error:DesktopRules.error}
-  FeatureError {error:root.deviceError}
+  SettingsHero {
+   objectName: "hardwareGuide"
+   visible: root.devicesOnly && !root.compactHeader
+   warm: root.tabletsOnly
+   heading: root.tabletsOnly ? Tr.tr("Map to monitor") : Tr.tr("Individual input devices")
+   hint: root.tabletsOnly ? Tr.tr("Choose a pen tablet, then match its active area in millimetres to a screen region in pixels.") : Tr.tr("Device overrides follow the device name. Reset an individual value to inherit the global setting again.")
+   illustration: WidgetSample {
+    symbols: root.tabletsOnly ? ["edit", "arrow_forward", "monitor"] : ["keyboard", "mouse", "tune"]
+    compact: true
+   }
+  }
   SettingsCard {
    visible:root.devicesOnly
-   title:Tr.tr("A different feel for each device")
-   description:Tr.tr("Device overrides follow the device name. Reset an individual value to inherit the global setting again.")
+   title:Tr.tr("Connected devices")
+   badge: String(devices.count)
+   objectName: "deviceDirectory"
    icon:root.pageIcon
    RowButton {text:Tr.tr("Refresh connected devices and windows");icon:"refresh";onClicked:DesktopRules.refresh()}
    InfoRow {
@@ -234,12 +262,16 @@ PageBase {
       }
   }
   SettingsSheet {
+      objectName: "inputOverrides"
       title: root.deviceName
       requested: root.devicesOnly && !!root.deviceName
       onDismissed: root.deviceName = ""
-      FeatureError { error: root.deviceError || DesktopRules.error }
+      FeatureError { error: DesktopRules.error }
       SettingsCard {
-       visible:root.devicesOnly&&!!root.deviceName;title:root.deviceName;icon:root.deviceKind==="keyboards"?"keyboard":"mouse"
+       visible: root.devicesOnly && !!root.deviceName
+       title: root.deviceKind === "keyboards" ? Tr.tr("Keyboard") : root.deviceKind === "tablets" ? Tr.tr("Map to monitor") : Tr.tr("Pointer")
+       icon: root.deviceKind === "keyboards" ? "keyboard" : root.deviceKind === "tablets" ? "edit" : "mouse"
+       badge: String(Object.keys(root.deviceValues).length)
        Repeater {
         model:(root.deviceKind==="keyboards"?[{key:"kb_layout",label:"Keyboard layouts (comma separated)",type:"string"},{key:"kb_variant",label:"Keyboard variants",type:"string"},{key:"kb_options",label:"Keyboard options",type:"string"},{key:"repeat_rate",label:"Repeat rate",type:"int",min:1,max:100},{key:"repeat_delay",label:"Repeat delay",type:"int",min:100,max:2000}]:root.deviceKind==="tablets"?[{key:"output",label:"Map to monitor",type:"choice",choices:[{value:"",label:"All monitors"},{value:"current",label:"Current monitor"},...Monitors.monitors.map(m=>({value:m.name,label:m.description||m.name}))]},{key:"transform",label:"Rotation / flip (0–7)",type:"int",min:0,max:7},{key:"relative_input",label:"Relative input",type:"bool"},{key:"left_handed",label:"Left handed",type:"bool"},{key:"absolute_region_position",label:"Absolute mapped region position",type:"bool"}]:[{key:"sensitivity",label:"Pointer sensitivity",type:"slider",min:-1,max:1},{key:"accel_profile",label:"Pointer acceleration",type:"choice",choices:["","flat","adaptive"]},{key:"left_handed",label:"Left handed",type:"bool"},{key:"natural_scroll",label:"Natural scrolling",type:"bool"},{key:"scroll_factor",label:"Scroll speed",type:"slider",min:.1,max:10},...(/touchpad|trackpad|synaptics|elan/i.test(root.deviceName)?[{key:"tap-to-click",label:"Tap to click",type:"bool"},{key:"disable_while_typing",label:"Disable while typing",type:"bool"}]:[])])
         GenericSettingRow {
@@ -250,17 +282,71 @@ PageBase {
          onResetRequested:{const next=Object.assign({},root.deviceValues);delete next[modelData.key];root.deviceValues=next;}
         }
        }
-       Repeater {
-        model:root.deviceKind==="tablets"?[{key:"active_area_size",label:"Active area size in mm (width, height)"},{key:"active_area_position",label:"Active area offset in mm (x, y)"},{key:"region_size",label:"Mapped region size in pixels (width, height)"},{key:"region_position",label:"Mapped region position in pixels (x, y)"}]:[]
-        TextFieldRow {
-         required property var modelData
-         label:Tr.tr(modelData.label);subtext:Tr.tr("Two numbers separated by a comma; 0, 0 uses the default area.")
-         value:(root.deviceValues[modelData.key]??[0,0]).join(", ")
-         onEditingFinished:value=>{const parts=value.split(",").map(s=>Number(s.trim()));if(parts.length===2&&parts.every(Number.isFinite)&&(!modelData.key.endsWith("size")||parts.every(v=>v>=0))){root.deviceError="";root.deviceValues=Object.assign({},root.deviceValues,{[modelData.key]:parts});}else root.deviceError=Tr.tr("Enter two valid numbers separated by a comma.");}
+      }
+      Repeater {
+       id: areas
+       function editor(i: int): var { return itemAt(i); }
+       model: root.deviceKind === "tablets" && !!root.deviceName ? [
+        {size:"active_area_size", offset:"active_area_position", title:Tr.tr("Tablet surface · mm"), icon:"edit"},
+        {size:"region_size", offset:"region_position", title:Tr.tr("Screen region · px"), icon:"monitor"}
+       ] : []
+       SettingsCard {
+        id: area
+        readonly property alias pairs: dimensions
+        required property var modelData
+        title: modelData.title
+        icon: modelData.icon
+        description: Tr.tr("Two numbers separated by a comma; 0, 0 uses the default area.")
+        Repeater {
+         id: dimensions
+         model: [area.modelData.size, area.modelData.offset]
+         TextFieldRow {
+          id: pair
+          required property string modelData
+          required property int index
+          objectName: "pair-" + modelData
+          label: index === 0 ? Tr.tr("Width, height") : Tr.tr("Offset X, Y")
+          value: (root.deviceValues[modelData] ?? [0,0]).join(", ")
+          readonly property var parsed: root.readPair(field.text, index === 0)
+          subtext: parsed ? "" : Tr.tr("Enter two valid numbers separated by a comma.")
+         }
         }
        }
-       RowButton {text:Tr.tr("Save device overrides");icon:"save";disabled:DesktopRules.busy;onClicked:DesktopRules.call("save-device",{name:root.deviceName,values:root.deviceValues})}
-       RowButton {text:Tr.tr("Use global settings for this device");icon:"restart_alt";onClicked:{root.deviceValues={};DesktopRules.call("save-device",{name:root.deviceName,values:{}});}}
+      }
+      RowButton {
+       id: saveDevice
+       objectName: "saveOverrides"
+       text: Tr.tr("Save device overrides")
+       icon: "save"
+       disabled: DesktopRules.busy || !valid
+       readonly property bool valid: {
+        for (let i = 0; i < areas.count; ++i) {
+         const area = areas.editor(i);
+         const fields = area?.pairs;
+         if (!fields || fields.count !== 2) return false;
+         for (let j = 0; j < fields.count; ++j) if (!fields.itemAt(j)?.parsed) return false;
+        }
+        return true;
+       }
+       onClicked: {
+        const next = Object.assign({}, root.deviceValues);
+        for (let i = 0; i < areas.count; ++i) {
+         const area = areas.editor(i);
+         const fields = area.pairs;
+         for (let j = 0; j < fields.count; ++j) {
+          const pair = fields.itemAt(j);
+          if (next[pair.modelData] || pair.parsed.some(v => v !== 0)) next[pair.modelData] = pair.parsed;
+         }
+        }
+        root.saveRequest = DesktopRules.saveDevice(root.deviceName, next);
+       }
+      }
+      ConfirmRow {
+       text: Tr.tr("Use global settings for this device")
+       confirmText: text
+       icon: "restart_alt"
+       disabled: DesktopRules.busy
+       onConfirmed: root.saveRequest = DesktopRules.saveDevice(root.deviceName, {})
       }
   }
   SettingsForm {

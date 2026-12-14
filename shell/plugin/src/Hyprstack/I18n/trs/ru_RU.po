@@ -14660,3 +14660,18 @@ msgstr "Только сети в зоне доступа"
 
 msgid "Useful starting points"
 msgstr "С чего начать"
+
+msgid "Choose a pen tablet, then match its active area in millimetres to a screen region in pixels."
+msgstr "Выберите планшет и сопоставьте рабочую область в миллиметрах с участком экрана в пикселях."
+
+msgid "Tablet surface · mm"
+msgstr "Поверхность планшета · мм"
+
+msgid "Screen region · px"
+msgstr "Область экрана · пиксели"
+
+msgid "Width, height"
+msgstr "Ширина, высота"
+
+msgid "Offset X, Y"
+msgstr "Смещение X, Y"
