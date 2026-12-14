@@ -159,8 +159,27 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
 
-        RegionSection {}
-        // Language
+
+        SettingsHero {
+            id: formatPreview
+            objectName: "formatPreview"
+            visible: !root.compactHeader
+            readonly property var locale: Qt.locale((region.selected || region.currentLocale || Qt.locale().name).split(".")[0])
+            readonly property date example: new Date(2026, 10, 24, 16, 35)
+            heading: Tr.tr("Format preview") + "  ·  " + example.toLocaleDateString(locale, Locale.LongFormat)
+            hint: Number(12345.67).toLocaleString(locale, "f", 2) + "  ·  " + (region.selected || region.currentLocale || locale.name)
+            illustration: Item {
+                StyledText {
+                    anchors.centerIn: parent
+                    color: formatPreview.ink
+                    font: Tokens.font.headline.medium
+                    text: formatPreview.example.toLocaleTimeString(formatPreview.locale,
+                        GlobalConfig.services.clockFormat === ClockFormat.TwelveHour ? "h:mm AP"
+                        : GlobalConfig.services.clockFormat === ClockFormat.TwentyFourHour ? "HH:mm"
+                        : formatPreview.locale.timeFormat(Locale.ShortFormat))
+                }
+            }
+        }
         SettingsCard {
             title: Tr.tr("Language")
             icon: "language"
@@ -206,8 +225,9 @@ PageBase {
                 }
             }
 
-            // Weather
         }
+        RegionSection { id: region }
+
         SettingsCard {
             title: Tr.tr("Units")
             icon: "language"

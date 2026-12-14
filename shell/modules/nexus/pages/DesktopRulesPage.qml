@@ -98,29 +98,34 @@ PageBase {
    InfoRow {
     visible: root.devicesOnly && !devices.count && !DesktopRules.error
     label: root.tabletsOnly ? Tr.tr("Graphics tablets & pens") : Tr.tr("Individual input devices")
-    value: Tr.tr("No matching devices. Connect a device and refresh the list.")
+    value: deviceFilter.text ? Tr.tr("No results") : Tr.tr("No matching devices. Connect a device and refresh the list.")
+   }
+   SearchBar {
+    id: deviceFilter
+    Layout.fillWidth: true
+    objectName: "deviceFilter"
+    visible: (DesktopRules.data.devices?.length ?? 0) > 1 || !!text
+    placeholderText: Tr.tr("Find a device")
    }
    Repeater {
     id: devices
-    model: root.devicesOnly?(DesktopRules.data.devices??[]).filter(d=>!root.tabletsOnly||d.kind==="tablets"):[]
+    model: root.devicesOnly?(DesktopRules.data.devices??[]).filter(d=>(!root.tabletsOnly||d.kind==="tablets") && (d.name+" "+d.kind).toLowerCase().includes(deviceFilter.text.trim().toLowerCase())):[]
     RowButton {
      required property var modelData
-     text:modelData.name;subtext:modelData.kind;icon:"devices"
+     text: modelData.name
+     subtext: modelData.kind
+     trailingIcon: "chevron_right"
+     icon: modelData.kind === "tablets" ? "edit" : modelData.kind === "mice" ? "mouse"
+          : modelData.kind === "keyboards" ? "keyboard" : "devices"
      onClicked:root.pickDevice(modelData)
     }
    }
   }
-  SettingsForm {
-   visible:!root.devicesOnly;title:Tr.tr("Window controls");icon:"window";expanded:false
-   description:Tr.tr("One button layout for shell titlebars and GTK applications. Applications may hide unavailable actions or provide their own header.")
-   GenericSettingRow {spec:({label:"Button side",type:"choice",choices:[{value:"left",label:"Left"},{value:"right",label:"Right"}],value:root.controls.side});onEdited:v=>root.control("side",v)}
-   Repeater {model:[{id:"minimize",label:"Minimize"},{id:"maximize",label:"Maximize"},{id:"close",label:"Close"}];ToggleRow {required property var modelData;text:Tr.tr(modelData.label);checked:root.controls.order.includes(modelData.id);onToggled:root.toggleControl(modelData.id,checked)}}
-   GenericSettingRow {spec:({label:"Button order (left to right)",type:"choice",choices:["minimize,maximize,close","minimize,close,maximize","maximize,minimize,close","maximize,close,minimize","close,minimize,maximize","close,maximize,minimize"].map(v=>({value:v,label:v.split(",").map(k=>Tr.tr(k==="close"?"Close":k==="maximize"?"Maximize":"Minimize")).join(" · ")})),value:[...root.controls.order,...["minimize","maximize","close"].filter(v=>!root.controls.order.includes(v))].join(",")});onEdited:v=>root.control("order",v.split(",").filter(k=>root.controls.order.includes(k)))}
-   RowButton {text:Tr.tr("Apply window controls");icon:"check";disabled:DesktopRules.busy;onClicked:DesktopRules.call("save-controls",root.controls)}
-  }
   SettingsCard {
    visible:!root.devicesOnly;title:Tr.tr("Saved application rules");icon:"rule"
    description:Tr.tr("Later rules take precedence. Editing a rule preserves its position.")
+   badge: String(DesktopRules.data.rules?.length ?? 0)
+   RowButton {text:Tr.tr("Create a rule");icon:"add";onClicked:root.newRule()}
    Repeater {model:DesktopRules.data.rules;RowLayout {
     spacing: Tokens.spacing.small
     required property var modelData
@@ -130,7 +135,14 @@ PageBase {
     IconButton {icon:"arrow_upward";enabled:!DesktopRules.busy&&parent.index>0;onClicked:DesktopRules.call("move-rule",{id:parent.modelData.id,direction:-1})}
     IconButton {icon:"arrow_downward";enabled:!DesktopRules.busy&&parent.index<DesktopRules.data.rules.length-1;onClicked:DesktopRules.call("move-rule",{id:parent.modelData.id,direction:1})}
    }}
-   RowButton {text:Tr.tr("Create a rule");icon:"add";onClicked:root.newRule()}
+  }
+  SettingsForm {
+   visible:!root.devicesOnly;title:Tr.tr("Window controls");icon:"window";expanded:false
+   description:Tr.tr("One button layout for shell titlebars and GTK applications. Applications may hide unavailable actions or provide their own header.")
+   GenericSettingRow {spec:({label:"Button side",type:"choice",choices:[{value:"left",label:"Left"},{value:"right",label:"Right"}],value:root.controls.side});onEdited:v=>root.control("side",v)}
+   Repeater {model:[{id:"minimize",label:"Minimize"},{id:"maximize",label:"Maximize"},{id:"close",label:"Close"}];ToggleRow {required property var modelData;text:Tr.tr(modelData.label);checked:root.controls.order.includes(modelData.id);onToggled:root.toggleControl(modelData.id,checked)}}
+   GenericSettingRow {spec:({label:"Button order (left to right)",type:"choice",choices:["minimize,maximize,close","minimize,close,maximize","maximize,minimize,close","maximize,close,minimize","close,minimize,maximize","close,maximize,minimize"].map(v=>({value:v,label:v.split(",").map(k=>Tr.tr(k==="close"?"Close":k==="maximize"?"Maximize":"Minimize")).join(" · ")})),value:[...root.controls.order,...["minimize","maximize","close"].filter(v=>!root.controls.order.includes(v))].join(",")});onEdited:v=>root.control("order",v.split(",").filter(k=>root.controls.order.includes(k)))}
+   RowButton {text:Tr.tr("Apply window controls");icon:"check";disabled:DesktopRules.busy;onClicked:DesktopRules.call("save-controls",root.controls)}
   }
   SettingsSheet {
       title: Tr.tr("Rule details")

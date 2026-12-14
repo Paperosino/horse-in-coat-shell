@@ -44,8 +44,20 @@ PageBase {
             title:Tr.tr("Recent and pinned")
             description:Tr.tr("Pinned entries stay available when ordinary history expires or is cleared.")
             icon:"keep"
+            ToggleRow {
+                id: pinnedOnly
+                objectName: "pinnedOnly"
+                text: Tr.tr("Only pinned entries")
+                visible: root.backend.entries.length > 0
+            }
+            InfoRow {
+                visible: root.backend.entries.length > 0 && pinnedOnly.checked && !recent.count
+                label: pinnedOnly.text
+                value: Tr.tr("No results")
+            }
             Repeater {
-                model:root.backend.entries.slice(0,8)
+                id: recent
+                model: (pinnedOnly.checked ? root.backend.entries.filter(e => e.pinned) : root.backend.entries).slice(0,8)
                 ConnectedRect {
                     id:entry
                     required property var modelData
