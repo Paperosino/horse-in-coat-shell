@@ -122,7 +122,7 @@ ShellRoot {
   target:"interactions"
   function command(value:string):void {
    const panels=ShellState.componentsFor(win.screen).panels;
-   if(value==="quickPanel")win.screenState.toggleControlCenter();
+   if(value==="enableCorner")GlobalConfig.utilities.enabled=true;
    if(value==="utilities"){GlobalConfig.session.enabled=false;GlobalConfig.utilities.enabled=true;win.screenState.utilities=true;}
    if(value==="recordMenu")find(panels.utilities,"recordingModePicker").expanded=true;
    if(value==="confirmFixture")panels.utilities.pendingDeletion="fixture.mp4";
@@ -143,7 +143,7 @@ ShellRoot {
   function state():string {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
    const picker=find(p.utilities,"recordingModePicker");
-   return JSON.stringify({powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
+   return JSON.stringify({bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
     actions:menuActions,buttons:p.dock.motionButtons.filter(b=>b.objectName==="dockTaskButton").map(b=>({key:b.group.key,box:box(b)}))});
@@ -282,10 +282,20 @@ ShellRoot {
     action('overview');wait(lambda:state()['overview'] and state()['nativeOverview'],'Show all windows did not open native overview');escape();wait(lambda:not state()['overview'],'Overview Escape failed')
     print('PASS: context menu opens native overview; leaving a file drag cancels activation',flush=True)
     action('keep-above');action('close');wait(lambda:not window(a),'Context close did not close selected window');assert window(b),'Context close affected another application'
-    command("quickPanel")
+    move(400,310)
+    command("enableCorner")
+    move(1278,2 if state()["bottomBar"] else 898)
     wait(lambda:state().get("quick") and state()["quick"]["visible"],"Quick actions missing")
     time.sleep(.5)
     assert not state()["withVitals"]
+    escape()
+    wait(lambda:not state()["session"],"Quick panel did not dismiss at the corner")
+    time.sleep(.5)
+    assert not state()["session"], "Stationary pointer reopened the panel"
+    move(400,310)
+    move(1278,2 if state()["bottomBar"] else 898)
+    wait(lambda:state()["session"] and state().get("quick"),"Corner did not rearm")
+    time.sleep(.5)
     tile=state()["quick"]
     click(tile["x"]+tile["w"]/2,tile["y"]+tile["h"]/2,273)
     wait(lambda:state().get("detail")=="keepAwake","Right click did not open quick actions")

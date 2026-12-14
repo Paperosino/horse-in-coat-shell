@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import Hyprstack.Config
+import Hyprstack.Services as Services
 import qs.components
 import qs.services
 import qs.components.controls
@@ -25,6 +26,18 @@ CustomMouseArea {
     property bool dashboardHoverBlocked
     property bool dashboardTabHoverHeld
     property bool osdShortcutActive
+    // Mapping a new input region under a stationary pointer also sends enter.
+    // Arm after the initial frame and require a fresh entry after dismissal.
+    property bool cornerArmed: false
+    Timer {
+        interval: utilitiesCornerTimer.interval
+        running: Services.StartupPerformance.firstFrame
+        onTriggered: root.cornerArmed = !root.atQuickCorner(root.mouseX, root.mouseY) || !root.containsMouse
+    }
+    function atQuickCorner(x, y) {
+        return x >= width - 8 && x < width && y >= 0 && y < height
+            && (bar.atBottom ? y < 8 : y >= height - 8);
+    }
     property bool utilitiesShortcutActive
     property bool menuVisible: false
     readonly property bool utilityDialog: panels.utilities.visible && screenState.utilities
@@ -141,7 +154,7 @@ CustomMouseArea {
     // enter/leave events must not repeatedly close and recreate the drawers.
     HoverHandler {
         id: surfaceHover
-        onHoveredChanged: if (!hovered) { utilitiesCornerTimer.stop(); popoutLeaveTimer.restart(); root.bar.resumePopoutHover(); }
+        onHoveredChanged: if (!hovered) { root.cornerArmed = true; utilitiesCornerTimer.stop(); popoutLeaveTimer.restart(); root.bar.resumePopoutHover(); }
         onPointChanged: if (hovered) root.updatePointer(point.position.x, point.position.y)
     }
 
@@ -298,8 +311,9 @@ CustomMouseArea {
         }
 
         // Show utilities on hover
-        const atUtilitiesCorner = x >= width - 8 && (bar.atBottom ? y < 8 : y >= height - 8);
-        if (atUtilitiesCorner && !screenState.utilities) {
+        const atUtilitiesCorner = atQuickCorner(x, y);
+        if (!atUtilitiesCorner) cornerArmed = true;
+        if (cornerArmed && atUtilitiesCorner && !screenState.utilities) {
             if (!utilitiesCornerTimer.running)
                 utilitiesCornerTimer.start();
         } else {
@@ -331,8 +345,9 @@ CustomMouseArea {
         onTriggered: {
             if (root.screenState.session) return;
             const point = root.pointerPosition;
-            if (point.x >= root.width - 8 && (root.bar.atBottom ? point.y < 8 : point.y >= root.height - 8) && !root.fullscreen && Config.utilities.enabled) {
-                if(Config.session.enabled)root.screenState.toggleControlCenter();
+            if (root.cornerArmed && root.atQuickCorner(point.x, point.y) && !root.fullscreen && root.Config.utilities.enabled) {
+                root.cornerArmed = false;
+                if(root.Config.session.enabled)root.screenState.toggleControlCenter();
                 else root.screenState.utilities = true;
             }
         }
