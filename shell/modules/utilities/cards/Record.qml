@@ -14,6 +14,8 @@ ShellSurface {
     id: root
 
     required property var props
+    readonly property bool confirmingDeletion: !!props.recordingConfirmDelete
+    onConfirmingDeletionChanged: if (confirmingDeletion) mode.expanded = false
     required property ScreenState screenState
     readonly property real nonAnimHeight: btnLayout.implicitHeight + listOrControls.implicitHeight + layout.spacing + layout.anchors.margins * 2 + (errorText.visible ? errorText.implicitHeight + layout.spacing : 0)
 

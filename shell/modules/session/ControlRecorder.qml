@@ -14,6 +14,8 @@ ShellSurface {
     id: root
     required property ScreenState screenState
     required property var props
+    readonly property bool confirmingDeletion: !!props.recordingConfirmDelete
+    onConfirmingDeletionChanged: if (confirmingDeletion) options.expanded = false
     property bool history:false
     implicitHeight:body.implicitHeight+2*Tokens.padding.small
     color:ControlLayout.raised
