@@ -29,6 +29,8 @@ Variants {
   WlrLayershell.keyboardFocus:primary?WlrKeyboardFocus.Exclusive:WlrKeyboardFocus.None
   visible:Onboarding.running
   color:Colours.palette.m3surface
+  // These steps already have an interactive walkthrough in the main column.
+  readonly property bool showRecording: Onboarding.step!==0 && Onboarding.step!==8 && !inspectionPage
   readonly property bool compact:width < 610 * Tokens.scale || height < 560 * Tokens.scale
   NexusState {id:stateObject;screen:window.screen;isWindow:true;onClose:Onboarding.skip()}
   Connections {target:Onboarding;function onStepChanged():void {window.inspectionPage="";stateObject.subPageIdxStack=[];stateObject.pageHistory=[];}}
@@ -66,8 +68,11 @@ Variants {
       spacing:Tokens.spacing.extraSmall
       StyledText {
        Layout.fillWidth:true
-       text:"hics"
-       font:Tokens.font.title.builders.large.weight(Font.Bold).build()
+       text:window.width<=850*Tokens.scale ? Onboarding.steps[Onboarding.step].title : "hics"
+       wrapMode:Text.WrapAtWordBoundaryOrAnywhere
+       maximumLineCount:2
+       elide:Text.ElideRight
+       font:window.compact ? Tokens.font.title.medium : Tokens.font.title.builders.large.weight(Font.Bold).build()
       }
       StyledText {text:Tr.tr("Step %1 of %2").arg(Onboarding.step+1).arg(Onboarding.steps.length);color:Colours.palette.m3onSurfaceVariant}
      }
@@ -102,10 +107,10 @@ Variants {
         font:Tokens.font.title.builders.large.weight(Font.Bold).build()
         wrapMode:Text.Wrap
        }
-       DemoCard {Layout.fillWidth:true;Layout.preferredHeight:width*9/16;demoId:Onboarding.steps[Onboarding.step].demo;playing:window.visible&&window.primary}
+       DemoCard {visible:window.showRecording;Layout.fillWidth:true;Layout.preferredHeight:width*9/16;demoId:Onboarding.steps[Onboarding.step].demo;playing:window.visible&&window.primary}
        StyledText {Layout.fillWidth:true;text:Onboarding.steps[Onboarding.step].description;wrapMode:Text.WordWrap;color:Colours.palette.m3onSurfaceVariant;font:Tokens.font.body.medium}
        ToggleRow {text:Tr.tr("Play demonstrations");checked:Onboarding.data.settings.showDemos??true;onToggled:Onboarding.configure({showDemos:checked})}
-       StyledText {Layout.fillWidth:true;text:Tr.tr("Recorded in a real hics session. You can skip any step and change everything later.");wrapMode:Text.WordWrap;color:Colours.palette.m3onSurfaceVariant;font:Tokens.font.body.small}
+       StyledText {Layout.fillWidth:true;visible:window.showRecording;text:Tr.tr("Recorded in a real hics session. You can skip any step and change everything later.");wrapMode:Text.WordWrap;color:Colours.palette.m3onSurfaceVariant;font:Tokens.font.body.small}
       }
      }
     }
@@ -182,7 +187,7 @@ Variants {
     ColumnLayout {
      width:page.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter;spacing:Tokens.spacing.medium
      ToggleRow {visible:window.width<=850*Tokens.scale;text:Tr.tr("Play demonstrations");checked:Onboarding.data.settings.showDemos??true;onToggled:Onboarding.configure({showDemos:checked})}
-     DemoCard {Layout.fillWidth:true;Layout.maximumWidth:360*Tokens.scale;Layout.preferredHeight:width*9/16;visible:window.width<=850*Tokens.scale;demoId:Onboarding.steps[Onboarding.step].demo;playing:visible&&window.visible}
+     DemoCard {Layout.fillWidth:true;Layout.maximumWidth:360*Tokens.scale;Layout.preferredHeight:width*9/16;visible:window.width<=850*Tokens.scale && window.showRecording;demoId:Onboarding.steps[Onboarding.step].demo;playing:visible&&window.visible}
      StyledText {Layout.fillWidth:true;visible:window.width<=850*Tokens.scale;text:Onboarding.steps[Onboarding.step].description;wrapMode:Text.WordWrap;color:Colours.palette.m3onSurfaceVariant}
      Loader {
       Layout.fillWidth:true
