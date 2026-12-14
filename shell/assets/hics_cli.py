@@ -44,6 +44,48 @@ def qs_binary():
     return os.environ.get("HYPRSTACK_QS") or "qs"
 
 
+def restart_managed_shell() -> bool:
+    """Restart the service only when it owns this compositor session."""
+    import session_runner
+    if shell_path().resolve() == Path("/usr/share/hics/shell") and shutil.which("systemctl"):
+        try:
+            owner = session_runner.paths()[0].read_text().strip()
+        except (FileNotFoundError, ValueError):
+            owner = ""
+        if owner.isdecimal() and int(owner) > 0:
+            unit = "hic-session.service"
+            manager = ["systemctl", "--user"]
+            result = run([*manager, "show", unit, "--property=MainPID", "--value"],
+                         capture_output=True, text=True, timeout=5)
+            if result.stdout.strip() == owner:
+                run([*manager, "restart", unit], timeout=25)
+                return True
+
+    return False
+
+
+def stop_standalone_shell():
+    # Quickshell acknowledges "kill" before releasing its --no-duplicate lock.
+    qs = [qs_binary(), "-p", shell_path()]
+    listing = run([*qs, "list", "--json"], capture_output=True, text=True, timeout=5)
+    instances = json.loads(listing.stdout) if listing.stdout.lstrip().startswith("[") else []
+    if instances:
+        if len(instances) != 1:
+            raise ValueError("Multiple shell instances found")
+        try:
+            fd = os.pidfd_open(instances[0]["pid"])
+        except ProcessLookupError:
+            return
+        try:
+            with selectors.DefaultSelector() as poll:
+                poll.register(fd, selectors.EVENT_READ)
+                run([*qs, "kill"], timeout=10)
+                if not poll.select(10):
+                    raise ValueError("The previous shell has not stopped")
+        finally:
+            os.close(fd)
+
+
 def ipc(*args):
     return run([qs_binary(), "-p", shell_path(), "ipc", "call", *args], timeout=10)
 
@@ -663,7 +705,11 @@ def main():
         elif args.message:
             return ipc(*args.message).returncode
         else:
-            if args.kill or args.restart:
+            if args.restart and not args.kill:
+                if restart_managed_shell():
+                    return 0
+                stop_standalone_shell()
+            if args.kill:
                 run([qs_binary(), "-p", shell_path(), "kill"], timeout=10)
             if not args.kill:
                 command = ["hics-shell"] + (["--daemonize"] if args.daemon else [])

@@ -20,3 +20,41 @@ class LauncherPathsTests(unittest.TestCase):
                     path=base/name;path.write_text(source)
                     result=subprocess.run(['bash',str(path)],env=env,capture_output=True,text=True,check=True,timeout=5)
                     self.assertEqual(result.stdout.strip(),str(prefix))
+
+    def test_restart_delegates_to_matching_session_only(self):
+        import sys
+        from unittest.mock import patch
+        with patch.object(sys, 'path', [str(ROOT/'shell/assets'), *sys.path]):
+            import hics_cli as cli
+            import session_runner
+            with tempfile.TemporaryDirectory() as tmp:
+                lock = Path(tmp)/'session'
+                lock.write_text('1234')
+                with patch.object(session_runner, 'paths', return_value=(lock, None)), \
+                     patch.object(cli, 'shell_path', return_value=Path('/usr/share/hics/shell')), \
+                     patch.object(cli, 'run') as run, patch.object(cli.os, 'execvp') as launch, \
+                     patch.object(sys, 'argv', ['hics','shell','--restart','--daemon']):
+                    run.return_value.stdout = '1234\n'
+                    self.assertEqual(cli.main(), 0)
+                    run.assert_called_with(['systemctl','--user','restart','hic-session.service'], timeout=25)
+                    launch.assert_not_called()
+                    run.reset_mock()
+                    run.return_value.stdout = '5678\n'
+                    self.assertFalse(cli.restart_managed_shell())
+                    self.assertEqual(run.call_count, 1)
+
+    def test_standalone_restart_waits_for_exit(self):
+        import sys
+        from unittest.mock import patch
+        with patch.object(sys, 'path', [str(ROOT/'shell/assets'), *sys.path]):
+            import hics_cli as cli
+            with subprocess.Popen([sys.executable, '-c', 'import sys; sys.stdin.read()'],
+                                  stdin=subprocess.PIPE) as child, patch.object(cli, 'run') as run:
+                def invoke(command, **kwargs):
+                    if command[-1] == '--json':
+                        return subprocess.CompletedProcess(command, 0, '[{"pid":%d}]' % child.pid)
+                    self.assertEqual(command[-1], 'kill')
+                    child.stdin.close()
+                run.side_effect = invoke
+                cli.stop_standalone_shell()
+                self.assertEqual(child.poll(), 0)
