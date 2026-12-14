@@ -31,6 +31,23 @@ local function file_exists(path)
     return true
 end
 
+-- Hyprland can start on its own recovery configuration. Loading hics later
+-- misses hyprland.start. A session lock persists even after an explicit stop.
+do
+    local runtime = os.getenv("XDG_RUNTIME_DIR")
+    local signature = os.getenv("HYPRLAND_INSTANCE_SIGNATURE")
+    if os.getenv("HYPRSTACK_NESTED") ~= "1"
+        and file_exists(runtime .. "/hypr/" .. signature .. "/recoverycfg.lua") then
+        local requested = false
+        hl.on("config.reloaded", function()
+            if requested or file_exists(runtime .. "/hics-session-" .. signature) then return end
+            requested = true
+            local command = os.getenv("HYPRSTACK_SESSION_COMMAND") or "hics-session"
+            hl.exec_cmd(string.format("%q", command) .. " start")
+        end)
+    end
+end
+
 -- Only change hics-owned rules. Session exceptions never enter the saved file.
 do
     local rules = {}

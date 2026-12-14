@@ -34,3 +34,47 @@ with open(os.environ['HICS_SESSION_TEST_LOG'],'a') as out:out.write(json.dumps([
   self.assertFalse(any('restart' in c and any(unit in c for unit in ('hics-displays.service','hics-configuration.service','hics-desktop.service')) for c in calls))
  def test_no_compositor_environment_does_not_start_anything(self):
   self.env.pop('WAYLAND_DISPLAY');result,calls=self.run_entry('start');self.assertNotEqual(result.returncode,0);self.assertEqual(calls,[])
+ def test_recovery_reload_starts_only_missing_session(self):
+  import shutil
+  if not shutil.which('lua'):self.skipTest('Lua interpreter unavailable')
+  path=ROOT/'shell/assets/hyprland/layouts.lua'
+  source=path.read_text()
+  section=source[source.index('local function file_exists(path)'):source.index('-- Only change hics-owned rules.')]
+  script="""
+local calls=0
+local callback
+hl={exec_cmd=function() calls=calls+1 end, on=function(event,fn)
+  assert(event=="config.reloaded")
+  callback=fn
+end}
+""" + section + """
+if callback then callback();callback() end
+print(calls)
+"""
+  env=dict(self.env,XDG_RUNTIME_DIR=str(self.base),HYPRSTACK_NESTED='0')
+  def count():
+   return subprocess.check_output(['lua','-'],text=True,input=script,env=env,timeout=4).strip()
+  self.assertEqual(count(),'0')
+  directory=self.base/'hypr/fixture';directory.mkdir(parents=True)
+  (directory/'recoverycfg.lua').touch()
+  self.assertEqual(count(),'1')
+  env['HYPRSTACK_NESTED']='1'
+  self.assertEqual(count(),'0')
+  env['HYPRSTACK_NESTED']='0'
+  (self.base/'hics-session-fixture').touch()
+  self.assertEqual(count(),'0')
+ def test_session_handoff_skips_nested_compositors(self):
+  import socket,sys
+  from unittest.mock import patch
+  with patch.object(sys,'path',[str(ROOT/'shell/assets'),*sys.path]),patch.dict(os.environ,XDG_RUNTIME_DIR=str(self.base),HYPRLAND_INSTANCE_SIGNATURE='fixture'):
+   import session_runner
+   directory=self.base/'hypr/fixture';directory.mkdir(parents=True)
+   marker=self.base/'hics-compositor.json'
+   with socket.socket(socket.AF_UNIX) as sock:
+    sock.bind(str(directory/'.socket2.sock'))
+    os.environ['HYPRSTACK_NESTED']='1'
+    session_runner.publish_compositor()
+    self.assertFalse(marker.exists())
+    os.environ.pop('HYPRSTACK_NESTED')
+    session_runner.publish_compositor()
+    self.assertEqual(json.loads(marker.read_text()),{'signature':'fixture'})

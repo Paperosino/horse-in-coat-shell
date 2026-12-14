@@ -24,6 +24,20 @@ def paths():
     return Path(runtime) / ("hics-session-" + signature), Path(runtime) / "hypr" / signature / ".socket2.sock"
 
 
+def publish_compositor():
+    """The desktop job service can survive a compositor crash and a new login."""
+    if os.environ.get("HYPRSTACK_NESTED"):
+        return
+    lock, event = paths()
+    if not event.is_socket():
+        return
+    from theme_manager import atomic_json
+    try:
+        atomic_json(lock.parent / "hics-compositor.json", {"signature": event.parent.name})
+    except OSError as error:
+        print("Unable to publish compositor for background jobs:", error, file=sys.stderr)
+
+
 def activate_plain_shortcuts():
     """Leave basic input available during a crash loop, independent of QML."""
     try:
@@ -213,6 +227,7 @@ def run_session(force_safe=False):
                 recovery_data=Path(os.environ.get('HICS_DATA_DIR',os.environ.get('HYPRSTACK_DATA_DIR','/usr/share/hics')))
                 os.environ['FONTCONFIG_FILE']=str(recovery_data/'shell/recovery/fonts.conf')
             else:
+                publish_compositor()
                 if prepare_session(lambda:termination_requested) is False:return 0
             if termination_requested:return 0
             try: startup_candidate = None if safe_mode else shell_recovery.candidate()

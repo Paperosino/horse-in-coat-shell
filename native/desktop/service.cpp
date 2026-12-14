@@ -46,7 +46,18 @@ CommandResult command(const QString &program, const QStringList &args,
                       int timeout, int limit) {
   CommandResult result;
   QProcess p;
-  p.setProcessEnvironment(hics::util::applicationEnvironment());
+  auto env = hics::util::applicationEnvironment();
+  // A surviving job service retains its original login environment. Only
+  // redirect compositor commands, without interrupting transfers or backups.
+  const auto runtime = env.value("XDG_RUNTIME_DIR");
+  if (program == "hyprctl" && !runtime.isEmpty() && env.value("HYPRSTACK_NESTED").isEmpty()) {
+    const auto signature = readJson(runtime + "/hics-compositor.json").value("signature").toString();
+    static const QRegularExpression valid("^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,254}$");
+    if (valid.match(signature).hasMatch() &&
+        QFileInfo::exists(runtime + "/hypr/" + signature + "/.socket.sock"))
+      env.insert("HYPRLAND_INSTANCE_SIGNATURE", signature);
+  }
+  p.setProcessEnvironment(env);
   p.start(program, args);
   if (!p.waitForStarted(5000)) {
     result.error = p.errorString().toUtf8();
