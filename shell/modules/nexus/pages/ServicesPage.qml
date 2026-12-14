@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+import qs.components
 import Hyprstack.Config
 import Hyprstack.I18n
 import Hyprstack.Services
@@ -62,12 +64,34 @@ PageBase {
             }
         }
 
-        SettingsForm {
+        SettingsHero {
+            id: cadence
+            objectName: "monitoringInterval"
+            visible: !root.compactHeader
+            readonly property real seconds: GlobalConfig.dashboard.resourceUpdateInterval / 1000
+            heading: Tr.tr("Refresh every %1 s").arg(seconds.toLocaleString(Qt.locale(Tr.language), "f", 1))
+            hint: Gpu.name ? Tr.tr("Monitoring: %1").arg(Gpu.name) : Tr.tr("CPU, memory and GPU update interval (seconds)")
+            illustration: Item {
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 3 * Tokens.scale
+                    Repeater {
+                        model: 20
+                        Rectangle {
+                            required property int index
+                            width: 4 * Tokens.scale
+                            height: (index % Math.max(1, Math.round(2 * cadence.seconds)) === 0 ? 50 : 12) * Tokens.scale
+                            anchors.verticalCenter: parent.verticalCenter
+                            radius: width / 2
+                            color: cadence.ink
+                        }
+                    }
+                }
+            }
+        }
+        SettingsCard {
             title: Tr.tr("Polling")
-            description: Gpu.name || ""
             icon: "monitor_heart"
-
-            expanded: false
 
             StepperRow {
                 first: true
@@ -83,6 +107,13 @@ PageBase {
                 }
             }
 
+        }
+        SettingsCard {
+            title: Tr.tr("GPU")
+            icon: "monitor"
+            badge: root.gpuItems[GlobalConfig.services.gpuType]?.text ?? ""
+            collapsible: true
+            expanded: false
             SelectRow {
                 last: true
                 label: Tr.tr("GPU")

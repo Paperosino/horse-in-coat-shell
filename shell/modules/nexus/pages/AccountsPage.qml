@@ -11,6 +11,12 @@ PageBase {
  title:Tr.tr("Users & sign-in");pageIcon:"manage_accounts"
  property var snapshot:({})
  property var selected:null
+ property string draftName:""
+ readonly property bool lastAdmin: !!selected?.administrator && (snapshot.users ?? []).filter(u => u.administrator).length === 1
+ function inspect(person: var): void {
+  draftName = person.realName ?? "";
+  selected = person;
+ }
  property string newName:""
  property string newRealName:""
  property bool newAdministrator:false
@@ -26,7 +32,7 @@ PageBase {
    badge: root.snapshot.users ? String(root.snapshot.users.length) : ""
    Repeater {
     model: (root.snapshot.users ?? []).slice().sort((a,b) => Number(b.current) - Number(a.current))
-    RowButton {required property var modelData;text:modelData.realName||modelData.name;subtext:modelData.name+" · "+(modelData.administrator?Tr.tr("Administrator"):Tr.tr("Standard user"))+(modelData.current?" · "+Tr.tr("You"):"");trailingIcon:"chevron_right";icon:modelData.current?"manage_accounts":"person";onClicked:root.selected=modelData}
+    RowButton {required property var modelData;text:modelData.realName||modelData.name;subtext:modelData.name+" · "+(modelData.administrator?Tr.tr("Administrator"):Tr.tr("Standard user"))+(modelData.current?" · "+Tr.tr("You"):"");trailingIcon:"chevron_right";icon:modelData.current?"manage_accounts":"person";onClicked:root.inspect(modelData)}
    }
    RowButton {text:Tr.tr("Refresh");icon:"refresh";disabled:root.backend.busy;onClicked:root.refresh()}
   }
@@ -37,8 +43,34 @@ PageBase {
       FeatureError { error: root.backend.error }
       SettingsCard {
        visible:!!root.selected;title:root.selected?.name ? "@" + root.selected.name : "";icon:"manage_accounts"
-       TextFieldRow {label:Tr.tr("Display name");maximumLength:128;value:root.selected?.realName??"";onEditingFinished:value=>{if(value.trim()&&value!==root.selected?.realName)root.change("accounts.rename",{path:root.selected.path,realName:value});}}
-       ToggleRow {text:Tr.tr("Administrator");subtext:Tr.tr("The last available administrator cannot be demoted.");checked:root.selected?.administrator??false;onToggled:root.change("accounts.role",{path:root.selected.path,administrator:checked})}
+       badge: root.selected?.administrator ? Tr.tr("Administrator") : Tr.tr("Standard user")
+       TextFieldRow {
+        label: Tr.tr("Display name")
+        objectName: "accountNameDraft"
+        maximumLength: 128
+        value: root.draftName
+        onValueEdited: value => root.draftName = value
+       }
+       RowButton {
+        visible: root.draftName.trim() !== (root.selected?.realName ?? "")
+        text: Tr.tr("Save display name")
+        icon: "save"
+        disabled: root.backend.busy || !root.selected || !root.draftName.trim()
+        onClicked: root.change("accounts.rename", {path:root.selected.path, realName:root.draftName.trim()})
+       }
+      }
+      SettingsCard {
+       title: Tr.tr("Sign-in and privileges")
+       icon: "shield"
+       ConfirmRow {
+        objectName: "changeAccountRole"
+        text: root.selected?.administrator ? Tr.tr("Make standard user") : Tr.tr("Make administrator")
+        icon: "manage_accounts"
+        confirmText: text
+        subtext: root.lastAdmin ? Tr.tr("The last available administrator cannot be demoted.") : root.selected?.name ?? ""
+        disabled: root.lastAdmin || !root.selected || root.backend.busy
+        onConfirmed: root.change("accounts.role", {path: root.selected.path, administrator: !root.selected.administrator})
+       }
        RowButton {text:root.selected?.current?Tr.tr("Change my password"):Tr.tr("Set this user's password");icon:"password";subtext:Tr.tr("Opens the system password tool. Administrator resets do not unlock an existing encrypted keyring.");disabled:root.backend.busy;onClicked:root.backend.call("accounts.password",{name:root.selected.name,current:root.selected.current})}
       }
   }
@@ -51,6 +83,7 @@ PageBase {
    RowButton {text:Tr.tr("Create user");icon:"person_add";disabled:root.backend.busy||!/^[a-z_][a-z0-9_-]{0,31}$/.test(root.newName);onClicked:root.change("accounts.create",{name:root.newName,realName:root.newRealName,administrator:root.newAdministrator})}
   }
   SettingsCard {
+   badge: String(root.snapshot.sessions?.length ?? 0)
    title:Tr.tr("Active sessions");icon:"devices";collapsible:true;expanded:false
    description:Tr.tr("Ending another session closes its applications. Save its work first.")
    Repeater {model:root.snapshot.sessions??[]
@@ -61,6 +94,8 @@ PageBase {
    }
   }
   SettingsCard {
+   collapsible: true
+   expanded: !!root.snapshot.fingerprintReader
    title:Tr.tr("Fingerprint");icon:"fingerprint";description:root.snapshot.fingerprintReader||Tr.tr("A compatible reader and fprintd are required.")
    Repeater {model:root.snapshot.fingers??[]
     SettingsCard {id:enrolled;required property string modelData;title:Tr.tr(modelData);icon:"fingerprint"

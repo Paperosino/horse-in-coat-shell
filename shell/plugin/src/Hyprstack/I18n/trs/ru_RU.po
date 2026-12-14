@@ -2977,7 +2977,7 @@ msgstr "Определять режим и вариант темы по обоя
 #: modules/nexus/pages/ServicesPage.qml
 #, qt-format
 msgid "Monitoring: %1"
-msgstr "Интерфейс: %1"
+msgstr "Мониторинг: %1"
 
 #: modules/nexus/pages/ServicesPage.qml
 msgid "Override for GPU type"
@@ -14714,3 +14714,18 @@ msgstr "К последнему сообщению"
 
 msgid "Find text or a source application"
 msgstr "Найти текст или приложение"
+
+msgid "Refresh every %1 s"
+msgstr "Обновление каждые %1 с"
+
+msgid "Save display name"
+msgstr "Сохранить отображаемое имя"
+
+msgid "Sign-in and privileges"
+msgstr "Вход и права доступа"
+
+msgid "Make standard user"
+msgstr "Сделать обычным пользователем"
+
+msgid "Make administrator"
+msgstr "Сделать администратором"
