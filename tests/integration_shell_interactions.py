@@ -228,7 +228,7 @@ ShellRoot {
     resourcesTab:box(find(p.dashboard,"dashboardTab_2")),tab:win.screenState.dashboardTab,sidebar:win.screenState.sidebar,notices:inbox?.matches.length,clear:find(p.sidebar,"clearAllNotifications")?.visible,
     columns:search?.browser?.columns,appIndex:search?.browser?.view?.currentIndex,
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
-    bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
+    bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
     popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
@@ -469,6 +469,7 @@ ShellRoot {
     wait(lambda:state().get("detail")=="keepAwake","Right click did not open quick actions")
     escape()
     wait(lambda:state().get("detail")=="","Escape did not return to tiles")
+    wait(lambda:state()["quick"]["visible"],"Tile grid did not return")
     escape()
     wait(lambda:not state()["session"],"Quick actions did not dismiss")
     time.sleep(.5)
@@ -482,6 +483,11 @@ ShellRoot {
     if dock["visible"]:
         assert (panel["x"]+panel["w"]<=dock["x"] or dock["x"]+dock["w"]<=panel["x"]
                 or panel["y"]+panel["h"]<=dock["y"] or dock["y"]+dock["h"]<=panel["y"]), (panel,dock)
+    button=snapshot["centerPower"]
+    click(button["x"]+button["w"]/2,button["y"]+button["h"]/2)
+    wait(lambda:state()["powerAction"] and state()["powerAction"]["visible"],"Power actions did not open")
+    escape()
+    wait(lambda:state()["session"] and not state()["powerAction"],"Power actions remained loaded after Escape")
     escape()
     wait(lambda:not state()["session"],"Load panel did not dismiss")
     print("PASS: quick actions, secondary click, nested Escape, middle click and dock clearance",flush=True)
