@@ -98,11 +98,13 @@ StackView {
                     active: !itemObject.modelData.isSeparator
 
                     sourceComponent: Item {
-                        implicitHeight: label.implicitHeight
+                        implicitHeight: Math.max(36 * Tokens.scale, label.implicitHeight + Tokens.padding.small)
 
                         transform: ButtonPress { input: pressArea2; down: pressArea2.motionPressed }
                         StateLayer {
                             id: pressArea2
+                            keyboardFocusable: true
+                            Accessible.name: label.text
                             anchors.margins: -Tokens.padding.extraSmall / 2
                             anchors.leftMargin: -Tokens.padding.small
                             anchors.rightMargin: -Tokens.padding.small
@@ -126,6 +128,7 @@ StackView {
 
                         Loader {
                             id: icon
+                            anchors.verticalCenter: parent.verticalCenter
 
                             asynchronous: true
                             anchors.left: parent.left
@@ -142,11 +145,12 @@ StackView {
 
                         StyledText {
                             id: label
+                            anchors.verticalCenter: parent.verticalCenter
 
                             anchors.left: icon.right
                             anchors.leftMargin: icon.active ? Tokens.spacing.medium : 0
 
-                            text: labelMetrics.elidedText
+                            textFormat: Text.PlainText; text: labelMetrics.elidedText
                             color: itemObject.modelData.enabled ? Colours.palette.m3onSurface : Colours.palette.m3outline
                         }
 

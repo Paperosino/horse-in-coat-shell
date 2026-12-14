@@ -46,7 +46,7 @@ Item {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: root.client?.title ?? ""
+                    textFormat: Text.PlainText; text: root.client?.title ?? ""
                     font: Tokens.font.body.medium
                     elide: Text.ElideRight
                 }

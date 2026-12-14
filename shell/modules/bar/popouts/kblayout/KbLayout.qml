@@ -28,7 +28,7 @@ ColumnLayout {
         Layout.topMargin: Tokens.padding.medium
         Layout.rightMargin: Tokens.padding.extraSmall
         text: Tr.tr("Keyboard layouts")
-        font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
+        font: Tokens.font.title.small
     }
 
     ListView {
@@ -42,7 +42,7 @@ ColumnLayout {
 
         clip: true
         interactive: true
-        implicitHeight: Math.min(contentHeight, 320)
+        implicitHeight: Math.min(contentHeight, 320 * Tokens.scale)
         visible: kb.visibleModel.count > 0
         spacing: Tokens.spacing.small
 
@@ -51,11 +51,11 @@ ColumnLayout {
                 properties: "opacity"
                 from: 0
                 to: 1
-                duration: 140
+                duration: GlobalConfig.appearance.reducedMotion ? 0 : 140
             }
             NumberAnimation {
                 properties: "y"
-                duration: 180
+                duration: GlobalConfig.appearance.reducedMotion ? 0 : 180
                 easing.type: Easing.OutCubic
             }
         }
@@ -63,20 +63,20 @@ ColumnLayout {
             NumberAnimation {
                 properties: "opacity"
                 to: 0
-                duration: 100
+                duration: GlobalConfig.appearance.reducedMotion ? 0 : 100
             }
         }
         move: Transition {
             NumberAnimation {
                 properties: "y"
-                duration: 180
+                duration: GlobalConfig.appearance.reducedMotion ? 0 : 180
                 easing.type: Easing.OutCubic
             }
         }
         displaced: Transition {
             NumberAnimation {
                 properties: "y"
-                duration: 180
+                duration: GlobalConfig.appearance.reducedMotion ? 0 : 180
                 easing.type: Easing.OutCubic
             }
         }
@@ -89,13 +89,18 @@ ColumnLayout {
             readonly property bool isDisabled: layoutIndex > 3
 
             width: list.width
-            height: Math.max(36, rowText.implicitHeight + Tokens.padding.small)
-            ToolTip.visible: isDisabled && layerObject.containsMouse
-            ToolTip.text: Tr.tr("XKB limitation: maximum 4 layouts allowed")
+            height: Math.max(40 * Tokens.scale, rowText.implicitHeight + Tokens.padding.small)
+            HoverHandler { id: hover }
+            ShellHint {
+                showing: kbDelegate.isDisabled && hover.hovered
+                message: Tr.tr("XKB limitation: maximum 4 layouts allowed")
+            }
 
             transform: ButtonPress { input: layerObject; down: layerObject.motionPressed }
             StateLayer {
                 id: layerObject
+                keyboardFocusable: true
+                Accessible.name: kbDelegate.label
 
                 onClicked: {
                     if (!kbDelegate.isDisabled)
@@ -181,13 +186,13 @@ ColumnLayout {
                     target: activeRow
                     property: "opacity"
                     to: 0.0
-                    duration: 70
+                    duration: GlobalConfig.appearance.reducedMotion ? 0 : 70
                 }
                 NumberAnimation {
                     target: activeRow
                     property: "scale"
                     to: 0.92
-                    duration: 70
+                    duration: GlobalConfig.appearance.reducedMotion ? 0 : 70
                 }
             }
 
@@ -196,14 +201,14 @@ ColumnLayout {
                     target: activeRow
                     property: "opacity"
                     to: 1.0
-                    duration: 160
+                    duration: GlobalConfig.appearance.reducedMotion ? 0 : 160
                     easing.type: Easing.OutCubic
                 }
                 NumberAnimation {
                     target: activeRow
                     property: "scale"
                     to: 1.0
-                    duration: 220
+                    duration: GlobalConfig.appearance.reducedMotion ? 0 : 220
                     easing.type: Easing.OutBack
                 }
             }

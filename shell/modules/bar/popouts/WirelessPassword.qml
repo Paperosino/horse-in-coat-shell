@@ -14,10 +14,10 @@ ColumnLayout {
     id: root
 
     required property PopoutState popouts
-    property var network: null
+    required property var network
     property bool isClosing: false
 
-    readonly property bool shouldBeVisible: root.popouts.currentName === "wirelesspassword"
+    readonly property bool shouldBeVisible: root.popouts.hasCurrent && root.popouts.currentName === "wirelesspassword"
 
     function checkConnectionStatus(): void {
         if (!root.shouldBeVisible || !connectButton.connecting) {
@@ -93,34 +93,12 @@ ColumnLayout {
 
     Keys.onEscapePressed: closeDialog()
 
-    Connections {
-        function onCurrentNameChanged() {
-            if (root.popouts.currentName === "wirelesspassword") {
-                // Update network when popout becomes active
-                Qt.callLater(() => {
-                    // Try to get network from parent Content's networkPopout
-                    const content = root.parent?.parent?.parent;
-                    if (content) {
-                        const networkPopout = content.children.find(c => c.name === "network");
-                        if (networkPopout && networkPopout.item) {
-                            root.network = networkPopout.item.passwordNetwork;
-                        }
-                    }
-                    // Force focus to password container when popout becomes active
-                    // Use Timer for actual delay to ensure dialog is fully rendered
-                    focusTimer.start();
-                });
-            }
-        }
-
-        target: root.popouts
-    }
-
     Timer {
         id: focusTimer
 
         interval: 150
         onTriggered: {
+            if (!root.shouldBeVisible || root.isClosing) return;
             root.forceActiveFocus();
             passwordContainer.forceActiveFocus();
         }
@@ -156,12 +134,12 @@ ColumnLayout {
 
             Anim {
                 type: Anim.DefaultEffects
-                target: parent
+                target: passwordCard
                 property: "opacity"
                 to: 0
             }
             Anim {
-                target: parent
+                target: passwordCard
                 property: "scale"
                 to: 0.7
             }
@@ -185,11 +163,15 @@ ColumnLayout {
             StyledText {
                 Layout.alignment: Qt.AlignHCenter
                 text: Tr.tr("Enter password")
-                font: Tokens.font.body.builders.large.weight(Font.Medium).build()
+                font: Tokens.font.title.medium
             }
 
             StyledText {
                 id: networkNameText
+                textFormat: Text.PlainText
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WrapAnywhere
 
                 Layout.alignment: Qt.AlignHCenter
                 text: {
@@ -202,37 +184,8 @@ ColumnLayout {
                     }
                     return Tr.tr("Unknown network");
                 }
-                color: Colours.palette.m3outline
+                color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.small
-            }
-
-            Timer {
-                property int attempts: 0
-
-                interval: 50
-                running: root.shouldBeVisible && (!root.network || !root.network.ssid)
-                repeat: true
-                onTriggered: {
-                    attempts++;
-                    // Keep trying to get network from Network component
-                    const content = root.parent?.parent?.parent;
-                    if (content) {
-                        const networkPopout = content.children.find(c => c.name === "network");
-                        if (networkPopout && networkPopout.item && networkPopout.item.passwordNetwork) {
-                            root.network = networkPopout.item.passwordNetwork;
-                        }
-                    }
-                    // Stop if we got it or after 20 attempts (1 second)
-                    if ((root.network && root.network.ssid) || attempts >= 20) {
-                        stop();
-                        attempts = 0;
-                    }
-                }
-                onRunningChanged: {
-                    if (!running) {
-                        attempts = 0;
-                    }
-                }
             }
 
             StyledText {
@@ -282,8 +235,9 @@ ColumnLayout {
                     }
 
                     if (event.key === Qt.Key_Escape) {
-                        event.accepted = false;
-                        closeDialog();
+                        event.accepted = true;
+                        root.closeDialog();
+                        return;
                     }
 
                     // Clear error when user starts typing
@@ -331,7 +285,7 @@ ColumnLayout {
 
                     interval: 50
                     onTriggered: {
-                        passwordContainer.forceActiveFocus();
+                        if (root.shouldBeVisible && !root.isClosing) passwordContainer.forceActiveFocus();
                     }
                 }
 
@@ -375,7 +329,7 @@ ColumnLayout {
 
                     anchors.centerIn: parent
                     text: Tr.tr("Password")
-                    color: Colours.palette.m3outline
+                    color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.mono.medium
                     opacity: passwordContainer.passwordBuffer ? 0 : 1
 
@@ -581,7 +535,7 @@ ColumnLayout {
         interval: 500
         onTriggered: {
             // Double-check connection is still active
-            if (root.shouldBeVisible && Nmcli.active && Nmcli.active.ssid) {
+            if (root.shouldBeVisible && root.network?.ssid && Nmcli.active && Nmcli.active.ssid) {
                 const stillConnected = Nmcli.active.ssid.toLowerCase().trim() === root.network.ssid.toLowerCase().trim();
                 if (stillConnected) {
                     connectionMonitor.stop();
@@ -591,7 +545,7 @@ ColumnLayout {
                     if (root.popouts.currentName === "wirelesspassword") {
                         root.popouts.currentName = "network";
                     }
-                    closeDialog();
+                    root.closeDialog();
                 }
             }
         }

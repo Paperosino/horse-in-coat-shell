@@ -14986,3 +14986,6 @@ msgstr "Очистить историю буфера обмена?"
 
 msgid "All unpinned entries will be removed, including those outside the search results."
 msgstr "Удалятся все незакреплённые записи, даже те, которые не попали в результаты поиска."
+
+msgid "NetworkManager could not complete the request."
+msgstr "Не удалось выполнить запрос к NetworkManager."

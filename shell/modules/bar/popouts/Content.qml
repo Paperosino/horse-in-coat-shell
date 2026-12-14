@@ -13,7 +13,7 @@ Item {
     readonly property var hostWindow: QsWindow.window
 
     required property PopoutState popouts
-    readonly property Popout currentPopout: content.children.find(c => c.shouldBeActive) ?? null
+    readonly property Popout currentPopout: viewport.contentItem.children.find(c => c.shouldBeActive) ?? null
     readonly property Item current: currentPopout?.item ?? null
 
     readonly property var trayItemsToIndices: SystemTray.items.values.filter(i => i.status !== Status.Passive && !GlobalConfig.bar.tray.hiddenIcons.includes(i.id)).reduce((acc, item, i) => {
@@ -21,14 +21,29 @@ Item {
         return acc;
     }, {})
 
-    implicitWidth: currentPopout ? currentPopout.implicitWidth + Tokens.padding.large * 2 : 0
-    implicitHeight: currentPopout ? currentPopout.implicitHeight + Tokens.padding.large * 2 : 0
+    readonly property real inset: Tokens.padding.large
+    implicitWidth: currentPopout ? Math.min(currentPopout.implicitWidth + inset * 2, popouts.screen.width - 2 * inset) : 0
+    implicitHeight: currentPopout ? Math.min(currentPopout.implicitHeight + inset * 2, popouts.screen.height * 0.8) : 0
 
-    Item {
-        id: content
-
+    // Keep the outer membrane attached to its trigger even when a panel
+    // needs more space than the output can provide.
+    Flickable {
+        id: viewport
         anchors.fill: parent
-        anchors.margins: Tokens.padding.large
+        anchors.margins: root.inset
+        clip: contentWidth > width || contentHeight > height
+        contentWidth: Math.max(width, root.currentPopout?.implicitWidth ?? 0)
+        contentHeight: Math.max(height, root.currentPopout?.implicitHeight ?? 0)
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: clip
+        Connections {
+            target: root
+            function onCurrentPopoutChanged(): void {
+                viewport.contentX = 0;
+                viewport.contentY = 0;
+            }
+        }
+        // Loaders remain direct children of the viewport's content item.
 
         Popout {
             name: "layouts"
@@ -50,8 +65,6 @@ Item {
         }
 
         Popout {
-            id: networkPopout
-
             name: "network"
             sourceComponent: Network {
                 popouts: root.popouts
@@ -60,51 +73,10 @@ Item {
         }
 
         Popout {
-            id: passwordPopout
-
             name: "wirelesspassword"
             sourceComponent: WirelessPassword {
-                id: passwordComponent
-
                 popouts: root.popouts
-                network: (networkPopout.item as Network)?.passwordNetwork ?? null
-            }
-
-            Connections {
-                function onCurrentNameChanged() {
-                    // Update network immediately when password popout becomes active
-                    if (root.popouts.currentName === "wirelesspassword") {
-                        // Set network immediately if available
-                        if ((networkPopout.item as Network)?.passwordNetwork) {
-                            if (passwordPopout.item) {
-                                (passwordPopout.item as WirelessPassword).network = (networkPopout.item as Network).passwordNetwork;
-                            }
-                        }
-                        // Also try after a short delay in case networkPopout.item wasn't ready
-                        Qt.callLater(() => {
-                            if (passwordPopout.item && (networkPopout.item as Network)?.passwordNetwork) {
-                                (passwordPopout.item as WirelessPassword).network = (networkPopout.item as Network).passwordNetwork;
-                            }
-                        }, 100);
-                    }
-                }
-
-                target: root.popouts
-            }
-
-            Connections {
-                function onItemChanged() {
-                    // When network popout loads, update password popout if it's active
-                    if (root.popouts.currentName === "wirelesspassword" && passwordPopout.item) {
-                        Qt.callLater(() => {
-                            if ((networkPopout.item as Network)?.passwordNetwork) {
-                                (passwordPopout.item as WirelessPassword).network = (networkPopout.item as Network).passwordNetwork;
-                            }
-                        });
-                    }
-                }
-
-                target: networkPopout
+                network: root.popouts.pendingNetwork
             }
         }
 
@@ -184,6 +156,8 @@ Item {
 
         anchors.centerIn: parent
 
+        enabled: shouldBeActive && root.popouts.hasCurrent
+        scale: GlobalConfig.appearance.reducedMotion || name === "tasks" ? 1 : 0.975 + 0.025 * opacity
         opacity: 0
         active: false
 

@@ -15,7 +15,7 @@ ColumnLayout {
     implicitWidth: 300 * Tokens.scale
     StyledText {
         text: Tr.tr("Window layout")
-        font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
+        font: Tokens.font.title.small
     }
     Repeater {
         model: LayoutModes.modes

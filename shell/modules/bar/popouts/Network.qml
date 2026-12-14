@@ -16,6 +16,10 @@ ColumnLayout {
     id:root
     required property PopoutState popouts
     property var vpnBackend:NetworkManagerVpn
+    readonly property string issue: vpnBackend.error || Nmcli.lastError || ""
+    readonly property bool technical: /GDBus|org[.]freedesktop[.]|QDBus/.test(issue)
+    property bool detailsOpen: false
+    onIssueChanged: detailsOpen = false
     // Kept for the parent popout and password-dialog hand-off.
     property string view:"wireless"
     property string connectingToSsid:""
@@ -46,7 +50,13 @@ ColumnLayout {
             if(row.active){Nmcli.disconnectFromNetwork();return;}
             connectingToSsid=row.data.ssid;
             NetworkConnection.handleConnect(row.data,null,network=>{
-                root.connectingToSsid="";root.passwordNetwork=network;root.showPasswordDialog=true;root.popouts.currentName="wirelesspassword";
+                if (!root.popouts.hasCurrent || root.popouts.currentName !== "network"
+                        || root.connectingToSsid !== network?.ssid) return;
+                root.connectingToSsid = "";
+                root.passwordNetwork = network;
+                root.showPasswordDialog = true;
+                root.popouts.pendingNetwork = network;
+                root.popouts.currentName = "wirelesspassword";
             });
         }
     }
@@ -55,8 +65,15 @@ ColumnLayout {
     Timer {interval:4000;running:root.visible;repeat:true;onTriggered:if(!root.vpnBackend.busy)root.vpnBackend.refresh()}
     RowLayout {
         Layout.fillWidth:true
-        StyledText {Layout.fillWidth:true;text:Tr.tr("Network");font:Tokens.font.body.builders.medium.weight(Font.Medium).build()}
-        IconButton {objectName:"networkSettingsButton";Accessible.name:Tr.tr("Network settings");icon:"settings";type:IconButton.Text;onClicked:root.openSettings()}
+        StyledText {Layout.fillWidth:true;text:Tr.tr("Network");font:Tokens.font.title.small}
+        IconButton {
+            visible: root.technical
+            icon: "info"
+            type: IconButton.Text
+            Accessible.name: Tr.tr("Details")
+            hintText: Accessible.name
+            onClicked: root.detailsOpen = !root.detailsOpen
+        }
     }
     RowLayout {
         visible:Nmcli.hasWirelessHardware
@@ -100,7 +117,7 @@ ColumnLayout {
                 MaterialIcon {text:row.modelData.kind==="vpn"?"vpn_key":row.modelData.kind==="ethernet"?"cable":Icons.getNetworkIcon(row.modelData.data.strength);color:row.modelData.active?Colours.palette.m3primary:Colours.palette.m3onSurfaceVariant}
                 ColumnLayout {
                     Layout.fillWidth:true;Layout.minimumWidth:0;spacing:0
-                    StyledText {Layout.fillWidth:true;text:row.modelData.name;elide:Text.ElideRight;maximumLineCount:1;font:Tokens.font.body.medium}
+                    StyledText {Layout.fillWidth:true;textFormat:Text.PlainText;text:row.modelData.name;elide:Text.ElideRight;maximumLineCount:1;font:Tokens.font.body.medium}
                     StyledText {
                         Layout.fillWidth:true;elide:Text.ElideRight;maximumLineCount:1;font:Tokens.font.body.small;color:Colours.palette.m3onSurfaceVariant
                         text:row.modelData.pending?Tr.tr("Connecting"):row.modelData.active?Tr.trCtx("Connected","network connected"):row.modelData.kind==="vpn"?Tr.tr("VPN"):row.modelData.kind==="ethernet"?Tr.tr("Ethernet"):row.modelData.data.isSecure?Tr.trCtx("Secured","network filter"):Tr.tr("Open network")
@@ -113,8 +130,17 @@ ColumnLayout {
     StyledText {visible:root.connectionRows.length===0;Layout.fillWidth:true;text:Tr.tr("No connections available");wrapMode:Text.WordWrap;font:Tokens.font.body.small;color:Colours.palette.m3onSurfaceVariant}
     StyledText {
         Layout.fillWidth:true;visible:text.length>0
-        text:Tr.tr(root.vpnBackend.error||Nmcli.lastError)
+        text: root.technical ? Tr.tr("NetworkManager could not complete the request.") : Tr.tr(root.issue)
         color:Colours.palette.m3error;font:Tokens.font.body.small;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight;textFormat:Text.PlainText
+    }
+    StyledText {
+        Layout.fillWidth: true
+        visible: root.detailsOpen && root.technical
+        text: root.issue.slice(0, 1024)
+        textFormat: Text.PlainText
+        color: Colours.palette.m3onSurfaceVariant
+        font: Tokens.font.body.small
+        wrapMode: Text.WrapAnywhere
     }
     RowButton {first:true;last:true;objectName:"networkSettingsRow";text:Tr.tr("Network settings");icon:"settings";onClicked:root.openSettings()}
     Connections {

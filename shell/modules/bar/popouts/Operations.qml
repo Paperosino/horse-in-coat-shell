@@ -21,7 +21,7 @@ ColumnLayout {
  RowLayout {
   Layout.fillWidth:true
   MaterialIcon {text:"pending_actions";color:Colours.palette.m3primary}
-  StyledText {text:Tr.tr("Background operations");Layout.fillWidth:true;font:Tokens.font.body.large}
+  StyledText {text:Tr.tr("Background operations");Layout.fillWidth:true;font:Tokens.font.title.small}
   IconButton {icon:"settings";onClicked:{root.popouts.hasCurrent=false;WindowFactory.openPage("operations");}}
  }
  StyledFlickable {

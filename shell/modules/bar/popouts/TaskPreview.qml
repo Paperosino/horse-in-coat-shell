@@ -8,6 +8,7 @@ import Quickshell.Widgets
 import Hyprstack.Config
 import qs.components
 import qs.services
+import qs.utils
 
 Item {
     id: root
@@ -57,17 +58,26 @@ Item {
                         clip: true
 
                         Loader {
+                            id: capture
                             anchors.fill: parent
-                            active: root.visible && !card.minimized && !!card.modelData?.wayland
+                            active: root.visible && !!card.modelData?.wayland
                             sourceComponent: ScreencopyView {
                                 captureSource: card.modelData?.wayland ?? null
-                                live: true
+                                live: !card.minimized
                                 constraintSize: Qt.size(250, 140)
                             }
                         }
 
-                        MaterialIcon {
+                        IconImage {
                             anchors.centerIn: parent
+                            visible: !(capture.item as ScreencopyView)?.hasContent
+                            implicitSize: 44 * Tokens.scale
+                            source: Icons.getAppIcon(card.modelData?.lastIpcObject.class ?? "", "application-x-executable")
+                        }
+                        MaterialIcon {
+                            anchors.bottom: parent.bottom
+                            anchors.right: parent.right
+                            anchors.margins: Tokens.padding.small
                             visible: card.minimized
                             text: "minimize"
                             color: Colours.palette.m3onSurfaceVariant
@@ -84,7 +94,7 @@ Item {
 
                     StyledText {
                         width: parent.width
-                        text: card.modelData?.title ?? ""
+                        textFormat: Text.PlainText; text: card.modelData?.title ?? ""
                         elide: Text.ElideRight
                         font: Tokens.font.body.small
                     }

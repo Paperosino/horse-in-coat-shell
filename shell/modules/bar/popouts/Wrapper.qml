@@ -69,9 +69,9 @@ Item {
     Keys.onEscapePressed: {
         // Forward escape to password popout if active, otherwise close
         if (currentName === "wirelesspassword" && contentObject.item) {
-            const passwordPopout = (contentObject.item as Content)?.children.find(c => c.name === "wirelesspassword");
-            if (passwordPopout && passwordPopout.item) {
-                passwordPopout.item.closeDialog();
+            const passwordPopout = (contentObject.item as Content)?.current as WirelessPassword;
+            if (passwordPopout) {
+                passwordPopout.closeDialog();
                 return;
             }
         }
