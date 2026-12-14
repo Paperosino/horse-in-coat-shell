@@ -440,6 +440,45 @@ Item {
         }
     }
 
+    component DetailHeader: RowLayout {
+        id: detailHeader
+        required property string title
+        required property string metadata
+        signal back()
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        spacing: Tokens.spacing.small
+
+        IconButton {
+            icon: "arrow_back"
+            type: IconButton.Tonal
+            Accessible.name: Tr.tr("Back")
+            hintText: Accessible.name
+            onClicked: detailHeader.back()
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            spacing: Tokens.spacing.extraSmall
+            StyledText {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: detailHeader.title
+                font: Tokens.font.title.small
+                wrapMode: Text.Wrap
+            }
+            StyledText {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: detailHeader.metadata
+                textFormat: Text.PlainText
+                font: Tokens.font.label.small
+                color: Colours.palette.m3onSurfaceVariant
+                elide: Text.ElideRight
+            }
+        }
+    }
+
     // 2. TEXT EDITOR VIEW
     ColumnLayout {
         id: editLayout
@@ -448,38 +487,10 @@ Item {
         spacing: Tokens.spacing.medium
         visible: root.editingEntry !== null
 
-        // Top bar
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Tokens.spacing.small
-
-            IconButton {
-                icon: "arrow_back"
-                onClicked: root.cancelEditing()
-            }
-
-            StyledText {
-                text: Tr.tr("Edit clipboard text")
-                font: Tokens.font.title.small
-                color: Colours.palette.m3onSurface
-            }
-
-            Item { Layout.fillWidth: true }
-
-            StyledRect {
-                implicitWidth: charCountText.implicitWidth + Tokens.padding.small * 2
-                implicitHeight: charCountText.implicitHeight + Tokens.padding.extraSmall
-                radius: Tokens.rounding.full
-                color: Colours.palette.m3surfaceContainerHigh
-
-                StyledText {
-                    id: charCountText
-                    anchors.centerIn: parent
-                    text: editTextEdit.text.length + " " + Tr.tr("chars")
-                    font: Tokens.font.label.small
-                    color: Colours.palette.m3onSurfaceVariant
-                }
-            }
+        DetailHeader {
+            title: Tr.tr("Edit clipboard text")
+            metadata: editTextEdit.text.length + " " + Tr.tr("chars")
+            onBack: root.cancelEditing()
         }
 
         // Editor Area
@@ -509,6 +520,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top
                     anchors.topMargin: Tokens.padding.large
+                    textFormat: TextEdit.PlainText
                     wrapMode: TextEdit.Wrap
                     selectByMouse: true
                     color: Colours.palette.m3onSurface
@@ -526,14 +538,17 @@ Item {
             Layout.fillWidth: true
             spacing: Tokens.spacing.small
 
-            Item { Layout.fillWidth: true }
+
 
             TextButton {
+                type: TextButton.Tonal
                 text: Tr.tr("Cancel")
                 onClicked: root.cancelEditing()
             }
 
             IconTextButton {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 icon: "save"
                 text: Tr.tr("Save & Copy")
                 onClicked: root.saveEditing()
@@ -549,38 +564,10 @@ Item {
         spacing: Tokens.spacing.medium
         visible: root.previewingEntry !== null
 
-        // Top bar
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Tokens.spacing.small
-
-            IconButton {
-                icon: "arrow_back"
-                onClicked: root.previewingEntry = null
-            }
-
-            StyledText {
-                text: Tr.tr("Image preview")
-                font: Tokens.font.title.small
-                color: Colours.palette.m3onSurface
-            }
-
-            Item { Layout.fillWidth: true }
-
-            StyledRect {
-                implicitWidth: imgMetaText.implicitWidth + Tokens.padding.small * 2
-                implicitHeight: imgMetaText.implicitHeight + Tokens.padding.extraSmall
-                radius: Tokens.rounding.full
-                color: Colours.palette.m3surfaceContainerHigh
-
-                StyledText {
-                    id: imgMetaText
-                    anchors.centerIn: parent
-                    text: root.previewingEntry ? root.previewingEntry.text.replace("[[ binary data ", "").replace(" ]]", "") : ""
-                    font: Tokens.font.label.small
-                    color: Colours.palette.m3onSurfaceVariant
-                }
-            }
+        DetailHeader {
+            title: Tr.tr("Image preview")
+            metadata: (root.previewingEntry?.text ?? "").replace("[[ binary data ", "").replace(" ]]", "")
+            onBack: root.previewingEntry = null
         }
 
         // Large Image Container
@@ -617,6 +604,10 @@ Item {
 
             IconButton {
                 icon: "delete"
+                type: IconButton.Text
+                inactiveOnColour: Colours.palette.m3error
+                Accessible.name: Tr.tr("Delete")
+                hintText: Accessible.name
                 onClicked: {
                     if (root.previewingEntry) {
                         Clipboard.deleteEntry(root.previewingEntry);
@@ -625,14 +616,11 @@ Item {
                 }
             }
 
-            Item { Layout.fillWidth: true }
 
-            TextButton {
-                text: Tr.tr("Back")
-                onClicked: root.previewingEntry = null
-            }
 
             IconTextButton {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 icon: "content_copy"
                 text: Tr.tr("Copy to clipboard")
                 onClicked: {
