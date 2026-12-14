@@ -52,7 +52,11 @@ Item {
     }
     Component {
         id: legacy
-        Content { screenState:root.screenState }
+        Content {
+            screenState: root.screenState
+            maxWidth: root.container.availableWidth
+            maxHeight: root.container.availableHeight
+        }
     }
     Loader {
         id: content

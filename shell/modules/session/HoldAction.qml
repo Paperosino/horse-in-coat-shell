@@ -9,6 +9,7 @@ StyledRect {
     id: root
     required property string icon
     required property string label
+    property color ink: activeFocus ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
     signal confirmed()
     property int keyHeld: 0
     property real progress: 0
@@ -62,10 +63,11 @@ StyledRect {
         spacing: Tokens.spacing.small
         anchors.centerIn: parent
         width: Math.min(implicitWidth, parent.width - 2 * Tokens.padding.small)
-        MaterialIcon { Layout.alignment: Qt.AlignHCenter; text:root.icon }
+        MaterialIcon { Layout.alignment: Qt.AlignHCenter; text:root.icon; color:root.ink }
         StyledText {
             Layout.minimumWidth: 0
             Layout.fillWidth:true
+            color:root.ink
             text:root.label
             font:Tokens.font.label.medium
             horizontalAlignment:Text.AlignHCenter

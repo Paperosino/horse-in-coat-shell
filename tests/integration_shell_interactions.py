@@ -208,7 +208,7 @@ ShellRoot {
     wait(lambda:(base/'logind.trace').exists() and 'Suspend True' in (base/'logind.trace').read_text(),'Sleep button did not call private logind Suspend')
     wait(lambda:not state()['session'],'Sleep did not dismiss power menu')
     time.sleep(.6);command('session');wait(lambda:state()['suspend'],'Sleep button did not reopen');time.sleep(.6)
-    for key in (108,108,28):send(keyboard,f'key {key} 1');send(keyboard,f'key {key} 0')
+    for key in (108,28):send(keyboard,f'key {key} 1');send(keyboard,f'key {key} 0')
     wait(lambda:(base/'logind.trace').read_text().count('Suspend True')==2,lambda:'Keyboard navigation did not reach sleep: '+str(state()))
     wait(lambda:not state()['session'],'Keyboard sleep did not dismiss menu')
     print('PASS: sleep button calls fake logind Suspend and dismisses menu without sleeping host',flush=True)

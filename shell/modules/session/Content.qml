@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Hyprstack
 import Hyprstack.Config
@@ -11,141 +12,176 @@ import qs.components.controls
 import qs.services
 import qs.utils
 
-Column {
+Flickable {
     id: root
-
     required property ScreenState screenState
+    required property real maxWidth
+    required property real maxHeight
+    readonly property int inset: Tokens.padding.large
+    implicitWidth: Math.min(maxWidth, 382 * Tokens.scale)
+    implicitHeight: Math.min(maxHeight, body.implicitHeight + 2 * inset)
+    contentHeight: body.implicitHeight + 2 * inset
+    contentWidth: width
+    boundsBehavior: Flickable.StopAtBounds
+    clip: true
+    enabled: screenState.session
+    function execute(action: string): void {
+        if (!enabled) return;
+        screenState.session = false;
+        if (action === "lock") {
+            SessionManager.lockRequested();
+            return;
+        }
+        const command = Config.session.commands[action];
+        if (command.length && !SessionManager.exec(command)) CUtils.execDetached(command);
+    }
+    function reveal(item: Item): void {
+        const y = item.mapToItem(body, 0, 0).y;
+        contentY = Math.max(0, Math.min(y, Math.max(contentY, y + item.height + 2 * inset - height)));
+    }
+    Keys.onEscapePressed: screenState.session = false
+    Keys.onPressed: event => {
+        if (!Config.session.vimKeybinds || event.modifiers !== Qt.ControlModifier) return;
+        if (![Qt.Key_J, Qt.Key_N, Qt.Key_K, Qt.Key_P].includes(event.key)) return;
+        const forward = event.key === Qt.Key_J || event.key === Qt.Key_N;
+        const actions = [lockButton, suspend, hibernate, logout, restart, shutdown];
+        const index = actions.findIndex(item => item.activeFocus);
+        actions[Math.min(actions.length - 1, Math.max(0, index + (forward ? 1 : -1)))].forceActiveFocus();
+        event.accepted = true;
+    }
+    function focusInitial(): void { if (enabled) lockButton.forceActiveFocus(); }
+    onEnabledChanged: if (enabled) Qt.callLater(focusInitial)
+    Component.onCompleted: Qt.callLater(focusInitial)
 
-    padding: Tokens.padding.large
-    rightPadding: CUtils.clamp(padding - (Config.border.thickness * Tokens.scale), 0, padding)
-    spacing: Tokens.spacing.large
-
-    SessionButton {
-        id: logout
-
-        Accessible.name: Tr.tr("Log out")
-        icon: Config.session.icons.logout
-        command: Config.session.commands.logout
-
-        KeyNavigation.down: shutdown
-
-        Component.onCompleted: Qt.callLater(() => logout.forceActiveFocus())
-
-        Connections {
-            function onSessionChanged(): void {
-                if (root.screenState.session)
-                    Qt.callLater(() => logout.forceActiveFocus());
+    ColumnLayout {
+        id: body
+        x: root.inset
+        y: root.inset
+        width: Math.max(1, root.width - 2 * root.inset)
+        spacing: Tokens.spacing.small
+        RowLayout {
+            Layout.fillWidth: true
+            StyledText {
+                Layout.fillWidth: true
+                text: Tr.tr("Power")
+                font: Tokens.font.title.builders.large.weight(Font.Bold).build()
+                wrapMode: Text.Wrap
             }
-
-            target: root.screenState
+            IconButton {
+                icon: "close"
+                type: IconButton.Tonal
+                Accessible.name: Tr.tr("Close")
+                hintText: Accessible.name
+                onClicked: root.screenState.session = false
+            }
+        }
+        StyledRect {
+            Layout.fillWidth: true
+            implicitHeight: Math.max(profile.implicitHeight, 64 * Tokens.scale) + Tokens.padding.medium * 2
+            color: Colours.palette.m3secondaryContainer
+            radius: Tokens.rounding.extraLarge
+            RowLayout {
+                id: profile
+                anchors.fill: parent
+                anchors.margins: Tokens.padding.medium
+                spacing: Tokens.spacing.medium
+                AnimatedImage {
+                    Layout.preferredWidth: 64 * Tokens.scale
+                    Layout.preferredHeight: Layout.preferredWidth
+                    sourceSize.width: width * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1)
+                    visible: status === Image.Ready
+                    playing: visible && root.enabled && !GlobalConfig.appearance.reducedMotion
+                    asynchronous: true
+                    speed: Config.general.sessionGifSpeed
+                    source: Paths.absolutePath(Config.paths.sessionGif)
+                    fillMode: AnimatedImage.PreserveAspectFit
+                }
+                ColumnLayout {
+                    spacing: Tokens.spacing.extraSmall
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: SysInfo.user
+                        textFormat: Text.PlainText
+                        color: Colours.palette.m3onSecondaryContainer
+                        font: Tokens.font.title.medium
+                        elide: Text.ElideRight
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: Tr.trCtx("up %1", "system uptime").arg(SysInfo.uptimeShort)
+                        color: Colours.palette.m3onSecondaryContainer
+                        font: Tokens.font.body.small
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+        }
+        QuickAction {
+            id: lockButton
+            icon: "lock"
+            text: Tr.tr("Lock")
+            onClicked: root.execute("lock")
+            KeyNavigation.down: suspend
+        }
+        QuickAction {
+            id: suspend
+            objectName: "sessionSuspendButton"
+            icon: Config.session.icons.suspend
+            text: Tr.tr("Suspend")
+            onClicked: root.execute("suspend")
+            KeyNavigation.down: hibernate
+        }
+        QuickAction {
+            id: hibernate
+            icon: Config.session.icons.hibernate
+            text: Tr.tr("Hibernate")
+            onClicked: root.execute("hibernate")
+            KeyNavigation.down: logout
+        }
+        StyledText {
+            Layout.fillWidth: true
+            Layout.topMargin: Tokens.spacing.small
+            text: Tr.tr("Hold for 0.8 seconds to confirm. Space and Enter also work.")
+            wrapMode: Text.Wrap
+            color: Colours.palette.m3onSurfaceVariant
+            font: Tokens.font.body.small
+        }
+        ConfirmAction {
+            id: logout
+            icon: Config.session.icons.logout
+            label: Tr.tr("Log out")
+            onConfirmed: root.execute("logout")
+            KeyNavigation.down: restart
+        }
+        ConfirmAction {
+            id: restart
+            icon: Config.session.icons.reboot
+            label: Tr.tr("Restart")
+            onConfirmed: root.execute("reboot")
+            KeyNavigation.down: shutdown
+        }
+        ConfirmAction {
+            id: shutdown
+            icon: Config.session.icons.shutdown
+            label: Tr.tr("Power off")
+            ink: Colours.palette.m3onErrorContainer
+            color: Colours.palette.m3errorContainer
+            onConfirmed: root.execute("shutdown")
         }
     }
-
-    SessionButton {
-        id: shutdown
-
-        Accessible.name: Tr.tr("Power off")
-        icon: Config.session.icons.shutdown
-        command: Config.session.commands.shutdown
-
-        KeyNavigation.up: logout
-        KeyNavigation.down: suspend
-    }
-
-    SessionButton {
-        id: suspend
-        objectName: "sessionSuspendButton"
-        Accessible.name: Tr.tr("Suspend")
-        icon: Config.session.icons.suspend
-        label.fill: 0
-        command: Config.session.commands.suspend
-        KeyNavigation.up: shutdown
-        KeyNavigation.down: hibernate
-    }
-
-    AnimatedImage {
-        width: Tokens.sizes.session.button
-        height: Tokens.sizes.session.button
-        sourceSize.width: width * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1)
-
-        playing: visible && !GlobalConfig.appearance.reducedMotion
-        asynchronous: true
-        speed: Config.general.sessionGifSpeed
-        source: Paths.absolutePath(Config.paths.sessionGif)
-        fillMode: AnimatedImage.PreserveAspectFit
-    }
-
-    SessionButton {
-        id: hibernate
-
-        Accessible.name: Tr.tr("Hibernate")
-        icon: Config.session.icons.hibernate
-        command: Config.session.commands.hibernate
-
-        KeyNavigation.up: suspend
-        KeyNavigation.down: reboot
-    }
-
-    SessionButton {
-        id: reboot
-
-        Accessible.name: Tr.tr("Restart")
-        icon: Config.session.icons.reboot
-        command: Config.session.commands.reboot
-
-        KeyNavigation.up: hibernate
-    }
-
-    component SessionButton: IconButton {
-        id: button
-
-        required property list<string> command
-        hintText: Accessible.name
-        ShellHint { message: button.Accessible.name; showing: button.activeFocus && !button.hovered }
-
-        function exec(): void {
-            const selectedCommand = command;
-            const handled = SessionManager.exec(selectedCommand);
-            // The session drawer reserves input while open. Release it before
-            // a non-modal logout dialog or an application's warning appears.
-            root.screenState.session = false;
-            if (!handled)
-                CUtils.execDetached(selectedCommand);
-        }
-
-        implicitWidth: Tokens.sizes.session.button
-        implicitHeight: Tokens.sizes.session.button
-
-        inactiveColour: activeFocus ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer
-        inactiveOnColour: activeFocus ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
-        radius: pressed ? Tokens.rounding.medium : activeFocus ? Tokens.rounding.extraLarge : Tokens.rounding.largeIncreased
-        font: Tokens.font.icon.builders.large.scale(1.3).build()
-        onClicked: exec()
-
-        Keys.onEnterPressed: exec()
-        Keys.onReturnPressed: exec()
-        Keys.onEscapePressed: root.screenState.session = false
+    component QuickAction: IconTextButton {
         Keys.onPressed: event => {
-            if (!Config.session.vimKeybinds)
-                return;
-
-            if (event.modifiers & Qt.ControlModifier) {
-                if ((event.key === Qt.Key_J || event.key === Qt.Key_N) && KeyNavigation.down) {
-                    KeyNavigation.down.focus = true;
-                    event.accepted = true;
-                } else if ((event.key === Qt.Key_K || event.key === Qt.Key_P) && KeyNavigation.up) {
-                    KeyNavigation.up.focus = true;
-                    event.accepted = true;
-                }
-            } else if (event.key === Qt.Key_Tab && KeyNavigation.down) {
-                KeyNavigation.down.focus = true;
-                event.accepted = true;
-            } else if (event.key === Qt.Key_Backtab || (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) {
-                if (KeyNavigation.up) {
-                    KeyNavigation.up.focus = true;
-                    event.accepted = true;
-                }
-            }
+            if (![Qt.Key_Enter, Qt.Key_Return, Qt.Key_Space].includes(event.key)) return;
+            event.accepted = true;
+            if (!event.isAutoRepeat) clicked();
         }
+        Layout.fillWidth: true
+        Layout.minimumHeight: 48 * Tokens.scale
+        type: IconTextButton.Tonal
+        onActiveFocusChanged: if (activeFocus) root.reveal(this)
+    }
+    component ConfirmAction: HoldAction {
+        Layout.minimumHeight: 48 * Tokens.scale
+        onActiveFocusChanged: if (activeFocus) root.reveal(this)
     }
 }
