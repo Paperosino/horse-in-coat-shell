@@ -26,6 +26,9 @@ CustomMouseArea {
     property bool dashboardTabHoverHeld
     property bool osdShortcutActive
     property bool utilitiesShortcutActive
+    property bool menuVisible: false
+    readonly property bool utilityDialog: panels.utilities.visible && screenState.utilities
+        && !!panels.utilities.props.recordingConfirmDelete
 
     function withinPanelHeight(panel: Item, x: real, y: real): bool {
         const start = panel.mapToItem(root, 0, 0);
@@ -150,7 +153,7 @@ CustomMouseArea {
         pointerPosition = Qt.point(x, y);
         // A full-window session mask produces fresh pointer events even
         // with a stationary pointer. Do not claim a second drawer on hover.
-        if (screenState.session && screenState.controlCenter) {
+        if (menuVisible || utilityDialog || (screenState.session && screenState.controlCenter)) {
             utilitiesCornerTimer.stop();
             return;
         }

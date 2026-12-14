@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Hyprstack.Config
+import Hyprstack.I18n
 import qs.components
 import qs.services
 
@@ -56,6 +57,9 @@ Item {
         transform: ButtonPress { input: stateLayer; down: stateLayer.motionPressed }
         StateLayer {
             id: stateLayer
+            keyboardFocusable: true
+            Accessible.name: root.active?.text ?? label.text
+            hintText: label.truncated ? Accessible.name : ""
 
             topRightRadius: parent.topRightRadius
             bottomRightRadius: parent.bottomRightRadius
@@ -116,6 +120,9 @@ Item {
         transform: ButtonPress { input: expandStateLayer; down: expandStateLayer.motionPressed }
         StateLayer {
             id: expandStateLayer
+            keyboardFocusable: true
+            Accessible.name: Tr.tr("Open menu")
+            hintText: Accessible.name
 
             rect.topLeftRadius: parent.topLeftRadius
             rect.bottomLeftRadius: parent.bottomLeftRadius

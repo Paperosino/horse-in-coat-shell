@@ -46,6 +46,13 @@ MouseArea {
         const contentWin = win as ContentWindow; // If inside the drawer content window, put it inside the interaction wrapper so hover works
         return contentWin ? contentWin.interactionWrapper : ((win as QsWindow)?.contentItem ?? null);
     }
+    // Keep the drawer alive while selecting a row beyond its normal input region.
+    Binding {
+        target: root.parent as Interactions
+        property: "menuVisible"
+        when: root.visible && root.parent instanceof Interactions
+        value: true
+    }
     anchors.fill: parent
     z: 1000
 
@@ -57,7 +64,60 @@ MouseArea {
     visible: expanded && !!attachTo?.visible
     onVisibleChanged: if (!visible && expanded) expanded = false
     Keys.onEscapePressed: expanded = false
-    onExpandedChanged: if (expanded) forceActiveFocus()
+    property int cursorIndex: -1
+    property Item returnFocus
+    onExpandedChanged: {
+        if (expanded) {
+            returnFocus = Window.window?.activeFocusItem ?? null;
+            forceActiveFocus();
+            revealActive();
+            Qt.callLater(revealCursor);
+        } else {
+            cursorIndex = -1;
+            if (returnFocus?.visible && returnFocus.enabled && (activeFocus || !Window.window?.activeFocusItem || Window.window?.activeFocusItem === Window.window?.contentItem))
+                returnFocus.forceActiveFocus(Qt.PopupFocusReason);
+            returnFocus = null;
+        }
+    }
+    function revealActive(): void {
+        if (!expanded) return;
+        selectIndex(Math.max(0, items.indexOf(active)));
+    }
+    function selectIndex(index: int): void {
+        if (!items.length) return;
+        cursorIndex = (index + items.length) % items.length;
+        revealCursor();
+    }
+    function revealCursor(): void {
+        if (!expanded || cursorIndex < 0) return;
+        const row = repeater.itemAt(cursorIndex);
+        if (row) optionsView.contentY = Math.max(0, Math.min(row.y,
+            Math.max(optionsView.contentY, row.y + row.height - optionsView.height)));
+    }
+    function choose(item: MenuItem): void {
+        if (!expanded || !item) return;
+        itemSelected(item);
+        if (updateActiveOnSelection) active = item;
+        expanded = false;
+        item.clicked();
+    }
+    Keys.onPressed: event => {
+        switch (event.key) {
+        case Qt.Key_Backtab: selectIndex(cursorIndex - 1); break;
+        case Qt.Key_Tab: selectIndex(cursorIndex + (event.modifiers & Qt.ShiftModifier ? -1 : 1)); break;
+        case Qt.Key_Up: selectIndex(cursorIndex - 1); break;
+        case Qt.Key_Down: selectIndex(cursorIndex + 1); break;
+        case Qt.Key_Home: selectIndex(0); break;
+        case Qt.Key_End: selectIndex(items.length - 1); break;
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+        case Qt.Key_Space:
+            if (!event.isAutoRepeat) choose(items[cursorIndex]);
+            break;
+        default: return;
+        }
+        event.accepted = true;
+    }
 
     TransformWatcher {
         id: watcher
@@ -137,7 +197,7 @@ MouseArea {
             ColumnLayout {
                 id: column
                 width: optionsView.width
-                spacing: 0
+                spacing: Tokens.spacing.extraSmall
 
                 Repeater {
                     id: repeater
@@ -177,13 +237,11 @@ MouseArea {
 
                             color: itemObject.active ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSurface
                             disabled: !root.expanded
-                            onClicked: {
-                                root.itemSelected(itemObject.modelData);
-                                if (root.updateActiveOnSelection)
-                                    root.active = itemObject.modelData;
-                                itemObject.modelData.clicked();
-                                root.expanded = false;
-                            }
+                            Accessible.name: itemObject.modelData?.text ?? ""
+                            Accessible.role: Accessible.MenuItem
+                            manualHoverOverride: root.cursorIndex === itemObject.index
+                            onPositionChanged: root.cursorIndex = itemObject.index
+                            onClicked: root.choose(itemObject.modelData)
                         }
 
                         RowLayout {
@@ -203,6 +261,8 @@ MouseArea {
                                 Layout.alignment: Qt.AlignVCenter
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
+                                textFormat: Text.PlainText
+                                font: Tokens.font.body.medium
                                 text: itemObject.modelData?.text ?? ""
                                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                                 color: itemObject.active ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSurface
