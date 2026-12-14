@@ -90,11 +90,12 @@ ColumnLayout {
         }
 
         Repeater {
-            model: 10
+            model: Hypr.perMonitorWorkspaces ? Math.min(10, Hypr.workspaceCount) : 10
 
             Button {
                 required property int index
-                readonly property int wsId: Math.floor((Hypr.activeWsId - 1) / 10) * 10 + index + 1
+                readonly property int number: (Hypr.perMonitorWorkspaces ? 0 : Math.floor((Hypr.activeWsId - 1) / 10) * 10) + index + 1
+                readonly property int wsId: Hypr.workspaceTarget(number, Hypr.focusedMonitor)
                 readonly property bool isCurrent: root.client?.workspace.id === wsId
 
                 onClicked: {
@@ -103,7 +104,7 @@ ColumnLayout {
 
                 color: isCurrent ? Colours.tPalette.m3surfaceContainerHighest : Colours.palette.m3tertiaryContainer
                 foregroundColor: isCurrent ? Colours.palette.m3onSurface : Colours.palette.m3onTertiaryContainer
-                text: wsId
+                text: number
                 disabled: isCurrent
             }
         }

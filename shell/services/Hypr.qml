@@ -70,6 +70,7 @@ Singleton {
     readonly property bool stacking: layoutMode === "stacking"
     property real stackingProgress: stacking ? 1 : 0
     property var desktopOrders: ({})
+    property var desktopSlots: ({})
     property var windowStates: ({})
     property bool perMonitorWorkspaces: false
     property int workspaceCount: 10
@@ -162,19 +163,22 @@ Singleton {
     }
 
     function workspaceNumber(id: int, monitor: HyprlandMonitor): int {
-        if (id >= 1000000) {
-            const position = desktopOrders[monitor?.name]?.indexOf(id) ?? -1;
-            return position >= 0 ? position + 1 : workspaceCount + 1 + (id - 1000000);
-        }
-        return perMonitorWorkspaces ? id - workspaceBase(monitor) : id;
+        const slots = desktopSlots[monitor?.name] ?? {};
+        for (const number in slots)
+            if (slots[number] === id) return Number(number);
+        return id >= 1000000 ? workspaceCount + 1 + (id - 1000000) : id - workspaceBase(monitor);
+    }
+
+    function workspaceTarget(number: int, monitor: HyprlandMonitor): int {
+        return desktopSlots[monitor?.name]?.[number] ?? workspaceBase(monitor) + number;
     }
 
     function focusWorkspace(ws: var, monitor: HyprlandMonitor): void {
         const output = monitor ?? focusedMonitor;
-        if (usingLua && (Number(ws) < 0 || Number(ws) >= 1000000)) {
+        if (usingLua && Number(ws) < 0) {
             extras.message(`eval hyprstack_layouts.focus_id(${Number(ws)}, hl.get_monitor(${JSON.stringify(output.name)}))`);
         } else if (usingLua && perMonitorWorkspaces && Number(ws) > 0) {
-            extras.message(`eval hyprstack_layouts.focus(${workspaceNumber(Number(ws), output)}, ${JSON.stringify(output.name)})`);
+            extras.message(`eval hyprstack_layouts.focus_physical(${Number(ws)}, ${JSON.stringify(output.name)})`);
         } else {
             dispatch(usingLua ? `hl.dsp.focus({ workspace = "${ws}" })` : `workspace ${ws}`);
         }
@@ -350,6 +354,7 @@ Singleton {
         onLoaded: {
             const state = JSON.parse(text());
             root.desktopOrders = state.desktopOrders ?? {};
+            root.desktopSlots = state.desktopSlots ?? {};
             root.windowStates = state.windows ?? {};
         }
     }

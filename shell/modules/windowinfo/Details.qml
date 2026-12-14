@@ -67,8 +67,11 @@ ColumnLayout {
 
     Detail {
         icon: "workspaces"
-        // TRANSLATORS: %1 = workspace name, %2 = workspace id
-        text: Tr.tr("Workspace: %1 (%2)").arg(root.client?.workspace.name ?? -1).arg(root.client?.workspace.id ?? -1)
+        readonly property var desktop: root.client?.workspace
+        readonly property string label: desktop?.id > 0 && desktop.name == desktop.id
+            ? String(Hypr.workspaceNumber(desktop.id, desktop.monitor)) : desktop?.name ?? "-"
+        // TRANSLATORS: %1 = workspace label, %2 = compositor ID
+        text: Tr.tr("Workspace: %1 (%2)").arg(label).arg(desktop?.id ?? -1)
         color: Colours.palette.m3secondary
     }
 
