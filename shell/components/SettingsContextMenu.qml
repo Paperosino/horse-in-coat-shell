@@ -15,14 +15,19 @@ PopupWindow {
     property real entrance: 1
     onVisibleChanged: {
         entranceAnimation.stop();
-        if (visible) { entrance = 0; entranceAnimation.restart(); }
+        if (visible) {
+            viewport.contentY = 0;
+            entrance = 0;
+            entranceAnimation.restart();
+            Qt.callLater(() => { if (visible) (actionsList.itemAt(0) as RowButton)?.focusAction(); });
+        }
     }
     Anim { id: entranceAnimation; target: root; property: "entrance"; to: 1; type: Anim.FastSpatial }
     property string panelId: ""
     color: "transparent"
     grabFocus: true
-    implicitWidth: 300 * contentItem.Tokens.scale
-    implicitHeight: column.implicitHeight + 2 * contentItem.Tokens.padding.small
+    implicitWidth: Math.min(340 * contentItem.Tokens.scale, (screen?.width ?? 360) - 16)
+    implicitHeight: Math.min(column.implicitHeight + 2 * contentItem.Tokens.padding.small, (screen?.height ?? 720) - 24)
 
     function openAt(item: Item, x: real, y: real, above: bool): void {
         visible = false;
@@ -41,28 +46,34 @@ PopupWindow {
         scale: 0.94 + root.entrance * 0.06
         anchors.fill: parent
         color: Colours.palette.m3surfaceContainer
-        border.width: 1
-        border.color: Colours.palette.m3outlineVariant
         focus: true
         Keys.onEscapePressed: root.visible = false
-        ColumnLayout {
-            id: column
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
+        Flickable {
+            id: viewport
+            anchors.fill: parent
             anchors.margins: Tokens.padding.small
-            spacing: Tokens.spacing.extraSmall
-            Repeater {
-                model: root.actions
-                RowButton {
-                    required property var modelData
-                    text: Tr.tr(modelData.label)
-                    icon: modelData.icon ?? "settings"
-                    onClicked: {
-                        root.visible = false;
-                        if (modelData.action) modelData.action();
-                        else if (modelData.page === "statusbar-layout") WindowFactory.openPanelSettings(root.panelId);
-                        else WindowFactory.openPage(modelData.page);
+            clip: true
+            contentHeight: column.implicitHeight
+            contentWidth: width
+            boundsBehavior: Flickable.StopAtBounds
+            ColumnLayout {
+                id: column
+                width: viewport.width
+                spacing: Tokens.spacing.extraSmall
+                Repeater {
+                    id: actionsList
+                    model: root.actions
+                    RowButton {
+                        required property var modelData
+                        menuView: viewport
+                        text: Tr.tr(modelData.label)
+                        icon: modelData.icon ?? "settings"
+                        onClicked: {
+                            root.visible = false;
+                            if (modelData.action) modelData.action();
+                            else if (modelData.page === "statusbar-layout") WindowFactory.openPanelSettings(root.panelId);
+                            else WindowFactory.openPage(modelData.page);
+                        }
                     }
                 }
             }

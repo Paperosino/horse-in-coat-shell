@@ -11,6 +11,7 @@ import qs.components
 import qs.components.controls
 import qs.services
 import qs.modules.nexus
+import qs.modules.nexus.common as Common
 import qs.utils
 
 FocusScope {
@@ -145,29 +146,46 @@ FocusScope {
     QQC.Popup {
         id:menu
         objectName:"desktopFileMenu"
-        width:270*Tokens.scale;padding:8*Tokens.scale
+        width: Math.min(root.width, 340 * Tokens.scale)
+        height: Math.min(root.height, desktopRows.implicitHeight + 2 * padding)
+        padding: Tokens.padding.small
+        focus: true
+        onOpened: {
+            menuViewport.contentY = 0;
+            const first = Array.from(desktopRows.children).find(child => child.visible);
+            if (first) first.focusAction();
+        }
         closePolicy:QQC.Popup.CloseOnEscape|QQC.Popup.CloseOnPressOutside
-        background:Rectangle {radius:Tokens.rounding.large;color:Colours.palette.m3surfaceContainer;border.width:1;border.color:Colours.palette.m3outlineVariant}
+        background:Rectangle {radius:Tokens.rounding.large;color:Colours.palette.m3surfaceContainer}
         enter:Transition {NumberAnimation {property:"opacity";from:0;to:1;duration:GlobalConfig.appearance.reducedMotion?0:100}}
-        contentItem:Column {
-            spacing:2*Tokens.scale
-            Action {text:Tr.tr("Open");icon:"open_in_new";visible:root.selected.length===1;onTriggered:DesktopFiles.open(root.selected[0])}
-            Action {text:Tr.tr("Copy");icon:"content_copy";visible:root.selected.length>0;onTriggered:DesktopFiles.copy(root.selected,false)}
-            Action {text:Tr.tr("Cut");icon:"content_cut";visible:root.selected.length>0;onTriggered:DesktopFiles.copy(root.selected,true)}
-            Action {text:Tr.tr("Paste");icon:"content_paste";onTriggered:DesktopIcons.paste()}
-            Action {text:Tr.tr("Rename");icon:"edit";visible:root.selected.length===1;onTriggered:root.ask("rename")}
-            Action {text:Tr.tr("Move to trash");icon:"delete";visible:root.selected.length>0;onTriggered:root.ask("trash")}
-            Action {text:Tr.tr("New folder");icon:"create_new_folder";onTriggered:root.ask("mkdir")}
-            Action {text:Tr.tr("Show in file manager");icon:"folder_open";visible:root.selected.length===1;onTriggered:DesktopFiles.reveal(root.selected[0])}
-            Action {text:Tr.tr("Properties");icon:"info";visible:root.selected.length===1;onTriggered:DesktopFiles.reveal(root.selected[0],true)}
-            Action {text:Tr.tr("Open desktop folder");icon:"folder_open";onTriggered:DesktopIcons.openFolder()}
-            Action {text:Tr.tr("Open trash");icon:"delete";onTriggered:DesktopFiles.open("trash:///")}
-            Action {text:Tr.tr("Arrange desktop icons");icon:"grid_view";onTriggered:DesktopFiles.tidy()}
-            Action {text:Tr.tr("Desktop settings");icon:"wallpaper";onTriggered:WindowFactory.openPage("appearance")}
-            Action {text:Tr.tr("Edit desktop widgets");icon:"widgets";onTriggered:DesktopWidgets.editing=true}
-            Action {text:Tr.tr("Display settings");icon:"monitor";onTriggered:WindowFactory.openPage("display")}
-            Action {text:Tr.tr("Panel settings");icon:"view_week";onTriggered:WindowFactory.openPage("statusbar-layout")}
-            Action {text:Tr.tr("Refresh");icon:"refresh";onTriggered:DesktopFiles.refresh()}
+        contentItem: Flickable {
+            id: menuViewport
+            contentWidth: width
+            contentHeight: desktopRows.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            Column {
+                id: desktopRows
+                width: menuViewport.width
+                spacing: Tokens.spacing.extraSmall
+                Action {text:Tr.tr("Open");icon:"open_in_new";visible:root.selected.length===1;onTriggered:DesktopFiles.open(root.selected[0])}
+                Action {text:Tr.tr("Copy");icon:"content_copy";visible:root.selected.length>0;onTriggered:DesktopFiles.copy(root.selected,false)}
+                Action {text:Tr.tr("Cut");icon:"content_cut";visible:root.selected.length>0;onTriggered:DesktopFiles.copy(root.selected,true)}
+                Action {text:Tr.tr("Paste");icon:"content_paste";onTriggered:DesktopIcons.paste()}
+                Action {text:Tr.tr("Rename");icon:"edit";visible:root.selected.length===1;onTriggered:root.ask("rename")}
+                Action {text:Tr.tr("Move to trash");icon:"delete";visible:root.selected.length>0;onTriggered:root.ask("trash")}
+                Action {text:Tr.tr("New folder");icon:"create_new_folder";onTriggered:root.ask("mkdir")}
+                Action {text:Tr.tr("Show in file manager");icon:"folder_open";visible:root.selected.length===1;onTriggered:DesktopFiles.reveal(root.selected[0])}
+                Action {text:Tr.tr("Properties");icon:"info";visible:root.selected.length===1;onTriggered:DesktopFiles.reveal(root.selected[0],true)}
+                Action {text:Tr.tr("Open desktop folder");icon:"folder_open";onTriggered:DesktopIcons.openFolder()}
+                Action {text:Tr.tr("Open trash");icon:"delete";onTriggered:DesktopFiles.open("trash:///")}
+                Action {text:Tr.tr("Arrange desktop icons");icon:"grid_view";onTriggered:DesktopFiles.tidy()}
+                Action {text:Tr.tr("Desktop settings");icon:"wallpaper";onTriggered:WindowFactory.openPage("appearance")}
+                Action {text:Tr.tr("Edit desktop widgets");icon:"widgets";onTriggered:DesktopWidgets.editing=true}
+                Action {text:Tr.tr("Display settings");icon:"monitor";onTriggered:WindowFactory.openPage("display")}
+                Action {text:Tr.tr("Panel settings");icon:"view_week";onTriggered:WindowFactory.openPage("statusbar-layout")}
+                Action {text:Tr.tr("Refresh");icon:"refresh";onTriggered:DesktopFiles.refresh()}
+            }
         }
     }
     QQC.Popup {
@@ -195,15 +213,13 @@ FocusScope {
         visible:!!(DesktopIcons.error||DesktopFiles.error)
         StyledText {id:message;anchors.fill:parent;anchors.margins:12*Tokens.scale;text:Tr.tr(DesktopIcons.error||DesktopFiles.error);wrapMode:Text.Wrap;color:Colours.palette.m3error}
     }
-    component Action:Rectangle {
-        id:action
-        required property string text
-        required property string icon
+    component Action: Common.RowButton {
         signal triggered()
-        width:menu.availableWidth;height:42*Tokens.scale;radius:Tokens.rounding.medium
-        color:hover.containsMouse?Colours.palette.m3secondaryContainer:"transparent"
-        Row {anchors.verticalCenter:parent.verticalCenter;anchors.left:parent.left;anchors.leftMargin:12*Tokens.scale;spacing:12*Tokens.scale;MaterialIcon {text:action.icon;fontStyle:Tokens.font.icon.medium} StyledText {text:action.text;anchors.verticalCenter:parent.verticalCenter}}
-        transform: ButtonPress { input: hover }
-        MouseArea {id:hover;anchors.fill:parent;hoverEnabled:true;onClicked:{menu.close();action.triggered();}}
+        width: menu.availableWidth
+        menuView: menuViewport
+        onClicked: {
+            menu.close();
+            triggered();
+        }
     }
 }

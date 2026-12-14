@@ -12,6 +12,31 @@ ConnectedRect {
     property alias icon: iconLabel.text
     property alias text: label.text
     property alias subtext: subLabel.text
+    property Flickable menuView
+    readonly property bool menuFocused: stateLayer.activeFocus
+    function focusAction(): void {
+        if (!menuView || disabled || !visible) return;
+        stateLayer.forceActiveFocus(Qt.TabFocusReason);
+        revealAction();
+    }
+    function revealAction(): void {
+        if (!menuView || !stateLayer.activeFocus) return;
+        const top = mapToItem(menuView.contentItem, 0, 0).y;
+        if (top < menuView.contentY) menuView.contentY = top;
+        else if (top + height > menuView.contentY + menuView.height)
+            menuView.contentY = top + height - menuView.height;
+    }
+    Keys.onPressed: event => {
+        if (!menuView || ![Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End].includes(event.key)) return;
+        const rows = Array.from(parent.children).filter(row => row.visible && row.menuView === menuView && !row.disabled);
+        if (!rows.length) return;
+        const next = rows.indexOf(root) + (event.key === Qt.Key_Up ? -1 : 1);
+        const index = event.key === Qt.Key_Home ? 0 : event.key === Qt.Key_End ? rows.length - 1
+            : (next + rows.length) % rows.length;
+        rows[index].focusAction();
+        event.accepted = true;
+    }
+
     property string trailingIcon
     property alias disabled: stateLayer.disabled
 
@@ -25,13 +50,15 @@ ConnectedRect {
     signal clicked(event: MouseEvent)
 
     Layout.fillWidth: true
-    implicitHeight: Math.max(60 * Tokens.scale, row.implicitHeight + Tokens.padding.large * 2)
+    implicitHeight: menuView ? Math.max(46 * Tokens.scale, row.implicitHeight + Tokens.padding.small * 2)
+                             : Math.max(60 * Tokens.scale, row.implicitHeight + Tokens.padding.large * 2)
 
     pressAmount: feedback.amount
     transform: ButtonPress { id: feedback; input: stateLayer; down: stateLayer.motionPressed }
     StateLayer {
         id: stateLayer
         keyboardFocusable: true
+        onActiveFocusChanged: if (activeFocus && root.menuView) Qt.callLater(root.revealAction)
         Accessible.name: root.text
         Accessible.description: root.subtext
         Accessible.role: Accessible.Button

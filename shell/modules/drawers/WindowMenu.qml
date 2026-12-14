@@ -32,7 +32,8 @@ Item {
             if (data.monitor !== Hypr.monitorFor(root.screen)?.name || !Hypr.stacking) { root.request=null; return; }
             ShellState.closeDrawers();
             root.request=data;
-            root.forceActiveFocus();
+            viewport.contentY = 0;
+            firstAction.focusAction();
         }
     }
     MouseArea { anchors.fill:parent; acceptedButtons:Qt.AllButtons; onClicked:root.request=null }
@@ -41,18 +42,33 @@ Item {
         objectName: "titlebarContextMenu"
         x: Math.max(0,Math.min(root.width-width,(root.request?.x??0)-(Hypr.monitorFor(root.screen)?.lastIpcObject.x??0)))
         y: Math.max(0,Math.min(root.height-height,(root.request?.y??0)-(Hypr.monitorFor(root.screen)?.lastIpcObject.y??0)))
-        width: Math.min(root.width,300*Tokens.scale)
+        width: Math.min(root.width,340*Tokens.scale)
         height: Math.min(root.height,rows.implicitHeight+Tokens.padding.small*2)
         radius:Tokens.rounding.large
         color:Colours.palette.m3surfaceContainer
-        border.width:1; border.color:Colours.palette.m3outlineVariant
+
         MouseArea {anchors.fill:parent;acceptedButtons:Qt.AllButtons;onWheel:event=>event.accepted=true}
         Flickable {
+            id: viewport
+            boundsBehavior: Flickable.StopAtBounds
+            contentWidth: width
             anchors.fill:parent;anchors.margins:Tokens.padding.small
             contentHeight:rows.implicitHeight;clip:true
             Column {
                 id:rows;width:parent.width;spacing:2*Tokens.scale
-                Action {text:Hypr.windowState(root.window).keep_above?Tr.tr("Allow other windows above"):Tr.tr("Keep above other windows");icon:"keep";trailingIcon:Hypr.windowState(root.window).keep_above?"check":"";operation:"keep-above"}
+                StyledText {
+                    width: parent.width
+                    leftPadding: Tokens.padding.medium
+                    rightPadding: Tokens.padding.medium
+                    topPadding: Tokens.padding.small
+                    bottomPadding: Tokens.padding.small
+                    textFormat: Text.PlainText
+                    text: root.window?.title ?? ""
+                    elide: Text.ElideRight
+                    font: Tokens.font.title.small
+                    color: Colours.palette.m3primary
+                }
+                Action {id:firstAction;text:Hypr.windowState(root.window).keep_above?Tr.tr("Allow other windows above"):Tr.tr("Keep above other windows");icon:"keep";trailingIcon:Hypr.windowState(root.window).keep_above?"check":"";operation:"keep-above"}
                 Action {text:Tr.tr("Minimize");icon:"minimize";operation:"minimize"}
                 Action {text:Tr.tr("Maximize or restore");icon:"crop_square";operation:"maximize"}
                 Action {text:Tr.tr("Fullscreen");icon:"fullscreen";operation:"fullscreen"}
@@ -67,6 +83,9 @@ Item {
     }
     component Action: RowButton {
         required property string operation
+        menuView: viewport
+        label.color: operation === "close" ? Colours.palette.m3error : Colours.palette.m3onSurface
+        iconLabel.color: operation === "close" ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
         objectName:"windowAction_"+operation
         width:parent.width
         onClicked:root.act(operation)
