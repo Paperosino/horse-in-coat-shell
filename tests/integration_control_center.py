@@ -11,6 +11,9 @@ DATA = Path(os.environ.get("HICS_TEST_DATA", "/usr/share/hics"))
 with tempfile.TemporaryDirectory() as directory:
     base = Path(directory)
     (base/"hics").mkdir()
+    apps = base/"applications"
+    apps.mkdir()
+    (apps/"org.hics.Test.desktop").write_text("[Desktop Entry]\nType=Application\nName=Panel fixture\nExec=/usr/bin/true\n")
     shell = base/"shell"
     shutil.copytree(ROOT/"shell",shell,ignore=shutil.ignore_patterns("plugin","extras","__pycache__"))
     (shell/"shell.qml").write_text("""import QtQuick
@@ -49,6 +52,16 @@ ShellRoot {
         onTriggered: {
             if (phase===0) {
                 if (!ControlLayout.ready) return;
+                const app=ApplicationCatalogue.applications.values.find(a=>a.name==="Panel fixture");
+                if (!app) return;
+                ControlLayout.pin(app.id);
+                const key="app:"+app.id;
+                if (ControlLayout.publish(app.id,JSON.stringify({text:"Test",progress:0.4}))!=="ok"
+                    || ControlLayout.reports[key]?.progress!==0.4
+                    || ControlLayout.publish(app.id,JSON.stringify({text:"Test",command:"ignored"}))!=="invalid")
+                    throw Error("applet update");
+                ControlLayout.unpin(key);
+                if (ControlLayout.reports[key] || ControlLayout.tiles.includes(key)) throw Error("unpin");
                 const ids="identity cpu cpuTemperature liveGraph memory gpu network disk battery wifi bluetooth ethernet vpn mediaArtwork mediaTrack mediaTransport volume brightness lock sleep logout restart powerOff nightLight keepAwake doNotDisturb micMute gamingMode panelSettings pluginCards".split(" ");
                 ControlLayout.load({order:["media","media","bad"],hidden:ids.concat(["unknown","graph"])});
                 if (ids.some(k=>ControlLayout.shown(k)) || ControlLayout.hidden.length!==ids.length ||
@@ -106,7 +119,7 @@ ShellRoot {
     }
     Timer {interval:5000;running:true;onTriggered:Qt.exit(1)}
 }""")
-    env = dict(os.environ,HOME=directory,XDG_CONFIG_HOME=directory,XDG_STATE_HOME=directory,
+    env = dict(os.environ,HOME=directory,XDG_DATA_HOME=directory,XDG_CONFIG_HOME=directory,XDG_STATE_HOME=directory,
                XDG_CACHE_HOME=directory,XDG_RUNTIME_DIR=directory,QT_QPA_PLATFORM="wayland",
                HYPRSTACK_DATA_DIR=str(DATA),HYPRSTACK_SHELL_DIR=str(shell),
                QML_IMPORT_PATH=str(DATA/"qml"),QML2_IMPORT_PATH=str(DATA/"qml"),
