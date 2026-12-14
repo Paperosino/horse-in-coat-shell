@@ -80,12 +80,31 @@ import Quickshell
 import Quickshell.Io
 import Hyprstack.Config
 import qs.components
+import qs.components.controls as Controls
 import qs.services
 import qs.modules.drawers as Drawers
 import qs.modules.session as Session
 import "modules" as Sounds
 ShellRoot {
  id:root
+ FloatingWindow {
+  id:form
+  visible:false
+  implicitWidth:360
+  implicitHeight:260
+  contentItem.Tokens.screen:screen?.name??""
+  contentItem.Config.screen:screen?.name??""
+  property int selected:0
+  Controls.SplitButton {
+   id:split
+   anchors.centerIn:parent
+   menuItems:[
+    Controls.MenuItem {text:"First"; onClicked:form.selected=1},
+    Controls.MenuItem {text:"Second"; onClicked:form.selected=2},
+    Controls.MenuItem {text:"Third"; onClicked:form.selected=3}
+   ]
+  }
+ }
  property bool checkAudio:false
  property bool feedback:false
  Sounds.InterfaceSounds {id:sounds;options:({globalKey:root.feedback,globalClick:root.feedback})}
@@ -102,6 +121,13 @@ ShellRoot {
   target:"interactions"
   function command(value:string):void {
    const panels=ShellState.componentsFor(win.screen).panels;
+   if(value==="utilities"){GlobalConfig.utilities.enabled=true;win.screenState.utilities=true;}
+   if(value==="recordMenu")find(panels.utilities,"recordingModePicker").expanded=true;
+   if(value==="confirmFixture")panels.utilities.props.recordingConfirmDelete="fixture.mp4";
+   if(value==="hideUtilities"){win.screenState.utilities=false;GlobalConfig.utilities.enabled=false;}
+   if(value==="openForm")form.visible=true;
+   if(value==="openMenu"){split.stateLayer.forceActiveFocus(Qt.TabFocusReason);split.expanded=true;}
+   if(value==="hideForm")form.visible=false;
    if(value==="feedback")root.feedback=!root.feedback;
    if(value==="private")ShellState.privateInput=!ShellState.privateInput;
    if(value==="launcher")ShellState.setLauncher(win.screenState,true);
@@ -114,7 +140,8 @@ ShellRoot {
   }
   function state():string {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
-   return JSON.stringify({connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
+   const picker=find(p.utilities,"recordingModePicker");
+   return JSON.stringify({recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
     actions:menuActions,buttons:p.dock.motionButtons.filter(b=>b.objectName==="dockTaskButton").map(b=>({key:b.group.key,box:box(b)}))});
@@ -253,6 +280,41 @@ ShellRoot {
     action('overview');wait(lambda:state()['overview'] and state()['nativeOverview'],'Show all windows did not open native overview');escape();wait(lambda:not state()['overview'],'Overview Escape failed')
     print('PASS: context menu opens native overview; leaving a file drag cancels activation',flush=True)
     action('keep-above');action('close');wait(lambda:not window(a),'Context close did not close selected window');assert window(b),'Context close affected another application'
+    command("utilities")
+    wait(lambda:state()["recordPicker"] and state()["recordPicker"]["w"]>150,"Recorder controls did not fit")
+    command("recordMenu")
+    wait(lambda:state()["recordOpen"] and state()["popupFocus"],"Recorder menu did not take input")
+    escape()
+    wait(lambda:not state()["popupFocus"],"Recorder menu did not release input on Escape")
+    command("recordMenu")
+    wait(lambda:state()["popupFocus"],"Recorder menu did not reopen")
+    click(30,280)
+    wait(lambda:not state()["popupFocus"],"Recorder menu did not dismiss on outside click")
+    command("confirmFixture")
+    wait(lambda:state()["popupFocus"],"Deletion dialog did not take input")
+    click(30,280)
+    wait(lambda:not state()["popupFocus"],"Deletion dialog did not cancel on outside click")
+    command("hideUtilities")
+    print("PASS: utility menu fits, accepts Escape and releases the drawer mask",flush=True)
+    command("openForm")
+    wait(lambda:active()==qs.pid,"No focus for menu fixture")
+    def key(code):
+        send(keyboard,f"key {code} 1")
+        send(keyboard,f"key {code} 0")
+    command("openMenu")
+    wait(lambda:state()["menuFocus"] and state()["cursor"]==0,"Menu did not start at active row")
+    key(108)
+    wait(lambda:state()["cursor"]==1,"Menu down did not advance")
+    key(28)
+    wait(lambda:not state()["expanded"] and state()["selected"]==2,"Enter failed to select second row")
+    command("openMenu")
+    wait(lambda:state()["cursor"]==1,"Reopening lost selection")
+    key(107)
+    wait(lambda:state()["cursor"]==2,"End did not move to last row")
+    escape()
+    wait(lambda:not state()["expanded"] and state()["selected"]==2,"Escape committed an action")
+    command("hideForm")
+    print("PASS: split menu keyboard selection, reopen and cancellation",flush=True)
     assert not ctl('configerrors'),ctl('configerrors')
     errors=(base/'shell.log').read_text()
     assert not any(s in errors for s in ('TypeError:','ReferenceError:','Cannot assign to non-existent','Binding loop')),errors[-6000:]
