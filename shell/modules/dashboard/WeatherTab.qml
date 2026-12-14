@@ -14,7 +14,7 @@ Item {
     required property ScreenState screenState
     readonly property var today: Weather.forecast && Weather.forecast.length > 0 ? Weather.forecast[0] : null
 
-    implicitWidth: !Weather.cc ? 660 * Tokens.scale : Math.max(840 * Tokens.scale, layout.implicitWidth)
+    implicitWidth: (Weather.cc ? 860 : 660) * Tokens.scale
     implicitHeight: Weather.cc ? layout.implicitHeight : empty.implicitHeight + 2 * Tokens.padding.large
     Component.onCompleted: Weather.reload()
 
@@ -42,7 +42,8 @@ Item {
                 font: Tokens.font.title.medium
                 wrapMode: Text.Wrap
             }
-            RowLayout {
+            GridLayout {
+                columns: root.width < 484 * Tokens.scale ? 1 : 2
                 Layout.alignment: Qt.AlignHCenter
                 IconTextButton {
                     visible: GlobalConfig.services.weatherEnabled
@@ -70,7 +71,8 @@ Item {
         anchors.fill: parent
         spacing: Tokens.spacing.medium
 
-        RowLayout {
+        GridLayout {
+            columns: root.width < 600 * Tokens.scale ? 1 : 2
             Layout.leftMargin: Tokens.padding.large
             Layout.rightMargin: Tokens.padding.large
             Layout.fillWidth: true
@@ -167,9 +169,11 @@ Item {
             }
         }
 
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: Tokens.spacing.medium
+            columns: root.width < 650 * Tokens.scale ? 1 : 3
+            rowSpacing: Tokens.spacing.medium
+            columnSpacing: Tokens.spacing.medium
 
             DetailCard {
                 icon: "water_drop"
@@ -200,9 +204,11 @@ Item {
             color: Colours.palette.m3onSurface
         }
 
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: Tokens.spacing.medium
+            columns: Math.max(1, Math.floor(root.width / (130 * Tokens.scale)))
+            rowSpacing: Tokens.spacing.medium
+            columnSpacing: Tokens.spacing.medium
 
             Repeater {
                 id: forecastRepeater

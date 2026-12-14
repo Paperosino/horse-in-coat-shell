@@ -6,12 +6,14 @@ import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
 import qs.components.controls
+import qs.components.widgets
 import qs.services
 
 ColumnLayout {
     id: root
 
-    readonly property bool hasUnknownLength: (Players.active?.length ?? 0) > 2147483647
+    property bool compact: false
+    readonly property bool hasUnknownLength: !(Players.active?.metadata["mpris:length"] > 0) || !(Players.active?.length > 0) || Players.active.length > 2147483647
 
     function lengthStr(length: int): string {
         if (length < 0)
@@ -36,30 +38,51 @@ ColumnLayout {
         onTriggered: Players.active?.positionChanged()
     }
 
-    StyledText {
+    RowLayout {
         Layout.fillWidth: true
-        text: Players.active?.trackTitle ?? ""
-        font: Tokens.font.title.large
-        elide: Text.ElideRight
-        animate: true
-    }
-
-    StyledText {
-        Layout.fillWidth: true
-        text: Players.active?.trackArtist || Tr.tr("Unknown artist")
-        color: Colours.palette.m3onSurfaceVariant
-        font: Tokens.font.title.medium
-        elide: Text.ElideRight
-        animate: true
-    }
-
-    StyledText {
-        Layout.fillWidth: true
-        text: Players.active?.trackAlbum || Tr.tr("Unknown album")
-        color: Colours.palette.m3secondary
-        font: Tokens.font.title.medium
-        elide: Text.ElideRight
-        animate: true
+        spacing: Tokens.spacing.medium
+        Loader {
+            active: root.compact
+            visible: active
+            Layout.preferredWidth: 84 * Tokens.scale
+            Layout.preferredHeight: Layout.preferredWidth
+            sourceComponent: CoverArt {}
+        }
+        ColumnLayout {
+            Layout.minimumWidth: 0
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.extraSmall
+            StyledText {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: Players.active?.trackTitle || Tr.tr("Unknown title")
+                textFormat: Text.PlainText
+                font: Tokens.font.title.large
+                elide: Text.ElideRight
+                animate: true
+            }
+            StyledText {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: Players.active?.trackArtist || (Players.active?.identity !== Players.active?.trackTitle ? Players.active?.identity : "") || ""
+                textFormat: Text.PlainText
+                color: Colours.palette.m3onSurfaceVariant
+                font: Tokens.font.title.medium
+                elide: Text.ElideRight
+                animate: true
+            }
+            StyledText {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                visible: text.length > 0
+                text: Players.active?.trackAlbum ?? ""
+                textFormat: Text.PlainText
+                color: Colours.palette.m3secondary
+                font: Tokens.font.title.medium
+                elide: Text.ElideRight
+                animate: true
+            }
+        }
     }
 
     RowLayout {
@@ -88,10 +111,10 @@ ColumnLayout {
             id: positionSlider
 
             Layout.fillWidth: true
-            value: Players.active ? Players.active.position / (Players.active.length || 1) : 0
-            enabled: (Players.active?.canSeek ?? false) && !root.hasUnknownLength
+            value: root.hasUnknownLength ? 0 : Players.active.position / Players.active.length
+            enabled: !!Players.active?.canSeek && Players.active.positionSupported && !root.hasUnknownLength
             wavy: true
-            animateWave: Players.active?.isPlaying ?? false
+            animateWave: root.visible && !!Players.active?.isPlaying && !GlobalConfig.appearance.reducedMotion
             waveFrequency: 5
             waveDuration: 2000
             interactionOnMove: false

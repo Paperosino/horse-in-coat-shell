@@ -9,6 +9,7 @@ import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
 import qs.components.filedialog
+import qs.components.controls
 
 Item {
     id: root
@@ -54,19 +55,29 @@ Item {
     implicitWidth: nonAnimWidth
     implicitHeight: nonAnimHeight
 
-    // Secondary pages keep their intrinsic chart and artwork sizes. On a small
-    // output pan inside the page instead of clipping controls outside the screen.
+    // Reflow the page at the available width. Only the outer view handles horizontal swipes.
     component DetailViewport: Flickable {
         id: viewport
         required property Item pane
-        implicitWidth: Math.max(1, Math.min(pane.implicitWidth, root.screenState.modelData.width - 2 * Tokens.padding.extraLarge))
+        readonly property real gutter: Tokens.spacing.small
+        implicitWidth: Math.max(1, Math.min(pane.implicitWidth + gutter, root.screenState.modelData.width - 2 * Tokens.padding.extraLarge))
         implicitHeight: Math.max(1, Math.min(pane.implicitHeight, root.screenState.modelData.height * 0.68))
-        contentWidth: pane.implicitWidth
+        contentWidth: width
         contentHeight: pane.implicitHeight
-        interactive: contentWidth > width || contentHeight > height
+        flickableDirection: Flickable.VerticalFlick
+        interactive: contentHeight > height
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         Component.onCompleted: pane.parent = contentItem
+        Binding {
+            target: viewport.pane
+            property: "width"
+            value: Math.max(1, viewport.width - viewport.gutter)
+        }
+        StyledScrollBar.vertical: StyledScrollBar {
+            flickable: viewport
+            shouldBeActive: viewport.interactive
+        }
     }
 
     Tabs {

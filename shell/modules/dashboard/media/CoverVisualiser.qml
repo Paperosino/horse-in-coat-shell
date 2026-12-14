@@ -19,7 +19,7 @@ Item {
     readonly property real maxMagnitude: (implicitWidth - cover.implicitWidth) / 2 - spacing
 
     ServiceRef {
-        service: root.visible ? Audio.cava : null
+        service: root.visible && Players.active?.isPlaying && !GlobalConfig.appearance.reducedMotion ? Audio.cava : null
     }
 
     Shape {

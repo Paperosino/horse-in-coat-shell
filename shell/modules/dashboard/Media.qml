@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import "media"
 import QtQuick
 import QtQuick.Layouts
@@ -13,7 +14,9 @@ Item {
     required property ScreenState screenState
 
     implicitWidth: Tokens.sizes.dashboard.mediaTabWidth
-    implicitHeight: Tokens.sizes.dashboard.mediaTabHeight
+    readonly property bool compact: width < Tokens.sizes.dashboard.mediaTabWidth - Tokens.scale
+    readonly property real rowHeight: Tokens.sizes.dashboard.mediaTabHeight
+    implicitHeight: compact && Players.active ? 2 * rowHeight + Tokens.spacing.medium : rowHeight
 
     StyledRect {
         anchors.fill: parent
@@ -30,6 +33,7 @@ Item {
         spacing: Tokens.spacing.extraLarge
 
         CoverVisualiser {
+            visible: !root.compact
             Layout.fillHeight: true
             implicitWidth: Tokens.sizes.dashboard.mediaSectionWidth
         }
@@ -88,8 +92,8 @@ Item {
                 id: noMedia
 
                 anchors.centerIn: parent
-                anchors.horizontalCenterOffset: -Tokens.padding.extraLarge * 2
-                width: Math.max(0, parent.width - Tokens.padding.extraLarge * 4)
+                anchors.horizontalCenterOffset: root.compact ? 0 : -Tokens.padding.extraLarge * 2
+                width: Math.max(0, parent.width - (root.compact ? 0 : Tokens.padding.extraLarge * 4))
                 asynchronous: true
                 active: opacity > 0
                 opacity: 0
@@ -147,15 +151,21 @@ Item {
                 asynchronous: true
                 active: opacity > 0
 
-                sourceComponent: RowLayout {
-                    spacing: Tokens.spacing.extraLarge
+                sourceComponent: GridLayout {
+                    columns: root.compact ? 1 : 2
+                    columnSpacing: Tokens.spacing.extraLarge
+                    rowSpacing: Tokens.spacing.medium
 
                     Details {
+                        compact: root.compact
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                     }
 
                     LyricsAndSelector {
+                        Layout.fillWidth: root.compact
                         Layout.fillHeight: true
+                        Layout.minimumHeight: root.compact ? root.rowHeight * 0.8 : 0
                         implicitWidth: Tokens.sizes.dashboard.mediaSectionWidth
                     }
                 }

@@ -12,7 +12,7 @@ import qs.services
 Item {
     id: root
 
-    implicitWidth: placeholder.active ? Tokens.sizes.dashboard.perfPlaceholderWidth : content.implicitWidth
+    implicitWidth: placeholder.active ? Tokens.sizes.dashboard.perfPlaceholderWidth : Math.max(content.implicitWidth, 940 * Tokens.scale)
     implicitHeight: placeholder.active ? placeholder.implicitHeight + Tokens.padding.extraLarge * 2 : content.implicitHeight
 
     Loader {
@@ -56,12 +56,14 @@ Item {
         }
     }
 
-    RowLayout {
+    GridLayout {
         id: content
+        columns: root.width < 760 * Tokens.scale ? 1 : 2
+        rowSpacing: Tokens.spacing.medium
+        columnSpacing: Tokens.spacing.medium
 
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: Tokens.spacing.medium
         visible: !placeholder.active
 
         ColumnLayout {
@@ -70,8 +72,12 @@ Item {
             Layout.fillWidth: true
             spacing: Tokens.spacing.medium
 
-            RowLayout {
-                spacing: Tokens.spacing.medium
+            GridLayout {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                columns: mainColumn.width < 850 * Tokens.scale ? 1 : 2
+                columnSpacing: Tokens.spacing.medium
+                rowSpacing: Tokens.spacing.medium
                 visible: cpuCard.active || gpuCard.active
 
                 WrappedLoader {
@@ -115,8 +121,12 @@ Item {
                 }
             }
 
-            RowLayout {
-                spacing: Tokens.spacing.medium
+            GridLayout {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                columns: mainColumn.width < 860 * Tokens.scale ? 1 : 3
+                columnSpacing: Tokens.spacing.medium
+                rowSpacing: Tokens.spacing.medium
                 visible: storageCard.active || networkCard.active || memoryCard.active
 
                 WrappedLoader {
@@ -152,6 +162,7 @@ Item {
     component WrappedLoader: Loader {
         Layout.fillWidth: true
         Layout.fillHeight: true
+        Layout.minimumWidth: 0
         visible: active
     }
 }
