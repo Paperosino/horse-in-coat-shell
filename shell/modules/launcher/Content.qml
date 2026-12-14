@@ -21,7 +21,7 @@ Item {
     function focusSearch(): void { searchObject.forceActiveFocus(); }
 
     implicitWidth: listWrapper.width + padding * 2
-    implicitHeight: searchObject.height + listWrapper.height + padding + searchObject.anchors.bottomMargin
+    implicitHeight: searchObject.height + listWrapper.height + padding + searchObject.anchors.topMargin
 
     Item {
         id: listWrapper
@@ -30,8 +30,8 @@ Item {
         implicitHeight: list.height + root.padding
 
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: searchObject.top
-        anchors.bottomMargin: root.padding
+        anchors.top: searchObject.bottom
+        anchors.topMargin: root.padding
 
         ContentList {
             id: list
@@ -46,21 +46,22 @@ Item {
         }
     }
 
-    SearchBar {
+    LauncherSearch {
         id: searchObject
 
         objectName: "launcherSearch"
+        browser: list.browser
 
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        anchors.top: parent.top
         anchors.margins: root.padding
-        anchors.bottomMargin: CUtils.clamp(root.padding - (Config.border.thickness * Tokens.scale), 0, root.padding)
+        anchors.topMargin: root.padding
 
         topPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
         bottomPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
 
-        placeholderText: Tr.tr("Type \"%1\" for commands or @ for radio").arg(GlobalConfig.launcher.actionPrefix)
+
 
         onAccepted: {
             if (!list.showWallpapers) { list.currentList?.accept(); return; }

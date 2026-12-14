@@ -775,7 +775,7 @@ Item {
         id: appList
         width: Math.min(root.listNaturalWidth, root.vertical ? root.screen.width - root.width - 32 * Tokens.scale : root.maxWidth)
         height: openProgress * naturalHeight
-        readonly property real naturalHeight: Math.max(0, Math.min(root.screen.height * 0.6, 440 * Tokens.scale,
+        readonly property real naturalHeight: Math.max(0, Math.min(root.screen.height * 0.65, 552 * Tokens.scale,
             root.vertical ? root.viewportHeight : root.atBottom ? root.y : root.viewportHeight - root.y - root.height))
         property real openProgress: root.listOpen && root.visible ? 1 : 0
         x: root.vertical ? (DockConf.position === "left" ? root.width : -width) : (root.width - width) / 2
@@ -789,12 +789,14 @@ Item {
             anchors.bottom: parent.bottom
             height: appList.naturalHeight
             opacity: appList.openProgress
-            SearchBar {
+            Launcher.LauncherSearch {
                 id: search
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.bottom: parent.bottom
+                anchors.top: parent.top
                 anchors.margins: Tokens.padding.medium
+                objectName: "dockLauncherSearch"
+                browser: apps
                 Keys.onPressed: event => apps.actionKey(event)
                 Keys.onEscapePressed: {
                     if (apps.choosing) apps.actionIndex = -1;
@@ -802,7 +804,6 @@ Item {
                 }
                 Keys.onUpPressed: apps.decrementCurrentIndex()
                 Keys.onDownPressed: apps.incrementCurrentIndex()
-                placeholderText: Tr.tr("Search apps · = calculate · ! run")
                 onAccepted: apps.accept()
             }
             Launcher.Browser {
@@ -812,8 +813,8 @@ Item {
                 active: root.listOpen
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.bottom: search.top
+                anchors.top: search.bottom
+                anchors.bottom: parent.bottom
                 anchors.margins: Tokens.padding.medium
                 clip: true
             }

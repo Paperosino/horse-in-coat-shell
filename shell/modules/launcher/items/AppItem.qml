@@ -102,9 +102,9 @@ Item {
 
         MaterialIcon {
             anchors.centerIn: icon
-            visible:root.tool
-            text:root.tool ? root.modelData.icon : ""
-            font.pixelSize:Math.round(icon.height*0.8)
+            visible: root.tool || icon.backer.status === Image.Error || !icon.source.toString()
+            text: root.tool ? root.modelData.icon : "apps"
+            fontStyle: Tokens.font.icon.large
         }
         IconImage {
             id: icon
@@ -159,9 +159,9 @@ Item {
         readonly property bool grid: root.presentation==="grid"
         MaterialIcon {
             anchors.centerIn: picture
-            visible:root.tool
-            text:root.tool ? root.modelData.icon : ""
-            font.pixelSize:Math.round(picture.height*0.8)
+            visible: root.tool || picture.backer.status === Image.Error || !picture.source.toString()
+            text: root.tool ? root.modelData.icon : "apps"
+            fontStyle: Tokens.font.icon.large
         }
         IconImage {
             id: picture

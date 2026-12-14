@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
 import Hyprstack.Config
@@ -81,7 +82,9 @@ Item {
         function onTextChanged() { root.actionIndex = -1; }
     }
     function actionKey(event: var): bool {
-        if (event.key === Qt.Key_A && event.modifiers === Qt.ControlModifier && !search.text.length) {
+        if (event.modifiers === Qt.AltModifier && event.key >= Qt.Key_1 && event.key <= Qt.Key_6) {
+            if (!event.isAutoRepeat) choose(event.key - Qt.Key_1);
+        } else if (event.key === Qt.Key_A && event.modifiers === Qt.ControlModifier && !search.text.length) {
             if (!event.isAutoRepeat) {
                 choose(0);
                 temporaryGrid = true;
@@ -130,8 +133,10 @@ Item {
         temporaryGrid = false;
         actionIndex = -1;
         favorites=i===1;
-        const query=applications ? search.text.trim() : "";
-        search.text=["","",prefix,"=",prefix+"files "+query,"! "][i];
+        // Keep the query when crossing between local applications and files.
+        const fileMode = results.requestedState === "files";
+        const query = applications ? search.text : fileMode ? search.text.slice((prefix+"files ").length) : "";
+        search.text = [fileMode ? query : "", "", prefix, "=", prefix+"files "+query, "! "][i];
         search.forceActiveFocus();
         search.cursorPosition=search.text.length;
     }
@@ -179,19 +184,25 @@ Item {
         id: tools
         y: destinations.height
         width: parent.width
-        height: 42*Tokens.scale
-        spacing: 4*Tokens.scale
+        readonly property int selected: root.choosing ? root.actionIndex : root.applications ? (root.favorites ? 1 : 0) : root.resultTab
+        readonly property int slots: root.choosing ? Math.max(1, root.actions.length) : 6
+        readonly property real unit: Math.max(0, (width - spacing * (slots - 1)) / slots)
+        readonly property real extra: slots === 1 ? 0 : Math.min(120 * Tokens.scale, Math.max(0, (unit - 44 * Tokens.scale) * (slots - 1)))
+        height: 56 * Tokens.scale
+        spacing: Tokens.spacing.extraSmall
         Repeater {
             model: root.choosing ? root.actions.map(a => a.icon) : ["apps","star","bolt","calculate","folder","terminal"]
             delegate: StyledRect {
                 id: chip
                 required property int index
                 required property string modelData
-                readonly property bool chosen: root.choosing ? index === root.actionIndex : index===(root.applications ? (root.favorites ? 1 : 0) : root.resultTab)
-                width: (tools.width+tools.spacing)/(root.choosing ? Math.max(1, root.actions.length) : 6)-tools.spacing
-                height: tools.height-Tokens.spacing.small
-                radius: hit.motionPressed ? height*.24 : height*.5
-                color: chosen ? Colours.palette.m3primaryContainer : Colours.tPalette.m3surfaceContainerHigh
+                readonly property bool chosen: index === tools.selected
+                readonly property color ink: chosen ? Colours.palette.m3onPrimary : Colours.palette.m3onSurfaceVariant
+                width: tools.unit + (chosen ? tools.extra : -tools.extra / Math.max(1, tools.slots - 1))
+                height: tools.height - Tokens.spacing.medium
+                radius: hit.motionPressed ? Tokens.rounding.medium : chosen ? height / 2 : Tokens.rounding.large
+                color: chosen ? Colours.palette.m3primary : Colours.palette.m3surfaceContainerHigh
+                Behavior on width { Anim { type: Anim.FastSpatial } }
                 Behavior on radius { Anim {type:Anim.StandardSmall} }
                 Behavior on color { CAnim {} }
                 transform: ButtonPress {input:hit;down:hit.motionPressed}
@@ -199,12 +210,27 @@ Item {
                 opacity: enabled ? 1 : 0.5
                 Accessible.role: Accessible.Button
                 Accessible.name: root.choosing ? root.actions[index]?.name ?? "" : [Tr.tr("Applications"),Tr.tr("Favourites"),Tr.tr("Commands"),Tr.tr("Calculator"),Tr.tr("File search"),Tr.tr("Run command")][index]
-                MaterialIcon {
+                RowLayout {
                     anchors.centerIn: parent
-                    text: chip.modelData
-                    color: chip.chosen ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
+                    width: Math.max(1, Math.min(implicitWidth, parent.width - Tokens.padding.medium))
+                    spacing: Tokens.spacing.small
+                    MaterialIcon {
+                        text: chip.modelData
+                        color: chip.ink
+                        fontStyle: Tokens.font.icon.medium
+                    }
+                    StyledText {
+                        visible: chip.chosen && chip.width > 104 * Tokens.scale
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        font: Tokens.font.label.medium
+                        text: chip.Accessible.name
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: chip.ink
+                    }
                 }
-                StateLayer { id:hit; hintText: chip.Accessible.name; keyboardFocusable: true; radius:chip.radius; onClicked:root.choosing ? root.executeAction(chip.index) : root.choose(chip.index) }
+                StateLayer { id:hit; hintText: chip.Accessible.name + (root.choosing ? "" : "  ·  Alt+" + (chip.index + 1)); keyboardFocusable: true; radius:chip.radius; onClicked:root.choosing ? root.executeAction(chip.index) : root.choose(chip.index) }
             }
         }
     }
