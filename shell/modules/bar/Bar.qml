@@ -107,7 +107,7 @@ Item {
         if (id === "statusIcons" && Config.bar.popouts.statusIcons) {
             const items = (ch.item as StatusIcons).items;
             const icon = items.childAt(mapToItem(items, x, height / 2).x, items.height / 2);
-            if (icon) {
+            if (icon && "name" in icon && icon.name) {
                 popouts.currentName = icon.name;
                 popouts.currentCenter = Qt.binding(() => icon.mapToItem(root.parent, icon.width / 2, 0).x);
                 popouts.hasCurrent = true;
