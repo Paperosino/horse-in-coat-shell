@@ -915,13 +915,20 @@ Item {
                         spacing: 6 * Tokens.scale
                         readonly property bool shellWindow: Number(menuWindow.modelData?.lastIpcObject?.pid) === Quickshell.processId
                             || menuWindow.modelData?.lastIpcObject?.class === "org.hics.Shell"
+                        readonly property real actionHeight: Math.max(closeButton.implicitHeight, shellWindow ? 0 : quitButton.implicitHeight)
                         TaskMenuButton {
+                            id: closeButton
+                            height: parent.actionHeight
+                            wrapAction: true
                             width: parent.shellWindow ? menuColumn.width : (menuColumn.width - 6 * Tokens.scale) * 0.3
                             text: Tr.tr("Close")
                             onClicked: taskMenu.selectedTask.act("close", menuWindow.modelData)
                         }
                         TaskMenuButton {
                             width: (menuColumn.width - 6 * Tokens.scale) * 0.7
+                            id: quitButton
+                            height: parent.actionHeight
+                            wrapAction: true
                             objectName: "dockForceQuit"
                             visible: !parent.shellWindow
                             destructive: true
@@ -1081,13 +1088,19 @@ Item {
         readonly property bool hovered: click.containsMouse
 
         property bool destructive: false
+        property bool wrapAction: false
         implicitHeight: Math.max(38 * Tokens.scale, caption.implicitHeight + Tokens.padding.small * 2)
         radius: Tokens.rounding.medium
         color: destructive ? Qt.alpha(Colours.palette.m3error, 0.1) : Colours.palette.m3surfaceContainerHigh
 
         StyledText {
-            anchors.fill: parent
             id: caption
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            horizontalAlignment: parent.wrapAction ? Text.AlignHCenter : Text.AlignLeft
+            wrapMode: parent.wrapAction ? Text.Wrap : Text.NoWrap
+            maximumLineCount: parent.wrapAction ? 2 : 1
             anchors.leftMargin: Tokens.padding.small
             anchors.rightMargin: Tokens.padding.small
             verticalAlignment: Text.AlignVCenter
