@@ -14486,3 +14486,12 @@ msgstr "Несохранённые изменения"
 
 msgid "Saved VPN profiles · %1"
 msgstr "Сохранённые профили VPN · %1"
+
+msgid "Applications · %1"
+msgstr "Приложения · %1"
+
+msgid "No applications found. Try another name or description."
+msgstr "Приложения не найдены. Попробуйте другое название или описание."
+
+msgid "Choose another layout below. You can also search by its code."
+msgstr "Выберите ещё одну раскладку ниже. В поиске можно ввести её код."

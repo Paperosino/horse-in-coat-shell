@@ -1,7 +1,7 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
@@ -38,38 +38,18 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
 
-        // Header
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Tokens.padding.small
-            Layout.bottomMargin: Tokens.spacing.large
-            spacing: Tokens.spacing.large
-
-            IconImage {
-                asynchronous: true
-                implicitSize: Math.round(Tokens.font.icon.large.pointSize * 3)
-                source: Icons.themeIcon(root.app?.icon ?? "", "image-missing")
-                backer.cache: false
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Tokens.spacing.small
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: root.app?.name ?? ""
-                    font: Tokens.font.title.medium
-                    wrapMode: Text.WordWrap
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    visible: text
-                    text: (root.app?.comment || root.app?.genericName) ?? ""
-                    color: Colours.palette.m3outline
-                    font: Tokens.font.body.small
-                    wrapMode: Text.WordWrap
+        SettingsHero {
+            objectName: "appIdentity"
+            heading: root.app?.name || root.app?.id || root.title
+            hint: root.app?.comment || root.app?.genericName || root.app?.id || ""
+            warm: true
+            illustration: Item {
+                ApplicationBadge {
+                    anchors.centerIn: parent
+                    width: 64 * Tokens.scale
+                    height: width
+                    label: root.app?.name ?? ""
+                    icon: root.app?.icon ?? ""
                 }
             }
         }
@@ -109,6 +89,8 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Details")
+            collapsible: true
+            expanded: false
             icon: "tune"
 
             WrapInfoRow {

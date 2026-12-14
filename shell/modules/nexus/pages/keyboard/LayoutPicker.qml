@@ -27,6 +27,36 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
+        SettingsHero {
+            objectName: "layoutKeys"
+            visible: !root.compactHeader && !root.query && KeyboardConf.layoutCodes.length > 0
+            heading: Tr.tr("Keyboard layouts")
+            hint: Tr.tr("Choose another layout below. You can also search by its code.")
+            illustration: Item {
+                Row {
+                    anchors.centerIn: parent
+                    spacing: Tokens.spacing.extraSmall
+                    Repeater {
+                        model: KeyboardConf.layoutCodes.slice(0,4)
+                        Rectangle {
+                            id: keycap
+                            required property string modelData
+                            required property int index
+                            width: 41 * Tokens.scale
+                            height: width
+                            radius: Tokens.rounding.medium
+                            color: index % 2 ? Colours.palette.m3tertiaryContainer : Colours.palette.m3surfaceContainerHigh
+                            StyledText {
+                                anchors.centerIn: parent
+                                text: keycap.modelData.toUpperCase()
+                                font: Tokens.font.label.medium
+                                color: keycap.index % 2 ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSurface
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         SearchBar {
             Layout.fillWidth: true
@@ -34,26 +64,23 @@ PageBase {
             onTextChanged: root.query = text
         }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Tokens.spacing.large
-
-            Repeater {
-                model: root.filtered
-
-                RowButton {
-                    required property var modelData
-                    required property int index
-
-                    first: index === 0
-                    last: index === root.filtered.length - 1
-                    icon: "keyboard"
-                    text: modelData.name
-                    subtext: modelData.code
-                    onClicked: {
-                        KeyboardConf.addLayout(modelData.code);
-                        root.nState.closeSubPage();
-                    }
+        SettingsCatalogue {
+            id: layouts
+            objectName: "layoutCatalogue"
+            viewport: root.flickable
+            entries: root.filtered
+            tile: RowButton {
+                required property var modelData
+                width: layouts.tileWidth
+                height: layouts.tileHeight
+                text: modelData.name
+                subtext: modelData.code.toUpperCase()
+                label.maximumLineCount: 1
+                label.elide: Text.ElideRight
+                trailingIcon: "add"
+                onClicked: {
+                    KeyboardConf.addLayout(modelData.code);
+                    root.nState.closeSubPage();
                 }
             }
         }

@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Hyprstack.Services
-import Quickshell.Widgets
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
@@ -17,6 +16,15 @@ PageBase {
     id: root
 
     property string query
+    readonly property var applications: [...ApplicationCatalogue.applications.values].sort((a,b) => a.name.localeCompare(b.name))
+    readonly property var matches: {
+        const terms = query.trim().toLocaleLowerCase().split(/\s+/);
+        if (!query.trim()) return applications;
+        return applications.filter(app => {
+            const label = [app.name, app.id, app.genericName, app.comment].join(" ").toLocaleLowerCase();
+            return terms.every(term => label.includes(term));
+        });
+    }
     title: Tr.tr("All apps")
     isSubPage: true
 
@@ -31,31 +39,43 @@ PageBase {
             placeholderText:Tr.tr("Search applications...")
             onTextChanged:root.query=text
         }
-        Repeater {
+        StyledText {
+            Layout.fillWidth: true
+            color: Colours.palette.m3onSurfaceVariant
+            font: Tokens.font.body.small
+            wrapMode: Text.Wrap
+            text: root.matches.length ? Tr.tr("Applications · %1").arg(root.matches.length)
+                : Tr.tr("No applications found. Try another name or description.")
+        }
+        SettingsCatalogue {
             id: list
-
-            model: [...ApplicationCatalogue.applications.values].filter(a=>!root.query.trim()||[a.name,a.id].join(" ").toLowerCase().includes(root.query.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name))
-
-            ConnectedRect {
+            objectName: "installedAppsCatalogue"
+            viewport: root.flickable
+            entries: root.matches
+            tile: ConnectedRect {
                 id: appItem
 
                 required property var modelData
-                required property int index
-
-                Layout.fillWidth: true
-                first: index === 0
-                last: index === list.count - 1
-                implicitHeight: appRow.implicitHeight + appRow.anchors.margins * 2
+                width: list.tileWidth
+                height: list.tileHeight
 
                 transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
                 StateLayer {
                     id: pressArea1
+                    keyboardFocusable: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: appItem.modelData.name
+                    Accessible.description: appItem.modelData.comment || appItem.modelData.genericName || appItem.modelData.id
                     onClicked: {
                         root.nState.selectedApp = appItem.modelData;
                         root.nState.openSubPage(2);
                     }
                 }
 
+                SettingsHint {
+                    showing: pressArea1.containsMouse && !pressArea1.pressed && (nameText.truncated || descriptionText.truncated)
+                    message: appItem.modelData.name + "\n" + descriptionText.text
+                }
                 RowLayout {
                     id: appRow
 
@@ -65,30 +85,34 @@ PageBase {
                     anchors.rightMargin: Tokens.padding.largeIncreased
                     spacing: Tokens.spacing.medium
 
-                    IconImage {
-                        asynchronous: true
-                        implicitSize: Math.round(Tokens.font.icon.large.pointSize * 1.8)
-                        source: Icons.themeIcon(appItem.modelData.icon, "image-missing")
-                        backer.cache: false
+                    ApplicationBadge {
+                        label: appItem.modelData.name
+                        icon: appItem.modelData.icon ?? ""
                     }
-
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 0
+                        Layout.minimumWidth: 0
+                        spacing: Tokens.spacing.extraSmall
 
                         StyledText {
                             Layout.fillWidth: true
+                            id: nameText
                             text: appItem.modelData.name
-                            font: Tokens.font.body.small
+                            font: Tokens.font.body.medium
+                            textFormat: Text.PlainText
+                            maximumLineCount: 1
                             elide: Text.ElideRight
                         }
 
                         StyledText {
                             Layout.fillWidth: true
                             visible: text
-                            text: (appItem.modelData.comment || appItem.modelData.genericName) ?? ""
-                            color: Colours.palette.m3outline
-                            font: Tokens.font.label.small
+                            id: descriptionText
+                            text: appItem.modelData.comment || appItem.modelData.genericName || appItem.modelData.id
+                            color: Colours.palette.m3onSurfaceVariant
+                            font: Tokens.font.body.small
+                            textFormat: Text.PlainText
+                            maximumLineCount: 1
                             elide: Text.ElideRight
                         }
                     }
