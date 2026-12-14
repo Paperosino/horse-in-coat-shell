@@ -24,5 +24,11 @@ Item {
         color: Colours.palette.m3primary
     }
     transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
-    StateLayer { id: pressArea1;  onClicked: root.open() }
+    StateLayer {
+        id: pressArea1
+        keyboardFocusable: true
+        hintText: root.Accessible.name
+        radius: Tokens.rounding.full
+        onClicked: root.open()
+    }
 }

@@ -836,6 +836,7 @@ Item {
         y: root.vertical ? Math.max(-root.y, Math.min(root.viewportHeight - root.y - height, buttonPoint.y + root.iconSize / 2 - height / 2))
             : root.atBottom ? -height : root.height
         visible: progress > 0
+        enabled: root.menuOpen
         clip: true
         focus: root.menuOpen
         Keys.onEscapePressed: root.closeMenu()
@@ -857,6 +858,7 @@ Item {
 
             StyledText {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: taskMenu.selectedTask.entry?.name ?? taskMenu.selectedTask.group?.app ?? taskMenu.selectedTask.modelData ?? ""
                 elide: Text.ElideRight
                 font: Tokens.font.body.medium
@@ -922,6 +924,7 @@ Item {
                             width: (menuColumn.width - 6 * Tokens.scale) * 0.7
                             objectName: "dockForceQuit"
                             visible: !parent.shellWindow
+                            destructive: true
                             text: Tr.tr("Force quit")
                             onClicked: {
                                 taskMenu.selectedTask.act("force-quit", menuWindow.modelData);
@@ -1077,26 +1080,31 @@ Item {
         signal clicked
         readonly property bool hovered: click.containsMouse
 
-        implicitHeight: 34 * Tokens.scale
-        radius: Tokens.rounding.small
-        color: click.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
+        property bool destructive: false
+        implicitHeight: Math.max(38 * Tokens.scale, caption.implicitHeight + Tokens.padding.small * 2)
+        radius: Tokens.rounding.medium
+        color: destructive ? Qt.alpha(Colours.palette.m3error, 0.1) : Colours.palette.m3surfaceContainerHigh
 
         StyledText {
             anchors.fill: parent
-            anchors.leftMargin: 6 * Tokens.scale
+            id: caption
+            anchors.leftMargin: Tokens.padding.small
+            anchors.rightMargin: Tokens.padding.small
             verticalAlignment: Text.AlignVCenter
+            textFormat: Text.PlainText
+            color: parent.destructive ? Colours.palette.m3error : Colours.palette.m3onSurface
             text: parent.text
             elide: Text.ElideRight
             font: Tokens.font.body.small
         }
 
-        transform: ButtonPress { input: click }
-        MouseArea {
+        transform: ButtonPress { input: click; down: click.motionPressed }
+        StateLayer {
             id: click
-
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
+            keyboardFocusable: true
+            Accessible.name: parent.text
+            hintText: caption.truncated ? parent.text : ""
+            radius: parent.radius
             onClicked: parent.clicked()
         }
     }

@@ -1,5 +1,6 @@
 import QtQuick
 import Hyprstack.Config
+import Hyprstack.I18n
 import qs.components
 import qs.components.effects
 import qs.services
@@ -11,11 +12,14 @@ Item {
     implicitWidth: Math.round(Tokens.font.body.large.pointSize * 1.2)
     implicitHeight: Math.round(Tokens.font.body.large.pointSize * 1.2)
 
-    transform: ButtonPress { input: pressTarget }
-    MouseArea {
+    transform: ButtonPress { input: pressTarget; down: pressTarget.motionPressed }
+    StateLayer {
         id: pressTarget
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
+        keyboardFocusable: true
+        Accessible.name: Tr.tr("Open launcher")
+        hintText: Accessible.name
+        radius: Tokens.rounding.full
         onClicked: {
             const screenState = ShellState.forActive();
             screenState.launcher = !screenState.launcher;

@@ -24,6 +24,8 @@ Item {
         implicitWidth: implicitHeight
         implicitHeight: icon.implicitHeight + Tokens.padding.small
         radius: Tokens.rounding.full
+        keyboardFocusable: true
+        hintText: root.Accessible.name + " · " + root.Accessible.description
         onClicked: ShellState.setNotificationCenter(root.screenState, !root.screenState.sidebar)
     }
 
@@ -40,10 +42,10 @@ Item {
     Rectangle {
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.rightMargin: -4
-        anchors.topMargin: -5
+        anchors.rightMargin: -4 * Tokens.scale
+        anchors.topMargin: -5 * Tokens.scale
         visible: Notifs.unreadCount > 0
-        width: Math.max(13, badge.implicitWidth + 5)
+        width: Math.max(height, badge.implicitWidth + 5 * Tokens.scale)
         height: 13 * Tokens.scale
         radius: 7 * Tokens.scale
         color: Colours.palette.m3primary
