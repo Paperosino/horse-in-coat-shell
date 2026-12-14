@@ -14977,3 +14977,12 @@ msgstr "Толщина линии · %1 пкс"
 
 msgid "Move toolbar"
 msgstr "Переместить панель инструментов"
+
+msgid "Resume clipboard history"
+msgstr "Возобновить историю буфера обмена"
+
+msgid "Clear clipboard history?"
+msgstr "Очистить историю буфера обмена?"
+
+msgid "All unpinned entries will be removed, including those outside the search results."
+msgstr "Удалятся все незакреплённые записи, даже те, которые не попали в результаты поиска."

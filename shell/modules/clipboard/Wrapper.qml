@@ -26,6 +26,7 @@ Item {
     implicitHeight: content.implicitHeight
 
     visible: offsetScale < 1
+    enabled: shouldBeActive
     opacity: 1 - offsetScale
     y: atBottom
         ? (parent?.height ?? 0) - height + (implicitHeight + 5) * offsetScale

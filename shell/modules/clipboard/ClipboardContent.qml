@@ -21,8 +21,25 @@ Item {
     property var editingEntry: null
     property var previewingEntry: null
 
-    implicitWidth: 560 * Tokens.scale
-    implicitHeight: 480 * Tokens.scale
+    property bool confirmingClear: false
+    onPreviewingEntryChanged: {
+        if (previewingEntry) imagePreviewLayout.forceActiveFocus();
+        else if (screenState.clipboard) searchField.forceActiveFocus();
+    }
+    Keys.onEscapePressed: {
+        if (confirmingClear) finishClear(false);
+        else if (editingEntry) cancelEditing();
+        else if (previewingEntry) previewingEntry = null;
+        else screenState.clipboard = false;
+    }
+    function finishClear(apply: bool): void {
+        confirmingClear = false;
+        if (apply) Clipboard.clearAll();
+        searchField.forceActiveFocus();
+    }
+
+    implicitWidth: Math.min(600 * Tokens.scale, Math.max(1, screenState.modelData.width - 24 * Tokens.scale))
+    implicitHeight: Math.min(520 * Tokens.scale, screenState.modelData.height * 0.8)
 
     function startEditing(entry: var): void {
         if (!entry || !entry.raw) return;
@@ -45,7 +62,7 @@ Item {
         if (!root.editingEntry) return;
         const newText = editTextEdit.text;
         Clipboard.saveEditedText(root.editingEntry.raw, newText, (success) => {
-            if(success)root.editingEntry = null;
+            if (success) root.cancelEditing();
         });
     }
 
@@ -54,21 +71,22 @@ Item {
         searchField.forceActiveFocus();
     }
 
-    Component.onCompleted: {
+    Component.onCompleted: if (screenState.clipboard) {
         Clipboard.reload();
-        searchField.focus = true;
+        searchField.forceActiveFocus();
     }
 
     Connections {
         target: root.screenState
         function onClipboardChanged(): void {
+            root.confirmingClear = false;
             if (root.screenState.clipboard) {
                 root.editingEntry = null;
                 root.previewingEntry = null;
                 Clipboard.query = "";
                 Clipboard.reload();
                 searchField.text = "";
-                searchField.focus = true;
+                searchField.forceActiveFocus();
                 entryList.currentIndex = 0;
             }
         }
@@ -76,13 +94,19 @@ Item {
 
     StyledText {anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:8;visible:!!Clipboard.lastError;z:10;text:Tr.tr(Clipboard.lastError);color:Colours.palette.m3error;wrapMode:Text.WordWrap}
 
+    component HistoryAction: IconButton {
+        type: IconButton.Text
+        padding: Tokens.padding.extraSmall
+        inactiveOnColour: icon === "delete" ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+    }
+
     // 1. LIST VIEW (Default)
     ColumnLayout {
         id: listLayout
         anchors.fill: parent
         anchors.margins: Tokens.padding.large
         spacing: Tokens.spacing.medium
-        visible: root.editingEntry === null && root.previewingEntry === null
+        visible: !root.confirmingClear && root.editingEntry === null && root.previewingEntry === null
 
         // Top bar
         RowLayout {
@@ -96,6 +120,9 @@ Item {
             }
 
             StyledText {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                elide: Text.ElideRight
                 text: Tr.tr("Clipboard history")
                 font: Tokens.font.title.small
                 color: Colours.palette.m3onSurface
@@ -116,17 +143,29 @@ Item {
                 }
             }
 
-            Item { Layout.fillWidth: true }
-
-            IconButton {icon:ClipboardHistory.settings.paused?"play_arrow":"pause";Accessible.name:Tr.tr("Pause clipboard history");onClicked:ClipboardHistory.configure({paused:!ClipboardHistory.settings.paused})}
             IconButton {
+                icon: ClipboardHistory.settings.paused ? "play_arrow" : "pause"
+                Accessible.name: ClipboardHistory.settings.paused ? Tr.tr("Resume clipboard history") : Tr.tr("Pause clipboard history")
+                hintText: Accessible.name
+                onClicked: ClipboardHistory.configure({paused: !ClipboardHistory.settings.paused})
+            }
+            IconButton {
+                type: IconButton.Tonal
                 icon: "delete_sweep"
-                disabled: Clipboard.entries.length === 0
-                onClicked: Clipboard.clearAll()
+                objectName: "clearHistory"
+                Accessible.name: Tr.tr("Clear all")
+                hintText: Accessible.name
+                disabled: Clipboard.busy || !Clipboard.entries.some(entry => !entry.pinned)
+                onClicked: {
+                    root.confirmingClear = true;
+                    cancelClear.stateLayer.forceActiveFocus();
+                }
             }
 
             IconButton {
                 icon: "close"
+                Accessible.name: Tr.tr("Close")
+                hintText: Accessible.name
                 onClicked: root.screenState.clipboard = false
             }
         }
@@ -213,12 +252,13 @@ Item {
 
                             StyledClippingRect {
                                 anchors.fill: parent
-                                visible: delegateRect.modelData.isBinary
+                                visible: !!delegateRect.modelData.isBinary
                                 radius: Tokens.rounding.small
                                 color: Colours.palette.m3surfaceContainerLowest
 
                                 Image {
                                     anchors.fill: parent
+                                    sourceSize: Qt.size(112 * Tokens.scale, 112 * Tokens.scale)
                                     source: delegateRect.modelData.imagePath ? Paths.fileUrl(delegateRect.modelData.imagePath) : ""
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
@@ -253,7 +293,8 @@ Item {
                             StyledText {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                text: delegateRect.modelData.isBinary ? Tr.tr("Image") : delegateRect.modelData.text
+                                textFormat: Text.PlainText
+                                text: delegateRect.modelData.isBinary ? Tr.tr("Image") : (delegateRect.modelData.text ?? "")
                                 font: Tokens.font.body.medium
                                 color: delegateRect.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                                 elide: Text.ElideRight
@@ -264,8 +305,9 @@ Item {
                             StyledText {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                visible: delegateRect.modelData.isBinary
-                                text: delegateRect.modelData.text
+                                visible: text.length > 0
+                                textFormat: Text.PlainText
+                                text: delegateRect.modelData.isBinary ? delegateRect.modelData.text : (delegateRect.modelData.application ?? "")
                                 font: Tokens.font.label.small
                                 color: delegateRect.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
                                 elide: Text.ElideRight
@@ -279,29 +321,42 @@ Item {
                             spacing: Tokens.spacing.extraSmall
 
                             // Image preview button
-                            IconButton {
-                                visible: delegateRect.modelData.isBinary && delegateRect.modelData.imagePath.length > 0
+                            HistoryAction {
+                                visible: !!delegateRect.modelData.isBinary && delegateRect.modelData.imagePath.length > 0
                                 icon: "visibility"
+                                Accessible.name: Tr.tr("Image preview")
+                                hintText: Accessible.name
                                 onClicked: root.previewingEntry = delegateRect.modelData
                             }
 
                             // Text edit button
-                            IconButton {
+                            HistoryAction {
                                 visible: !delegateRect.modelData.isBinary
                                 icon: "edit"
+                                Accessible.name: Tr.tr("Edit clipboard text")
+                                hintText: Accessible.name
                                 onClicked: root.startEditing(delegateRect.modelData)
                             }
 
-                            IconButton {icon:delegateRect.modelData.pinned?"keep_off":"keep";Accessible.name:Tr.tr(delegateRect.modelData.pinned?"Unpin":"Pin");onClicked:Clipboard.pin(delegateRect.modelData)}
+                            HistoryAction {
+                                icon: delegateRect.modelData.pinned ? "keep_off" : "keep"
+                                Accessible.name: Tr.tr(delegateRect.modelData.pinned ? "Unpin" : "Pin")
+                                hintText: Accessible.name
+                                onClicked: Clipboard.pin(delegateRect.modelData)
+                            }
                             // Copy button
-                            IconButton {
+                            HistoryAction {
                                 icon: "content_copy"
+                                Accessible.name: Tr.tr("Copy")
+                                hintText: Accessible.name
                                 onClicked: Clipboard.copy(delegateRect.modelData)
                             }
 
                             // Delete button
-                            IconButton {
+                            HistoryAction {
                                 icon: "delete"
+                                Accessible.name: Tr.tr("Delete")
+                                hintText: Accessible.name
                                 onClicked: Clipboard.deleteEntry(delegateRect.modelData)
                             }
                         }
@@ -328,6 +383,49 @@ Item {
                     font: Tokens.font.body.medium
                     color: Colours.palette.m3outline
                 }
+            }
+        }
+    }
+
+    ColumnLayout {
+        anchors.centerIn: parent
+        width: parent.width - 2 * Tokens.padding.large
+        visible: root.confirmingClear
+        spacing: Tokens.spacing.medium
+        Keys.onEscapePressed: root.finishClear(false)
+        MaterialIcon { Layout.alignment: Qt.AlignHCenter; text: "delete_sweep"; color: Colours.palette.m3error }
+        StyledText {
+            Layout.fillWidth: true
+            text: Tr.tr("Clear clipboard history?")
+            font: Tokens.font.title.medium
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+        }
+        StyledText {
+            Layout.fillWidth: true
+            text: Tr.tr("All unpinned entries will be removed, including those outside the search results.")
+            color: Colours.palette.m3onSurfaceVariant
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+        }
+        GridLayout {
+            Layout.alignment: Qt.AlignHCenter
+            columns: root.width < 390 * Tokens.scale ? 1 : 2
+            IconTextButton {
+                id: cancelClear
+                type: IconTextButton.Tonal
+                icon: "close"
+                text: Tr.tr("Cancel")
+                onClicked: root.finishClear(false)
+            }
+            IconTextButton {
+                icon: "delete"
+                objectName: "confirmHistoryClear"
+                inactiveColour: Colours.palette.m3error
+                inactiveOnColour: Colours.palette.m3onError
+                text: Tr.tr("Clear all")
+                disabled: Clipboard.busy
+                onClicked: root.finishClear(true)
             }
         }
     }
