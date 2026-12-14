@@ -56,4 +56,18 @@ class AppearanceThemesTest(unittest.TestCase):
    themes.apply('icons','Test')
   self.assertTrue((themes.CONFIG/'environment.d/90-hics-appearance.conf').is_file())
   self.assertEqual(themes.current()['icons'],'Test')
+ def test_legacy_cursor_conflicts_and_backups(self):
+  old=themes.HOME/'.Xresources'
+  old.write_text('! preserve\nXcursor.theme: Other\nXcursor.size: 31\n')
+  old.chmod(0o600)
+  legacy=themes.HOME/'.icons/default/index.theme'
+  legacy.parent.mkdir(parents=True);legacy.write_text('[Icon Theme]\nInherits=Other\n')
+  xsettings=themes.CONFIG/'xsettingsd/xsettingsd.conf'
+  xsettings.parent.mkdir(parents=True);xsettings.write_text('Gtk/CursorThemeName "Other"\n')
+  for _ in range(2):themes.sync_legacy_cursor('Pointer',23,[])
+  self.assertEqual(old.read_text(),'! preserve\nXcursor.theme: Pointer\nXcursor.size: 23\n')
+  self.assertEqual(old.stat().st_mode & 0o777,0o600)
+  self.assertIn('31', (themes.HOME/'.Xresources.before-hics-cursor').read_text())
+  self.assertIn('Inherits=Pointer',legacy.read_text())
+  self.assertEqual(xsettings.read_text(),'Gtk/CursorThemeName "Pointer"\nGtk/CursorThemeSize 23\n')
 if __name__=='__main__':unittest.main()

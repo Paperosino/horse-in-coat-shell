@@ -25,12 +25,12 @@ def ini(path):
     if path.is_file(): parser.read(path, encoding='utf-8')
     return parser
 
-def atomic_text(path, text):
+def atomic_text(path, text, mode=None):
     path = Path(path); path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.'+path.name)
     try:
         with os.fdopen(fd, 'w') as f: f.write(text)
-        os.chmod(tmp, 0o600 if path.name == 'appearance.json' else 0o644)
+        os.chmod(tmp, mode if mode is not None else (0o600 if path.name == 'appearance.json' else 0o644))
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp): os.unlink(tmp)
@@ -173,6 +173,39 @@ def flatpak_settings(kind, theme, size, warnings):
         command(['flatpak','override','--user',f'--env=XCURSOR_THEME={theme}',f'--env=XCURSOR_SIZE={size}',
             '--env=XCURSOR_PATH=/run/host/user-share/icons:/run/host/share/icons:/usr/share/icons'],warnings)
 
+def sync_legacy_cursor(theme, size, warnings):
+    """Only touch existing cursor overrides. Keep unrelated settings and modes."""
+    if not isinstance(theme, str) or not theme or any(c in theme for c in '\r\n\0'):
+        return
+    quoted = json.dumps(theme, ensure_ascii=False)
+    entries = {
+        HOME/'.Xresources': [(r'Xcursor\.theme[ \t]*:', theme), (r'Xcursor\.size[ \t]*:', str(size))],
+        HOME/'.gtkrc-2.0': [('gtk-cursor-theme-name[ \t]*=', quoted), ('gtk-cursor-theme-size[ \t]*=', str(size))],
+        CONFIG/'xsettingsd/xsettingsd.conf': [('Gtk/CursorThemeName[ \t]+', quoted), ('Gtk/CursorThemeSize[ \t]+', str(size))],
+        HOME/'.icons/default/index.theme': [('Inherits[ \t]*=', theme)],
+    }
+    for path, fields in entries.items():
+        try:
+            if not path.is_file() or path.resolve() != path or path.stat().st_size > 1024*1024:
+                continue
+            original = text = path.read_text()
+            for key, value in fields:
+                pattern = r'(?m)^([ \t]*' + key + r'[ \t]*).*?$'
+                text = re.sub(pattern, lambda match: match[1] + value, text)
+            if (path.name == 'xsettingsd.conf' and re.search(r'(?m)^[ \t]*Gtk/CursorThemeName[ \t]+', text)
+                    and not re.search(r'(?m)^[ \t]*Gtk/CursorThemeSize[ \t]+', text)):
+                text = text.rstrip('\n') + f'\nGtk/CursorThemeSize {size}\n'
+            if text != original:
+                backup = path.with_name(path.name + '.before-hics-cursor')
+                if not os.path.lexists(backup):
+                    with backup.open('xb') as stream:
+                        os.fchmod(stream.fileno(), 0o600)
+                        stream.write(path.read_bytes())
+                atomic_text(path, text, mode=path.stat().st_mode & 0o777)
+        except (OSError, UnicodeError) as error:
+            warnings.append(f'{path}: {error}')
+
+
 def apply(kind, theme, size=24, runtime=True):
     if kind not in ('icons','cursors'):raise ValueError('Unknown theme type')
     if not 16 <= size <= 96:raise ValueError('Cursor size must be between 16 and 96')
@@ -183,6 +216,7 @@ def apply(kind, theme, size=24, runtime=True):
     if kind=='icons':qt_settings(CONFIG,theme)
     else:
         update_ini(DATA/'icons/default/index.theme','Icon Theme',{'Inherits':theme})
+        sync_legacy_cursor(theme, size, warnings)
         # xrdb accepts resource values, not shell text; reject line separators.
         path=CONFIG/'hics/cursor.Xresources'
         atomic_text(path,f'Xcursor.theme: {theme}\nXcursor.size: {size}\n')
@@ -235,6 +269,8 @@ def main():
     else:
         if STATE.exists():
             saved=current();warnings=[]
+            if read_json(STATE).get('cursors'):
+                sync_legacy_cursor(saved['cursors'], saved['size'], warnings)
             if os.environ.get('HYPRLAND_INSTANCE_SIGNATURE'):command(['hyprctl','setcursor',saved['cursors'],str(saved['size'])],warnings)
             if os.environ.get('DISPLAY') and (CONFIG/'hics/cursor.Xresources').exists():command(['xrdb','-merge',str(CONFIG/'hics/cursor.Xresources')],warnings)
             output({'warnings':warnings})

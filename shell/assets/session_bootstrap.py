@@ -54,6 +54,22 @@ def prepare(data, config):
     }, legacy if managed_legacy else directory/'hyprland.lua'
 
 
+def cursor_environment(config):
+    # XWayland may start before the regular Hyprland config on crash recovery.
+    path = config/'hics/appearance.json'
+    try:
+        if path.stat().st_size > 65536:
+            return {}
+        saved = json.loads(path.read_text())
+        theme, size = saved['cursors'], int(saved['size'])
+        if not isinstance(theme, str) or not theme or any(c in theme for c in '\r\n\0') or not 16 <= size <= 96:
+            return {}
+        return {'XCURSOR_THEME':theme, 'HYPRCURSOR_THEME':theme,
+                'XCURSOR_SIZE':str(size), 'HYPRCURSOR_SIZE':str(size)}
+    except (OSError, KeyError, TypeError, ValueError, OverflowError):
+        return {}
+
+
 def main():
     if os.geteuid()==0:raise ValueError('Start HICS as your regular desktop user')
     if os.environ.get('HYPRLAND_INSTANCE_SIGNATURE') and sys.argv[1:]!=['--prepare']:raise ValueError('A compositor is already running in this environment')
@@ -64,6 +80,7 @@ def main():
     if sys.argv[1:]==['--prepare']:
         print(json.dumps({'environment':env,'configuration':str(configuration)}));return
     from xwayland_auth import prepare as prepare_xwayland
+    os.environ.update(cursor_environment(Path(os.environ.get('XDG_CONFIG_HOME',Path.home()/'.config'))))
     os.environ.update(prepare_xwayland(data))
     os.execvp('start-hyprland',['start-hyprland','--','--config',str(configuration)])
 

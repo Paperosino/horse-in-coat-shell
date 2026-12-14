@@ -110,3 +110,12 @@ class SessionBootstrap(unittest.TestCase):
   (self.shipped/'hyprland.lua').unlink();(self.shipped/'hyprland.lua').write_text('-- new package root')
   _,again=bootstrap.prepare(self.data,self.config)
   self.assertEqual(again,entry);self.assertEqual(entry.read_text(),text);self.assertEqual(entry.stat().st_ino,before.st_ino)
+ def test_early_cursor_environment(self):
+  file=self.config/'hics/appearance.json';file.parent.mkdir(parents=True)
+  file.write_text('{"cursors":"Pointer","size":23}')
+  settings=bootstrap.cursor_environment(self.config)
+  for prefix in ('XCURSOR','HYPRCURSOR'):
+   self.assertEqual(settings[prefix+'_SIZE'],'23')
+   self.assertEqual(settings[prefix+'_THEME'],'Pointer')
+  file.write_text('{"cursors":"Broken","size":-1}')
+  self.assertEqual(bootstrap.cursor_environment(self.config),{})
