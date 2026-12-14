@@ -31,6 +31,8 @@ ShellRoot {
  property int hierarchyPhase:0
  property int demoStep:0
  property bool pendingCapture:false
+ property bool panelEdited:false
+ property int panelAttempts:0
  property bool checkedHistory:false
  property bool checkedConversation:false
  property QtObject historyFixture: QtObject {
@@ -59,6 +61,13 @@ ShellRoot {
   id:win;visible:true;implicitWidth:1180;implicitHeight:820;color:Colours.palette.m3surface
   contentItem.Config.screen:screen?.name??""
   contentItem.Tokens.screen:screen?.name??""
+  Item {
+   visible:false
+   InfoRow {id:longInfo;width:720;label:"Description";value:"A detailed explanation that should sit below its label instead of wrapping in the right half of the settings row."}
+   InfoRow {id:shortInfo;width:720;label:"Status";value:"Ready"}
+   InfoRow {id:narrowInfo;width:320;label:"Status";value:"Ready"}
+   FeatureError {id:busError;error:"Not connected to D-Bus server"}
+  }
   Nexus {id:settings;width:root.narrow?560:parent.width;height:parent.height;visible:!fixture.visible}
   PageBase {
    id:fixture;x:20;y:20;width:root.narrow?360:parent.width-40;height:parent.height-40;visible:false;title:"Design regression";nState:settings.nState
@@ -153,6 +162,11 @@ ShellRoot {
     const step=root.hierarchyPhase++;
     if(step===0){
      if(!root.check(PageRegistry.sections.length===10 && settings.nState.showingSection,"settings must open at Home with ten sidebar categories"))return;
+     if(!root.check(longInfo.stacked && narrowInfo.stacked && !shortInfo.stacked,"adaptive information row layout failed"))return;
+     if(!root.check(!!busError.explanation && !busError.expanded,"technical error should start collapsed"))return;
+     busError.expanded=true;
+     busError.error="Another error";
+     if(!root.check(!busError.expanded && !busError.explanation,"stale service error details"))return;
      const ids=PageRegistry.navigationPages.map(page=>page.id);
      if(!root.check(ids.every(id=>root.shots.includes(id)),"missing screenshots for "+ids.filter(id=>!root.shots.includes(id)).join(", ")))return;
      if(!root.check(ids.every((id,index)=>ids.indexOf(id)===index) && PageRegistry.navigationPages.every(page=>page.pageIndex>=0),"categories contain duplicated or invalid pages"))return;
@@ -290,13 +304,19 @@ ShellRoot {
       function panelPage(item){if(item.widgetZone!==undefined && item.allCatalogWidgets!==undefined)return item;for(const child of item.children??[]){const found=panelPage(child);if(found)return found;}return null;}
       const page=panelPage(settings);
       if(!root.check(!!page,"panel widget editor did not load"))return;
-      page.addWidget(0,"clock");page.addWidget(2,"clock");
-      if(!root.check([...page.leftWidgets,...page.centerWidgets,...page.rightWidgets].filter(id=>id==="clock").length===1 && page.widgetZone("clock")===2,"moving a widget duplicated it"))return;
-      page.addWidget(-1,"notifications");page.reloadZones();
-      if(!root.check(page.widgetZone("notifications")===-1 && page.editedBar.entries.values.some(entry=>entry.id==="notifications"&&!entry.enabled),"removed notification widget was resurrected"))return;
-      page.saveZones([],[],[]);page.reloadZones();
-      if(!root.check(!page.leftWidgets.length&&!page.centerWidgets.length&&!page.rightWidgets.length,"empty panel restored unwanted default widgets"))return;
-      page.saveZones(["logo","workspaces"],["clock"],["tray","statusIcons","power"]);
+      if(!root.panelEdited){
+       page.addWidget(0,"clock");page.addWidget(2,"clock");
+       if(!root.check([...page.leftWidgets,...page.centerWidgets,...page.rightWidgets].filter(id=>id==="clock").length===1 && page.widgetZone("clock")===2,"moving a widget duplicated it"))return;
+       page.addWidget(-1,"notifications");page.reloadZones();
+       if(!root.check(page.widgetZone("notifications")===-1 && page.editedBar.entries.values.some(entry=>entry.id==="notifications"&&!entry.enabled),"removed notification widget was resurrected"))return;
+       page.saveZones([],[],[]);page.reloadZones();
+       if(!root.check(!page.leftWidgets.length&&!page.centerWidgets.length&&!page.rightWidgets.length,"empty panel restored unwanted default widgets"))return;
+       page.saveZones(["logo","workspaces"],["clock"],["tray","statusIcons","power"]);
+       root.panelEdited=true;
+       return;
+      }
+      if(Math.abs(page.contentChild.implicitHeight-page.flickable.contentHeight)>=2 && ++root.panelAttempts<6)return;
+      if(!root.check(Math.abs(page.contentChild.implicitHeight-page.flickable.contentHeight)<2,"panel height not settled "+page.contentChild.implicitHeight+" vs "+page.flickable.contentHeight))return;
       page.flickable.contentY=Math.max(0,page.flickable.contentHeight-page.flickable.height);
      }
      if(root.shots[index]==="app-info"){
@@ -414,7 +434,7 @@ ShellRoot {
      }
      root.pendingCapture=true;
      Qt.callLater(()=>settings.grabToImage(result=>{
-      result.saveToFile("/tmp/hics-settings-"+root.shots[index]+".png");
+      if(!root.check(result.saveToFile("/tmp/hics-settings-"+root.shots[index]+".png"),"failed to save "+root.shots[index]))return;
       root.pendingCapture=false;
      }));
     }
@@ -625,7 +645,7 @@ ShellRoot {
         # Qt destroys global menu contexts after Qt.quit; only reject live UI warnings.
         live=output.split('SETTINGS_DESIGN_OK')[0]
         assert not any('accessed without a screen set on ToolTip' in line for line in live.splitlines()),live[:7000]
-        assert not any(s in live for s in ('TypeError:','ReferenceError:','Binding loop','Cannot assign','Unable to assign')),live[-7000:]
+        assert not any(s in live for s in ('TypeError:','ReferenceError:','Binding loop','Cannot assign','Unable to assign','Detected anchors on an item that is managed by a layout')),live[-7000:]
         if os.environ.get('HICS_TEST_CPU_SENSOR'):
             print('PASS: real dashboard card distinguishes absent, zero and valid temperature without an indefinite progress animation')
         elif os.environ.get('HICS_TEST_GPU_SENSOR'):
