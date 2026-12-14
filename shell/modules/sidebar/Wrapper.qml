@@ -22,7 +22,7 @@ Item {
 
     visible: offsetScale < 1
     anchors.rightMargin: atBottom ? 0 : (-implicitWidth - 5) * offsetScale
-    implicitWidth: Tokens.sizes.sidebar.width
+    implicitWidth: Math.min(Tokens.sizes.sidebar.width, screenState.modelData.width)
     opacity: 1 - offsetScale
 
     onShouldBeActiveChanged: {
@@ -63,7 +63,7 @@ Item {
         })
 
         sourceComponent: Content {
-            implicitWidth: Tokens.sizes.sidebar.width - content.anchors.leftMargin - content.anchors.margins
+            implicitWidth: root.implicitWidth - content.anchors.leftMargin - content.anchors.margins
             props: root.props
             screenState: root.screenState
         }

@@ -14965,3 +14965,6 @@ msgstr "Буфер"
 
 msgid "Camera off"
 msgstr "Камера выкл."
+
+msgid "Search notifications"
+msgstr "Поиск по уведомлениям"

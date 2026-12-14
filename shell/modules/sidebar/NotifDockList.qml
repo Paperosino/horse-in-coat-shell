@@ -10,6 +10,8 @@ import qs.services
 LazyListView {
     id: root
 
+    required property bool filtered
+    required property var matches
     required property Props props
     required property Flickable container
     required property ScreenState screenState
@@ -38,8 +40,9 @@ LazyListView {
     model: ScriptModel {
         values: {
             const map = new Map();
-            for (const n of Notifs.notClosed)
+            for (const n of root.matches)
                 map.set(n.appName, null);
+            if (root.filtered) return [...map.keys()];
             for (const n of Notifs.list)
                 if (!n.isTransient)
                     map.set(n.appName, null);
@@ -58,7 +61,7 @@ LazyListView {
             property int startY
 
             function closeAll(): void {
-                clearTimer.start();
+                if (!root.filtered) clearTimer.start();
             }
 
             LazyListView.trackViewport: !notifInner.expanded && notifInner.nonAnimHeight < notifInner.implicitHeight
@@ -75,7 +78,7 @@ LazyListView {
             preventStealing: true
             enabled: !closed
 
-            drag.target: this
+            drag.target: root.filtered ? null : this
             drag.axis: Drag.XAxis
 
             onPressed: event => {
@@ -119,6 +122,8 @@ LazyListView {
 
             NotifGroup {
                 id: notifInner
+                filtered: root.filtered
+                entries: root.filtered ? root.matches : Notifs.list
 
                 modelData: notif.modelData
                 props: root.props

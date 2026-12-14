@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Notifications
 import Hyprstack.Config
+import Hyprstack.I18n
 import qs.components
 import qs.components.effects
 import qs.components.controls
@@ -14,6 +15,8 @@ import qs.utils
 StyledRect {
     id: root
 
+    required property bool filtered
+    required property var entries
     required property string modelData
     required property Props props
     required property Flickable container
@@ -21,11 +24,12 @@ StyledRect {
 
     objectName: "notificationGroup_" + modelData
 
-    readonly property list<var> notifs: Notifs.list.filter(n => n.appName === modelData && !n.isTransient)
+    readonly property list<var> notifs: entries.filter(n => n.appName === modelData && !n.isTransient)
     readonly property list<var> activeNotifs: notifs.filter(n => !n.closed)
     readonly property int notifCount: activeNotifs.length
     readonly property string image: activeNotifs.find(n => n.image.length > 0)?.image ?? ""
     readonly property string appIcon: activeNotifs.find(n => n.appIcon.length > 0)?.appIcon ?? ""
+    readonly property string iconSource: appIcon ? Quickshell.iconPath(appIcon, true) : ""
     readonly property int urgency: {
         if (activeNotifs.find(n => n.urgency === NotificationUrgency.Critical))
             return NotificationUrgency.Critical;
@@ -51,7 +55,7 @@ StyledRect {
     }
 
     Component.onDestruction: {
-        if (notifCount === 0 && expanded)
+        if (!filtered && notifCount === 0 && expanded)
             props.expandedNotifs.splice(props.expandedNotifs.indexOf(modelData), 1);
     }
 
@@ -61,7 +65,7 @@ StyledRect {
 
     clip: true
     radius: Tokens.rounding.large
-    color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
+    color: Colours.palette.m3surfaceContainerLow
 
     Behavior on implicitHeight {
         Anim {}
@@ -104,7 +108,7 @@ StyledRect {
 
                 ColouredIcon {
                     implicitSize: Math.round(TokenConfig.sizes.notifs.image * 0.6)
-                    source: Quickshell.iconPath(root.appIcon)
+                    source: root.iconSource
                     colour: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
                     layer.enabled: root.appIcon.endsWith("symbolic")
                 }
@@ -129,7 +133,7 @@ StyledRect {
                     asynchronous: true
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: sourceComponent === materialIconComp ? 1 : 0
-                    sourceComponent: root.image ? imageComp : root.appIcon ? appIconComp : materialIconComp
+                    sourceComponent: root.image ? imageComp : root.iconSource ? appIconComp : materialIconComp
                 }
             }
 
@@ -137,7 +141,7 @@ StyledRect {
                 asynchronous: true
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                active: root.appIcon && root.image
+                active: !!root.iconSource && !!root.image
 
                 sourceComponent: StyledRect {
                     implicitWidth: Tokens.sizes.notifs.badge
@@ -149,7 +153,7 @@ StyledRect {
                     ColouredIcon {
                         anchors.centerIn: parent
                         implicitSize: Math.round(Tokens.sizes.notifs.badge * 0.6)
-                        source: Quickshell.iconPath(root.appIcon)
+                        source: root.iconSource
                         colour: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
                         layer.enabled: root.appIcon.endsWith("symbolic")
                     }
@@ -176,22 +180,19 @@ StyledRect {
 
                 StyledText {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: root.modelData
                     color: Colours.palette.m3onSurfaceVariant
-                    font: Tokens.font.body.small
+                    font: Tokens.font.label.large
                     elide: Text.ElideRight
                 }
 
-                StyledText {
-                    animate: true
-                    text: root.activeNotifs[0]?.timeStr ?? ""
-                    color: Colours.palette.m3outline
-                    font: Tokens.font.body.small
-                }
-
                 IconButton {
+                    visible: !root.filtered && root.notifCount > 1
                     objectName: "dismissNotificationGroup_" + root.modelData
-                    icon: "close"
+                    icon: "clear_all"
+                    Accessible.name: Tr.tr("Clear notifications") + " · " + root.modelData
+                    hintText: Accessible.name
                     type: IconButton.Text
                     padding: 2 * Tokens.scale
                     onClicked: Notifs.clearGroup(root.modelData)

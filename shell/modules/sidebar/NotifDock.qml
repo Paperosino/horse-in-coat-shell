@@ -17,8 +17,21 @@ Item {
     required property ScreenState screenState
     readonly property int notifCount: Notifs.notClosed.length
 
-    anchors.fill: parent
-    anchors.margins: Tokens.padding.medium
+    readonly property string query: search.text.trim().toLocaleLowerCase()
+    readonly property var matches: !query ? Notifs.notClosed : Notifs.notClosed.filter(n =>
+        [n.appName, n.summary, n.body].some(field => (field ?? "").toLocaleLowerCase().includes(query)))
+    onQueryChanged: view.contentY = 0
+    Connections {
+        target: root.screenState
+        function onSidebarChanged() {
+            if (!root.screenState.sidebar) search.clear();
+        }
+    }
+    Shortcut {
+        sequence: "Ctrl+F"
+        enabled: root.screenState.sidebar && search.visible
+        onActivated: { search.forceActiveFocus(); search.selectAll(); }
+    }
 
     ColumnLayout {
         id: header
@@ -34,20 +47,28 @@ Item {
             StyledText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                text: Tr.tr("Notification center")
-                font: Tokens.font.title.medium
+                text: Tr.tr("Notifications")
+                font: Tokens.font.title.builders.large.weight(Font.Bold).build()
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             }
-            StyledText {
-                text: root.notifCount
-                color: Colours.palette.m3onSurfaceVariant
-                font: Tokens.font.label.large
+            StyledRect {
+                implicitWidth: Math.max(height, badge.implicitWidth + 2 * Tokens.padding.small)
+                implicitHeight: badge.implicitHeight + Tokens.padding.small
+                radius: height / 2
+                color: Colours.palette.m3primaryContainer
+                StyledText {
+                    id: badge
+                    anchors.centerIn: parent
+                    text: root.query ? root.matches.length + " / " + root.notifCount : root.notifCount
+                    color: Colours.palette.m3onPrimaryContainer
+                    font: Tokens.font.label.large
+                }
             }
             IconButton {
                 objectName: "closeNotificationCenter"
                 icon: "close"
-                type: IconButton.Text
-                padding: Tokens.padding.extraSmall
+                type: IconButton.Tonal
+                hintText: Accessible.name
                 onClicked: root.screenState.sidebar = false
                 Accessible.name: Tr.tr("Close notification center")
             }
@@ -68,18 +89,29 @@ Item {
                 checked: Notifs.dnd
                 onClicked: Notifs.dnd = !Notifs.dnd
             }
-            Item { Layout.fillWidth: true }
-            TextButton {
+            IconTextButton {
+                visible: root.notifCount > 0 && !root.query
+                icon: "clear_all"
                 objectName: "clearAllNotifications"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 text: Tr.tr("Clear all")
-                type: TextButton.Text
-                disabled: root.notifCount === 0
+                type: IconTextButton.Tonal
+                inactiveColour: Colours.palette.m3surfaceContainerHigh
+                inactiveOnColour: Colours.palette.m3onSurface
                 onClicked: Notifs.clearAll()
             }
         }
 
+        SearchBar {
+            id: search
+            objectName: "notificationSearch"
+            Layout.fillWidth: true
+            visible: root.notifCount > 0 || text.length > 0
+            placeholderText: Tr.tr("Search notifications")
+            bg.color: Colours.palette.m3surfaceContainerHigh
+            Keys.onEscapePressed: if (text.length) clear(); else root.screenState.sidebar = false
+        }
         StyledText {
             Layout.fillWidth: true
             visible: Notifs.lastError !== ""
@@ -105,22 +137,29 @@ Item {
         ColumnLayout {
             anchors.centerIn: parent
             width: Math.max(0, parent.width - Tokens.padding.medium * 2)
-            visible: root.notifCount === 0
+            visible: root.matches.length === 0
             spacing: Tokens.spacing.medium
 
-            MaterialIcon {
+            StyledRect {
                 Layout.alignment: Qt.AlignHCenter
-                text: "notifications_none"
-                color: Colours.palette.m3outline
-                fontStyle: Tokens.font.icon.extraLarge
+                implicitWidth: 112 * Tokens.scale
+                implicitHeight: 84 * Tokens.scale
+                radius: height / 2
+                color: Notifs.dnd ? Colours.palette.m3tertiaryContainer : Colours.palette.m3primaryContainer
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    text: root.query ? "search" : Notifs.dnd ? "notifications_off" : "notifications_none"
+                    color: Notifs.dnd ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onPrimaryContainer
+                    fontStyle: Tokens.font.icon.builders.extraLarge.scale(1.4).build()
+                }
             }
             StyledText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                text: Tr.tr("No notifications")
-                color: Colours.palette.m3onSurfaceVariant
+                text: root.query ? Tr.tr("No results") : Tr.tr("No notifications")
+                color: Colours.palette.m3onSurface
                 font: Tokens.font.title.medium
             }
             StyledText {
@@ -128,8 +167,9 @@ Item {
                 Layout.minimumWidth: 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                visible: !root.query
                 text: Tr.tr("New notifications and screenshots appear here.")
-                color: Colours.palette.m3outline
+                color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.small
             }
         }
@@ -147,6 +187,8 @@ Item {
 
             NotifDockList {
                 id: notifList
+                filtered: root.query.length > 0
+                matches: root.matches
                 props: root.props
                 screenState: root.screenState
                 container: view

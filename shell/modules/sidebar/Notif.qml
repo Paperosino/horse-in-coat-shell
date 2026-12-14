@@ -22,7 +22,7 @@ StyledRect {
 
     implicitHeight: nonAnimHeight
     radius: Tokens.rounding.medium
-    color: Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
+    color: Colours.palette.m3surfaceContainerHigh
 
     ColumnLayout {
         id: content
@@ -66,6 +66,7 @@ StyledRect {
                 }
                 StyledText {
                     id: summary
+                    font: Tokens.font.title.small
                     anchors.fill: parent
                     text: root.modelData?.summary ?? ""
                     textFormat: Text.PlainText
@@ -148,7 +149,7 @@ StyledRect {
         StyledText {
             Layout.alignment: Qt.AlignRight
             text: root.modelData?.timeStr ?? ""
-            color: Colours.palette.m3outline
+            color: Colours.palette.m3onSurfaceVariant
             font: Tokens.font.label.small
         }
 
