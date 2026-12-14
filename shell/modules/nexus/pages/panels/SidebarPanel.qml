@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.components
+import qs.services
 import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
@@ -17,6 +19,31 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-SidebarPanel"
+            visible: !root.compactHeader
+            heading: Tr.tr("Drag from the edge")
+            hint: Tr.tr("A longer drag helps avoid opening the sidebar by accident.")
+            warm: true
+            illustration: Rectangle {
+                radius: Tokens.rounding.medium
+                color: Colours.palette.m3surfaceContainer
+                Rectangle {
+                    anchors { right: parent.right; top: parent.top; margins: Tokens.spacing.small }
+                    width: parent.width * 0.28
+                    height: parent.height * 0.8
+                    radius: Tokens.rounding.small
+                    color: Colours.palette.m3primary
+                    opacity: Config.sidebar.enabled ? 1 : 0.25
+                }
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    text: "arrow_back"
+                    color: Colours.palette.m3onSurface
+                    fontStyle: Tokens.font.icon.large
+                }
+            }
+        }
 
         SettingsCard {
             title: Tr.tr("General")

@@ -22,15 +22,29 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
-
-        StyledText {
-            Layout.fillWidth: true
-            Layout.leftMargin: Tokens.padding.small
-            Layout.bottomMargin: Tokens.spacing.medium
-            text: Tr.tr("Adjust the volume of individual apps currently playing audio.")
-            color: Colours.palette.m3outline
-            font: Tokens.font.body.small
-            wrapMode: Text.WordWrap
+        SettingsHero {
+            objectName: "hero-AppVolumes"
+            visible: !root.compactHeader
+            heading: Tr.tr("Mix application sound")
+            hint: Tr.tr("Adjust the volume of individual apps currently playing audio.")
+            illustration: Item {
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 5 * Tokens.scale
+                    Repeater {
+                        model: [2, 4, 7, 5, 3, 6, 8, 4, 2, 4, 6, 3, 2]
+                        Rectangle {
+                            required property int modelData
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 6 * Tokens.scale
+                            height: modelData * 8 * Tokens.scale
+                            radius: width / 2
+                            color: modelData > 5 ? Colours.palette.m3tertiary : Colours.palette.m3primary
+                            opacity: Audio.streams.length ? 1 : 0.45
+                        }
+                    }
+                }
+            }
         }
 
         ItemList {

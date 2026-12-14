@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import QtQuick
 import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
@@ -16,6 +17,18 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-BarActiveWindow"
+            visible: !root.compactHeader
+            heading: Tr.tr("Title and application")
+            hint: Tr.tr("Try reversing the order using a sample window.")
+            warm: true
+            illustration: WidgetSample {
+                symbols: ["settings"]
+                stacked: !Config.bar.activeWindow.compact
+                caption: Config.bar.activeWindow.compact ? Tr.tr("Clock") : Config.bar.activeWindow.inverted ? "hics\n" + Tr.tr("Clock") : Tr.tr("Clock") + "\nhics"
+            }
+        }
 
         ToggleRow {
             first: true

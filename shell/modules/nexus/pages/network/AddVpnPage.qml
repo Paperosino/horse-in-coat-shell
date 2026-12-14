@@ -93,6 +93,16 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-AddVpnPage"
+            visible: !root.compactHeader
+            heading: Tr.tr("External VPN client")
+            hint: Tr.tr("Choose the installed application first. Only add commands if it needs them.")
+            warm: true
+            illustration: WidgetSample {
+                symbols: ["computer", "vpn_key", "public"]
+            }
+        }
 
         StyledText {
             Layout.fillWidth: true

@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.components
+import qs.services
 import QtQuick.Layouts
 import QtQml.Models
 import Quickshell
@@ -20,6 +22,30 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-TaskbarPanel"
+            visible: !root.compactHeader
+            heading: Tr.tr("Reveal the panel")
+            hint: Tr.tr("Keep it visible or reveal it from the edge of the screen.")
+            illustration: Rectangle {
+                radius: Tokens.rounding.medium
+                color: Colours.palette.m3surfaceContainer
+                Rectangle {
+                    anchors { right: parent.right; top: parent.top; margins: Tokens.spacing.small }
+                    width: parent.width * 0.92
+                    height: parent.height * 0.2
+                    radius: Tokens.rounding.small
+                    color: Colours.palette.m3primary
+                    opacity: GlobalConfig.bar.persistent ? 1 : 0.24
+                }
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    text: "arrow_upward"
+                    color: Colours.palette.m3onSurface
+                    fontStyle: Tokens.font.icon.large
+                }
+            }
+        }
 
         // Behaviour
         SettingsCard {

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import QtQuick
 import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
@@ -26,6 +27,19 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-BarStatusIcons"
+            visible: !root.compactHeader
+            heading: Tr.tr("Status area")
+            hint: Tr.tr("Drag a row to reorder the icons. Turn it off to hide it without losing its place.")
+            illustration: WidgetSample {
+                readonly property var glyphs: ({lockStatus:"lock",kbLayout:"keyboard",audio:"volume_up",microphone:"mic",network:"wifi",bluetooth:"bluetooth",battery:"battery_full"})
+                symbols: Config.bar.statusIcons.values.filter(item => item.enabled).map(item => glyphs[item.id] ?? "circle")
+                monochrome: true
+                compact: true
+                caption: symbols.length ? "" : Tr.tr("Status icons")
+            }
+        }
 
         // Visible icons
         SettingsCard {

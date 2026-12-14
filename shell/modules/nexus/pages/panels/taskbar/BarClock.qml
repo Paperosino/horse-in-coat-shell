@@ -1,5 +1,7 @@
 pragma ComponentBehavior: Bound
 
+import qs.services
+import QtQuick
 import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
@@ -16,6 +18,19 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-BarClock"
+            visible: !root.compactHeader
+            heading: Tr.tr("Your clock, live")
+            hint: Tr.tr("Choose the details to show next to the time.")
+            illustration: WidgetSample {
+                symbols: Config.bar.clock.showIcon ? ["schedule"] : []
+                background: Config.bar.clock.background
+                monochrome: true
+                stacked: Config.bar.clock.showDate
+                caption: Time.hourStr + ":" + Time.minuteStr + (Config.bar.clock.showSeconds ? ":" + Time.format("ss") : "") + (Units.twelveHourClock ? " " + Time.amPmStr.toLowerCase() : "") + (Config.bar.clock.showDate ? "\n" + Time.format("ddd d") : "")
+            }
+        }
 
         ToggleRow {
             first: true

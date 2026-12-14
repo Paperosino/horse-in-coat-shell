@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import QtQuick
 import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
@@ -36,6 +37,17 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-UtilitiesPanel"
+            visible: !root.compactHeader
+            heading: Tr.tr("Quick controls")
+            hint: Tr.tr("Choose which cards to keep next to the quick toggles.")
+            illustration: WidgetSample {
+                enabledSample: Config.utilities.enabled
+                symbols: [Config.utilities.cards.keepAwake ? "coffee" : "", Config.utilities.cards.recorder ? "videocam" : "", Config.utilities.cards.quickToggles ? "tune" : ""].filter(Boolean)
+                caption: symbols.length ? "" : Tr.tr("Cards")
+            }
+        }
 
         // General
         SettingsCard {

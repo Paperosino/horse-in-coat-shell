@@ -18,8 +18,75 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-LauncherPanel"
+            visible: !root.compactHeader
+            heading: Tr.tr("Application layout")
+            hint: Tr.tr("Compare the same apps as a grid, tiles or a list.")
+            warm: true
+            illustration: Rectangle {
+                id: sample
+                readonly property bool gridMode: LauncherPrefs.layout === "grid"
+                readonly property bool tiles: LauncherPrefs.layout === "tiles"
+                radius: Tokens.rounding.large
+                color: Colours.palette.m3surfaceContainer
+                Grid {
+                    anchors.centerIn: parent
+                    columns: sample.gridMode ? Math.min(6, LauncherPrefs.columns) : sample.tiles ? 2 : 1
+                    spacing: 4 * Tokens.scale
+                    Repeater {
+                        model: sample.gridMode ? parent.columns * 2 : sample.tiles ? 4 : 3
+                        Rectangle {
+                            required property int index
+                            width: sample.gridMode ? 20 * Tokens.scale : sample.width * (sample.tiles ? 0.4 : 0.82)
+                            height: 20 * Tokens.scale
+                            radius: Tokens.rounding.small
+                            color: sample.tiles ? Colours.palette.m3secondaryContainer : "transparent"
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 18 * Tokens.scale
+                                height: width
+                                radius: width / (2 + parent.index % 2)
+                                color: parent.index % 2 ? Colours.palette.m3tertiary : Colours.palette.m3primary
+                            }
+                            Rectangle {
+                                visible: !sample.gridMode
+                                x: 22 * Tokens.scale
+                                y: parent.height * 0.35
+                                width: Math.max(0, parent.width - x - Tokens.spacing.medium)
+                                height: 4 * Tokens.scale
+                                radius: height
+                                color: Colours.palette.m3onSurface
+                                Rectangle {
+                                    visible: LauncherPrefs.layout === "list"
+                                    y: parent.height * 1.6
+                                    width: parent.width * 0.65
+                                    height: parent.height * 0.6
+                                    color: Colours.palette.m3outline
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         // General
+        GenericSettingRow {
+            spec: ({label:"Application layout",type:"choice",value:LauncherPrefs.layout,choices:[
+                {value:"minimal",label:"Minimal"}, {value:"grid",label:"Grid"},
+                {value:"tiles",label:"Tiles"}, {value:"list",label:"List"}]})
+            onEdited: value=>LauncherPrefs.set("layout",value)
+        }
+        StepperRow {
+            visible: LauncherPrefs.layout==="grid"
+            label: Tr.tr("Grid columns")
+            from: 2
+            to: 10
+            stepSize: 1
+            value: LauncherPrefs.columns
+            onMoved: value=>LauncherPrefs.set("columns",value)
+        }
         SettingsCard {
             title: Tr.tr("General")
             icon: "tune"
@@ -66,21 +133,6 @@ PageBase {
             title: Tr.tr("Display")
             icon: "tune"
 
-            GenericSettingRow {
-                spec: ({label:"Application layout",type:"choice",value:LauncherPrefs.layout,choices:[
-                    {value:"minimal",label:"Minimal"}, {value:"grid",label:"Grid"},
-                    {value:"tiles",label:"Tiles"}, {value:"list",label:"List"}]})
-                onEdited: value=>LauncherPrefs.set("layout",value)
-            }
-            StepperRow {
-                visible: LauncherPrefs.layout==="grid"
-                label: Tr.tr("Grid columns")
-                from: 2
-                to: 10
-                stepSize: 1
-                value: LauncherPrefs.columns
-                onMoved: value=>LauncherPrefs.set("columns",value)
-            }
             StepperRow {
                 visible: LauncherPrefs.layout!=="minimal"
                 label: Tr.tr("Icon size")

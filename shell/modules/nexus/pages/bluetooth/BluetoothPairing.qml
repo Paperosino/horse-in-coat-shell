@@ -38,6 +38,15 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-BluetoothPairing"
+            visible: !root.compactHeader && !pairing.busy && !pairing.error && pairing.phase !== "connected"
+            heading: Tr.tr("Ready to pair")
+            hint: Tr.tr("Put your accessory in pairing mode, then choose its name below.")
+            illustration: WidgetSample {
+                symbols: ["computer", "bluetooth", "headphones"]
+            }
+        }
 
         Connections {
             function onEnabledChanged(): void {

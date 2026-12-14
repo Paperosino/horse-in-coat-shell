@@ -58,7 +58,7 @@ RowLayout {
             label: Tr.tr(root.spec.label)
             menuItems: options
             active: options.find(o => o.value === root.value) ?? null
-            fallbackText: String(root.value ?? "")
+            fallbackText: root.value === "" || root.value == null ? Tr.tr("Default") : String(root.value)
             onSelected: item => root.edited(item.value)
         }
     }

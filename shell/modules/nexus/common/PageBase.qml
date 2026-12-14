@@ -17,7 +17,7 @@ ColumnLayout {
     required property NexusState nState
     readonly property var pageInfo: nState.showingSection ? PageRegistry.section(nState.sectionId) : PageRegistry.pages.find(p => p.label === title) ?? PageRegistry.pages[nState.currentPageIdx] ?? ({})
     property string pageIcon: pageInfo.icon ?? "tune"
-    property string pageDescription: isSubPage ? (pageInfo.label ?? "") : (pageInfo.description ?? "")
+    property string pageDescription: isSubPage ? "" : (pageInfo.description ?? "")
     property bool isSubPage: nState.subPageIdxStack.length > 0
     readonly property int cappedWidth: Math.max(0, Math.min(Tokens.sizes.nexus.maxContentWidth, width - 2 * Tokens.spacing.small))
     readonly property alias flickable: flickable

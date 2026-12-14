@@ -37,7 +37,7 @@ ShellRoot {
  property int phase:0
  property bool narrow:false
  property bool controlledExpanded:false
- property var shots:["dock","network","audio","display","shortcuts","session-recovery","touchpad","apps","app-info","keyboard","panels","statusbar-layout","panel-options","panel-status-icons","region","storage","performance","application-rules","passwords","operations","backup","file-search","presentation","focus","file-integration","accessibility","clipboard","bluetooth","power","accounts","firmware","tablets","colour-profiles","configuration-history","about"]
+ property var shots:["dock","network","audio","display","shortcuts","session-recovery","touchpad","apps","app-info","keyboard","panels","statusbar-layout","panel-options","panel-status-icons","panel-clock","panel-launcher","panel-tray","panel-active-window","panel-workspaces","dashboard-test","sidebar-test","utilities-test","volumes-test","mouse","cursor","gestures","region","storage","performance","application-rules","passwords","operations","backup","file-search","presentation","focus","file-integration","accessibility","clipboard","bluetooth","power","accounts","firmware","tablets","colour-profiles","configuration-history","about"]
  FloatingWindow {
   id:win;visible:true;implicitWidth:1180;implicitHeight:820;color:Colours.palette.m3surface
   contentItem.Config.screen:screen?.name??""
@@ -161,14 +161,24 @@ ShellRoot {
       const characters=root.named(settings,"desktopCharacterPicker"),methods=root.named(settings,"desktopInputMethods");
       if(!root.check(characters?.items.length>0&&methods?.snapshot.running&&methods.snapshot.methods.length===2,"character picker or input method group controls did not load"))return;
      }
-     root.narrow=["keyboard","statusbar-layout"].includes(root.shots[index]);
+     root.narrow=["keyboard","statusbar-layout","panel-tray","cursor"].includes(root.shots[index]);
      if(root.shots[index]==="app-info") {
       settings.nState.openPage("apps");
       settings.nState.selectedApp={id:"org.hics.Fixture",name:"Application permissions",icon:"application-x-executable",filePath:"/usr/share/applications/org.hics.Fixture.desktop",command:[],comment:"",genericName:""};
       settings.nState.openSubPage(2);
+     } else if(root.shots[index].endsWith("-test")){
+      const subpages={"dashboard-test":1,"sidebar-test":4,"utilities-test":5,"volumes-test":1};
+      settings.nState.openPage(root.shots[index]==="volumes-test"?"audio":"panels");
+      settings.nState.openSubPage(subpages[root.shots[index]]);
      } else settings.nState.openPage(root.shots[index]);
     }
     else {
+     const examples={"panel-clock":"BarClock","panel-launcher":"LauncherPanel","panel-tray":"BarTray","panel-active-window":"BarActiveWindow","panel-status-icons":"BarStatusIcons","panel-workspaces":"BarWorkspaces","panel-options":"TaskbarPanel","dashboard-test":"DashboardPanel","sidebar-test":"SidebarPanel","utilities-test":"UtilitiesPanel","volumes-test":"AppVolumes",mouse:"InputDevicePage",touchpad:"InputDevicePage",cursor:"InputDevicePage",gestures:"InputDevicePage"};
+     const example=examples[root.shots[index]];
+     if(example){
+      const hero=root.named(settings,"hero-"+example);
+      if(!root.check(hero?.visible && root.named(hero,"previewArt")?.width>0,"missing preview "+example))return;
+     }
      if(root.shots[index]==="storage"&&Quickshell.env("HICS_TEST_STORAGE_LIFETIME")){
       const page=root.named(settings,"storageSettingsPage");
       if(!root.check(!!page,"storage page is missing"))return;

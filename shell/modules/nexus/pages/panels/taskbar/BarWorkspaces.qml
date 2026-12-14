@@ -54,6 +54,18 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-BarWorkspaces"
+            visible: !root.compactHeader
+            heading: Tr.tr("Find the active desktop")
+            hint: Tr.tr("Preview three desktops with the middle one selected.")
+            warm: true
+            illustration: WidgetSample {
+                symbols: Config.bar.workspaces.displayType === BarWorkspaceDisplay.Text ? [] : Config.bar.workspaces.displayType === BarWorkspaceDisplay.Icons ? ["folder","web","chat"] : ["circle","radio_button_checked","circle"]
+                caption: Config.bar.workspaces.displayType === BarWorkspaceDisplay.Text ? (Config.bar.workspaces.activeIndicator ? "1    ❷    3" : "1    2    3") : ""
+                background: Config.bar.workspaces.occupiedBg
+            }
+        }
 
         ToggleRow {
             first: true

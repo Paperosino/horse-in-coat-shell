@@ -14351,3 +14351,108 @@ msgstr "Отменить через %1 с"
 
 msgid "Related settings"
 msgstr "Связанные настройки"
+
+msgid "Your clock, live"
+msgstr "Часы в реальном времени"
+
+msgid "Choose the details to show next to the time."
+msgstr "Выберите, что показывать рядом со временем."
+
+msgid "Status area"
+msgstr "Область состояния"
+
+msgid "Drag a row to reorder the icons. Turn it off to hide it without losing its place."
+msgstr "Перетащите строку, чтобы поменять порядок. Выключенный значок сохранит своё место."
+
+msgid "Tray icon spacing"
+msgstr "Расстояние между значками"
+
+msgid "Compare compact and regular spacing on a sample set of icons."
+msgstr "Сравните обычное и компактное расположение на примере трёх значков."
+
+msgid "Title and application"
+msgstr "Заголовок и приложение"
+
+msgid "Try reversing the order using a sample window."
+msgstr "Посмотрите на примере окна, как меняется порядок строк."
+
+msgid "Find the active desktop"
+msgstr "Где вы сейчас"
+
+msgid "Preview three desktops with the middle one selected."
+msgstr "Пример трёх рабочих столов. Активен средний."
+
+msgid "Dashboard tabs"
+msgstr "Вкладки дашборда"
+
+msgid "Keep the views you use and hide the rest."
+msgstr "Оставьте под рукой только нужные вкладки."
+
+msgid "Quick controls"
+msgstr "Быстрые действия"
+
+msgid "Choose which cards to keep next to the quick toggles."
+msgstr "Выберите карточки рядом с быстрыми переключателями."
+
+msgid "Reveal the panel"
+msgstr "Как вызвать панель"
+
+msgid "Keep it visible or reveal it from the edge of the screen."
+msgstr "Оставьте панель на экране или вызывайте её от края."
+
+msgid "Drag from the edge"
+msgstr "Жест от края экрана"
+
+msgid "A longer drag helps avoid opening the sidebar by accident."
+msgstr "Увеличьте порог, если боковая панель открывается случайно."
+
+msgid "Compare the same apps as a grid, tiles or a list."
+msgstr "Сравните сетку, плитки и список на примере одних и тех же приложений."
+
+msgid "Password protected"
+msgstr "С паролем"
+
+msgid "Open Wi-Fi network"
+msgstr "Открытая сеть"
+
+msgid "Enter the exact network name and choose the security used by your router."
+msgstr "Введите точное имя сети и выберите тип защиты, указанный на роутере."
+
+msgid "External VPN client"
+msgstr "Внешний VPN-клиент"
+
+msgid "Choose the installed application first. Only add commands if it needs them."
+msgstr "Сначала выберите установленную программу. Команды нужны только для дополнительной настройки."
+
+msgid "Ready to pair"
+msgstr "Подготовка к сопряжению"
+
+msgid "Put your accessory in pairing mode, then choose its name below."
+msgstr "Переведите устройство в режим сопряжения и выберите его в списке ниже."
+
+msgid "Mix application sound"
+msgstr "Микшер приложений"
+
+msgid "Main mouse button"
+msgstr "Основная кнопка мыши"
+
+msgid "Switch the primary click between left and right."
+msgstr "Выберите, какой кнопкой мыши открывать файлы и нажимать кнопки."
+
+msgid "Two-finger scrolling"
+msgstr "Прокрутка двумя пальцами"
+
+msgid "The arrow shows how content moves when you slide your fingers up."
+msgstr "Стрелка показывает движение содержимого, когда вы ведёте пальцами вверх."
+
+msgid "Pointer magnification"
+msgstr "Увеличение указателя"
+
+msgid "The preview shows your current zoom factor."
+msgstr "В примере показан текущий коэффициент увеличения."
+
+msgid "Swipe between desktops"
+msgstr "Жесты рабочих столов"
+
+msgid "Reverse the direction if desktops move the wrong way."
+msgstr "Измените направление, если рабочие столы смещаются не в ту сторону."

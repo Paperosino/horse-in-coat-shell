@@ -18,6 +18,19 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-DashboardPanel"
+            visible: !root.compactHeader
+            heading: Tr.tr("Dashboard tabs")
+            hint: Tr.tr("Keep the views you use and hide the rest.")
+            warm: true
+            illustration: WidgetSample {
+                enabledSample: Config.dashboard.enabled
+                symbols: [Config.dashboard.showDashboard ? "dashboard" : "", Config.dashboard.showMedia ? "music_note" : "",
+                    Config.dashboard.showPerformance ? "speed" : "", Config.dashboard.showWeather ? "cloud" : ""].filter(Boolean)
+                caption: symbols.length ? "" : Tr.tr("Tabs")
+            }
+        }
 
         // General
         SettingsCard {

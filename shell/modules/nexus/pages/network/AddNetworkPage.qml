@@ -61,6 +61,15 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-AddNetworkPage"
+            visible: !root.compactHeader
+            heading: root.secured ? Tr.tr("Password protected") : Tr.tr("Open Wi-Fi network")
+            hint: Tr.tr("Enter the exact network name and choose the security used by your router.")
+            illustration: WidgetSample {
+                symbols: ["computer", root.secured ? "lock" : "lock_open", "wifi"]
+            }
+        }
 
         Connections {
             target: DesktopIntegration

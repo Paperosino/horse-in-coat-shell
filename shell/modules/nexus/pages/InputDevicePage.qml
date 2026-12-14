@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs.components
 import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
@@ -56,13 +57,69 @@ PageBase {
                 }
             ]
         })[groups[0]] ?? []
+    readonly property string deviceKind: groups[0] ?? ""
+    function fieldValue(key: string, fallback: var): var {
+        return SystemControls.fields.find(field => field.key === key && field.available)?.value ?? fallback;
+    }
+    readonly property var examples: ({
+        Mouse: [Tr.tr("Main mouse button"), Tr.tr("Switch the primary click between left and right.")],
+        Touchpad: [Tr.tr("Two-finger scrolling"), Tr.tr("The arrow shows how content moves when you slide your fingers up.")],
+        Cursor: [Tr.tr("Pointer magnification"), Tr.tr("The preview shows your current zoom factor.")],
+        Gestures: [Tr.tr("Swipe between desktops"), Tr.tr("Reverse the direction if desktops move the wrong way.")]
+    })
     ColumnLayout {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-InputDevicePage"
+            visible: !root.compactHeader
+            heading: root.examples[root.deviceKind]?.[0] ?? root.title
+            hint: root.examples[root.deviceKind]?.[1] ?? ""
+            warm: true
+            illustration: Item {
+                readonly property bool mouse: root.deviceKind === "Mouse"
+                readonly property bool pad: root.deviceKind === "Touchpad"
+                readonly property bool zoom: root.deviceKind === "Cursor"
+                id: diagram
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: (diagram.mouse ? 50 : 116) * Tokens.scale
+                    height: 76 * Tokens.scale
+                    radius: diagram.mouse ? width / 2 : Tokens.rounding.large
+                    color: Colours.palette.m3surfaceContainerHigh
+                    Row {
+                        visible: diagram.mouse || diagram.pad
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: (diagram.pad ? 23 : 9) * Tokens.scale
+                        spacing: 4 * Tokens.scale
+                        Repeater {
+                            model: 2
+                            Rectangle {
+                                required property int index
+                                width: (diagram.pad ? 12 : 16) * Tokens.scale
+                                height: (diagram.pad ? 36 : 26) * Tokens.scale
+                                radius: width / 2
+                                color: diagram.pad || index === (root.fieldValue("input.left_handed",false) ? 1 : 0)
+                                    ? Colours.palette.m3primary : Colours.palette.m3outlineVariant
+                            }
+                        }
+                    }
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        visible: !diagram.mouse
+                        anchors.horizontalCenterOffset: diagram.pad ? 34 * Tokens.scale : 0
+                        text: diagram.pad ? (root.fieldValue("input.touchpad.natural_scroll",false) ? "arrow_upward" : "arrow_downward")
+                              : diagram.zoom ? "arrow_selector_tool" : (root.fieldValue("gestures.workspace_swipe_invert",false) ? "swipe_left" : "swipe_right")
+                        color: Colours.palette.m3onSurface
+                        fontStyle: Tokens.font.icon.large
+                        scale: diagram.zoom ? Math.max(0.5,Math.min(2,root.fieldValue("cursor.zoom_factor",1))) : 1
+                    }
+                }
+            }
+        }
         ToggleRow {
             visible: root.groups[0] === "Mouse"
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             objectName: "appearanceAutoscroll"
             text: Tr.tr("Middle-click autoscroll")
             subtext: Tr.tr("Hold the wheel briefly, then move. Short clicks keep tab and link actions; Esc stops.")

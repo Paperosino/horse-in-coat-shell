@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import QtQuick
 import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
@@ -16,6 +17,18 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+        SettingsHero {
+            objectName: "hero-BarTray"
+            visible: !root.compactHeader
+            heading: Tr.tr("Tray icon spacing")
+            hint: Tr.tr("Compare compact and regular spacing on a sample set of icons.")
+            illustration: WidgetSample {
+                symbols: ["music_note", "chat", "cloud"]
+                compact: Config.bar.tray.compact
+                monochrome: Config.bar.tray.recolour
+                background: Config.bar.tray.background
+            }
+        }
 
         ToggleRow {
             first: true
