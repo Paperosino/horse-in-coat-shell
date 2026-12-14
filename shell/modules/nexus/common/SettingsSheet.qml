@@ -28,7 +28,15 @@ Controls.Popup {
     dim: true
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
     visible: requested && !!parent?.visible && !!Controls.Overlay.overlay
-    onAboutToHide: if (requested) dismissed()
+    onAboutToHide: {
+        if (!requested) return;
+        // A disappearing page is still evaluating the visible binding.
+        if (parent?.visible && Controls.Overlay.overlay) dismissed();
+        else Qt.callLater(resetHiddenRequest);
+    }
+    function resetHiddenRequest(): void {
+        if (!visible && requested) dismissed();
+    }
     onAboutToShow: scroll.contentY = 0
     // A cancelled first frame must not paint Shapes after overlay detachment.
     property bool finishedOpening: false
