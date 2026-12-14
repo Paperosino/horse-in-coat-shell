@@ -55,9 +55,22 @@ ShellRoot {
                     ControlLayout.order.length!==ControlLayout.blocks.length || ControlLayout.shown("graph"))
                     throw Error("normalization");
                 ControlLayout.reset();
+                const saved=ControlLayout.snapshot();
+                ControlLayout.moveTile("vpn",0);
+                ControlLayout.resize("vpn","2x2");
+                ControlLayout.resize("vpn","9x9");
+                if (ControlLayout.tiles[0]!=="vpn" || ControlLayout.resized("vpn")!=="2x2")
+                    throw Error("tile editing");
+                ControlLayout.load(saved);
+                if (ControlLayout.tiles[0]!=="wifi" || ControlLayout.resized("vpn")!=="1x1"
+                    || ControlLayout.publish("missing.desktop","null")!=="not-pinned")
+                    throw Error("restore or unpinned report");
                 Plugins.registerApi("fixture",{isolatedState:{slots:{panel:[{type:"heading",text:"Hello"}]}}});
                 Plugins.plugins=[{id:"fixture",enabled:true,entryPoints:{panel:{format:"declarative",url:"fixture"}}}];
                 state.toggleControlCenter();
+                if (state.withVitals) throw Error("unexpected system load");
+                state.toggleControlCenter(true);
+                if (!state.session || !state.withVitals) throw Error("load upgrade");
                 probe.holding=true;
                 phase=1;
             } else if (phase===1) {
@@ -105,5 +118,5 @@ ShellRoot {
     assert not any(error in output for error in ("TypeError:", "ReferenceError:", "Binding loop detected")),output[-3000:]
     assert result.returncode==0 and "CENTER_OK" in output,output[-3000:]
     saved=json.loads((base/"hics/control-center.json").read_text())
-    assert saved["order"][0]=="actions" and saved["hidden"]==["pluginCards","vitals"],saved
+    assert saved["order"][0]=="actions" and saved["hidden"]==["panelSettings","pluginCards","vitals"],saved
     print("PASS: control center, vitals, hold, cancel and release")

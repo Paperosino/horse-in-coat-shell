@@ -5,6 +5,8 @@ import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.modules.nexus.common
+import qs.modules.session as Session
+import qs.services
 
 PageBase {
     id: root
@@ -40,7 +42,7 @@ PageBase {
             objectName: "hero-UtilitiesPanel"
             visible: !root.compactHeader
             heading: Tr.tr("Quick controls")
-            hint: Tr.tr("Choose which cards to keep next to the quick toggles.")
+            hint: Config.session.enabled ? Tr.tr("Drag blocks to reorder. Select a block to edit its contents.") : Tr.tr("Choose which cards to keep next to the quick toggles.")
             illustration: WidgetSample {
                 enabledSample: Config.utilities.enabled
                 symbols: [Config.utilities.cards.keepAwake ? "coffee" : "", Config.utilities.cards.recorder ? "videocam" : "", Config.utilities.cards.quickToggles ? "tune" : ""].filter(Boolean)
@@ -48,6 +50,13 @@ PageBase {
             }
         }
 
+        FeatureError {error:ControlLayout.error}
+        Loader {
+            Layout.fillWidth:true
+            active:Config.session.enabled
+            visible:active
+            sourceComponent:Session.ControlEditor {}
+        }
         // General
         SettingsCard {
             title: Tr.tr("General")
@@ -57,7 +66,7 @@ PageBase {
                 first: true
                 last: true
                 text: Tr.trCtx("Enabled", "toggle label")
-                subtext: Tr.tr("Show the utilities panel")
+                subtext: Config.session.enabled ? Tr.tr("Open control center from the hot corner") : Tr.tr("Show the utilities panel")
                 checked: Config.utilities.enabled
                 onToggled: GlobalConfig.utilities.enabled = checked
             }
@@ -65,6 +74,7 @@ PageBase {
             // Cards
         }
         SettingsCard {
+            visible:!Config.session.enabled
             title: Tr.tr("Cards")
             icon: "tune"
 
@@ -94,6 +104,7 @@ PageBase {
             // Quick toggles
         }
         SettingsCard {
+            visible:!Config.session.enabled
             title: Tr.tr("Quick toggles")
             icon: "tune"
 

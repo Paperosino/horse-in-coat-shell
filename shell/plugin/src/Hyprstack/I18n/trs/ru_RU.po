@@ -14888,3 +14888,80 @@ msgstr "Увеличить"
 
 msgid "Decrease"
 msgstr "Уменьшить"
+
+msgid "Edit layout"
+msgstr "Изменить раскладку"
+
+msgid "Silent"
+msgstr "Тишина"
+
+msgid "Gaming"
+msgstr "Игровой"
+
+msgid "Chalk"
+msgstr "Мел"
+
+msgid "Entire screen"
+msgstr "Весь экран"
+
+msgid "Record"
+msgstr "Записать"
+
+msgid "Right-click for more actions"
+msgstr "ПКМ — дополнительные действия"
+
+msgid "Open application"
+msgstr "Открыть приложение"
+
+msgid "Hide from panel"
+msgstr "Скрыть с панели"
+
+msgid "Blocks"
+msgstr "Блоки"
+
+msgid "Applets"
+msgstr "Апплеты"
+
+msgid "Toggle visibility"
+msgstr "Показать или скрыть"
+
+msgid "Drag tiles to move them. Select a tile to resize or hide it."
+msgstr "Перетащите плитку или выберите её, чтобы изменить размер или скрыть."
+
+msgid "No enabled plugins provide panel cards."
+msgstr "Среди включённых плагинов нет апплетов панели."
+
+msgid "Application tiles"
+msgstr "Плитки приложений"
+
+msgid "Find an installed application"
+msgstr "Найти установленное приложение"
+
+msgid "Density"
+msgstr "Плотность"
+
+msgid "Standard"
+msgstr "Стандартная"
+
+msgid "Spacious"
+msgstr "Просторная"
+
+msgid "Power · Right-click for quick actions · Middle-click for system load"
+msgstr "Питание · ПКМ — быстрые действия · СКМ — с нагрузкой системы"
+
+msgid "Open control center from the hot corner"
+msgstr "Открывать панель управления из угла экрана"
+
+msgid "Read QR code"
+msgstr "Распознать QR-код"
+
+msgctxt "control tile"
+msgid "Screenshot"
+msgstr "Снимок"
+
+msgctxt "control tile"
+msgid "Clipboard"
+msgstr "Буфер"
+
+msgid "Camera off"
+msgstr "Камера выкл."

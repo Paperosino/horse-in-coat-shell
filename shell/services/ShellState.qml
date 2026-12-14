@@ -19,7 +19,7 @@ Singleton {
     property ScreenState pendingScreen
     property string pendingTool:""
     readonly property var pendingPanels:pendingScreen ? componentsFor(pendingScreen.modelData)?.panels : null
-    readonly property bool menuVisible:!!(pendingPanels?.launcher?.visible || pendingPanels?.dock?.listSurface?.visible)
+    readonly property bool menuVisible:!!(pendingPanels?.session?.visible || pendingPanels?.launcher?.visible || pendingPanels?.dock?.listSurface?.visible)
     onMenuVisibleChanged:if(!menuVisible && pendingTool) Qt.callLater(finishLauncherTool)
     function runLauncherTool(state:ScreenState,key:string):void {
         if (!state || privateInput || Onboarding.running) return;

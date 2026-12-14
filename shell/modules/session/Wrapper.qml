@@ -26,6 +26,12 @@ Item {
         Anim {}
     }
 
+    function dismiss() {
+        const panel = content.item as ControlCenter;
+        if (panel) panel.dismiss();
+        else screenState.session = false;
+    }
+
     Connections {
         target:root.screenState
         function onSessionChanged() {
@@ -38,8 +44,8 @@ Item {
         ControlCenter {
             screenState:root.screenState
             running:root.shouldBeActive
-            maxWidth:Math.max(1,root.parent.parent.width-2*(root.container?.gap ?? 0))
-            maxHeight:Math.max(1,root.parent.parent.height-2*(root.container?.gap ?? 0))
+            maxWidth:Math.max(1,root.container.availableWidth-2*(root.container?.gap ?? 0))
+            maxHeight:Math.max(1,root.container.availableHeight-2*(root.container?.gap ?? 0))
         }
     }
     Component {

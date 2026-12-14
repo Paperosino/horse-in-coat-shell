@@ -8,9 +8,17 @@ PersistentProperties {
     property bool bar
     property bool osd
     property bool controlCenter
-    function toggleControlCenter() {
-        if (session && controlCenter) session=false;
-        else if (GlobalConfig.session.enabled) {controlCenter=true; session=true;}
+    property bool withVitals: false
+    function toggleControlCenter(showVitals = false) {
+        if (!GlobalConfig.session.enabled) return;
+        if (session && controlCenter) {
+            if (showVitals && !withVitals) withVitals = true;
+            else session = false;
+            return;
+        }
+        withVitals = showVitals;
+        controlCenter = true;
+        session = true;
     }
     property bool session
     property bool launcher

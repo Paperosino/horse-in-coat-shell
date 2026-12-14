@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Quickshell
 import Hyprstack
 import Hyprstack.Config
+import Hyprstack.Blobs
 import Hyprstack.I18n
 import Hyprstack.Services
 import qs.services
@@ -11,21 +12,64 @@ import qs.utils
 import qs.modules.extensions as Extensions
 import qs.components
 import qs.components.controls
+import qs.components.images
 import qs.modules.nexus.common
-import qs.modules.utilities.cards as Cards
+import qs.modules.utilities as Utilities
+import qs.modules.nexus
 
 FocusScope {
     id: root
+    objectName:"unifiedCenter"
     property bool editing:false
+    readonly property bool joined:ControlLayout.shown("identity") && ControlLayout.shown("actions")
+        && ControlLayout.order.indexOf("identity")+1===ControlLayout.order.indexOf("actions") && width>444*Tokens.scale
+    property bool mixerOpen:false
+    property bool powerOpen:false
+    property string selectedTile:""
+    property string expandedTile:""
+    property var backup
+    function edit(key) {
+        backup=ControlLayout.snapshot();
+        selectedTile=key;
+        expandedTile="";
+        editing=true;
+        scroll.contentY=0;
+    }
+    function finish(cancel) {
+        if(cancel && backup){ControlLayout.load(backup);ControlLayout.save();}
+        editing=false;
+        backup=null;
+        scroll.contentY=0;
+    }
+    PersistentProperties {
+        id:recordOptions
+        reloadableId:"controlCenterRecording"
+        property bool sound:false
+        property bool region:false
+        property bool recordingListExpanded:true
+        property string recordingConfirmDelete:""
+    }
+    onRunningChanged:if(!running){
+        recordOptions.recordingConfirmDelete="";
+        if(editing)finish(false);
+        expandedTile="";
+    }
     required property ScreenState screenState
     required property bool running
     required property real maxWidth
     required property real maxHeight
-    implicitWidth: Math.min(maxWidth,688*Tokens.scale)
-    implicitHeight: Math.min(maxHeight,body.implicitHeight+2*Tokens.padding.large)
+    implicitWidth: Math.min(maxWidth,650*Tokens.scale)
+    implicitHeight: Math.min(maxHeight,body.implicitHeight+header.implicitHeight+Tokens.spacing.medium+2*Tokens.padding.large)
     enabled: running
     focus: running
-    Keys.onEscapePressed: screenState.session=false
+    Keys.onEscapePressed: dismiss()
+    function dismiss() {
+        if(recordOptions.recordingConfirmDelete)recordOptions.recordingConfirmDelete="";
+        else if(editing)finish(true);
+        else if(expandedTile)expandedTile="";
+        else if(powerOpen)powerOpen=false;
+        else screenState.session=false;
+    }
     function execute(action) {
         if (!running || !screenState.session) return;
         screenState.session=false;
@@ -36,48 +80,116 @@ FocusScope {
         const command=Config.session.commands[action];
         if (command.length && !SessionManager.exec(command)) CUtils.execDetached(command);
     }
-    Flickable {
-        id: scroll
+    StyledRect {
         anchors.fill:parent
+        color:ControlLayout.panel
+        radius:Tokens.rounding.extraLarge
+        border.width:Tokens.scale
+        border.color:Colours.palette.m3outlineVariant
+    }
+    // The two header actions share a liquid outline as the editor opens.
+    BlobGroup {
+        id: headerGroup
+        color: ControlLayout.raised
+        smoothing: root.Tokens.rounding.medium
+        cornerFill: false
+    }
+    BlobRect {
+        group: headerGroup
+        x: header.x + editButton.x
+        y: header.y + editButton.y
+        implicitWidth: editButton.width
+        implicitHeight: editButton.height
+        radius: height / 2
+        Behavior on x { Anim { type: Anim.FastSpatial } }
+    }
+    BlobRect {
+        group: headerGroup
+        x: header.x + settingsButton.x
+        y: header.y + settingsButton.y
+        implicitWidth: settingsButton.width
+        implicitHeight: settingsButton.height
+        radius: height / 2
+        Behavior on x { Anim { type: Anim.FastSpatial } }
+    }
+    RowLayout {
+        id:header
+        anchors.left:parent.left
+        anchors.right:parent.right
+        anchors.top:parent.top
         anchors.margins:Tokens.padding.large
+        StyledText {
+            Layout.fillWidth:true
+            Layout.minimumWidth:0
+            text:root.editing?Tr.tr("Edit layout"):Tr.tr("Control center")
+            font:Tokens.font.title.builders.large.weight(Font.Bold).build()
+            wrapMode:Text.Wrap
+        }
+        IconButton {
+            id: editButton
+            objectName:"centerEdit"
+            icon:root.editing?"done":"edit"
+            type:root.editing?IconButton.Filled:IconButton.Tonal
+            disabled:!ControlLayout.ready
+            hintText:Accessible.name
+            Accessible.name:root.editing?Tr.tr("Done"):Tr.tr("Edit layout")
+            onClicked:if(root.editing)root.finish(false);else root.edit("")
+        }
+        IconButton {
+            id: settingsButton
+            icon:root.editing?"undo":"settings"
+            type:IconButton.Tonal
+            inactiveColour:ControlLayout.raised
+            hintText:Accessible.name
+            Accessible.name:root.editing?Tr.tr("Cancel"):Tr.tr("Panel settings")
+            onClicked:{
+                if(root.editing)root.finish(true);
+                else{root.screenState.session=false;WindowFactory.openPage("panels");}
+            }
+        }
+        IconButton {
+            icon:"close"
+            visible:root.editing
+            type:IconButton.Text
+            onClicked:root.screenState.session=false
+        }
+    }
+    Flickable {
+        id:scroll
+        anchors.top:header.bottom
+        anchors.left:parent.left
+        anchors.right:parent.right
+        anchors.bottom:parent.bottom
+        anchors.margins:Tokens.padding.large
+        anchors.rightMargin:Tokens.padding.large - Tokens.spacing.small
+        anchors.topMargin:Tokens.spacing.medium
         clip:true
         contentWidth:width
         contentHeight:body.implicitHeight
         boundsBehavior:Flickable.StopAtBounds
+        StyledScrollBar.vertical:StyledScrollBar {flickable:scroll;shouldBeActive:true}
         ColumnLayout {
             id:body
-            width:scroll.width
-            spacing:Tokens.spacing.medium
-            RowLayout {
-                StyledText {
-                    Layout.fillWidth:true
-                    text:Tr.tr("Control center")
-                    font:Tokens.font.title.large
-                    wrapMode:Text.Wrap
-                }
-                IconButton {
-                    icon:root.editing ? "done" : "tune"
-                    hintText: Accessible.name
-                    Accessible.name:Tr.tr("Panel settings")
-                    onClicked:{ root.editing=!root.editing; scroll.contentY=0; }
-                }
-                IconButton { icon:"close"; Accessible.name:Tr.tr("Close"); onClicked:root.screenState.session=false }
-            }
+            width:scroll.width - Tokens.spacing.small
+            spacing:(root.screenState.withVitals && root.maxHeight < 800 * Tokens.scale ? Tokens.spacing.extraSmall : Tokens.spacing.small)*ControlLayout.unit
             FeatureError { error:ControlLayout.error }
             Loader {
                 active:root.editing
+                Layout.minimumWidth:0
                 visible:active
                 Layout.fillWidth:true
-                sourceComponent:ControlEditor {}
+                sourceComponent:ControlEditor {initialTile:root.selectedTile}
             }
             Repeater {
                 model:ControlLayout.order
                 Loader {
                     required property string modelData
                     Layout.fillWidth:true
-                    active:!root.editing && ControlLayout.shown(modelData)
-                    visible:active && implicitHeight>0
-                    sourceComponent:({identity:identityBlock,pluginCards:pluginBlock,vitals:vitalsBlock, switches:switchesBlock, volume:volumeBlock,
+                    active:!root.editing && (modelData !== "vitals" || root.screenState.withVitals) && ControlLayout.shown(modelData) && !(modelData==="identity" && root.joined)
+                    visible:active
+                    Layout.bottomMargin:implicitHeight>0?0:-body.spacing
+                    Layout.minimumWidth:0
+                    sourceComponent:({recorder:recorderBlock,identity:identityBlock,pluginCards:pluginBlock,vitals:vitalsBlock, switches:switchesBlock, volume:volumeBlock,
                         mixer:mixerBlock, brightness:brightnessBlock, actions:actionsBlock, media:mediaBlock})[modelData]
                 }
             }
@@ -91,20 +203,36 @@ FocusScope {
     }
     Component {
         id:switchesBlock
-        ColumnLayout {
-            Cards.Toggles {
-                Layout.fillWidth:true
-                allowed: key=>ControlLayout.shown(key)
-                screenState:root.screenState
-                popouts:ShellState.componentsFor(root.screenState.modelData)?.panels?.popouts ?? null
+        ControlTiles {
+            id:tiles
+            compactHeight: root.maxHeight < 800 * Tokens.scale && root.screenState.withVitals
+            screenState:root.screenState
+            onEditRequested:key=>root.edit(key)
+            onDetailChanged:{
+                root.expandedTile=detail;
+                if(detail)Qt.callLater(()=>{if(tiles)scroll.contentY=Math.min(Math.max(0,scroll.contentHeight-scroll.height),tiles.mapToItem(body,0,0).y);});
+            }
+            Connections {
+                target:root
+                function onExpandedTileChanged(){if(!root.expandedTile)tiles.detail="";}
             }
         }
+    }
+    Utilities.RecordingDeleteModal {
+        z:20
+        props:recordOptions
+        deformMatrix:Qt.matrix4x4(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)
+    }
+    Component {
+        id:recorderBlock
+        ControlRecorder {screenState:root.screenState;props:recordOptions}
     }
     Component {
         id:volumeBlock
         ColumnLayout {
             Level {
                 visible: !!Audio.sink?.audio
+                mixerButton:ControlLayout.shown("mixer")
                 title:Tr.tr("Volume")
                 icon:"volume_up"
                 node:Audio.sink
@@ -118,8 +246,10 @@ FocusScope {
                 id:mixer
                 title:Tr.tr("Audio mixer")
                 icon:"tune"
+                visible:root.mixerOpen || (!ControlLayout.shown("volume") && !!Audio.sink?.audio) || (!Audio.sink?.audio && !!Audio.source?.audio)
                 collapsible:true
-                expanded:false
+                expanded:root.mixerOpen
+                expansionHandler:value=>root.mixerOpen=value
                 Loader {
                     active:mixer.expanded && root.running
                     Layout.fillWidth:true
@@ -178,13 +308,57 @@ FocusScope {
     Component {
         id:actionsBlock
         ColumnLayout {
+            spacing:Tokens.spacing.small
+            Rectangle {
+                Layout.fillWidth:true
+                Layout.topMargin:Tokens.spacing.extraSmall
+                implicitHeight:Tokens.scale
+                color:Colours.palette.m3outlineVariant
+            }
+            RowLayout {
+                Layout.fillWidth:true
+                spacing:Tokens.spacing.small
+                Loader {active:root.joined;visible:active;Layout.fillWidth:true;Layout.minimumWidth:0;sourceComponent:identityBlock}
+                Item {Layout.fillWidth:true;visible:!root.joined}
+                IconButton {
+                    visible:ControlLayout.shown("lock")
+                    icon:"lock"
+                    type:IconButton.Tonal
+                    inactiveColour:ControlLayout.raised
+                    hintText:Tr.tr("Lock")
+                    onClicked:root.execute("lock")
+                }
+                IconButton {
+                    visible:ControlLayout.shown("suspend")
+                    icon:"bedtime"
+                    type:IconButton.Tonal
+                    inactiveColour:ControlLayout.raised
+                    hintText:Tr.tr("Suspend")
+                    Accessible.name:hintText
+                    onClicked:root.execute("suspend")
+                }
+                IconButton {
+                    icon:root.powerOpen?"expand_less":"power_settings_new"
+                    type:IconButton.Tonal
+                    inactiveColour:ControlLayout.raised
+                    inactiveOnColour:Colours.palette.m3error
+                    Accessible.name:Tr.tr("Session")
+                    hintText:Accessible.name
+                    onClicked:{
+                        root.powerOpen=!root.powerOpen;
+                        if(root.powerOpen)Qt.callLater(()=>scroll.contentY=Math.max(0,scroll.contentHeight-scroll.height));
+                    }
+                }
+            }
             StyledText {
                 Layout.fillWidth:true
+                visible:root.powerOpen
                 text:Tr.tr("Hold for 0.8 seconds to confirm. Space and Enter also work.")
                 font:Tokens.font.body.small
                 wrapMode:Text.Wrap
             }
             AdaptiveActions {
+                visible:root.powerOpen
                 maximumColumns: 6
                 minimumCell: 160 * Tokens.scale
                 Repeater {
@@ -210,13 +384,46 @@ FocusScope {
     Component {
         id:identityBlock
         RowLayout {
-            MaterialIcon {text:"person"}
-            StyledText {
+            spacing:Tokens.spacing.medium
+            Item {
+                implicitWidth:46*Tokens.scale
+                implicitHeight:implicitWidth
+                StyledClippingRect {
+                    anchors.fill:parent
+                    radius:height/2
+                    color:ControlLayout.raised
+                    StyledText {
+                        visible:profile.status!==Image.Ready
+                        anchors.centerIn:parent
+                        text:SysInfo.user.slice(0,1).toUpperCase()
+                        font:Tokens.font.title.medium
+                    }
+                    Image {
+                        anchors.fill:parent
+                        visible:profile.status!==Image.Ready
+                        source:visible && Wallpapers.actualCurrent?Paths.fileUrl(Wallpapers.actualCurrent):""
+                        sourceSize:Qt.size(96,96)
+                        fillMode:Image.PreserveAspectCrop
+                        asynchronous:true
+                    }
+                    ProfileImage {id:profile;anchors.fill:parent}
+                }
+                Rectangle {
+                    visible:Nmcli.isConnected
+                    anchors.bottom:parent.bottom
+                    anchors.right:parent.right
+                    width:14*Tokens.scale;height:width;radius:width/2
+                    border.width:2*Tokens.scale
+                    border.color:ControlLayout.panel
+                    color:ControlLayout.positive
+                }
+            }
+            ColumnLayout {
                 Layout.fillWidth:true
                 Layout.minimumWidth:0
-                elide:Text.ElideRight
-                text:[SysInfo.user,SysInfo.hostname].filter(Boolean).join(" · ")
-                font:Tokens.font.body.large
+                spacing:0
+                StyledText {Layout.fillWidth:true;elide:Text.ElideRight;text:SysInfo.user;font:Tokens.font.title.medium}
+                StyledText {Layout.fillWidth:true;elide:Text.ElideRight;text:SysInfo.hostname;color:Colours.palette.m3onSurfaceVariant;font:Tokens.font.body.small}
             }
         }
     }
@@ -224,7 +431,7 @@ FocusScope {
         id:pluginBlock
         ColumnLayout {
             Repeater {
-                model:ScriptModel { values:Plugins.enabled.filter(p=>!!p.entryPoints?.panel).map(p=>p.id) }
+                model:ScriptModel { values:ControlLayout.panels.filter(id=>!ControlLayout.disabledPlugins.includes(id)) }
                 Extensions.PluginSlot {
                     required property string modelData
                     Layout.fillWidth:true
@@ -280,8 +487,10 @@ FocusScope {
             }
         }
     }
-    component Level: GridLayout {
+    component Level: ShellSurface {
         id:level
+        property bool mixerButton:false
+        property bool precise:false
         required property string title
         required property string icon
         property var node:null
@@ -294,32 +503,60 @@ FocusScope {
             else if (node?.ready && node.audio) node.audio.volume=Math.max(0,Math.min(maximum,value));
         }
         Layout.fillWidth:true
-        columns:width>440*Tokens.scale ? 2 : 1
-        SliderRow {
-            Layout.minimumWidth:0
-            icon:level.icon
-            label:level.title
-            value:level.amount
-            valueLabel:Math.round(value*100)+"%"
-            to:level.maximum
-            onMoved: v=>level.setAmount(v)
-        }
+        radius:height/2
+        implicitHeight:line.implicitHeight+2*Tokens.padding.extraSmall
+        color:ControlLayout.raised
         RowLayout {
-            Layout.alignment:Qt.AlignRight
+            id:line
+            anchors.fill:parent
+            anchors.margins:Tokens.padding.extraSmall
+            spacing:Tokens.spacing.small
+            IconButton {
+                type:IconButton.Text
+                font:Tokens.font.icon.large
+                icon:level.node?.audio?.muted?"volume_off":level.icon
+                Accessible.name:level.monitor?level.title:Tr.tr("Mute")
+                hintText:level.title
+                onClicked:{
+                    if(level.monitor)level.precise=!level.precise;
+                    else if(level.node!==Audio.source || !Audio.privacyMuted)Audio.setStreamMuted(level.node,!level.node.audio.muted);
+                }
+            }
+            StyledSlider {
+                Layout.fillWidth:true
+                Layout.minimumWidth:0
+                Accessible.name:level.title
+                Layout.preferredHeight:16*Tokens.scale
+                fgColour:ControlLayout.primary
+                bgColour:Colours.palette.m3outlineVariant
+                value:level.amount
+                to:level.maximum
+                onInteraction:v=>level.setAmount(v)
+            }
+            TextButton {
+                visible:!level.precise
+                type:TextButton.Text
+                font:Tokens.font.label.large
+                inactiveOnColour:Colours.palette.m3onSurface
+                text:Math.round(level.amount*100)+"%"
+                hintText:level.title
+                onClicked:level.precise=true
+            }
             StyledSpinBox {
+                visible:level.precise
                 Accessible.name:level.title
                 from:0
                 to:Math.round(level.maximum*100)
-                stepSize:1
                 value:Math.round(level.amount*100)
                 onValueModified:level.setAmount(value/100)
             }
             IconButton {
-                visible:!!level.node
-                enabled:level.node!==Audio.source || !Audio.privacyMuted
-                icon:level.node?.audio?.muted ? "volume_off" : "volume_up"
-                Accessible.name:Tr.tr("Mute")
-                onClicked:Audio.setStreamMuted(level.node,!level.node.audio.muted)
+                visible:level.precise || level.mixerButton
+                icon:level.precise?"check":root.mixerOpen?"expand_less":"chevron_right"
+                type:IconButton.Tonal
+                Accessible.name:level.precise?Tr.tr("Done"):Tr.tr("Audio mixer")
+                hintText:Accessible.name
+                onClicked:if(level.precise)level.precise=false;else root.mixerOpen=!root.mixerOpen
             }
         }
     }
