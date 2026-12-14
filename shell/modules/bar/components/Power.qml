@@ -1,5 +1,6 @@
 import QtQuick
 import Hyprstack.Config
+import Hyprstack.I18n
 import qs.components
 import qs.services
 
@@ -20,7 +21,13 @@ Item {
         implicitWidth: implicitHeight
         implicitHeight: icon.implicitHeight + Tokens.padding.small
         radius: Tokens.rounding.full
-        onClicked: {
+        Accessible.name:Tr.tr("Power")
+        hintText:Tr.tr("Power · Right-click for quick actions · Middle-click for system load")
+        acceptedButtons:Qt.LeftButton|Qt.RightButton
+        keyboardFocusable:true
+        onClicked: event=>{
+            if(event?.button===Qt.RightButton){root.screenState.toggleControlCenter();return;}
+            root.screenState.controlCenter=false;
             const manager=ShellState.componentsFor(root.screenState.modelData)?.rootWindow?.surfaceManager;
             if (manager) manager.fromTrigger("session",root);
             else root.screenState.session=!root.screenState.session;
@@ -29,7 +36,7 @@ Item {
 
     TapHandler {
         acceptedButtons:Qt.MiddleButton
-        onTapped:root.screenState.toggleControlCenter()
+        onTapped:root.screenState.toggleControlCenter(true)
     }
     MaterialIcon {
         id: icon

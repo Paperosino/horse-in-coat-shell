@@ -27,12 +27,12 @@ Item {
 
         reloadableId: "utilities"
     }
-    readonly property bool shouldBeActive: Config.utilities.enabled
+    readonly property bool shouldBeActive: !Config.session.enabled && Config.utilities.enabled
         && (screenState.sidebar || (screenState.utilities && !(screenState.session && Config.session.enabled)))
     onShouldBeActiveChanged: if (!shouldBeActive) pendingDeletion = ""
     readonly property real totalPadding: content.anchors.margins + CUtils.clamp(content.anchors.margins - (Config.border.thickness * Tokens.scale), 0, content.anchors.margins)
     readonly property real nonAnimHeight: ((content.item as Content)?.nonAnimHeight ?? 0) + totalPadding
-    readonly property bool followSidebar: Config.utilities.enabled && sidebar.atBottom
+    readonly property bool followSidebar: !Config.session.enabled && Config.utilities.enabled && sidebar.atBottom
         && (sidebar.shouldBeActive || sidebar.visible)
     property bool contentPrepared: false
     property bool retainContent: false

@@ -298,14 +298,14 @@ CustomMouseArea {
         }
 
         // Show utilities on hover
-        const atUtilitiesCorner = bar.atBottom && x >= width - 8 && y < 8;
+        const atUtilitiesCorner = x >= width - 8 && (bar.atBottom ? y < 8 : y >= height - 8);
         if (atUtilitiesCorner && !screenState.utilities) {
             if (!utilitiesCornerTimer.running)
                 utilitiesCornerTimer.start();
         } else {
             utilitiesCornerTimer.stop();
         }
-        const showUtilities = (!bar.atBottom || screenState.utilities || screenState.sidebar) && inUtilities(x, y);
+        const showUtilities = !Config.session.enabled && (!bar.atBottom || screenState.utilities || screenState.sidebar) && inUtilities(x, y);
 
         // Always update visibility based on hover if not in shortcut mode
         if (!utilitiesShortcutActive) {
@@ -331,8 +331,10 @@ CustomMouseArea {
         onTriggered: {
             if (root.screenState.session) return;
             const point = root.pointerPosition;
-            if (root.bar.atBottom && point.x >= root.width - 8 && point.y < 8 && !root.fullscreen)
-                root.screenState.utilities = true;
+            if (point.x >= root.width - 8 && (root.bar.atBottom ? point.y < 8 : point.y >= root.height - 8) && !root.fullscreen && Config.utilities.enabled) {
+                if(Config.session.enabled)root.screenState.toggleControlCenter();
+                else root.screenState.utilities = true;
+            }
         }
     }
 

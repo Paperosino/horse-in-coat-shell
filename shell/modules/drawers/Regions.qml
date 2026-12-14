@@ -28,8 +28,8 @@ Region {
         // A small, deliberate quick-settings corner. The rest of the top edge
         // belongs to the maximized application, including its tab hitboxes.
         x: root.win.width - width
-        y: 0
-        width: root.bar.atBottom && root.win.contentItem.Config.utilities.enabled ? 8 : 0
+        y: root.bar.atBottom ? 0 : root.win.height - height
+        width: root.win.contentItem.Config.utilities.enabled ? 8 : 0
         height: width
         intersection: Intersection.Subtract
     }

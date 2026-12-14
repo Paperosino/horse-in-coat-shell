@@ -60,7 +60,7 @@ Item {
             id: toggles
 
             Layout.fillWidth: true
-            active: Config.utilities.cards.quickToggles
+            active: Config.utilities.cards.quickToggles && !Config.session.enabled
             visible: active
 
             sourceComponent: Toggles {
