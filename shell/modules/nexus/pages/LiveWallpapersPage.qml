@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Dialogs as Dialogs
 import QtQuick.Layouts
+import QtQuick.Controls as Controls
 import Quickshell
 import Hyprstack.Config
 import Hyprstack.I18n
@@ -17,7 +19,78 @@ PageBase {
     title: Tr.tr("Live wallpapers")
     objectName: "liveWallpapersPage"
     property string outputName: nState.screen?.name ?? Screens.screens[0]?.name ?? ""
-    property var draft: LiveWallpapers.forScreen(outputName)
+    readonly property var applied: LiveWallpapers.forScreen(outputName)
+    readonly property bool live: applied.kind !== "static"
+    readonly property bool cycling: LiveWallpapers.rotating(applied)
+    readonly property var current: LiveWallpapers.entries.find(e => e.path === applied.source)
+    property var draft: applied
+    readonly property bool scene: draft.kind === "engine" && entry?.type !== "video"
+    property int filterIndex: 0
+    readonly property var filteredWallpapers: {
+        const type = ["", "video", "scene", "web"][filterIndex];
+        const term = query.text.trim().toLowerCase();
+        return LiveWallpapers.entries.filter(e => (!type || e.type === type) && matches(e, term));
+    }
+    function matches(item: var, term: string): bool {
+        return !term || item.title.toLowerCase().includes(term) || String(item.id).includes(term);
+    }
+    function category(type: string): string {
+        return type === "video" ? Tr.tr("Video") : type === "web" ? "Web" : Tr.tr("Scene");
+    }
+    function preview(settings: var, project: var): string {
+        if (settings.kind === "video") return settings.source === posterSource ? posterData : "";
+        const file = settings.kind === "static" ? Wallpapers.actualCurrent : project?.preview;
+        return file ? Paths.fileUrl(file).toString() : "";
+    }
+    readonly property string videoPath: editing && draft.kind === "video" ? draft.source
+        : applied.kind === "video" ? applied.source : ""
+    property string posterSource: ""
+    property string posterData: ""
+    function updatePoster(): void {
+        const path = videoPath;
+        if (!path || poster.busy || posterSource === path) return;
+        poster.call(["poster"], {source: path}, result => {
+            if (!root || root.videoPath !== path) return;
+            root.posterData = result.image ?? "";
+            root.posterSource = path;
+        });
+    }
+    onVideoPathChanged: Qt.callLater(updatePoster)
+    readonly property FeatureBackend poster: FeatureBackend {
+        helper: "live_wallpapers.py"
+        onBusyChanged: if (!busy) Qt.callLater(root.updatePoster)
+    }
+    component Cover: StyledClippingRect {
+        id: cover
+        required property string picture
+        property string scaling: "fill"
+        radius: Tokens.rounding.medium
+        color: Colours.palette.m3secondaryContainer
+        MaterialIcon {
+            visible: still.status !== Image.Ready
+            anchors.centerIn: parent
+            text: "wallpaper"
+            fontStyle: Tokens.font.icon.extraLarge
+            color: Colours.palette.m3onSecondaryContainer
+        }
+        Image {
+            id: still
+            anchors.fill: parent
+            asynchronous: true
+            sourceSize: Qt.size(480, 270)
+            fillMode: cover.scaling === "fit" ? Image.PreserveAspectFit
+                : cover.scaling === "stretch" ? Image.Stretch : Image.PreserveAspectCrop
+            source: cover.picture
+        }
+    }
+    property var folders: []
+    property bool managing: false
+    property Dialogs.FolderDialog picker: Dialogs.FolderDialog {
+        onAccepted: {
+            const path = Paths.toLocalFile(selectedFolder);
+            if (!root.folders.includes(path)) root.folders = [...root.folders, path];
+        }
+    }
     readonly property var entry: LiveWallpapers.entries.find(e => e.path === draft.source) ?? null
     function set(key: string, value: var): void {
         draft = Object.assign({}, draft, {
@@ -28,8 +101,8 @@ PageBase {
     readonly property FileDialog videoDialog: FileDialog {
         title: Tr.tr("Choose a video wallpaper")
         filterLabel: Tr.tr("Videos")
-        filters: ["mp4", "webm", "mkv", "mov", "m4v", "ogv"]
-        onAccepted: path => { if (root.editing) root.set("source", Paths.toLocalFile(path)); }
+        filters: ["mp4", "webm", "mkv", "mov", "m4v", "ogv", "avi"]
+        onAccepted: path => { root.editWallpaper({path: Paths.toLocalFile(path), local: true}); }
     }
     readonly property FeatureBackend stage: FeatureBackend { helper: "stage.py" }
     readonly property FileDialog foregroundDialog: FileDialog {
@@ -39,17 +112,21 @@ PageBase {
         onAccepted: path => root.applyDepth("set", Paths.toLocalFile(path))
     }
     function applyDepth(action: string, manual: string): void {
-        const current = LiveWallpapers.forScreen(outputName);
+        const background = LiveWallpapers.forScreen(outputName);
         stage.call([], {output:outputName, source:StageDepth.source(outputName),
-            video:current.kind !== "static", manual:manual, action:action});
+            video:background.kind !== "static", manual:manual, action:action});
     }
     property bool editing: false
     property var previousDraft
     property int editGeneration: 0
     function editWallpaper(item: var): void {
         previousDraft = draft;
-        if (item && item.path !== draft.source)
-            draft = Object.assign({}, draft, {kind: "engine", source: item.path, properties: {}});
+        draft = applied;
+        if (item) {
+            const kind = item.local ? "video" : "engine";
+            draft = Object.assign({}, applied, {kind, source: item.path, rotationEnabled: false,
+                properties: item.path === applied.source ? applied.properties : {}});
+        }
         editing = true;
     }
     function cancelEdit(): void {
@@ -64,11 +141,17 @@ PageBase {
             if (root && root.editGeneration === generation) root.editing = false;
         });
     }
-    property int currentPage: 0
-    property int pageSize: 25
-    readonly property var filteredWallpapers: (LiveWallpapers.entries ?? []).filter(e => !query.text || (e.title ?? "").toLowerCase().includes(query.text.toLowerCase()))
-    readonly property int totalPages: Math.max(1, Math.ceil(filteredWallpapers.length / pageSize))
-    readonly property var pageItems: filteredWallpapers.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
+    readonly property Connections outputs: Connections {
+        target: Screens
+        function onScreensChanged(): void {
+            if (!Screens.screens.some(screen => screen.name === root.outputName))
+                root.outputName = Screens.screens[0]?.name ?? "";
+        }
+    }
+    onOutputNameChanged: {
+        cancelEdit();
+        rotationObject.expanded = false;
+    }
 
     SettingsColumn {
         width: root.cappedWidth
@@ -77,7 +160,7 @@ PageBase {
             error: LiveWallpapers.error
         }
         GenericSettingRow {
-            visible: Screens.screens.length > 1 || root.compactHeader
+            visible: Screens.screens.length > 1
             spec: ({
                     label: "Monitor",
                     type: "choice",
@@ -89,96 +172,338 @@ PageBase {
                 root.draft = LiveWallpapers.forScreen(v);
             }
         }
-        SettingsHero {
+        ToggleRow {
+            visible: !Config.background.wallpaperEnabled
+            text: Tr.tr("Display wallpaper")
+            checked: Config.background.wallpaperEnabled
+            onToggled: GlobalConfig.background.wallpaperEnabled = checked
+        }
+        StyledRect {
             objectName: "liveBackground"
-            visible: !root.compactHeader
-            heading: root.entry?.title || String(root.draft.source || "").split("/").pop() || Tr.tr("Wallpapers")
-            hint: [root.outputName, root.draft.kind === "engine" ? "Wallpaper Engine"
-                : root.draft.kind === "video" ? Tr.tr("Video") : Tr.tr("Image")].join("  ·  ")
-            illustration: Item {
-                Image {
-                    id: still
-                    anchors.fill: parent
-                    asynchronous: true
-                    sourceSize: Qt.size(400, 220)
-                    fillMode: Image.PreserveAspectFit
-                    source: root.entry?.preview ? Paths.fileUrl(root.entry.preview) : ""
+            Layout.fillWidth: true
+            radius: Tokens.rounding.large
+            color: Colours.palette.m3surfaceContainer
+            implicitHeight: hero.implicitHeight + 2 * Tokens.padding.large
+            GridLayout {
+                id: hero
+                anchors.fill: parent
+                anchors.margins: Tokens.padding.large
+                columns: width >= 590 * Tokens.scale ? 2 : 1
+                columnSpacing: Tokens.spacing.large
+                rowSpacing: Tokens.spacing.medium
+                Cover {
+                    Layout.fillWidth: hero.columns === 1
+                    Layout.preferredWidth: hero.width * 0.4
+                    Layout.preferredHeight: Math.min(190 * Tokens.scale, width * 0.5625)
+                    scaling: root.applied.scaling
+                    picture: root.preview(root.applied, root.current)
                 }
-                DesktopPreview {
-                    visible: still.status !== Image.Ready && root.draft.kind === "static"
-                    anchors.centerIn: parent
-                    width: Math.min(parent.width, parent.height / 0.66)
-                }
-                MaterialIcon {
-                    visible: still.status !== Image.Ready && root.draft.kind !== "static"
-                    anchors.centerIn: parent
-                    text: root.draft.kind === "engine" ? "wallpaper" : "movie"
-                    fontStyle: Tokens.font.icon.extraLarge
-                    color: Colours.palette.m3onSecondaryContainer
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    spacing: Tokens.spacing.small
+                    StyledText {
+                        Layout.fillWidth: true
+                        font: Tokens.font.label.large
+                        color: Colours.palette.m3primary
+                        text: [root.outputName, root.live ? root.applied.kind === "video" ? Tr.tr("Video") : "Workshop" : Tr.tr("Static wallpaper")].join("  ·  ")
+                        wrapMode: Text.Wrap
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        font: Tokens.font.title.large
+                        textFormat: Text.PlainText
+                        text: root.live ? root.current?.title || root.applied.source.split("/").pop() : Tr.tr("Bring your desktop to life")
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        visible: !root.live
+                        text: Tr.tr("Choose a local video or a project from the library below.")
+                        font: Tokens.font.body.medium
+                        color: Colours.palette.m3onSurfaceVariant
+                        wrapMode: Text.Wrap
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: implicitHeight
+                        spacing: Tokens.spacing.small
+                        IconTextButton {
+                            type: IconTextButton.Filled
+                            icon: "video_file"
+                            text: Tr.tr("Choose video")
+                            onClicked: root.videoDialog.open()
+                        }
+                        IconTextButton {
+                            visible: root.live
+                            type: IconTextButton.Tonal
+                            icon: "tune"
+                            text: Tr.tr("Playback")
+                            onClicked: root.editWallpaper(null)
+                        }
+                    }
                 }
             }
         }
-        RowButton {
-            text: Tr.tr("Wallpaper properties")
-            subtext: root.compactHeader ? root.entry?.title || root.draft.source || Tr.tr("Wallpaper type") : ""
-            icon: "tune"
-            trailingIcon: "chevron_right"
-            onClicked: root.editWallpaper(null)
-        }
-        SettingsForm {
-            title: Tr.tr("Foreground and depth")
-            icon: "layers"
-            description: root.stage.busy ? Tr.tr("Preparing foreground…") : StageDepth.outputs[root.outputName]
-                ? Tr.trCtx("Enabled", "toggle label") : Tr.tr("Choose a transparent PNG")
+        ActionGrid {
+            visible: root.live
             RowButton {
-                text: root.stage.busy ? Tr.tr("Preparing foreground…") : Tr.tr("Depth · cut out foreground")
-                icon: "layers"
-                subtext: Tr.tr("Current wallpaper or first video frame. Downloads U²-Net once (4.6 MB).")
-                disabled: root.stage.busy || (LiveWallpapers.forScreen(root.outputName).kind === "engine"
-                    && !LiveWallpapers.videoSource(LiveWallpapers.forScreen(root.outputName)).toString())
-                onClicked: root.applyDepth("set", "")
-            }
-            RowButton {
-                text: Tr.tr("Choose a transparent PNG")
                 icon: "image"
-                disabled: root.stage.busy
-                onClicked: root.foregroundDialog.open()
+                text: Tr.tr("Restore static wallpaper")
+                disabled: LiveWallpapers.busy
+                onClicked: LiveWallpapers.save(root.outputName, Object.assign({}, root.applied,
+                    {kind: "static", source: "", properties: {}, rotationEnabled: false}))
             }
             RowButton {
-                visible: !!StageDepth.outputs[root.outputName]
-                text: Tr.tr("Remove foreground from this display")
-                icon: "layers_clear"
-                disabled: root.stage.busy
-                onClicked: root.applyDepth("clear", "")
+                icon: "restart_alt"
+                text: Tr.tr("Restart wallpaper")
+                onClicked: LiveWallpapers.restart(root.outputName)
             }
-            FeatureError { error: root.stage.error }
+        }
+        ActionGrid {
+            SettingsForm {
+                id: rotationObject
+                objectName: "wallpaperRotation"
+                Layout.fillHeight: true
+                disabled: LiveWallpapers.busy && !expanded
+                title: Tr.tr("Wallpaper rotation")
+                icon: "shuffle"
+                description: root.cycling ? Tr.tr("Every %1 min").arg(root.applied.cycleMinutes) : Tr.tr("Choose projects and an interval")
+                property var selected: []
+                property int minutes: 15
+                property bool shuffle: false
+                readonly property var available: LiveWallpapers.entries.filter(e =>
+                    LiveWallpapers.capabilities.engineAvailable !== false || e.type === "video")
+                onExpandedChanged: {
+                    if (!expanded) return;
+                    search.text = "";
+                    minutes = root.applied.cycleMinutes;
+                    shuffle = root.applied.shuffle;
+                    const paths = new Set(available.map(e => e.path));
+                    selected = root.applied.playlist.filter(path => paths.has(path));
+                }
+                function saveRotation(start: bool): void {
+                    const source = start && !selected.includes(root.applied.source) ? selected[0] : root.applied.source;
+                    const update = start ? {kind: "engine", source, playlist: selected,
+                        properties: source === root.applied.source ? root.applied.properties : {},
+                        cycleMinutes: minutes, shuffle, rotationEnabled: true} : {rotationEnabled: false};
+                    LiveWallpapers.save(root.outputName, Object.assign({}, root.applied, update), () => {
+                        if (rotationObject) rotationObject.expanded = false;
+                    });
+                }
+                FeatureError { error: LiveWallpapers.error }
+                SearchBar {
+                    id: search
+                    objectName: "rotationSearch"
+                    Layout.fillWidth: true
+                    visible: rotationObject.available.length > 5
+                    placeholderText: Tr.tr("Search by title or Workshop ID")
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    visible: choices.count === 0
+                    text: rotationObject.available.length ? Tr.tr("No wallpapers found")
+                        : Tr.tr("Add at least two compatible Workshop projects to the library.")
+                }
+                GridView {
+                    id: choices
+                    objectName: "rotationGallery"
+                    readonly property int columns: Math.max(1, Math.floor((width - bar.width) / (165 * Tokens.scale)))
+                    readonly property real gap: Tokens.spacing.small
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(3, Math.ceil(count / columns)) * cellHeight
+                    visible: count > 0
+                    cellWidth: Math.max(1, (width - bar.width) / columns)
+                    cellHeight: Math.ceil((cellWidth - gap) * 0.56 + titleSize.height + 2 * gap)
+                    clip: true
+                    reuseItems: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    Controls.ScrollBar.vertical: Controls.ScrollBar { id: bar }
+                    model: rotationObject.expanded ? rotationObject.available.filter(e => root.matches(e, search.text.trim().toLowerCase())) : []
+                    onModelChanged: positionViewAtBeginning()
+                    delegate: Item {
+                        id: option
+                        required property var modelData
+                        readonly property int rank: rotationObject.selected.indexOf(modelData.path) + 1
+                        width: choices.cellWidth - choices.gap
+                        height: choices.cellHeight - choices.gap
+                        transform: ButtonPress { input: select; down: select.motionPressed }
+                        Cover {
+                            id: thumbnail
+                            width: option.width
+                            height: width * 0.56
+                            picture: option.modelData.preview ? Paths.fileUrl(option.modelData.preview).toString() : ""
+                        }
+                        Rectangle {
+                            anchors.fill: thumbnail
+                            visible: option.rank > 0
+                            radius: thumbnail.radius
+                            color: Qt.alpha(Colours.palette.m3primary, 0.14)
+                            border.width: 3 * Tokens.scale
+                            border.color: Colours.palette.m3primary
+                        }
+                        StyledRect {
+                            anchors.right: thumbnail.right
+                            anchors.top: thumbnail.top
+                            anchors.margins: Tokens.padding.small
+                            height: Math.max(rankText.implicitHeight + Tokens.padding.extraSmall, 26 * Tokens.scale)
+                            width: Math.max(height, rankText.implicitWidth + Tokens.padding.small)
+                            radius: height / 2
+                            color: option.rank ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3scrim, 0.45)
+                            border.color: option.rank ? Colours.palette.m3primary : "white"
+                            border.width: 1.5 * Tokens.scale
+                            StyledText {
+                                id: rankText
+                                anchors.centerIn: parent
+                                font: Tokens.font.label.large
+                                color: Colours.palette.m3onPrimary
+                                text: option.rank ? String(option.rank) : ""
+                            }
+                        }
+                        StyledText {
+                            width: option.width
+                            anchors.bottom: parent.bottom
+                            font: Tokens.font.label.large
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            text: option.modelData.title
+                            color: option.rank ? Colours.palette.m3primary : Colours.palette.m3onSurface
+                        }
+                        StateLayer {
+                            id: select
+                            keyboardFocusable: true
+                            Accessible.name: option.modelData.title
+                            Accessible.role: Accessible.CheckBox
+                            Accessible.checked: option.rank > 0
+                            onClicked: rotationObject.selected = option.rank
+                                ? rotationObject.selected.filter(p => p !== option.modelData.path)
+                                : [...rotationObject.selected, option.modelData.path]
+                        }
+                        SettingsHint { showing: select.containsMouse; message: option.modelData.title }
+                    }
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: width > 510 * Tokens.scale ? 2 : 1
+                    rowSpacing: Tokens.spacing.small
+                    RowLayout {
+                        Layout.fillWidth: true
+                        StyledText { text: Tr.tr("Interval, min"); font: Tokens.font.body.medium }
+                        StyledSpinBox {
+                            Accessible.name: Tr.tr("Rotation interval (minutes)")
+                            from: 1
+                            to: 1440
+                            value: rotationObject.minutes
+                            onValueModified: rotationObject.minutes = value
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+                    RowLayout {
+                        IconTextButton {
+                            type: rotationObject.shuffle ? IconTextButton.Tonal : IconTextButton.Filled
+                            icon: "format_list_numbered"
+                            text: Tr.tr("In order")
+                            onClicked: rotationObject.shuffle = false
+                        }
+                        IconTextButton {
+                            type: rotationObject.shuffle ? IconTextButton.Filled : IconTextButton.Tonal
+                            icon: "shuffle"
+                            text: Tr.tr("Shuffle")
+                            onClicked: rotationObject.shuffle = true
+                        }
+                    }
+                }
+                dialog.footer: GridLayout {
+                    anchors.fill: parent
+                    columns: width > 490 * Tokens.scale ? 2 : 1
+                    StyledText {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        font: Tokens.font.body.medium
+                        text: rotationObject.available.length < 2 ? Tr.tr("At least two projects are needed")
+                            : rotationObject.selected.length < 2 ? Tr.tr("Select at least two wallpapers.")
+                            : Tr.tr("Selected: %1").arg(rotationObject.selected.length)
+                    }
+                    RowLayout {
+                        IconTextButton {
+                            visible: root.cycling
+                            type: IconTextButton.Tonal
+                            text: Tr.tr("Stop rotation")
+                            icon: "stop"
+                            disabled: LiveWallpapers.busy
+                            onClicked: rotationObject.saveRotation(false)
+                        }
+                        IconTextButton {
+                            type: IconTextButton.Filled
+                            text: root.cycling ? Tr.tr("Save") : Tr.tr("Start rotation")
+                            icon: root.cycling ? "check" : "play_arrow"
+                            disabled: LiveWallpapers.busy || rotationObject.selected.length < 2
+                            onClicked: rotationObject.saveRotation(true)
+                        }
+                    }
+                }
+            }
+            SettingsForm {
+                Layout.fillHeight: true
+                title: Tr.tr("Foreground and depth")
+                icon: "layers"
+                description: root.stage.busy ? Tr.tr("Preparing foreground…") : StageDepth.outputs[root.outputName]
+                    ? Tr.trCtx("Enabled", "toggle label") : Tr.tr("Cut out the subject or add a PNG")
+                RowButton {
+                    text: root.stage.busy ? Tr.tr("Preparing foreground…") : Tr.tr("Depth · cut out foreground")
+                    icon: "layers"
+                    subtext: Tr.tr("Current wallpaper or first video frame. Downloads U²-Net once (4.6 MB).")
+                    disabled: root.stage.busy || (LiveWallpapers.forScreen(root.outputName).kind === "engine"
+                        && !LiveWallpapers.videoSource(LiveWallpapers.forScreen(root.outputName)).toString())
+                    onClicked: root.applyDepth("set", "")
+                }
+                RowButton {
+                    text: Tr.tr("Choose a transparent PNG")
+                    icon: "image"
+                    disabled: root.stage.busy
+                    onClicked: root.foregroundDialog.open()
+                }
+                RowButton {
+                    visible: !!StageDepth.outputs[root.outputName]
+                    text: Tr.tr("Remove foreground from this display")
+                    icon: "layers_clear"
+                    disabled: root.stage.busy
+                    onClicked: root.applyDepth("clear", "")
+                }
+                FeatureError { error: root.stage.error }
+            }
         }
         SettingsSheet {
             objectName: "wallpaperEditor"
-            title: root.entry?.title || Tr.tr("Wallpaper properties")
+            title: root.entry?.title || root.draft.source.split("/").pop() || Tr.tr("Wallpaper properties")
             requested: root.editing
             onDismissed: root.cancelEdit()
             FeatureError { error: LiveWallpapers.error }
-            GenericSettingRow {
-                spec: ({
-                        label: "Wallpaper type",
-                        type: "choice",
-                        choices: [{value: "static", label: "Image"}, {value: "video", label: "Video"},
-                                  {value: "engine", label: "Wallpaper Engine"}]
-                    })
-                value: root.draft.kind
-                onEdited: v => root.set("kind", v)
+            Cover {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: Math.min(parent.width, 320 * Tokens.scale)
+                Layout.preferredHeight: width * 0.5625
+                scaling: root.draft.scaling
+                picture: root.editing ? root.preview(root.draft, root.entry) : ""
             }
-            TextFieldRow {
-                label: Tr.tr("Wallpaper source")
-                value: root.draft.source
-                onEditingFinished: v => root.set("source", v)
+            InfoRow {
+                visible: Screens.screens.length > 1
+                label: Tr.tr("Monitor")
+                value: root.outputName
             }
-            RowButton {
-                visible: root.draft.kind === "video"
-                text: Tr.tr("Choose a video wallpaper")
-                icon: "video_file"
-                onClicked: root.videoDialog.open()
+            StyledText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                visible: root.cycling && !root.draft.rotationEnabled
+                text: Tr.tr("Applying this wallpaper pauses rotation. Your selection is kept.")
+            }
+            FeatureError {
+                error: root.scene && LiveWallpapers.capabilities.engineAvailable === false
+                    ? Tr.tr("Install linux-wallpaperengine to use scenes and web projects.") : ""
             }
             GenericSettingRow {
                 spec: ({
@@ -196,6 +521,7 @@ PageBase {
                 onToggled: root.set("muted", checked)
             }
             GenericSettingRow {
+                visible: !root.draft.muted
                 spec: ({
                         label: "Volume",
                         type: "int",
@@ -206,7 +532,7 @@ PageBase {
                 onEdited: v => root.set("volume", v)
             }
             GenericSettingRow {
-                visible: root.draft.kind === "engine"
+                visible: root.scene
                 spec: ({
                         label: "FPS limit",
                         type: "int",
@@ -236,16 +562,19 @@ PageBase {
                     onToggled: root.set("syncColors", checked)
                 }
                 ToggleRow {
+                    visible: root.scene
                     text: Tr.tr("Disable wallpaper mouse interaction")
                     checked: root.draft.disableMouse
                     onToggled: root.set("disableMouse", checked)
                 }
                 ToggleRow {
+                    visible: root.scene
                     text: Tr.tr("Disable particles")
                     checked: root.draft.disableParticles
                     onToggled: root.set("disableParticles", checked)
                 }
                 ToggleRow {
+                    visible: root.scene
                     text: Tr.tr("Disable parallax")
                     checked: root.draft.disableParallax
                     onToggled: root.set("disableParallax", checked)
@@ -254,10 +583,11 @@ PageBase {
             SettingsCard {
                 title: Tr.tr("Wallpaper properties")
                 icon: "tune"
-                visible: root.draft.kind === "engine" && !!root.entry
+                visible: root.scene && props.count > 0
 
                 Repeater {
-                    model: Object.entries(root.entry?.properties ?? {}).filter(([k, p]) => ["bool", "slider", "combo", "color", "textinput"].includes(p.type)).map(([k, p]) => ({
+                    id: props
+                    model: Object.entries(root.editing ? root.entry?.properties ?? {} : {}).filter(([k, p]) => ["bool", "slider", "combo", "color", "textinput"].includes(p?.type)).map(([k, p]) => ({
                                 key: k,
                                 label: String(p.text ?? k).replace(/<[^>]*>/g, " "),
                                 type: p.type === "bool" ? "bool" : p.type === "slider" ? "number" : p.type === "combo" ? "choice" : "string",
@@ -296,248 +626,164 @@ PageBase {
                     isRound: true
                     text: Tr.tr("Apply wallpaper")
                     icon: "check"
-                    enabled: !LiveWallpapers.busy
+                    disabled: LiveWallpapers.busy || (root.scene && LiveWallpapers.capabilities.engineAvailable === false)
                     onClicked: root.applyEdit()
                 }
             }
         }
-        RowButton {
-            visible: LiveWallpapers.forScreen(root.outputName).kind !== "static"
-            text: Tr.tr("Restart wallpaper")
-            icon: "restart_alt"
-            onClicked: LiveWallpapers.restart(root.outputName)
-        }
-        RowButton {
-            visible: LiveWallpapers.forScreen(root.outputName).kind !== "static"
-            text: Tr.tr("Restore static wallpaper")
-            icon: "stop"
-            onClicked: {
-                root.set("kind", "static");
-                root.set("source", "");
-                LiveWallpapers.save(root.outputName, root.draft);
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: Tokens.spacing.medium
+            StyledText {
+                Layout.fillWidth: true
+                text: LiveWallpapers.entries.length ? "Steam Workshop  ·  " + root.filteredWallpapers.length : "Steam Workshop"
+                font: Tokens.font.title.medium
+                wrapMode: Text.Wrap
+            }
+            IconTextButton {
+                type: IconTextButton.Tonal
+                icon: "folder_open"
+                text: Tr.tr("Folders")
+                onClicked: {
+                    root.folders = LiveWallpapers.config.workshopPaths ?? [];
+                    root.managing = true;
+                }
+            }
+            IconButton {
+                icon: "refresh"
+                Accessible.name: Tr.tr("Refresh library")
+                disabled: LiveWallpapers.busy
+                onClicked: LiveWallpapers.reloadLibrary()
             }
         }
-        SectionHeader {
-            text: "Wallpaper Engine · Steam Workshop"
+        SettingsSheet {
+            title: Tr.tr("Additional Workshop paths")
+            requested: root.managing
+            onDismissed: root.managing = false
+            FeatureError { error: LiveWallpapers.error }
+            StyledText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: Tr.tr("Steam libraries are detected automatically. Add a Steam library, a 431960 folder or a project containing project.json.")
+            }
+            RowButton {
+                icon: "create_new_folder"
+                text: Tr.tr("Add folder")
+                onClicked: root.picker.open()
+            }
+            Repeater {
+                model: root.folders
+                delegate: RowButton {
+                    required property string modelData
+                    text: modelData
+                    trailingIcon: "remove_circle"
+                    subtext: Tr.tr("Remove from library")
+                    onClicked: root.folders = root.folders.filter(p => p !== modelData)
+                }
+            }
+            footer: IconTextButton {
+                anchors.fill: parent
+                type: IconTextButton.Filled
+                icon: "check"
+                text: Tr.tr("Save")
+                disabled: LiveWallpapers.busy
+                onClicked: LiveWallpapers.setPaths(root.folders, () => { if (root) root.managing = false; })
+            }
         }
-        InfoRow {
-            label: "linux-wallpaperengine"
-            value: LiveWallpapers.capabilities.engineAvailable ? Tr.tr("Available") : Tr.tr("Not installed")
-        }
-        TextFieldRow {
-            label: Tr.tr("Additional Workshop paths")
-            subtext: Tr.tr("One path or several paths separated by a semicolon")
-            value: (LiveWallpapers.config.workshopPaths ?? []).join(";")
-            onEditingFinished: v => LiveWallpapers.setPaths(v.split(";").map(s => s.trim()).filter(Boolean))
-        }
-        RowButton {
-            text: Tr.tr("Refresh library")
-            icon: "refresh"
-            disabled: LiveWallpapers.busy
-            onClicked: LiveWallpapers.reloadLibrary()
+        StyledText {
+            Layout.fillWidth: true
+            visible: LiveWallpapers.capabilities.engineAvailable === false
+            wrapMode: Text.Wrap
+            text: Tr.tr("Install linux-wallpaperengine to use scenes and web projects.")
         }
         SearchBar {
             id: query
+            objectName: "workshopSearch"
             Layout.fillWidth: true
-            placeholderText: Tr.tr("Search Workshop wallpapers")
-            onTextChanged: root.currentPage = 0
+            visible: LiveWallpapers.entries.length > 0
+            placeholderText: Tr.tr("Search by title or Workshop ID")
         }
-
-        // Pagination Bar (Top)
-        RowLayout {
+        Flow {
             Layout.fillWidth: true
-            visible: root.filteredWallpapers.length > root.pageSize
+            Layout.preferredHeight: implicitHeight
+            visible: LiveWallpapers.entries.length > 0
             spacing: Tokens.spacing.small
-
-            IconButton {
-                icon: "first_page"
-                disabled: root.currentPage <= 0
-                onClicked: root.currentPage = 0
-            }
-            IconButton {
-                icon: "chevron_left"
-                disabled: root.currentPage <= 0
-                onClicked: root.currentPage = Math.max(0, root.currentPage - 1)
-            }
-            StyledText {
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                Layout.minimumWidth: 0
-                wrapMode: Text.Wrap
-                font: Tokens.font.body.small
-                color: Colours.palette.m3onSurfaceVariant
-                text: Tr.tr("Page %1 of %2 (%3 wallpapers)").arg(root.currentPage + 1).arg(root.totalPages).arg(root.filteredWallpapers.length)
-            }
-            IconButton {
-                icon: "chevron_right"
-                disabled: root.currentPage >= root.totalPages - 1
-                onClicked: root.currentPage = Math.min(root.totalPages - 1, root.currentPage + 1)
-            }
-            IconButton {
-                icon: "last_page"
-                disabled: root.currentPage >= root.totalPages - 1
-                onClicked: root.currentPage = root.totalPages - 1
-            }
-        }
-
-        // Empty state
-        StyledText {
-            visible: root.filteredWallpapers.length === 0
-            Layout.fillWidth: true
-            Layout.topMargin: Tokens.spacing.medium
-            Layout.bottomMargin: Tokens.spacing.medium
-            horizontalAlignment: Text.AlignHCenter
-            text: Tr.tr("No wallpapers found")
-            font: Tokens.font.body.medium
-            color: Colours.palette.m3outline
-        }
-
-        // 5-Column Preview Grid
-        GridLayout {
-            Layout.fillWidth: true
-            columns: Math.max(1, Math.min(5, Math.floor(root.cappedWidth / (150 * Tokens.scale))))
-            columnSpacing: Tokens.spacing.small
-            rowSpacing: Tokens.spacing.small
-
             Repeater {
-                model: root.pageItems
-                delegate: StyledRect {
-                    id: wallpaper
-                    required property var modelData
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    implicitHeight: 140 * Tokens.scale
-                    radius: Tokens.rounding.medium
-                    clip: true
-                    color: root.draft.source === wallpaper.modelData.path ? Colours.palette.m3primaryContainer : Colours.palette.m3surfaceContainer
-                    border.color: root.draft.source === wallpaper.modelData.path ? Colours.palette.m3primary : "transparent"
-                    border.width: root.draft.source === wallpaper.modelData.path ? 2 : 0
-
-                    transform: ButtonPress { input: pressTarget }
-                    MouseArea {
-                        id: pressTarget
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.editWallpaper(wallpaper.modelData)
-                    }
-                    ColumnLayout {
-                        anchors.fill: parent
-                        spacing: 0
-
-                        // Preview thumbnail container
-                        Item {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 88 * Tokens.scale
-                            clip: true
-
-                            Image {
-                                anchors.fill: parent
-                                source: wallpaper.modelData.preview ? Paths.fileUrl(wallpaper.modelData.preview) : ""
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                            }
-
-                            // Selection badge or playlist toggle button
-                            IconButton {
-                                anchors.top: parent.top
-                                anchors.right: parent.right
-                                anchors.margins: 2
-                                icon: root.draft.playlist.includes(wallpaper.modelData.path) ? "playlist_add_check" : "playlist_add"
-                                color: root.draft.playlist.includes(wallpaper.modelData.path) ? Colours.palette.m3primary : Colours.palette.m3surface
-                                onClicked: root.set("playlist", root.draft.playlist.includes(wallpaper.modelData.path) ? root.draft.playlist.filter(p => p !== wallpaper.modelData.path) : [...root.draft.playlist, wallpaper.modelData.path])
-                            }
-                        }
-
-                        // Title on the card
-                        Item {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-
-                            StyledText {
-                                anchors.fill: parent
-                                anchors.margins: Tokens.padding.extraSmall
-                                text: wallpaper.modelData.title ?? ""
-                                font: Tokens.font.label.small
-                                color: root.draft.source === wallpaper.modelData.path ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
-                                wrapMode: Text.Wrap
-                                maximumLineCount: 2
-                                elide: Text.ElideRight
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                        }
-                    }
-
-
+                model: [Tr.tr("All"), Tr.tr("Video"), Tr.tr("Scene"), "Web"]
+                delegate: IconTextButton {
+                    required property string modelData
+                    required property int index
+                    text: modelData
+                    icon: ["apps", "movie", "landscape", "language"][index]
+                    type: root.filterIndex === index ? IconTextButton.Filled : IconTextButton.Tonal
+                    onClicked: root.filterIndex = index
                 }
             }
         }
-
-        // Pagination Bar (Bottom)
-        RowLayout {
+        StyledText {
+            visible: !root.filteredWallpapers.length
             Layout.fillWidth: true
-            visible: root.filteredWallpapers.length > root.pageSize
-            spacing: Tokens.spacing.small
-
-            IconButton {
-                icon: "first_page"
-                disabled: root.currentPage <= 0
-                onClicked: root.currentPage = 0
-            }
-            IconButton {
-                icon: "chevron_left"
-                disabled: root.currentPage <= 0
-                onClicked: root.currentPage = Math.max(0, root.currentPage - 1)
-            }
-            StyledText {
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                Layout.minimumWidth: 0
-                wrapMode: Text.Wrap
-                font: Tokens.font.body.small
-                color: Colours.palette.m3onSurfaceVariant
-                text: Tr.tr("Page %1 of %2").arg(root.currentPage + 1).arg(root.totalPages)
-            }
-            IconButton {
-                icon: "chevron_right"
-                disabled: root.currentPage >= root.totalPages - 1
-                onClicked: root.currentPage = Math.min(root.totalPages - 1, root.currentPage + 1)
-            }
-            IconButton {
-                icon: "last_page"
-                disabled: root.currentPage >= root.totalPages - 1
-                onClicked: root.currentPage = root.totalPages - 1
-            }
+            Layout.topMargin: Tokens.spacing.medium
+            horizontalAlignment: Text.AlignHCenter
+            text: LiveWallpapers.busy ? Tr.tr("Loading…") : LiveWallpapers.entries.length ? Tr.tr("No wallpapers found")
+                : Tr.tr("Subscribe to wallpapers in Steam or add a project folder.")
+            wrapMode: Text.Wrap
+            color: Colours.palette.m3onSurfaceVariant
         }
-        SettingsForm {
-            id: rotationObject
-            objectName: "wallpaperRotation"
-            title: Tr.tr("Wallpaper rotation")
-            icon: "tune"
-
-            FeatureError { error: LiveWallpapers.error }
-            InfoRow {
-                label: Tr.tr("Selected wallpapers")
-                value: String(root.draft.playlist.length)
-            }
-            GenericSettingRow {
-                spec: ({
-                        label: "Rotation interval (minutes)",
-                        type: "int",
-                        min: 1,
-                        max: 1440
-                    })
-                value: root.draft.cycleMinutes
-                onEdited: v => root.set("cycleMinutes", v)
-            }
-            ToggleRow {
-                text: Tr.tr("Shuffle wallpapers")
-                checked: root.draft.shuffle
-                onToggled: root.set("shuffle", checked)
-            }
-            RowButton {
-                text: Tr.tr("Save rotation")
-                icon: "save"
-                onClicked: LiveWallpapers.save(root.outputName, root.draft, () => { if (rotationObject) rotationObject.expanded = false; })
+        FontMetrics { id: titleSize; font: Tokens.font.label.large }
+        FontMetrics { id: detailSize; font: Tokens.font.body.small }
+        SettingsCatalogue {
+            objectName: "workshopCatalogue"
+            id: gallery
+            viewport: root.flickable
+            entries: root.filteredWallpapers
+            columns: Math.max(1, Math.min(4, Math.floor(width / (202 * Tokens.scale))))
+            tileHeight: Math.ceil(tileWidth * 0.56 + 2 * titleSize.height + detailSize.height + 3 * Tokens.padding.small)
+            tile: StyledRect {
+                id: tile
+                required property var modelData
+                readonly property bool selected: root.applied.source === modelData.path
+                width: gallery.tileWidth
+                height: gallery.tileHeight
+                radius: Tokens.rounding.medium
+                color: selected ? Colours.palette.m3primaryContainer : Colours.palette.m3surfaceContainer
+                transform: ButtonPress { input: press; down: press.motionPressed }
+                Cover {
+                    anchors.top: parent.top
+                    width: parent.width
+                    height: width * 0.56
+                    picture: tile.modelData.preview ? Paths.fileUrl(tile.modelData.preview).toString() : ""
+                }
+                Column {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: Tokens.padding.medium
+                    y: tile.width * 0.56 + Tokens.padding.small
+                    StyledText {
+                        width: parent.width
+                        text: tile.modelData.title
+                        textFormat: Text.PlainText
+                        font: Tokens.font.label.large
+                        height: 2 * titleSize.height
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    StyledText {
+                        text: tile.selected ? Tr.tr("Current wallpaper") : root.category(tile.modelData.type)
+                        font: Tokens.font.body.small
+                        color: Colours.palette.m3primary
+                    }
+                }
+                StateLayer {
+                    id: press
+                    keyboardFocusable: true
+                    Accessible.name: tile.modelData.title
+                    Accessible.role: Accessible.Button
+                    onClicked: root.editWallpaper(tile.modelData)
+                }
+                SettingsHint { showing: press.containsMouse; message: tile.modelData.title }
             }
         }
     }

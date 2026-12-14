@@ -14780,3 +14780,90 @@ msgstr "Устройство недоступно"
 
 msgid "Return to Bluetooth and choose a saved device."
 msgstr "Вернитесь в Bluetooth и выберите сохранённое устройство."
+
+msgid "Folders"
+msgstr "Папки"
+
+msgid "Choose a local video or a project from the library below."
+msgstr "Выберите видео с компьютера или проект из библиотеки ниже."
+
+msgid "Subscribe to wallpapers in Steam or add a project folder."
+msgstr "Подпишитесь на обои в Steam или добавьте папку проекта через «Папки»."
+
+msgid "Current wallpaper"
+msgstr "Установлено"
+
+msgid "Stop rotation"
+msgstr "Остановить"
+
+msgid "Choose projects and an interval"
+msgstr "Выбор обоев и интервала"
+
+msgid "Remove from library"
+msgstr "Убрать из библиотеки"
+
+msgid "Bring your desktop to life"
+msgstr "Оживите рабочий стол"
+
+msgid "Add folder"
+msgstr "Добавить папку"
+
+msgid "Install linux-wallpaperengine to use scenes and web projects."
+msgstr "Для сцен и веб-проектов установите linux-wallpaperengine."
+
+msgid "Static wallpaper"
+msgstr "Статичные обои"
+
+msgid "Playback"
+msgstr "Воспроизведение"
+
+msgid "Every %1 min"
+msgstr "Каждые %1 мин"
+
+msgid "Search by title or Workshop ID"
+msgstr "Поиск по названию или номеру Workshop"
+
+msgid "Applying this wallpaper pauses rotation. Your selection is kept."
+msgstr "Эти обои остановят автоматическую смену. Подборка сохранится."
+
+msgid "Loading…"
+msgstr "Загрузка…"
+
+msgid "Select at least two wallpapers."
+msgstr "Выберите хотя бы два проекта."
+
+msgid "Add at least two compatible Workshop projects to the library."
+msgstr "Добавьте в библиотеку хотя бы два совместимых проекта Workshop."
+
+msgid "Choose video"
+msgstr "Выбрать видео"
+
+msgid "All"
+msgstr "Все"
+
+msgid "Steam libraries are detected automatically. Add a Steam library, a 431960 folder or a project containing project.json."
+msgstr "Библиотеки Steam определяются автоматически. Можно добавить библиотеку Steam, папку 431960 или папку проекта с файлом project.json."
+
+msgid "Scene"
+msgstr "Сцена"
+
+msgid "Cut out the subject or add a PNG"
+msgstr "Выделить объект или добавить PNG"
+
+msgid "Interval, min"
+msgstr "Интервал, мин"
+
+msgid "In order"
+msgstr "По порядку"
+
+msgid "Shuffle"
+msgstr "Случайно"
+
+msgid "At least two projects are needed"
+msgstr "Нужно хотя бы два проекта"
+
+msgid "Selected: %1"
+msgstr "Выбрано обоев — %1"
+
+msgid "Start rotation"
+msgstr "Начать смену"
