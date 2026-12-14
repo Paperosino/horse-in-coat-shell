@@ -97,7 +97,7 @@ PageBase {
                 RowButton {text:Tr.tr(root.recording?"Cancel recording":"Record combination");icon:root.recording?"close":"keyboard";onClicked:{root.recording=!root.recording;if(root.recording)root.forceRecorderFocus()}}
                 TextFieldRow {label:Tr.tr("Key combination");subtext:Tr.tr("For example SUPER + SHIFT + T. Physical keys can use code: followed by a Hyprland keycode.");value:root.chord;onValueEdited:v=>root.chord=v}
                 FeatureError {error:root.conflicts.length?Tr.tr("Already assigned")+": "+root.conflicts.map(a=>a.description).join(", "):""}
-                ToggleRow {text:Tr.tr("Enabled");checked:!root.editing.disabled;onToggled: root.set("disabled",!checked)}
+                ToggleRow {text:Tr.trCtx("Enabled", "toggle label");checked:!root.editing.disabled;onToggled: root.set("disabled",!checked)}
                 RowButton {text:Tr.tr("Advanced behaviour");icon:"tune";trailingIcon:root.advanced?"expand_less":"expand_more";onClicked:root.advanced=!root.advanced}
                 ColumnLayout {
                     spacing: Tokens.spacing.small

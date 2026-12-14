@@ -31,10 +31,7 @@ PageBase {
                 idleAction: "lock"
                 title: Tr.tr("Lock screen after")
                 subtext: Tr.tr("Lock the session after a period of inactivity")
-
             }
-
-            // Screen
         }
         SettingsCard {
             title: Tr.tr("Screen")
@@ -44,10 +41,7 @@ PageBase {
                 idleAction: "dpms off"
                 title: Tr.tr("Turn off screen after")
                 subtext: Tr.tr("Put displays to sleep; they wake on input")
-
             }
-
-            // Suspend
         }
         SettingsCard {
             title: Tr.tr("Power")
@@ -57,10 +51,7 @@ PageBase {
                 idleAction: ["suspend"]
                 title: Tr.tr("Suspend after")
                 subtext: Tr.tr("System sleeps after a period of inactivity")
-
             }
-
-            // Idle behaviour
         }
         SettingsCard {
             id: alerts
@@ -165,8 +156,13 @@ PageBase {
             return null;
         }
 
-        InfoRow {first:true;last:true;label:chooser.title;value:chooser.subtext}
-        ToggleRow {first:true;last:true;text:Tr.tr("Enabled");checked:chooser.entry?.enabled??false;enabled:chooser.entry!==null;onToggled:if(chooser.entry)chooser.entry.enabled=checked}
+        ToggleRow {
+            text: chooser.title
+            subtext: chooser.subtext
+            checked: chooser.entry?.enabled ?? false
+            enabled: chooser.entry !== null
+            onToggled: if (chooser.entry) chooser.entry.enabled = checked
+        }
         StepperRow {
             visible: chooser.entry !== null
             label: Tr.tr("On battery (minutes)")
