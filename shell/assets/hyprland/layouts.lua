@@ -1175,7 +1175,8 @@ function layouts.theme(palette)
     } } })
     if not hl.plugin.hyprbars or not hl.plugin.hyprbars.clear_buttons then return end
     if hl.plugin.hyprbars.snap_zones then
-        hl.plugin.hyprbars.snap_zones("theme", palette.primary or "#7e9cd8", palette.surfaceContainerLow or "#1f2335")
+        local appearance = read(config_dir .. "/shell.json").appearance or {}
+        hl.plugin.hyprbars.snap_zones("theme", palette.primary or "#7e9cd8", palette.surfaceContainerLow or "#1f2335", appearance.reducedMotion == true)
     end
     if hl.plugin.hyprbars.tiling_hover then
         hl.plugin.hyprbars.tiling_hover("theme", palette.primary or "#7e9cd8", palette.surfaceContainerLow or "#1f2335")

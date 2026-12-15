@@ -10,6 +10,7 @@
 #include <hyprland/src/render/Renderer.hpp>
 #ifdef HICS_HYPRLAND_057
 #include <hyprland/src/render/Context.hpp>
+#include "drop-target.hpp"
 #define HICS_SNAP_CONTEXT Render::CRenderContext& ctx,
 #define HICS_SNAP_ARGUMENT ctx,
 #else
@@ -154,6 +155,9 @@ class Preview {
     std::vector<Choice> m_choices;
 };
 static UP<Preview> preview;
+#ifdef HICS_HYPRLAND_057
+static UP<hics::DropTarget> dropTarget;
+#endif
 static void clear() { if (preview) preview->clear(); }
 static void update(PHLWINDOW window,Vector2D pointer) { if (preview) preview->update(window,pointer); }
 static Drop drop() { return preview ? preview->drop() : Drop{}; }
@@ -173,14 +177,28 @@ static int luaSnap(lua_State* L) {
         const auto value=preview->status().dump(); lua_pushlstring(L,value.data(),value.size()); return 1;
     }
     if (action=="theme") {
-        try { preview->theme(parseColour(luaL_checkstring(L,2)),parseColour(luaL_checkstring(L,3))); }
+        try {
+            const auto accent = parseColour(luaL_checkstring(L,2));
+            preview->theme(accent,parseColour(luaL_checkstring(L,3)));
+#ifdef HICS_HYPRLAND_057
+            dropTarget->theme(accent,lua_toboolean(L,4));
+#endif
+        }
         catch (const std::exception& e) { return luaL_error(L,"Snap theme: %s",e.what()); }
     } else return luaL_error(L,"Unknown snap preview action");
     lua_pushboolean(L,true); return 1;
 }
 static void install(HANDLE handle) {
     preview=makeUnique<Preview>();
+#ifdef HICS_HYPRLAND_057
+    dropTarget=makeUnique<hics::DropTarget>();
+#endif
     HyprlandAPI::addLuaFunction(handle,"hyprbars","snap_zones",luaSnap);
 }
-static void remove() { preview.reset(); }
+static void remove() {
+#ifdef HICS_HYPRLAND_057
+    dropTarget.reset();
+#endif
+    preview.reset();
+}
 }
