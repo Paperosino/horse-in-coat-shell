@@ -1,0 +1,20 @@
+hics Dew
+Original stereo cues generated with tools/synthesize_dew.py. Same license as hics.
+No samples from Android or third-party recordings are used in Dew.
+
+GNOME
+The four unchanged GNOME alert sounds come from panels/sound/sounds in
+gnome-control-center 51.2.1, GNOME Project. See gnome/COPYING.
+Source: https://download.gnome.org/sources/gnome-control-center/51/gnome-control-center-51.2.1.tar.xz
+This preset uses FreeDesktop for other events.
+
+KDE Ocean
+Unmodified audio from ocean-sound-theme 6.8.4 by Guilherme Marçal Silva.
+The accompanying .license files provide the credits for each sound.
+Some alternate names from upstream are shipped as regular copies.
+Source: https://invent.kde.org/plasma/ocean-sound-theme
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+
+FreeDesktop
+Provided by the system package sound-theme-freedesktop.

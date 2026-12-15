@@ -246,3 +246,7 @@
 !/distribution/appearance/
 
 !/packaging/arch/hics-hyprland/.SRCINFO
+!/shell/assets/sounds/
+!/tools/
+/tools/*
+!/tools/synthesize_dew.py
