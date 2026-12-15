@@ -15183,3 +15183,11 @@ msgstr "Категория"
 #: modules/nexus/common/SoundLibrary.qml
 msgid "The library already contains 256 custom clips."
 msgstr "В библиотеке уже 256 пользовательских звуков."
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Enable core sounds"
+msgstr "Включить основные звуки"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Devices, power, network, notifications and operations"
+msgstr "Устройства, питание, сеть, уведомления и операции"

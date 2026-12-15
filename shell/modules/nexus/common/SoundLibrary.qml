@@ -121,6 +121,13 @@ ColumnLayout {
             disabled: worker.running
             onClicked: importer.open()
         }
+        RowButton {
+            icon: "notifications_active"
+            text: Tr.tr("Enable core sounds")
+            subtext: Tr.tr("Devices, power, network, notifications and operations")
+            disabled: DesktopFeedback.basicEvents.every(key => !!root.options[key])
+            onClicked: DesktopFeedback.update("sounds", DesktopFeedback.withBasicEvents({}))
+        }
         FeatureError { error: root.failure }
     }
     SettingsCard {
