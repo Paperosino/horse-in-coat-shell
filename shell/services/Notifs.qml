@@ -17,7 +17,7 @@ import "NotificationStore.js" as Store
 
 Singleton {
     id: root
-    signal popupArrived()
+    signal popupArrived(bool urgent)
     signal screenshotTaken()
 
     property list<NotifData> list: []
@@ -259,7 +259,7 @@ Singleton {
                 saved.close();
             }
             root.list = [comp, ...root.list];
-            if (comp.popup && !notif.hints?.["x-hyprstack-screenshot"]) root.popupArrived();
+            if (comp.popup && !notif.hints?.["x-hyprstack-screenshot"]) root.popupArrived(notif.urgency === NotificationUrgency.Critical);
             root.trimHistory();
             if (comp.isTransient && !comp.popup)
                 Qt.callLater(() => { if (comp.notification) comp.notification.expire(); });

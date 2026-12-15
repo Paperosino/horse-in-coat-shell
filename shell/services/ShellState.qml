@@ -12,6 +12,9 @@ Singleton {
     property bool hintsEnabled: false
     property bool audibleButtons: false
     signal buttonReleased()
+    signal sessionUnlocked()
+    signal batteryWarning()
+    signal desktopTrashed()
     property bool greetingPending: Quickshell.env("HICS_FIRST_START") === "1"
     Timer { interval: 10000; running: ShellState.greetingPending; onTriggered: ShellState.greetingPending = false }
 

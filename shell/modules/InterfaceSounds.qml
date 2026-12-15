@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtMultimedia
+import qs.components
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -17,7 +17,8 @@ Item {
     property var variants: ({})
     Binding { target: ShellState; property: "audibleButtons"; value: !!root.options.click && !root.options.globalClick }
     readonly property bool suppressed: ShellState.privateInput || Notifs.dnd || Presentation.active || Recorder.running || NotificationPolicy.paused
-    onSuppressedChanged: if (suppressed) player.stop()
+    onSuppressedChanged: if (suppressed) { player.stop(); ticksPlayer.stop(); }
+
 
     readonly property string signature: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ?? ""
     readonly property bool keys: !!options.globalKey
@@ -79,7 +80,7 @@ Item {
         } else if (event !== "volume" && event !== "capture" && Notifs.hasFullscreen()) return;
         const elapsed = today.getTime() - (lastSound[event] ?? 0);
         if (elapsed >= 0 && elapsed < (event === "globalKey" ? 25 : event === "click" || event === "globalClick" ? 45 : 140)) return;
-        const paths = String(options[event + "File"] ?? "").split("|").slice(0,16);
+        const paths = DesktopFeedback.soundFile(options, event).split("|").slice(0,16);
         const index = (variants[event] ?? (event.startsWith("install") ? Math.floor(Math.random()*paths.length) : 0)) % paths.length;
         const path = paths[index].trim();
         variants[event] = index + 1;
@@ -88,11 +89,8 @@ Item {
             return;
         }
         lastSound[event] = today.getTime();
-        player.stop();
-        output.volume = Math.max(0, Math.min(1, options[event + "Volume"] / 100));
-        player.source = "file://" + path.split("/").map(part => encodeURIComponent(part)).join("/");
-        player.play();
-        limit.restart();
+        const cue = ["globalKey", "globalClick", "click", "volume"].includes(event) ? ticksPlayer : player;
+        cue.play(path, options[event + "Volume"]);
     }
 
     Timer {
@@ -132,11 +130,58 @@ Item {
             }
         }
     }
-    Timer { id: limit; interval: 4000; onTriggered: player.stop() }
-    MediaPlayer {
-        id: player
-        audioOutput: AudioOutput { id: output }
-        onErrorOccurred: Notifs.lastError = Tr.tr("Unable to play the interface sound")
+    CuePlayer { id: player; onErrorChanged: if (error) Notifs.lastError = error }
+    CuePlayer { id: ticksPlayer; onErrorChanged: if (error) Notifs.lastError = error }
+    readonly property int connectedCount: options.btConnected || options.btDisconnected
+        ? Bluetooth.devices.values.filter(d => d.connected).length : 0
+    property int previousCount: -1
+    onConnectedCountChanged: {
+        if (previousCount >= 0)
+            play(connectedCount > previousCount ? "btConnected" : "btDisconnected");
+        previousCount = connectedCount;
+    }
+    Component.onCompleted: previousCount = connectedCount
+
+    Connections {
+        target: UPower.displayDevice
+        property real previous: -1
+        function onPercentageChanged(): void {
+            const device = UPower.displayDevice;
+            const value = device.percentage;
+            if (device.ready && !UPower.onBattery && previous > 0 && previous < 1 && value >= 1)
+                root.play("batteryFull");
+            previous = device.ready ? value : -1;
+        }
+    }
+    Connections {
+        target: Recorder
+        function onRunningChanged(): void {
+            if (!Recorder.running) Qt.callLater(() => root.play("recordDone"));
+        }
+    }
+    Connections {
+        target: ShellState
+        function onSessionUnlocked(): void { root.play("unlock"); }
+        function onBatteryWarning(): void { root.play("batteryLow"); }
+        function onDesktopTrashed(): void { root.play("trash"); }
+    }
+    Connections {
+        target: root.options.jobDone || root.options.jobFailed ? DesktopJobs : null
+        property var activeJobs: new Set()
+        function onChanged(): void {
+            const active = new Set();
+            let success = false, failure = false;
+            for (const job of DesktopJobs.jobs) {
+                if (!job.finished) active.add(job.id);
+                else if (activeJobs.has(job.id)) {
+                    if (job.phase === "completed") success = true;
+                    if (job.phase === "failed" || job.phase === "interrupted") failure = true;
+                }
+            }
+            activeJobs = active;
+            if (failure) root.play("jobFailed");
+            else if (success) root.play("jobDone");
+        }
     }
     Connections {
         target: Audio
@@ -152,7 +197,7 @@ Item {
     }
     Connections {
         target: Notifs
-        function onPopupArrived() { root.play("message"); }
+        function onPopupArrived(urgent: bool) { root.play(urgent && root.options.critical ? "critical" : "message"); }
         function onScreenshotTaken() { root.play("capture"); }
     }
     Connections {

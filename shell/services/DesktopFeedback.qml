@@ -25,7 +25,30 @@ Singleton {
                 : row.type === "bool" ? typeof v === "boolean" : typeof v === "string";
             result[row.key] = valid ? v : row.default;
         }
+        if (schema === soundSchema) {
+            result.scheme = typeof values?.scheme === "string" ? values.scheme : "freedesktop";
+            result.schemeName = typeof values?.schemeName === "string" ? values.schemeName : "FreeDesktop";
+            const files = {};
+            for (const spec of schema) {
+                if (spec.type !== "bool" || spec.key === "quiet") continue;
+                const path = values?.schemeFiles?.[spec.key];
+                if (typeof path === "string" && path.startsWith("/") && path.length <= 4096)
+                    files[spec.key] = path;
+            }
+            result.schemeFiles = files;
+        }
         return result;
+    }
+    readonly property var defaults: {
+        const values = {};
+        for (const spec of soundSchema) values[spec.key] = spec.default;
+        return values;
+    }
+    function soundFile(options: var, key: string): string {
+        const field = key + "File";
+        const value = options[field];
+        if (value && value !== defaults[field]) return value;
+        return options.schemeFiles?.[key] ?? defaults[field] ?? "";
     }
     function apply(data) {
         night = validated(nightSchema,data.night);

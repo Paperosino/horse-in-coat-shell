@@ -94,6 +94,12 @@ ShellRoot {
         }
     }
     GameBar {blocked:lockObject.lock.locked || authentication.active || Onboarding.running; selecting:areaPicker.selecting}
+    Connections {
+        target: lockObject.lock
+        function onLockedChanged(): void {
+            if (!lockObject.lock.locked) Qt.callLater(ShellState.sessionUnlocked);
+        }
+    }
     Lock {
         id: lockObject
     }

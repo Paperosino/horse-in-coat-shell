@@ -59,6 +59,7 @@ Scope {
                 if (level.enabled !== false && p <= level.level && level.level < lowestNotified) {
                     if (enqueueWarning(level, p)) {
                         lowestNotified = level.level;
+                        ShellState.batteryWarning();
                         clearRetry();
                     } else if (!deliveryRetry.running && retries < 3) {
                         deliveryRetry.interval = 2000 * (1 << retries++);

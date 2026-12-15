@@ -8,7 +8,7 @@ with tempfile.TemporaryDirectory() as directory:
     shell=base/"shell"
     shutil.copytree(ROOT/"shell",shell,ignore=shutil.ignore_patterns("plugin","plugins","extras","__pycache__"))
     sound=shell/"modules/InterfaceSounds.qml"
-    sound.write_text(sound.read_text().replace("        player.play();",'        console.log("CUE",event,path);'))
+    sound.write_text(sound.read_text().replace('        cue.play(path, options[event + "Volume"]);','        console.log("CUE",event,path);'))
     (shell/"shell.qml").write_text("""import QtQuick
 import Quickshell
 import qs.modules

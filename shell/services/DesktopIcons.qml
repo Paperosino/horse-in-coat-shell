@@ -17,7 +17,7 @@ Singleton {
     }
     function operation(action:string,extra:var):void {
         const args=Object.assign({action},extra);error="";
-        DesktopJobs.request("integration.desktop",args,result=>{root.error=result.error??"";DesktopFiles.refresh();},root);
+        DesktopJobs.request("integration.desktop",args,result=>{root.error=result.error??"";if (!root.error && action==="trash") ShellState.desktopTrashed();DesktopFiles.refresh();},root);
     }
     function paste():void {
         const clip=DesktopFiles.clipboardFiles();if(!clip.sources?.length)return;
