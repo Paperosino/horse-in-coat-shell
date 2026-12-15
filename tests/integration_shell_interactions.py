@@ -439,8 +439,7 @@ ShellRoot {
     w=window(source);sx,sy=w['at'][0]+80,w['at'][1]+100
     target=next(b for b in state()['buttons'] if b['key']=='org.hics.Context')['box'];tx,ty=target['x']+target['w']/2,target['y']+target['h']/2
     def drag_to_dock():
-        # Crossing the target window focuses its drop surface in Hyprland,
-        # independently of the dock timer. Approach along the desktop edge.
+        # Isolate dock dwell from window dwell by approaching along the edge.
         focus(source);move(sx,sy);send(pointer,'button 272 1')
         x,y=sx,sy
         for dx,dy in ((1190,sy),(1190,810),(tx,810),(tx,ty)):
@@ -450,13 +449,41 @@ ShellRoot {
     drag_to_dock()
     assert active()!=a.pid,'File drag activated without its hover delay'
     wait(lambda:state()['draggingFiles'] and state()['fileDragTarget']=='org.hics.Context',lambda:'Real file drag did not enter dock: '+json.dumps(state()),4)
+    for step in range(16):
+        move(tx+(6 if step%2 else -6),ty)
+        time.sleep(.09)
+        assert active()!=a.pid,"Motion within a single dock slot activated the window"
+    move(tx,ty)
+    time.sleep(.72)
+    assert active()!=a.pid,"Activation delay did not restart on motion"
     wait(lambda:active()==a.pid,lambda:'Hovering a dragged file did not reveal the application: '+json.dumps(state()),4)
     send(pointer,'button 272 0')
     wait(lambda:not state()['draggingFiles'],'File drag did not finish')
     drag_to_dock()
     wait(lambda:state()['fileDragTarget']=='org.hics.Context','Second file drag did not enter dock')
+    dest=window(a)
+    def capture_drag(name):
+        from PIL import Image
+        path=base/(name+'.png')
+        subprocess.run(['grim',str(path)],env=env,check=True)
+        with Image.open(path) as frame:
+            return frame.getpixel((dest['at'][0]+1,dest['at'][1]+100))
+    before=capture_drag('drag-before')
+    for step in range(15):
+        move(dest["at"][0]+35+step*4,dest["at"][1]+80)
+        time.sleep(.08)
+        assert active()!=a.pid,"Crossing the drop surface stole keyboard focus"
+    assert capture_drag('drag-hover')!=before,'Missing drop outline during motion'
     move(100,720);send(pointer,'button 272 0');time.sleep(1.2)
+    assert capture_drag('drag-clear')==before,'Drop outline remained after exit'
     assert active()!=a.pid,'Leaving dock did not cancel pending file activation'
+    drag_to_dock()
+    wait(lambda:state()['fileDragTarget']=='org.hics.Context','Third file drag did not enter dock')
+    move(dest['at'][0]+65,dest['at'][1]+80)
+    time.sleep(.65)
+    assert active()!=a.pid,'Window activated too soon'
+    wait(lambda:active()==a.pid,'Stationary drag did not raise the window',3)
+    send(pointer,'button 272 0')
     source.terminate();source.wait(timeout=5)
     print('PASS: real file drag reveals the running application after its delay',flush=True)
     action('overview');wait(lambda:state()['overview'] and state()['nativeOverview'],'Show all windows did not open native overview')
