@@ -1,6 +1,7 @@
 // Keep the Wayland seat, desktop focus and XWM activation in agreement.
 #pragma once
 #include "../window-compat.hpp"
+#include <unistd.h>
 #include <hyprland/src/managers/SeatManager.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
@@ -19,8 +20,10 @@
 #include <hyprland/src/xwayland/XWayland.hpp>
 
 namespace HicsKeyboardFocus {
-inline CHyprSignalListener seatChanged, workspaceChanged, key, windowChanged;
+inline CHyprSignalListener seatChanged, workspaceChanged, key, windowChanged, windowOpened, windowClosed;
+inline PHLWINDOWREF prompt;
 inline bool refreshPending = false;
+inline bool promptPending = false;
 inline UP<SEventLoopDoLaterLock> pendingRepair;
 inline void repairFocus(bool shellReady = false, bool settled = false);
 inline void scheduleRepair(bool refresh = false) {
@@ -63,6 +66,18 @@ inline void syncXwm(bool refresh = false) {
 
 }
 #endif
+inline bool isPrompter(const PHLWINDOW& window) {
+    if (!window || !Desktop::View::validMapped(window)) return false;
+    const auto pid = hics::window::processID(window);
+    if (pid <= 0) return false;
+    // Do not grant priority on the basis of a client-controlled title/app ID.
+    char path[128];
+    const auto size = readlink(("/proc/" + std::to_string(pid) + "/exe").c_str(), path, sizeof(path));
+    if (size <= 0 || static_cast<size_t>(size) == sizeof(path)) return false;
+    const std::string_view exe(path, size);
+    return exe == "/usr/lib/gcr-prompter" || exe == "/usr/libexec/gcr-prompter";
+}
+
 inline void repairFocus(bool shellReady, bool settled) {
     if (!g_pSeatManager || g_pSessionLockManager->isSessionLocked() || g_pSeatManager->m_seatGrab) return;
 #ifdef HICS_HYPRLAND_057
@@ -71,6 +86,20 @@ inline void repairFocus(bool shellReady, bool settled) {
     if (!g_pInputManager->m_exclusiveLSes.empty()) return;
 #endif
     auto window = Desktop::focusState()->window();
+    if ((settled && promptPending) || shellReady) {
+        const auto dialog = prompt.lock();
+        if (dialog && Desktop::View::validMapped(dialog) && !dialog->isHidden() && dialog->m_workspace &&
+            hics::window::workspaceVisible(dialog->m_workspace) && dialog->resource()) {
+            const auto focused = g_pSeatManager->m_state.keyboardFocus.lock();
+            // Defer while another surface owns input (including a shell text field).
+            if (focused && focused != dialog->resource() && (!window || focused != window->resource())) return;
+            promptPending = false;
+            if (window != dialog) {
+                Desktop::focusState()->fullWindowFocus(dialog, Desktop::FOCUS_REASON_DISPATCH_FOCUSWINDOW);
+                return;
+            }
+        }
+    }
     // Only the first frame of a new shell may recover a cleared desktop
     // selection. A deliberate click on the desktop must stay unfocused.
     const bool recover = shellReady && !window && !g_pSeatManager->m_state.keyboardFocus.lock();
@@ -139,17 +168,35 @@ inline void install(HANDLE handle) {
 #ifndef NO_XWAYLAND
         syncXwm();
 #endif
-        if (!g_pSeatManager->m_state.keyboardFocus.lock()) scheduleRepair();
+        if (promptPending || !g_pSeatManager->m_state.keyboardFocus.lock()) scheduleRepair();
     });
     workspaceChanged = Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE) { scheduleRepair(true); });
-    windowChanged = Event::bus()->m_events.window.active.listen([](PHLWINDOW, Desktop::eFocusReason) {
+    windowOpened = Event::bus()->m_events.window.open.listen([](PHLWINDOW window) {
+        if (!isPrompter(window)) return;
+        prompt = window;
+        promptPending = true;
+        scheduleRepair();
+    });
+    windowClosed = Event::bus()->m_events.window.close.listen([](PHLWINDOW window) {
+        if (prompt.lock() == window) {
+            prompt.reset();
+            promptPending = false;
+        }
+    });
+    windowChanged = Event::bus()->m_events.window.active.listen([](PHLWINDOW window, Desktop::eFocusReason reason) {
+        if (const auto dialog = prompt.lock(); dialog && window && dialog != window) {
+            // A newly mapped browser or focus-follows-mouse must not take
+            // input from the unlock request. Respect explicit user switches.
+            promptPending = reason == Desktop::FOCUS_REASON_NEW_WINDOW || reason == Desktop::FOCUS_REASON_FFM ||
+                            reason == Desktop::FOCUS_REASON_DESKTOP_STATE_CHANGE;
+        }
         scheduleRepair();
     });
     key = Event::bus()->m_events.input.keyboard.key.listen(repairBeforeKey);
 }
 inline void remove() {
-    windowChanged.reset();
-    refreshPending = false;
+    windowOpened.reset(); windowClosed.reset(); windowChanged.reset();
+    prompt.reset(); promptPending = refreshPending = false;
     key.reset(); seatChanged.reset(); workspaceChanged.reset(); pendingRepair.reset();
 #ifndef NO_XWAYLAND
     activate = nullptr;

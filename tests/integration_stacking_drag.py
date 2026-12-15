@@ -5,6 +5,55 @@ from pathlib import Path
 from integration_support import require_wayland_session
 require_wayland_session()
 ROOT=Path(__file__).resolve().parents[1]
+def check_keyring_focus(env, base, ctl, apps):
+    """Use a confirmation on a private D-Bus, without accessing any keyring."""
+    assert env['WAYLAND_DISPLAY'] != os.environ['WAYLAND_DISPLAY']
+    prompt = """import gi
+gi.require_version("Gcr","3")
+from gi.repository import Gcr
+dialog=Gcr.SystemPrompt.open(5,None)
+dialog.set_title("hics test")
+dialog.set_message("hics focus fixture")
+dialog.confirm_run(None)
+"""
+    requester = subprocess.Popen(['dbus-run-session', '--', 'python3', '-c', prompt],
+                                 env=dict(env, GDK_BACKEND='wayland', HOME=str(base), GIO_USE_VFS='local'))
+    apps.append(requester)
+
+    def clients():
+        return json.loads(ctl('-j', 'clients'))
+
+    def active():
+        return json.loads(ctl('-j', 'activewindow')).get('pid')
+
+    def wait_for(test):
+        end = time.monotonic() + 7
+        while time.monotonic() < end:
+            result = test()
+            if result:
+                return result
+            time.sleep(.05)
+        raise AssertionError((active(), [(w['class'], w['pid']) for w in clients()]))
+
+    def prompter():
+        return next((w for w in clients() if Path('/proc', str(w['pid']), 'exe').resolve()
+                     == Path('/usr/lib/gcr-prompter')), None)
+
+    dialog = wait_for(prompter)
+    wait_for(lambda: active() == dialog['pid'])
+    browser = subprocess.Popen(['kitty', '--class', 'org.hics.BrowserFixture', 'sleep', '30'], env=env)
+    apps.append(browser)
+    window = wait_for(lambda: next((w for w in clients() if w['pid'] == browser.pid and w['mapped']), None))
+    wait_for(lambda: active() == dialog['pid'])
+    ctl('eval', 'hl.dispatch(hl.dsp.focus({window=hl.get_window("address:'+window['address']+'")}))')
+    wait_for(lambda: active() == browser.pid)
+    ctl('eval', 'hl.dispatch(hl.dsp.window.close({window=hl.get_window("address:'+dialog['address']+'")}))')
+    wait_for(lambda: not prompter() and active() == browser.pid)
+    requester.wait(timeout=5)
+    browser.terminate()
+    browser.wait(timeout=5)
+    print('PASS: GCR priority over new windows, explicit switch and prompt dismissal', flush=True)
+
 with tempfile.TemporaryDirectory(prefix='hics-stacking-drag-') as directory:
  base=Path(directory);(base/'config/hics').mkdir(parents=True);(base/'native').mkdir()
  for name in ('libhics-render-dispatch.so','hics-bars.so','libspatialoverview.so'):
@@ -220,6 +269,8 @@ ShellRoot {
    ctl('eval','hyprstack_layouts.action("restore",'+json.dumps(address)+')');time.sleep(.65)
    assert 'minimized' not in window(main.pid)['workspace']['name'],window(main.pid)
    print('PASS: native CSD maximize toggle, minimize and restore', 'X11 EWMH' if x11 else 'GTK4 xdg-shell',flush=True)
+  if os.environ.get('HICS_TEST_KEYRING_FOCUS'):
+   check_keyring_focus(env,base,ctl,apps)
   assert not ctl('configerrors'),ctl('configerrors')
  except Exception:
   for path in (Path(os.environ['XDG_RUNTIME_DIR'])/'hypr'/instance['instance']).glob('*.log'):
