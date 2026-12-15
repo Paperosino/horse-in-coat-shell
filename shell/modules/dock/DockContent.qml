@@ -236,17 +236,34 @@ Item {
         enabled:root.visible && !root.listOpen && !root.menuOpen
         property var task:null
         property int generation:0
-        onEnabledChanged: if(!enabled){++generation;task=null;revealDrag.stop();}
+        property point dwellOrigin
+        property bool revealed: false
+        function cancelDwell(): void {
+            ++generation;
+            revealDrag.stop();
+            task = null;
+            revealed = false;
+        }
+        onEnabledChanged: if (!enabled) cancelDwell()
         function updatePoint(p: point): void {
             const target=root.raisedTaskAt(p);
-            if(task!==target){revealDrag.stop();task=target;if(task?.windows?.length)revealDrag.start();}
+            // Measure cumulative movement from the last rest point, so a
+            // series of slow subpixel events also cancels the dwell.
+            if (task !== target || Math.hypot(p.x - dwellOrigin.x, p.y - dwellOrigin.y) >= 2) {
+                if (task !== target) revealed = false;
+                task = target;
+                dwellOrigin = p;
+                revealDrag.stop();
+                if (!revealed && task?.windows?.length) revealDrag.start();
+            }
             root.wavePosition=root.vertical?p.y:p.x;
         }
         onEntered:drag=>{
             drag.accepted=drag.hasUrls;
             if(!drag.accepted)return;
             const current=++generation;
-            updatePoint(mapToItem(root,drag.x,drag.y));
+            if (Math.abs(drag.x-width/2)>.1 || Math.abs(drag.y-height/2)>.1)
+                updatePoint(mapToItem(root,drag.x,drag.y));
             // Correct the pinned compositor's synthetic centre coordinates
             // once per enter, including a drag that stops moving immediately.
             Hypr.extras.request("j/cursorpos",(success,text)=>{
@@ -263,13 +280,15 @@ Item {
             if(Math.abs(drag.x-width/2)>.1||Math.abs(drag.y-height/2)>.1)++generation;
             updatePoint(mapToItem(root,drag.x,drag.y));
         }
-        onExited:{++generation;task=null;revealDrag.stop();}
-        onDropped:drop=>{++generation;task=null;revealDrag.stop();drop.accepted=false;}
+        onExited: cancelDwell()
+        onDropped: drop => { cancelDwell(); drop.accepted = false; }
         Timer {
             id:revealDrag;interval:1000
             onTriggered:{
                 const task=fileDrag.task;
-                if(!fileDrag.containsDrag||!task?.windows?.length)return;
+                if (!fileDrag.enabled || !fileDrag.containsDrag || !task?.windows?.length ||
+                        root.raisedTaskAt(fileDrag.dwellOrigin) !== task) return;
+                fileDrag.revealed = true;
                 const windows=task.windows.slice().sort((a,b)=>(a.lastIpcObject.focusHistoryID<0?100000:a.lastIpcObject.focusHistoryID)-(b.lastIpcObject.focusHistoryID<0?100000:b.lastIpcObject.focusHistoryID));
                 Hypr.windowAction("dock-activate",windows[0]);
                 task.accentPulse=1;dragFeedback.restart();

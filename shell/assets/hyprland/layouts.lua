@@ -1058,7 +1058,7 @@ local function pointer_focus()
     -- click-focus mode keep keyboard focus until a click.
     hl.config({ input = { follow_mouse = hover and 1 or 2,
         float_switch_override_focus = hover and tiled_focus.float_switch_override_focus or 0 },
-        misc = { mouse_move_focuses_monitor = hover and tiled_focus.mouse_move_focuses_monitor or false,
+        misc = { always_follow_on_dnd = false, mouse_move_focuses_monitor = hover and tiled_focus.mouse_move_focuses_monitor or false,
             focus_on_activate = tiled_focus.focus_on_activate } })
     if hl.plugin.hyprbars and hl.plugin.hyprbars.tiling_hover then
         hl.plugin.hyprbars.tiling_hover("focus_on_hover", tiling_preferences.focusOnHover == true)
