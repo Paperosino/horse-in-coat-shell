@@ -15,6 +15,9 @@ with tempfile.TemporaryDirectory() as directory:
     (base/"hics/plugins.json").write_text(json.dumps(legacy))
     shell = base/"shell"
     shutil.copytree(ROOT/"shell",shell,ignore=shutil.ignore_patterns("plugin","plugins","extras","__pycache__"))
+    picker=shell/"modules/nexus/common/FeedbackSettings.qml"
+    picker.write_text(picker.read_text().replace("id: root", "id: root; readonly property var library: soundLoader.item",1)
+                      .replace("        Loader {", "        Loader { id: soundLoader",1))
     (shell/"shell.qml").write_text("""import QtQuick
 import Quickshell
 import qs.modules.nexus.common
@@ -36,7 +39,7 @@ ShellRoot {
         onTriggered: {
             if (!DesktopFeedback.ready || DesktopFeedback.writing || DesktopFeedback.pending) return;
             if (step===0) {
-                if (audio.soundChoices.length!==54 || audio.options.globalClickVolume!==42 ||
+                if (audio.soundChoices.length!==64 || audio.options.globalClickVolume!==42 ||
                     !audio.options.enabled || night.options.temperature!==4100 || !night.options.enabled) throw Error("migration");
                 night.opened=true;
                 DesktopFeedback.update("night",{temperature:3900});
@@ -45,6 +48,21 @@ ShellRoot {
                 DesktopFeedback.update("sounds",{quiet:false});
                 DesktopFeedback.update("sounds",{globalKey:true});
             } else if (step===2) {
+                const library=audio.library;
+                if (!library || library.themes.length<4) return;
+                const keys=library.groups.map(group=>group[1]).join(" ").split(" ");
+                if (keys.length!==64 || library.events.some(item=>!keys.includes(item.value))) throw Error("event groups");
+                library.applyTheme(library.themes.find(t=>t.value.id==="dew").value);
+                if (!library.path.endsWith("dew/message.wav")) throw Error("theme was not applied: "+library.path);
+                library.request("clip",library.path);
+            } else if (step===3) {
+                if (!audio.library.custom) return;
+                if (!audio.library.path.includes("/sounds/clips/")) throw Error("missing imported clip");
+                audio.copySound("login");
+                if (!audio.library.path.endsWith("dew/login.wav")) throw Error("copy");
+                DesktopFeedback.update("sounds",{messageFile:DesktopFeedback.defaults.messageFile});
+                if (audio.library.custom || !audio.library.path.endsWith("dew/message.wav")) throw Error("reset");
+            } else if (step===4) {
                 audio.opened=false;
                 const items=preview.children.filter(x=>x.objectName.startsWith("motionPreview-"));
                 if (items.length!==3 || items[0].x+items[0].width>items[1].x || items[1].x+items[1].width>items[2].x)
@@ -73,6 +91,7 @@ ShellRoot {
     if os.environ.get("HICS_PREVIEW_OUTPUT"):
         shutil.copy(base/"preview.png",os.environ["HICS_PREVIEW_OUTPUT"])
     saved=json.loads((base/"hics/desktop-feedback.json").read_text())
+    assert saved["sounds"]["scheme"]=="dew" and len(saved["sounds"]["schemeFiles"])==64
     assert saved["night"]["temperature"]==3900 and saved["sounds"]["globalKey"] and not saved["sounds"]["quiet"]
     assert json.loads((base/"hics/plugins.json").read_text())==legacy
     print("PASS: built-in controls without extensions, legacy settings, simultaneous edits and dock geometry")

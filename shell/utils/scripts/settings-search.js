@@ -4367,7 +4367,7 @@ catalogue.push(
     {page:1, subpages:[], path:["Display"], label:"Display protection", context:"", target:"displayTimeout", match:"", keywords:"подтверждение изменений экрана таймер отката confirmation timeout"},
     {page:6, subpages:[], path:["Keyboard"], label:"Keyboard layouts", context:"", target:"keyboardLayouts", match:"", keywords:"раскладки клавиатуры язык ввода keyboard layouts input language"},
     {page:1, subpages:[], path:["Display"], label:"Night light", context:"", target:"nightLight", match:"", keywords:"hyprsunset температура экрана ночной свет расписание"},
-    {page:5, subpages:[], path:["Audio"], label:"Interface sounds", context:"", target:"interfaceSounds", match:"", keywords:"звуки интерфейса события quiet hours тихие часы USB"},
+    {page:5, subpages:[], path:["Audio"], label:"Interface sounds", context:"", target:"interfaceSounds", match:"", keywords:"звуки интерфейса события схемы темы импорт звук оповещений KDE GNOME Dew FreeDesktop quiet hours тихие часы USB"},
     {page:11, subpages:[], path:["Power & lock"], label:"Battery warnings", context:"", target:"batteryWarnings", match:"", keywords:"заряд батареи аккумулятор предупреждения порог threshold"},
     {page:4, subpages:[], path:["Bluetooth"], label:"Prefer high quality codecs", context:"", target:"bluetoothCodecs", match:"", keywords:"кодеки WirePlumber LDAC aptX mSBC SBC"},
     {page:7, subpages:[2], path:["Panels","Taskbar"], label:"Show the bar on empty desktops", context:"", target:"taskbarBehaviour", match:"", keywords:"умное скрытие панели smart hide"},

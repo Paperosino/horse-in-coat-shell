@@ -23,7 +23,7 @@ ColumnLayout {
     objectName: sounds ? "interfaceSounds" : "nightLight"
     function copySound(source: string): void {
         if (!source || source === soundEvent) return;
-        DesktopFeedback.update(group, {[soundEvent+"File"]:options[source+"File"],
+        DesktopFeedback.update(group, {[soundEvent+"File"]:DesktopFeedback.soundFile(options,source),
             [soundEvent+"Volume"]:options[source+"Volume"]});
     }
     SettingsCard {
@@ -36,8 +36,8 @@ ColumnLayout {
             onToggled: DesktopFeedback.update(root.group,root.sounds ? {enabled:checked} : {enabled:checked,paused:false})
         }
         RowButton {
-            text: root.sounds ? Tr.tr("Sound event") : Tr.tr("Color temperature")
-            subtext: root.sounds ? Tr.tr("Quiet hours") : Tr.tr("Use a daily schedule")
+            text: root.sounds ? Tr.tr("Sound theme") : Tr.tr("Color temperature")
+            subtext: root.sounds ? (root.options.schemeName ?? "FreeDesktop") + " · " + Tr.tr("Sound event") : Tr.tr("Use a daily schedule")
             first: true
             last: true
             icon: "tune"
@@ -57,34 +57,16 @@ ColumnLayout {
             visible: active
             enabled: DesktopFeedback.ready
             z: 2
-            sourceComponent: ColumnLayout {
-                spacing: Tokens.spacing.small
-                id: soundPicker
-                property list<MenuItem> events
-                Component { id: eventOption; MenuItem {} }
-                // The bundled event catalogue is static. Reuse options
-                // across settings saves and release them with the sheet.
-                Component.onCompleted: events = root.soundChoices.map(item =>
-                    eventOption.createObject(soundPicker,{text:Tr.tr(item.label),value:item.value}))
-                SelectRow {
-                    label: Tr.tr("Sound event")
-                    menuItems: soundPicker.events
-                    active: soundPicker.events.find(item => item.value === root.soundEvent) ?? null
-                    updateActiveOnSelection: false
-                    onSelected: item => root.soundEvent = item.value
-                }
-                SelectRow {
-                    label: Tr.tr("Copy sound from")
-                    menuItems: soundPicker.events
-                    fallbackText: Tr.tr("Choose an event")
-                    updateActiveOnSelection: false
-                    onSelected: item => root.copySound(item.value)
-                }
+            sourceComponent: SoundLibrary {
+                choices: root.soundChoices
+                eventKey: root.soundEvent
+                onChoose: key => root.soundEvent = key
+                onCopyFrom: key => root.copySound(key)
             }
         }
         Repeater {
             model: !root.opened ? [] : root.sounds ? root.schema.filter(item =>
-                ["quiet","quietStart","quietEnd",root.soundEvent,root.soundEvent+"Volume",root.soundEvent+"File"].includes(item.key))
+                item.key === "quiet" || (root.options.quiet && ["quietStart","quietEnd"].includes(item.key)))
                 : root.schema.filter(item=>item.key!=="paused" && (root.options.scheduled || !["startHour","endHour","dayTemperature"].includes(item.key)))
             delegate: GenericSettingRow {
                 required property var modelData

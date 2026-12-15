@@ -15039,3 +15039,147 @@ msgstr "Перетащите рамку или сдвигайте стрелка
 #: modules/areapicker/Picker.qml
 msgid "Drag to select an area. Hold Space while dragging to move it. Esc cancels."
 msgstr "Выделите область мышью. Удерживайте пробел, чтобы сдвинуть рамку. Esc — отмена."
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Critical notification"
+msgstr "Критическое уведомление"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Low battery warning"
+msgstr "Предупреждение о разряде"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Battery fully charged"
+msgstr "Батарея заряжена"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Bluetooth device connected"
+msgstr "Устройство Bluetooth подключено"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Bluetooth device disconnected"
+msgstr "Устройство Bluetooth отключено"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Background operation finished"
+msgstr "Фоновая операция завершена"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Background operation failed"
+msgstr "Ошибка фоновой операции"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Screen recording stopped"
+msgstr "Запись экрана остановлена"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Desktop items moved to trash"
+msgstr "Файлы с рабочего стола в корзине"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Session unlocked"
+msgstr "Сеанс разблокирован"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Sound theme"
+msgstr "Звуковая тема"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Sound scheme"
+msgstr "Схема"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Your replacements and volume levels are kept."
+msgstr "Индивидуальные звуки и громкость сохраняются."
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Import sound theme"
+msgstr "Импортировать тему"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Loading sounds…"
+msgstr "Загрузка звуков…"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "FreeDesktop · index.theme / ZIP"
+msgstr "FreeDesktop · index.theme или ZIP"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Play for this event"
+msgstr "Озвучивать событие"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Custom sound"
+msgstr "Свой звук"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Preview sound"
+msgstr "Прослушать"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Stop preview"
+msgstr "Остановить"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Default output"
+msgstr "Текущий выход"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Replace sound"
+msgstr "Заменить звук"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Restore theme sound"
+msgstr "Вернуть звук темы"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "OGG, WAV, FLAC, MP3 · first 4 seconds"
+msgstr "OGG, WAV, FLAC, MP3 · первые 4 секунды"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "The library already contains 24 imported themes."
+msgstr "Уже добавлено 24 темы."
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "No matching sound events in this theme."
+msgstr "В теме нет звуков для поддерживаемых событий."
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Choose an index.theme file or a ZIP with one sound theme."
+msgstr "Выберите index.theme или ZIP с одной звуковой темой."
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Cannot read sound. Use a valid local audio file up to 8 MiB."
+msgstr "Не удалось прочитать звук. Выберите локальный аудиофайл до 8 МиБ."
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Could not load the sound library"
+msgstr "Не удалось загрузить библиотеку звуков"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Notifications and actions"
+msgstr "Уведомления и действия"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Audio and input"
+msgstr "Звук и ввод"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Power and session"
+msgstr "Питание и сеанс"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Connections and devices"
+msgstr "Подключения и устройства"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Panels and menus"
+msgstr "Панели и меню"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "Category"
+msgstr "Категория"
+
+#: modules/nexus/common/SoundLibrary.qml
+msgid "The library already contains 256 custom clips."
+msgstr "В библиотеке уже 256 пользовательских звуков."
