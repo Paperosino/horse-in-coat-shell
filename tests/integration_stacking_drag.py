@@ -117,6 +117,14 @@ with tempfile.TemporaryDirectory(prefix='hics-stacking-drag-') as directory:
     assert count()==before+1,(action,ctl('-j','activewindow')[:350],window(main.pid)['focusHistoryID'])
    if pinned:pin_video('enable')
    print('PASS: dock activation preserves workspace and delivers first key',flush=True)
+   assert env['DISPLAY'] != os.environ.get('DISPLAY')
+   subprocess.run([str(base/'x11-csd'),'clear-focus'],env=env,check=True)
+   assert json.loads(ctl('-j','activewindow'))['address']==address
+   before=count()
+   ctl('eval','hl.plugin.hyprbars.shell_ready()')
+   key(30)
+   assert count()==before+1,'Shell startup left a stale X11 activation'
+   print('PASS: shell readiness repairs synthetic X11 focus loss with unchanged seat',flush=True)
    control=base/'layer-control';control.write_text('show')
    ui=base/'focus-shell';ui.mkdir()
    (ui/'shell.qml').write_text('''import QtQuick

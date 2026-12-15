@@ -19,21 +19,24 @@
 #include <hyprland/src/xwayland/XWayland.hpp>
 
 namespace HicsKeyboardFocus {
-inline CHyprSignalListener seatChanged, workspaceChanged, key;
+inline CHyprSignalListener seatChanged, workspaceChanged, key, windowChanged;
+inline bool refreshPending = false;
 inline UP<SEventLoopDoLaterLock> pendingRepair;
-inline void repairFocus(bool shellReady = false);
-inline void scheduleRepair() {
+inline void repairFocus(bool shellReady = false, bool settled = false);
+inline void scheduleRepair(bool refresh = false) {
+    refreshPending |= refresh;
     if (pendingRepair) return;
     pendingRepair = g_pEventLoopManager->doLaterLock([] {
         pendingRepair.reset();
-        repairFocus();
+        repairFocus(false, true);
+        if (!pendingRepair) refreshPending = false;
     });
 }
 #ifndef NO_XWAYLAND
 using Activate = void (*)(CXWM*, SP<CXWaylandSurface>, bool);
 inline Activate activate = nullptr;
 inline bool reconciling = false;
-inline void syncXwm() {
+inline void syncXwm(bool refresh = false) {
     if (reconciling || !activate || !g_pSeatManager || !g_pXWayland || !g_pXWayland->m_wm || !g_pXWayland->m_server) return;
     const auto surface = g_pSeatManager->m_state.keyboardFocus.lock();
     const auto view = surface ? Desktop::View::CWLSurface::fromResource(surface) : nullptr;
@@ -46,6 +49,10 @@ inline void syncXwm() {
         activate(g_pXWayland->m_wm.get(), nullptr, false);
     } else if (window && Desktop::View::validMapped(window) && hics::window::x11(window) && !hics::window::overrideRedirect(window) &&
         window == Desktop::focusState()->window()) {
+        // The X server may have reverted input to None although the seat and
+        // CXWM still cache this window. Reissue the native activation protocol
+        // only at a transition boundary, never on every keystroke.
+        if (refresh) activate(g_pXWayland->m_wm.get(), nullptr, false);
 #ifdef HICS_HYPRLAND_057
         window->backend().setActive(true);
 #else
@@ -56,7 +63,7 @@ inline void syncXwm() {
 
 }
 #endif
-inline void repairFocus(bool shellReady) {
+inline void repairFocus(bool shellReady, bool settled) {
     if (!g_pSeatManager || g_pSessionLockManager->isSessionLocked() || g_pSeatManager->m_seatGrab) return;
 #ifdef HICS_HYPRLAND_057
     if (!g_pInputManager->m_exclusiveKeyboardLSes.empty()) return;
@@ -82,7 +89,18 @@ inline void repairFocus(bool shellReady) {
         return;
     }
     const auto current = g_pSeatManager->m_state.keyboardFocus.lock();
-    if (current == target) return;
+    if (current == target) {
+#ifndef NO_XWAYLAND
+        // Seat changes can precede the desktop active-window event. Recheck
+        // activation once after the transition, without polling on keypress.
+        if ((settled || shellReady || refreshPending) && hics::window::x11(window) && Desktop::focusState()->surface() == target) {
+            const bool refresh = shellReady || refreshPending;
+            refreshPending = false;
+            syncXwm(refresh);
+        }
+#endif
+        return;
+    }
     if (current) {
         const auto view = Desktop::View::CWLSurface::fromResource(current);
         const auto layer = view ? Desktop::View::CLayerSurface::fromView(view->view()) : nullptr;
@@ -123,10 +141,15 @@ inline void install(HANDLE handle) {
 #endif
         if (!g_pSeatManager->m_state.keyboardFocus.lock()) scheduleRepair();
     });
-    workspaceChanged = Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE) { scheduleRepair(); });
+    workspaceChanged = Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE) { scheduleRepair(true); });
+    windowChanged = Event::bus()->m_events.window.active.listen([](PHLWINDOW, Desktop::eFocusReason) {
+        scheduleRepair();
+    });
     key = Event::bus()->m_events.input.keyboard.key.listen(repairBeforeKey);
 }
 inline void remove() {
+    windowChanged.reset();
+    refreshPending = false;
     key.reset(); seatChanged.reset(); workspaceChanged.reset(); pendingRepair.reset();
 #ifndef NO_XWAYLAND
     activate = nullptr;

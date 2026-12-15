@@ -17,6 +17,12 @@ static void request(xcb_connection_t *c,xcb_screen_t *s,xcb_window_t w,int direc
 int main(int argc,char **argv) {
     xcb_connection_t *c=xcb_connect(NULL,NULL);if(xcb_connection_has_error(c))return 1;
     xcb_screen_t *s=xcb_setup_roots_iterator(xcb_get_setup(c)).data;
+    if (argc == 2 && !strcmp(argv[1], "clear-focus")) {
+        xcb_set_input_focus(c, XCB_INPUT_FOCUS_POINTER_ROOT, XCB_NONE, XCB_CURRENT_TIME);
+        xcb_get_input_focus_reply_t *r=xcb_get_input_focus_reply(c,xcb_get_input_focus(c),NULL);
+        int failed=!r || r->focus!=XCB_NONE;
+        free(r);xcb_disconnect(c);return failed;
+    }
     if(argc==4 && strcmp(argv[1],"motif")==0){
         xcb_window_t id=strtoul(argv[2],NULL,0);xcb_atom_t prop=atom(c,"_MOTIF_WM_HINTS");
         if(!strcmp(argv[3],"delete"))xcb_delete_property(c,id,prop);
