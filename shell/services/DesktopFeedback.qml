@@ -17,6 +17,30 @@ Singleton {
     property bool pending: false
     property string error: ""
 
+    readonly property var basicEvents: soundSchema.filter(row =>
+        row.type === "bool" && row.key !== "quiet" && row.default).map(row => row.key)
+
+    function withBasicEvents(values: var): var {
+        const updated = Object.assign({}, values);
+        for (const key of basicEvents) updated[key] = true;
+        return updated;
+    }
+
+    function upgradeSounds(values: var): var {
+        if (!values || values.eventDefaultsVersion === 1) return values;
+        // The old store serialized every switch, even untouched defaults.
+        // Upgrade only its original event mask or that mask with USB enabled.
+        const old = ["message", "capture", "plug", "unplug", "installStart", "installDone", "installFail"];
+        const usbPair = values.usbIn === true && values.usbOut === true;
+        for (const spec of soundSchema) {
+            if (spec.type !== "bool" || spec.key === "quiet") continue;
+            const key = spec.key;
+            const expected = old.includes(key) || (usbPair && (key === "usbIn" || key === "usbOut"));
+            if (values[key] !== expected) return values;
+        }
+        return withBasicEvents(values);
+    }
+
     function validated(schema, values) {
         const result = {enabled:values?.enabled === true};
         for (const row of schema) {
@@ -26,6 +50,7 @@ Singleton {
             result[row.key] = valid ? v : row.default;
         }
         if (schema === soundSchema) {
+            result.eventDefaultsVersion = 1;
             result.scheme = typeof values?.scheme === "string" ? values.scheme : "freedesktop";
             result.schemeName = typeof values?.schemeName === "string" ? values.schemeName : "FreeDesktop";
             const files = {};
@@ -52,7 +77,7 @@ Singleton {
     }
     function apply(data) {
         night = validated(nightSchema,data.night);
-        sounds = validated(soundSchema,data.sounds);
+        sounds = validated(soundSchema,upgradeSounds(data.sounds));
         ready = true;
         error = "";
     }

@@ -41,6 +41,25 @@ ShellRoot {
             if (step===0) {
                 if (audio.soundChoices.length!==64 || audio.options.globalClickVolume!==42 ||
                     !audio.options.enabled || night.options.temperature!==4100 || !night.options.enabled) throw Error("migration");
+                const core=DesktopFeedback.basicEvents;
+                if (core.length!==25 || core.some(k=>!audio.options[k]) || !audio.options.usbIn || !audio.options.usbOut)
+                    throw Error("missing core sounds");
+                const old={enabled:true, quiet:false, usbInVolume:17};
+                for (const item of audio.soundChoices)
+                    old[item.value]=["message","capture","plug","unplug","installStart","installDone","installFail"].includes(item.value);
+                for (const usb of [false,true]) {
+                    old.usbIn=old.usbOut=usb;
+                    const upgraded=DesktopFeedback.upgradeSounds(old);
+                    if (core.some(k=>!upgraded[k]) || upgraded.usbInVolume!==17 || upgraded.quiet || upgraded.globalClick)
+                        throw Error("legacy sound defaults");
+                }
+                old.usbOut=false;
+                if (DesktopFeedback.upgradeSounds(old).usbOut) throw Error("custom profile overwritten");
+                const manual=DesktopFeedback.withBasicEvents({click:true,usbIn:false});
+                if (!manual.click || !manual.usbIn) throw Error("additive preset");
+                DesktopFeedback.update("sounds",{usbIn:false,enabled:false});
+                DesktopFeedback.update("sounds",{enabled:true});
+                if (audio.options.usbIn || !audio.options.usbOut) throw Error("master switch reset");
                 night.opened=true;
                 DesktopFeedback.update("night",{temperature:3900});
             } else if (step===1) {
@@ -92,6 +111,7 @@ ShellRoot {
         shutil.copy(base/"preview.png",os.environ["HICS_PREVIEW_OUTPUT"])
     saved=json.loads((base/"hics/desktop-feedback.json").read_text())
     assert saved["sounds"]["scheme"]=="dew" and len(saved["sounds"]["schemeFiles"])==64
+    assert saved["sounds"]["eventDefaultsVersion"]==1 and not saved["sounds"]["usbIn"] and saved["sounds"]["usbOut"]
     assert saved["night"]["temperature"]==3900 and saved["sounds"]["globalKey"] and not saved["sounds"]["quiet"]
     assert json.loads((base/"hics/plugins.json").read_text())==legacy
     print("PASS: built-in controls without extensions, legacy settings, simultaneous edits and dock geometry")
