@@ -17,6 +17,18 @@ static void request(xcb_connection_t *c,xcb_screen_t *s,xcb_window_t w,int direc
 int main(int argc,char **argv) {
     xcb_connection_t *c=xcb_connect(NULL,NULL);if(xcb_connection_has_error(c))return 1;
     xcb_screen_t *s=xcb_setup_roots_iterator(xcb_get_setup(c)).data;
+    if (argc == 3 && !strcmp(argv[1], "exit-focused-child")) {
+        // The helper owns only a child of the active window. Disconnecting
+        // destroys the child without an active-window change in Hyprland.
+        xcb_window_t child=xcb_generate_id(c);
+        xcb_create_window(c,XCB_COPY_FROM_PARENT,child,strtoul(argv[2],NULL,0),
+                          0,0,10,10,0,XCB_WINDOW_CLASS_INPUT_OUTPUT,XCB_COPY_FROM_PARENT,0,NULL);
+        xcb_map_window(c,child);
+        xcb_set_input_focus(c,XCB_INPUT_FOCUS_NONE,child,XCB_CURRENT_TIME);
+        xcb_get_input_focus_reply_t *r=xcb_get_input_focus_reply(c,xcb_get_input_focus(c),NULL);
+        int failed=!r || r->focus!=child;
+        free(r);xcb_disconnect(c);return failed;
+    }
     if (argc == 2 && !strcmp(argv[1], "clear-focus")) {
         xcb_set_input_focus(c, XCB_INPUT_FOCUS_POINTER_ROOT, XCB_NONE, XCB_CURRENT_TIME);
         xcb_get_input_focus_reply_t *r=xcb_get_input_focus_reply(c,xcb_get_input_focus(c),NULL);

@@ -64,9 +64,18 @@ Lua API `hl.plugin.hyprbars.decoration_policy(address, stable_id)` возвра�
 - [KDE server-decoration](https://invent.kde.org/libraries/plasma-wayland-protocols/-/blob/master/src/protocols/server-decoration.xml)
 - [EWMH](https://specifications.freedesktop.org/wm/latest-single/)
 
-## Фокус X11 после интерфейса оболочки
+## Клавиатурный фокус X11
 
 `keyboard-focus.hpp` синхронизирует фокус seat и активацию XWM при переходах между приложением и layer-shell интерфейсом. Освободившийся seat восстанавливается после завершения текущего перехода; запасная проверка перед нажатием клавиши исправляет рассинхронизацию с кэшированным desktop focus. Интерактивные слои, другие приложения, захваты и экран блокировки сохраняют владение клавиатурой. Холст использует `rawSurfaceFocus`, а не отдельную запись в seat.
+
+Когда завершается владелец дочернего окна, X11 может сбросить клавиатурный фокус в `None` или `PointerRoot`. При этом Hyprland по-прежнему считает родительское окно активным. `x-focus-watch.hpp` слушает события корневого окна через существующее соединение XCB. После события потери фокуса модуль асинхронно запрашивает фактическое состояние X11. Возврат ввода разрешён только при совпадении активного окна, поверхности Hyprland и получателя клавиатурного ввода Wayland. Завершение произвольного процесса не вызывает переключения фокуса.
+
+Для проверки с обычным X11-клиентом и клиентом, принимающим фокус через сообщение оконного менеджера, выполните из корня проекта после сборки:
+
+```bash
+HICS_TEST_DRAG_X11=1 HICS_TEST_KEYBOARD_RETURN=1 python3 tests/integration_stacking_drag.py
+HICS_TEST_DRAG_X11=1 HICS_TEST_KEYBOARD_RETURN=1 HICS_TEST_GLOBALLY_ACTIVE=1 python3 tests/integration_stacking_drag.py
+```
 
 Регрессия запускается во вложенном композиторе: реальные X11 key events после скрытия слоя и отключения его keyboard interactivity, управляемая инъекция рассинхронизации seat, обычная и `WM_TAKE_FOCUS` модели клиента. Тестовый плагин инъекции не устанавливается в пакет.
 

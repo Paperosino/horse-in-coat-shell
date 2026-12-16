@@ -174,6 +174,27 @@ with tempfile.TemporaryDirectory(prefix='hics-stacking-drag-') as directory:
    key(30)
    assert count()==before+1,'Shell startup left a stale X11 activation'
    print('PASS: shell readiness repairs synthetic X11 focus loss with unchanged seat',flush=True)
+   # A CPU job without a window and a distinct X server focus fault.
+   before=count()
+   subprocess.run(['python3','-c','import hashlib; hashlib.pbkdf2_hmac("sha256",b"fixture",b"test",1000000)'],env=env,check=True)
+   key(30)
+   assert count()==before+1,'Key lost after a background job exited'
+   print('PASS: keyboard input after background CPU job',flush=True)
+   before=count()
+   subprocess.run([str(base/'x11-csd'),'clear-focus'],env=env,check=True)
+   send('move 460 352')
+   time.sleep(.15)
+   assert json.loads(ctl('-j','activewindow'))['address']==address
+   key(30)
+   assert count()==before+1,'X11 silently lost keyboard focus without a seat transition'
+   print('PASS: X11-only focus loss recovered without a shell restart or window switch',flush=True)
+   before=count()
+   subprocess.run([str(base/'x11-csd'),'exit-focused-child',xid],env=env,check=True)
+   time.sleep(.15)
+   assert json.loads(ctl('-j','activewindow'))['address']==address
+   key(30)
+   assert count()==before+1,'Keyboard focus did not return after child owner exited'
+   print('PASS: first key after exit of a process owning a focused X11 child',flush=True)
    control=base/'layer-control';control.write_text('show')
    ui=base/'focus-shell';ui.mkdir()
    (ui/'shell.qml').write_text('''import QtQuick
@@ -188,16 +209,31 @@ ShellRoot {
   color:"transparent";mask:Region {x:0;y:0;width:150;height:100}
   Rectangle {width:150;height:100;color:"#344455";focus:true;MouseArea {anchors.fill:parent;onClicked:parent.forceActiveFocus()}}
  }
- FileView {path:CONTROL;watchChanges:true;printErrors:false;onFileChanged:reload();onLoaded:{layer.visible=text()!=="hide";layer.WlrLayershell.keyboardFocus=text()==="none"?WlrKeyboardFocus.None:WlrKeyboardFocus.OnDemand;}}
+ FileView {path:CONTROL;watchChanges:true;printErrors:false;onFileChanged:reload();onLoaded:{
+  const command=text().split(" ");
+  layer.visible=command[0]!=="hide";
+  layer.WlrLayershell.keyboardFocus=command[0]==="none"?WlrKeyboardFocus.None:WlrKeyboardFocus.OnDemand;
+  console.log("layer applied "+text()+"!");
+ }}
 }'''.replace('CONTROL',json.dumps(str(control))))
    layerlog=(base/'focus-shell.log').open('w');layer=subprocess.Popen(['/usr/share/hics/qs/bin/hics-qs','-p',str(ui)],env=env,stdout=layerlog,stderr=subprocess.STDOUT);apps.append(layer)
-   time.sleep(.6)
+   def set_layer(mode,iteration):
+    # FileView reloads asynchronously. Confirm the command was actually
+    # consumed before testing the compositor's first-key delivery.
+    command=f'{mode} {iteration}'
+    temp=control.with_suffix('.next')
+    temp.write_text(command)
+    temp.replace(control)
+    for _ in range(150):
+     if 'layer applied '+command+'!' in (base/'focus-shell.log').read_text():return
+     time.sleep(.02)
+    raise AssertionError(('Layer command did not reach QML',command,(base/'focus-shell.log').read_text()[-1000:]))
    for iteration in range(8):
-    control.write_text('show');time.sleep(.2);send('move 40 40');send('button 272 1');send('button 272 0');time.sleep(.1)
+    set_layer('show',iteration);time.sleep(.2);send('move 40 40');send('button 272 1');send('button 272 0');time.sleep(.1)
     if iteration==0:
      before=count();key(30);assert count()==before,'A shell text field lost keyboard ownership to the application'
     if iteration%2:ctl('eval','hyprstack_layouts.action("dock-activate",'+json.dumps(address)+')')
-    control.write_text('hide' if iteration%3 else 'none');time.sleep(.25)
+    set_layer('hide' if iteration%3 else 'none',iteration);time.sleep(.25)
     if not iteration%2:ctl('eval','hyprstack_layouts.action("dock-activate",'+json.dumps(address)+')')
     before=count();key(30)
     assert count()==before+1,('X11 first normal key lost after layer dismissal',iteration,window(main.pid),(base/'focus-shell.log').read_text()[-2000:])
