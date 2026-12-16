@@ -25,7 +25,7 @@ inline PHLWINDOWREF prompt;
 inline bool refreshPending = false;
 inline bool promptPending = false;
 inline UP<SEventLoopDoLaterLock> pendingRepair;
-inline void repairFocus(bool shellReady = false, bool settled = false);
+inline void repairFocus(bool shellReady = false, bool settled = false, bool lostXInput = false);
 inline void scheduleRepair(bool refresh = false) {
     refreshPending |= refresh;
     if (pendingRepair) return;
@@ -78,7 +78,7 @@ inline bool isPrompter(const PHLWINDOW& window) {
     return exe == "/usr/lib/gcr-prompter" || exe == "/usr/libexec/gcr-prompter";
 }
 
-inline void repairFocus(bool shellReady, bool settled) {
+inline void repairFocus(bool shellReady, bool settled, bool lostXInput) {
     if (!g_pSeatManager || g_pSessionLockManager->isSessionLocked() || g_pSeatManager->m_seatGrab) return;
 #ifdef HICS_HYPRLAND_057
     if (!g_pInputManager->m_exclusiveKeyboardLSes.empty()) return;
@@ -122,8 +122,8 @@ inline void repairFocus(bool shellReady, bool settled) {
 #ifndef NO_XWAYLAND
         // Seat changes can precede the desktop active-window event. Recheck
         // activation once after the transition, without polling on keypress.
-        if ((settled || shellReady || refreshPending) && hics::window::x11(window) && Desktop::focusState()->surface() == target) {
-            const bool refresh = shellReady || refreshPending;
+        if ((settled || shellReady || refreshPending || lostXInput) && hics::window::x11(window) && Desktop::focusState()->surface() == target) {
+            const bool refresh = shellReady || refreshPending || lostXInput;
             refreshPending = false;
             syncXwm(refresh);
         }
@@ -151,6 +151,16 @@ inline void repairFocus(bool shellReady, bool settled) {
     // the surface focus itself before this very key is forwarded to the seat.
     Desktop::focusState()->rawSurfaceFocus(target, window);
 }
+#ifndef NO_XWAYLAND
+void restoreLostInput(const PHLWINDOW& window) {
+    if (!Desktop::View::validMapped(window) || window != Desktop::focusState()->window() ||
+        hics::window::overrideRedirect(window) || !g_pSeatManager || !window->resource() ||
+        g_pSeatManager->m_state.keyboardFocus.lock() != window->resource() ||
+        Desktop::focusState()->surface() != window->resource()) return;
+    // Do not recover a cleared desktop selection or activate another client.
+    repairFocus(false, false, true);
+}
+#endif
 inline void repairBeforeKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo&) {
     if (event.state == WL_KEYBOARD_KEY_STATE_PRESSED) repairFocus();
 }

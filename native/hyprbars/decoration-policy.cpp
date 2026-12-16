@@ -1,3 +1,4 @@
+#include "x-focus-watch.hpp"
 #include "../window-compat.hpp"
 #include "decoration-policy.hpp"
 #include "barDeco.hpp"
@@ -238,6 +239,7 @@ std::unordered_map<CXWaylandSurface*, std::unique_ptr<Motif>> motif;
 struct Pending { WP<CXWaylandSurface> surface; unsigned sequence; uint64_t revision; };
 std::vector<Pending> pending;
 xcb_connection_t* xConnection = nullptr;
+HicsKeyboardFocus::XFocusWatch focusWatch;
 #ifdef HICS_HYPRLAND_057
 struct ModernMotif { PHLWINDOWREF window; std::optional<bool> title; uint64_t revision = 0; };
 struct ModernPending { PHLWINDOWREF window; unsigned sequence; uint64_t revision; };
@@ -316,6 +318,7 @@ void readProp(CXWM* wm, SP<CXWaylandSurface> surface, uint32_t atom, xcb_get_pro
     if (found != HYPRATOMS.end() && found->second == atom) received(surface, reply);
 }
 void disconnectX() {
+    focusWatch = {};
     xDrain.reset();
     if (xSource) wl_event_source_remove(xSource);
     xSource = nullptr;
@@ -331,7 +334,7 @@ int drainX(int, uint32_t mask, void*) {
     if (mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR) || xcb_connection_has_error(xConnection)) { disconnectX(); return 0; }
     // Never wait for replies on the compositor thread. One request per map;
     // later property changes reuse the reply already read by Hyprland's XWM.
-    while (auto* event = xcb_poll_for_event(xConnection)) std::free(event);
+    focusWatch.drain(xConnection);
     for (auto it = pending.begin(); it != pending.end();) {
         void* reply = nullptr;
         xcb_generic_error_t* error = nullptr;
@@ -460,6 +463,7 @@ void observe(PHLWINDOW window) {
         if (!xConnection || xcb_connection_has_error(xConnection)) { disconnectX(); return; }
         xSource = wl_event_loop_add_fd(g_pCompositor->m_wlEventLoop, xcb_get_file_descriptor(xConnection), WL_EVENT_READABLE, drainX, nullptr);
         if (!xSource) { disconnectX(); return; }
+        focusWatch.subscribe(xConnection);
     }
     const auto found = HYPRATOMS.find("_MOTIF_WM_HINTS");
     if (found == HYPRATOMS.end()) return;
