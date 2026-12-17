@@ -10,6 +10,13 @@ extern "C" {
 }
 APICALL EXPORT std::string PLUGIN_API_VERSION() { return HYPRLAND_API_VERSION; }
 APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+    HyprlandAPI::addLuaFunction(handle, "hics_input_test", "focused_layer", [](lua_State* L) -> int {
+        const auto surface = g_pSeatManager->m_state.keyboardFocus.lock();
+        const auto view = surface ? Desktop::View::CWLSurface::fromResource(surface) : nullptr;
+        const auto layer = view ? Desktop::View::CLayerSurface::fromView(view->view()) : nullptr;
+        lua_pushstring(L, layer ? layer->m_namespace.c_str() : "");
+        return 1;
+    });
     HyprlandAPI::addLuaFunction(handle, "hics_input_test", "drop_seat", [](lua_State*) -> int {
         g_pSeatManager->setKeyboardFocus(nullptr);
         return 0;

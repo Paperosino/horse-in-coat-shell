@@ -130,7 +130,7 @@ with tempfile.TemporaryDirectory(prefix='hics-decoration-integration-') as temp:
    for _ in range(60):
     if count()>before:break
     time.sleep(.01)
-   assert count()==before+1,(policy(process),ctl('repl','return hl.plugin.hyprbars.input_status()'))
+   assert count()==before+1,policy(process)
   field=base/'field.py'
   field.write_text("""from PySide6.QtWidgets import QApplication,QLineEdit
 import sys

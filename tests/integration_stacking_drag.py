@@ -228,11 +228,13 @@ ShellRoot {
      if 'layer applied '+command+'!' in (base/'focus-shell.log').read_text():return
      time.sleep(.02)
     raise AssertionError(('Layer command did not reach QML',command,(base/'focus-shell.log').read_text()[-1000:]))
+   flags=shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs','hyprland'],text=True))
+   subprocess.run(['c++','-std=c++23','-shared','-fPIC','-fno-gnu-unique',str(fixtures/'keyboard-focus-fault.cpp'),*flags,'-o',str(base/'focus-fault.so')],check=True)
+   ctl('plugin','load',str(base/'focus-fault.so'))
    for iteration in range(8):
     set_layer('show',iteration);time.sleep(.2);send('move 40 40');send('button 272 1');send('button 272 0');time.sleep(.1)
     if iteration==0:
-     report=ctl('repl','return hl.plugin.hyprbars.input_status()')
-     assert 'layer=hics-keyboard-test mode=2' in report.splitlines()[-1],report
+     assert ctl("repl","return hl.plugin.hics_input_test.focused_layer()")=="hics-keyboard-test"
      before=count();key(30);assert count()==before,'A shell text field lost keyboard ownership to the application'
     if iteration%2:ctl('eval','hyprstack_layouts.action("dock-activate",'+json.dumps(address)+')')
     set_layer('hide' if iteration%3 else 'none',iteration);time.sleep(.25)
@@ -242,9 +244,6 @@ ShellRoot {
    print('PASS: X11 accepts the first plain key after layer unmap and keyboard-focus relinquish',flush=True)
    # Reproduce the split focus state that a direct setKeyboardFocus call or
    # a late layer commit can leave behind, without touching the user's session.
-   flags=shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs','hyprland'],text=True))
-   subprocess.run(['c++','-std=c++23','-shared','-fPIC','-fno-gnu-unique',str(fixtures/'keyboard-focus-fault.cpp'),*flags,'-o',str(base/'focus-fault.so')],check=True)
-   ctl('plugin','load',str(base/'focus-fault.so'))
    ctl('eval','hyprstack_layouts.action("dock-activate",'+json.dumps(address)+')')
    for _ in range(4):
     before=count();ctl('eval','hl.plugin.hics_input_test.drop_seat()');key(30)

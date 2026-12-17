@@ -2,8 +2,6 @@
 #pragma once
 #include "../window-compat.hpp"
 #include <unistd.h>
-#include <deque>
-#include <chrono>
 #include <hyprland/src/managers/SeatManager.hpp>
 #include <hyprland/src/protocols/core/Seat.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
@@ -23,23 +21,6 @@
 #include <hyprland/src/xwayland/XWayland.hpp>
 
 namespace HicsKeyboardFocus {
-// Keep only changes of routing state, never key codes, client identifiers
-// or text. The ring is read on demand and dies with this plugin.
-struct Route {
-    const char* backend;
-    const char* owner;
-    const char* resource;
-    bool desktopMatches;
-    bool grabbed;
-    std::string_view layer;
-    int mode;
-    unsigned transition;
-    bool operator==(const Route&) const = default;
-};
-using Clock = std::chrono::steady_clock;
-inline std::deque<std::pair<Clock::time_point, Route>> routes;
-inline unsigned transition = 0;
-inline PHLWINDOWREF lastObserved;
 inline CHyprSignalListener layerCommit, pointerPress, touchFocus;
 inline WP<CWLSurfaceResource> desktopIntent;
 #ifdef HICS_HYPRLAND_057
@@ -50,50 +31,6 @@ inline void rememberDesktopInput(const SP<CWLSurfaceResource>& surface) {
     if (layer && layer->m_namespace == "hyprstack-background") desktopIntent = surface;
 }
 #endif
-inline void observeRoute() {
-    if (!g_pSeatManager || g_pSessionLockManager->isSessionLocked()) return;
-    const auto window = Desktop::focusState()->window();
-    const auto target = Desktop::View::validMapped(window) ? window->resource() : nullptr;
-    const auto current = g_pSeatManager->m_state.keyboardFocus.lock();
-    const auto seat = g_pSeatManager->m_state.keyboardFocusResource.lock();
-    const char* owner = !current ? "empty" : current == target ? "target" : "other";
-    if (lastObserved.lock() != window) {
-        lastObserved = window;
-        ++transition;
-    }
-    std::string_view name = "-";
-    int mode = -1;
-    if (current && current != target) {
-        const auto view = Desktop::View::CWLSurface::fromResource(current);
-        const auto layer = view ? Desktop::View::CLayerSurface::fromView(view->view()) : nullptr;
-        if (layer) {
-            owner = "layer";
-            name = "other";
-#ifdef HICS_HYPRLAND_057
-            mode = layer->m_keyboardInteractivity;
-            for (const auto* known : {"hyprstack-background", "hyprstack-drawers", "hyprstack-area-picker",
-                                      "hyprstack-shortcut-help", "hics-keyboard-test"})
-                if (layer->m_namespace == known) name = known;
-#endif
-        }
-    }
-    const Route route{!target ? "none" : hics::window::x11(window) ? "x11" : "wayland",
-        owner, !seat ? "absent" : current && seat->client() == current->client() ? "ok" : "mismatch",
-        target && target == Desktop::focusState()->surface(), bool(g_pSeatManager->m_seatGrab), name, mode, transition};
-    if (!routes.empty() && routes.back().second == route) return;
-    if (routes.size() >= 48) routes.pop_front();
-    routes.emplace_back(Clock::now(), route);
-}
-inline std::string routeReport() {
-    observeRoute();
-    std::string report;
-    const auto now = Clock::now();
-    for (const auto& [time, route] : routes)
-        report += std::format("{}ms ago {} owner={} resource={} desktop={} grab={} layer={} mode={} switch={}\n",
-            std::chrono::duration_cast<std::chrono::milliseconds>(now-time).count(),
-            route.backend, route.owner, route.resource, route.desktopMatches, route.grabbed, route.layer, route.mode, route.transition);
-    return report;
-}
 inline CHyprSignalListener seatChanged, workspaceChanged, key, windowChanged, windowOpened, windowClosed;
 inline PHLWINDOWREF prompt;
 inline bool refreshPending = false;
@@ -105,9 +42,7 @@ inline void scheduleRepair(bool refresh = false) {
     if (pendingRepair) return;
     pendingRepair = g_pEventLoopManager->doLaterLock([] {
         pendingRepair.reset();
-        observeRoute();
         repairFocus(false, true);
-        observeRoute();
         if (!pendingRepair) refreshPending = false;
     });
 }
@@ -202,10 +137,8 @@ inline void repairFocus(bool shellReady, bool settled, bool lostXInput) {
         // a synthetic leave/enter or changing another surface's focus.
         const auto binding = g_pSeatManager->m_state.keyboardFocusResource.lock();
         if ((!binding || binding->client() != target->client()) && Desktop::focusState()->surface() == target) {
-            observeRoute();
             if (const auto seat = g_pSeatManager->seatResourceForClient(target->client()))
                 g_pSeatManager->m_state.keyboardFocusResource = seat;
-            observeRoute();
         }
 #endif
 #ifndef NO_XWAYLAND
@@ -281,7 +214,6 @@ inline void install(HANDLE handle) {
     });
 #endif
     seatChanged = g_pSeatManager->m_events.keyboardFocusChange.listen([] {
-        observeRoute();
 #ifndef NO_XWAYLAND
         syncXwm();
 #endif
@@ -331,8 +263,7 @@ inline void install(HANDLE handle) {
 }
 inline void remove() {
     pointerPress.reset(); touchFocus.reset(); desktopIntent.reset();
-    layerCommit.reset(); lastObserved.reset(); transition = 0;
-    routes.clear();
+    layerCommit.reset();
     windowOpened.reset(); windowClosed.reset(); windowChanged.reset();
     prompt.reset(); promptPending = refreshPending = false;
     key.reset(); seatChanged.reset(); workspaceChanged.reset(); pendingRepair.reset();

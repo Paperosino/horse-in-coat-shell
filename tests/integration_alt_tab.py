@@ -240,9 +240,7 @@ app.exec()
         ctl('eval','hl.plugin.hics_input_test.stale()')
         send(46,1);send(46,0)
         wait(lambda:typed.read_text()=='abc','Stale client binding swallowed first key',3)
-        report=ctl('repl','return hl.plugin.hyprbars.input_status()')
-        assert 'resource=mismatch' in report and 'resource=ok' in report.split('resource=mismatch')[-1],report
-        print('PASS: stale seat binding repaired and recorded',flush=True)
+        print('PASS: stale seat binding repaired',flush=True)
         (base/'config/hics/dock.json').write_text('{"enabled":true,"position":"bottom","iconSize":44}')
         # Real pointer clicks from an XWayland window on workspace 1 to
         # a native Qt text field on workspace 2. Keep the pointer over the dock.
@@ -264,25 +262,24 @@ app.exec()
             b=wait(button,lambda:str(state()['tasks']),4)
             point('move',round(b['x']),round(b['y']))
             point('button',272,1);point('button',272,0)
-            wait(lambda:active()==address,lambda:str(state())+ctl('repl','return hl.plugin.hyprbars.input_status()')[-550:],3)
+            wait(lambda:active()==address,lambda:str(state()),3)
         for i in range(10):
             if i:click_task(xaddr)
             click_task(target)
             send(32,1);send(32,0)
-            wait(lambda:typed.read_text()=='abc'+'d'*(i+1),lambda:ctl('repl','return hl.plugin.hyprbars.input_status()')[-850:],2)
+            wait(lambda:typed.read_text()=='abc'+'d'*(i+1),f'First key lost on dock switch {i}',2)
         print('PASS: cross-workspace X11 to Qt dock clicks deliver the first key',flush=True)
         # Reproduce owner=layer, mode=2 while the Qt client remains active.
         assert ctl('repl','return hl.plugin.hics_input_test.background()')=='true'
         send(18,1);send(18,0)
-        wait(lambda:typed.read_text()=='abc'+'d'*10+'e',lambda:ctl('repl','return hl.plugin.hyprbars.input_status()')[-600:],2)
+        wait(lambda:typed.read_text()=='abc'+'d'*10+'e','Desktop stole keyboard input',2)
         assert active()==target
         print('PASS: first key after unsolicited desktop focus',flush=True)
         point('move',80,720)
         point('button',272,1);point('button',272,0)
         wait(lambda:not active(),'Explicit desktop click did not release window focus',2)
         send(33,1);send(33,0)
-        report=ctl('repl','return hl.plugin.hyprbars.input_status()')
-        assert 'layer=hyprstack-background' in report.splitlines()[-1],report
+        assert ctl('repl','return hl.plugin.hics_input_test.focused_layer()')=='hyprstack-background'
         assert typed.read_text()=='abc'+'d'*10+'e'
         print('PASS: intentional desktop click keeps keyboard input',flush=True)
         xapp.terminate();xapp.wait(timeout=4)
