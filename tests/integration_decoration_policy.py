@@ -111,6 +111,48 @@ with tempfile.TemporaryDirectory(prefix='hics-decoration-integration-') as temp:
   qt=launch(['python3',str(ROOT/'tests/fixtures/canvas-qt-input-app.py')])
   expect(qt,'server',header=True);stop(qt)
   print('PASS: real GTK4 HeaderBar and Qt Widgets choose their own decoration policy',flush=True)
+  fixture=ROOT/'tests/fixtures'
+  for flag,suffix in [('client-header','.h'),('private-code','.c')]:
+   subprocess.run(['wayland-scanner',flag,str(fixture/'virtual-keyboard.xml'),str(base/('virtual-keyboard'+suffix))],check=True)
+  flags=shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs','wayland-client','xkbcommon'],text=True))
+  subprocess.run(['cc',str(fixture/'virtual-keyboard-stream.c'),str(base/'virtual-keyboard.c'),'-I',str(base),*flags,'-o',str(base/'keyboard')],check=True)
+  keyboard=subprocess.Popen([str(base/'keyboard')],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+  fixtures.append(keyboard)
+  assert keyboard.stdout.readline().strip()=='ready'
+  keys=base/'keys'
+  def first_key(process):
+   assert json.loads(ctl('activewindow','-j'))['pid']==process.pid
+   def count():return len(keys.read_text().splitlines()) if keys.exists() else 0
+   before=count()
+   for pressed in (1,0):
+    keyboard.stdin.write(f'key 30 {pressed}\n');keyboard.stdin.flush()
+    assert keyboard.stdout.readline().strip()=='ok'
+   for _ in range(60):
+    if count()>before:break
+    time.sleep(.01)
+   assert count()==before+1,(policy(process),ctl('repl','return hl.plugin.hyprbars.input_status()'))
+  field=base/'field.py'
+  field.write_text("""from PySide6.QtWidgets import QApplication,QLineEdit
+import sys
+app=QApplication([])
+app.setDesktopFileName('org.hics.FrameInput')
+edit=QLineEdit()
+edit.textEdited.connect(lambda _:print('input',file=log,flush=True))
+log=open(sys.argv[1],'a')
+edit.show()
+app.exec()
+""")
+  qt=launch(['python3',str(field),str(keys)],{'QT_QPA_PLATFORM':'wayland'})
+  expect(qt,'server',header=True)
+  first_key(qt)
+  ctl('eval','hics_input_rule=hl.window_rule({name="hics-input-frame",match={class="org.hics.FrameInput"},["hyprbars:no_bar"]=true})')
+  for i in range(5):
+   if i:ctl('eval','hics_input_rule:set_enabled(true)')
+   expect(qt,'none','user-hide',False);first_key(qt)
+   ctl('eval','hics_input_rule:set_enabled(false)')
+   expect(qt,'server',header=True);first_key(qt)
+  stop(qt)
+  print('PASS: Qt Wayland text input across live frame overrides',flush=True)
   from PIL import Image
   picture=base/'screenshot.png';Image.new('RGB',(480,280),(24,160,56)).save(picture)
   swappy=launch(['swappy','-f',str(picture)],{'GDK_BACKEND':'wayland','XDG_CACHE_HOME':str(base/'cache'),'DBUS_SESSION_BUS_ADDRESS':'unix:path='+str(base/'absent-bus')})
@@ -125,17 +167,17 @@ with tempfile.TemporaryDirectory(prefix='hics-decoration-integration-') as temp:
    time.sleep(.1)
   assert display,children
   env['DISPLAY']=display.group(1)
-  process=launch([str(base/'x11-fixture')],{'HICS_TEST_MOTIF':'none'})
+  process=launch([str(base/'x11-fixture')],{'HICS_TEST_MOTIF':'none','HICS_TEST_KEY_LOG':str(keys)})
   expect(process,'server','x11-default',True)
   # Read the fixture XID from its log without blocking its event loop.
   xid=(base/('client-'+str(len(fixtures)-1)+'.log')).read_text().splitlines()[0]
   for value,mode,source in [('0','client','motif-hints'),('1','server','motif-hints'),('8','server','motif-hints'),('9','client','motif-hints'),('2','client','motif-hints'),('functions','server','x11-default'),('invalid','server','x11-default'),('delete','server','x11-default')]:
    subprocess.run([str(base/'x11-fixture'),'motif',xid,value],env=env,check=True)
-   expect(process,mode,source,mode=='server')
+   expect(process,mode,source,mode=='server');first_key(process)
   subprocess.run([str(base/'x11-fixture'),'motif',xid,'0'],env=env,check=True)
   expect(process,'client','motif-hints',False)
   ctl('eval','hics_policy_override=hl.window_rule({name="hics-policy-x11-manual",match={class="org.hics.X11CsdFixture"},["hyprbars:no_bar"]=false})')
-  expect(process,'server','user-show',True)
+  expect(process,'server','user-show',True);first_key(process)
   ctl('eval','hics_policy_override:set_enabled(false)')
   expect(process,'client','motif-hints',False)
   stop(process)
