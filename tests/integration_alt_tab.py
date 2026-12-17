@@ -271,6 +271,20 @@ app.exec()
             send(32,1);send(32,0)
             wait(lambda:typed.read_text()=='abc'+'d'*(i+1),lambda:ctl('repl','return hl.plugin.hyprbars.input_status()')[-850:],2)
         print('PASS: cross-workspace X11 to Qt dock clicks deliver the first key',flush=True)
+        # Reproduce owner=layer, mode=2 while the Qt client remains active.
+        assert ctl('repl','return hl.plugin.hics_input_test.background()')=='true'
+        send(18,1);send(18,0)
+        wait(lambda:typed.read_text()=='abc'+'d'*10+'e',lambda:ctl('repl','return hl.plugin.hyprbars.input_status()')[-600:],2)
+        assert active()==target
+        print('PASS: first key after unsolicited desktop focus',flush=True)
+        point('move',80,720)
+        point('button',272,1);point('button',272,0)
+        wait(lambda:not active(),'Explicit desktop click did not release window focus',2)
+        send(33,1);send(33,0)
+        report=ctl('repl','return hl.plugin.hyprbars.input_status()')
+        assert 'layer=hyprstack-background' in report.splitlines()[-1],report
+        assert typed.read_text()=='abc'+'d'*10+'e'
+        print('PASS: intentional desktop click keeps keyboard input',flush=True)
         xapp.terminate();xapp.wait(timeout=4)
         (base/'config/hics/dock.json').write_text('{"enabled":false}')
         client.terminate();client.wait(timeout=4)
