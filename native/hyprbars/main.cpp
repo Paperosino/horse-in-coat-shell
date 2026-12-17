@@ -540,6 +540,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
             hics::chalk::begin();
             return 0;
         });
+        HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "input_status", +[](lua_State* L) {
+            const auto report = HicsKeyboardFocus::routeReport();
+            lua_pushlstring(L, report.data(), report.size());
+            return 1;
+        });
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "shell_ready", +[](lua_State*) {
             HicsKeyboardFocus::repairFocus(true);
             return 0;

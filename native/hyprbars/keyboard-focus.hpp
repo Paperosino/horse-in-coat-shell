@@ -2,6 +2,8 @@
 #pragma once
 #include "../window-compat.hpp"
 #include <unistd.h>
+#include <deque>
+#include <chrono>
 #include <hyprland/src/managers/SeatManager.hpp>
 #include <hyprland/src/protocols/core/Seat.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
@@ -21,6 +23,46 @@
 #include <hyprland/src/xwayland/XWayland.hpp>
 
 namespace HicsKeyboardFocus {
+// Keep only changes of routing state, never key codes, client identifiers
+// or text. The ring is read on demand and dies with this plugin.
+struct Route {
+    const char* backend;
+    const char* owner;
+    const char* resource;
+    bool desktopMatches;
+    bool operator==(const Route&) const = default;
+};
+using Clock = std::chrono::steady_clock;
+inline std::deque<std::pair<Clock::time_point, Route>> routes;
+inline void observeRoute() {
+    if (!g_pSeatManager || g_pSessionLockManager->isSessionLocked()) return;
+    const auto window = Desktop::focusState()->window();
+    const auto target = Desktop::View::validMapped(window) ? window->resource() : nullptr;
+    const auto current = g_pSeatManager->m_state.keyboardFocus.lock();
+    const auto seat = g_pSeatManager->m_state.keyboardFocusResource.lock();
+    const char* owner = !current ? "empty" : current == target ? "target" : "other";
+    if (g_pSeatManager->m_seatGrab) owner = "grab";
+    else if (current && current != target) {
+        const auto view = Desktop::View::CWLSurface::fromResource(current);
+        if (view && Desktop::View::CLayerSurface::fromView(view->view())) owner = "layer";
+    }
+    const Route route{!target ? "none" : hics::window::x11(window) ? "x11" : "wayland",
+        owner, !seat ? "absent" : current && seat->client() == current->client() ? "ok" : "mismatch",
+        target && target == Desktop::focusState()->surface()};
+    if (!routes.empty() && routes.back().second == route) return;
+    if (routes.size() >= 48) routes.pop_front();
+    routes.emplace_back(Clock::now(), route);
+}
+inline std::string routeReport() {
+    observeRoute();
+    std::string report;
+    const auto now = Clock::now();
+    for (const auto& [time, route] : routes)
+        report += std::format("{}ms ago {} owner={} resource={} desktop={}\n",
+            std::chrono::duration_cast<std::chrono::milliseconds>(now-time).count(),
+            route.backend, route.owner, route.resource, route.desktopMatches);
+    return report;
+}
 inline CHyprSignalListener seatChanged, workspaceChanged, key, windowChanged, windowOpened, windowClosed;
 inline PHLWINDOWREF prompt;
 inline bool refreshPending = false;
@@ -32,7 +74,9 @@ inline void scheduleRepair(bool refresh = false) {
     if (pendingRepair) return;
     pendingRepair = g_pEventLoopManager->doLaterLock([] {
         pendingRepair.reset();
+        observeRoute();
         repairFocus(false, true);
+        observeRoute();
         if (!pendingRepair) refreshPending = false;
     });
 }
@@ -125,9 +169,12 @@ inline void repairFocus(bool shellReady, bool settled, bool lostXInput) {
         // independently of the focused surface. A retired wl_seat binding can
         // leave that weak reference empty. Rebind only the same client, without
         // a synthetic leave/enter or changing another surface's focus.
-        if (!g_pSeatManager->m_state.keyboardFocusResource && Desktop::focusState()->surface() == target) {
+        const auto binding = g_pSeatManager->m_state.keyboardFocusResource.lock();
+        if ((!binding || binding->client() != target->client()) && Desktop::focusState()->surface() == target) {
+            observeRoute();
             if (const auto seat = g_pSeatManager->seatResourceForClient(target->client()))
                 g_pSeatManager->m_state.keyboardFocusResource = seat;
+            observeRoute();
         }
 #endif
 #ifndef NO_XWAYLAND
@@ -146,8 +193,9 @@ inline void repairFocus(bool shellReady, bool settled, bool lostXInput) {
         const auto layer = view ? Desktop::View::CLayerSurface::fromView(view->view()) : nullptr;
         const auto previous = view ? Desktop::View::CWindow::fromView(view->view()) : nullptr;
         // A workspace switch may leave the seat on the now invisible desktop.
-        if (previous && previous != window && previous->m_workspace &&
-            !hics::window::workspaceVisible(previous->m_workspace) && Desktop::focusState()->surface() == target) {
+        if (previous && previous != window && Desktop::focusState()->surface() == target &&
+            (previous->isHidden() || !Desktop::View::validMapped(previous) ||
+             (previous->m_workspace && !hics::window::workspaceVisible(previous->m_workspace)))) {
             Desktop::focusState()->rawSurfaceFocus(target, window);
             return;
         }
@@ -186,6 +234,7 @@ inline void install(HANDLE handle) {
     }
 #endif
     seatChanged = g_pSeatManager->m_events.keyboardFocusChange.listen([] {
+        observeRoute();
 #ifndef NO_XWAYLAND
         syncXwm();
 #endif
@@ -216,6 +265,7 @@ inline void install(HANDLE handle) {
     key = Event::bus()->m_events.input.keyboard.key.listen(repairBeforeKey);
 }
 inline void remove() {
+    routes.clear();
     windowOpened.reset(); windowClosed.reset(); windowChanged.reset();
     prompt.reset(); promptPending = refreshPending = false;
     key.reset(); seatChanged.reset(); workspaceChanged.reset(); pendingRepair.reset();
