@@ -174,6 +174,66 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             if hold: time.sleep(hold)
             send(alt,0);send(15,0)
         def active():return json.loads(ctl('-j','activewindow')).get('address')
+        # Private Wayland display only. Exercise a real image selection and
+        # verify delivery in a Qt text field, not just activewindow metadata.
+        assert env['WAYLAND_DISPLAY'] != os.environ.get('WAYLAND_DISPLAY')
+        origin=active()
+        field=base/'input.py'
+        field.write_text("""from PySide6.QtWidgets import QApplication,QLineEdit
+from PySide6.QtGui import QKeySequence
+from pathlib import Path
+import sys
+app=QApplication([])
+class Field(QLineEdit):
+ def keyPressEvent(self,event):
+  if event.matches(QKeySequence.Paste):
+   image=app.clipboard().image()
+   if not image.isNull():Path(sys.argv[1]).write_text(str(image.width()))
+  else:super().keyPressEvent(event)
+edit=Field()
+edit.textChanged.connect(lambda text:Path(sys.argv[2]).write_text(text))
+edit.show()
+app.exec()
+""")
+        pasted,typed=base/'pasted',base/'typed'
+        ctl('eval','hl.dispatch(hl.dsp.focus({workspace="2"}))')
+        wait(lambda:json.loads(ctl('-j','activeworkspace'))['id']==2,'No second workspace')
+        client=subprocess.Popen(['python3',str(field),str(pasted),str(typed)],env=dict(env,QT_QPA_PLATFORM='wayland'))
+        processes.append(client)
+        wait(lambda:json.loads(ctl('-j','activewindow')).get('pid')==client.pid,'Qt field not focused')
+        target=active()
+        wait(lambda:state()['active']==target and state()['candidates']==3,'Missing Qt switcher candidate')
+        wait(lambda:json.loads(ctl('-j','activewindow')).get('workspace',{}).get('id')==2,'Missing second workspace')
+        ctl('eval','hl.dispatch(hl.dsp.focus({window=hl.get_window('+json.dumps('address:'+origin)+')}))')
+        wait(lambda:state()['active']==origin,'Source did not regain focus')
+        before=(base/'shell.log').stat().st_size
+        subprocess.run([QS,"ipc","--pid",str(qs.pid),"call","picker","openClip"],env=qsenv,check=True,timeout=6)
+        wait(lambda:"hyprstack-area-picker" in ctl("layers"),'No capture layer')
+        point('move',220,320);point('button',272,1);point('move',690,565)
+        wait(lambda:"ROPE_SETTLED" in pickerLog(),'Selection did not settle')
+        point('button',272,0)
+        wait(lambda:"PICKER_RESULT" in pickerLog(),'Capture failed')
+        clip=Path(pickerLog().split("PICKER_RESULT ")[-1].splitlines()[0].removeprefix("file://"))
+        subprocess.run(['python3',str(shell/'assets/notification_tools.py'),'action','copy',str(clip),str(clip)],env=env,check=True,timeout=6)
+        clip.unlink()
+        shortcut()
+        wait(lambda:active()==target,lambda:'Wrong Alt+Tab target '+str(state()),4)
+        send(29,1);send(47,1);send(47,0);send(29,0)
+        wait(lambda:pasted.exists() and pasted.read_text()=='470','Qt did not receive Ctrl+V with PNG',3)
+        send(30,1);send(30,0)
+        wait(lambda:typed.exists() and typed.read_text()=='a','Qt lost first text key',3)
+        print('PASS: capture, PNG copy, cross-workspace Alt+Tab, Qt paste and typing',flush=True)
+        plugin=base/'fault.so'
+        flags=shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs','hyprland'],text=True))
+        subprocess.run(['c++','-std=c++23','-shared','-fPIC','-fno-gnu-unique',str(fixture/'keyboard-focus-fault.cpp'),*flags,'-o',str(plugin)],check=True)
+        assert ctl('plugin','load',str(plugin))=='ok'
+        ctl('eval','hl.plugin.hics_input_test.drop_resource()')
+        send(48,1);send(48,0)
+        wait(lambda:typed.read_text()=='ab','Wayland seat resource loss swallowed first key',3)
+        print('PASS: Wayland seat resource recovery on first key',flush=True)
+        client.terminate();client.wait(timeout=4)
+        ctl('eval','hl.dispatch(hl.dsp.focus({window=hl.get_window('+json.dumps('address:'+origin)+')}))')
+        wait(lambda:state()['active']==origin,'Source not restored')
         def launcher_key(key,keep=False):
             send(125,1);send(key,1);send(key,0);send(125,0)
             wait(lambda:(s:=state()) and s['launcher'],lambda:'Launcher did not open: '+str(state()))

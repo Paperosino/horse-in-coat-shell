@@ -11,6 +11,10 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         g_pSeatManager->setKeyboardFocus(nullptr);
         return 0;
     });
+    HyprlandAPI::addLuaFunction(handle, "hics_input_test", "drop_resource", [](lua_State*) -> int {
+        g_pSeatManager->m_state.keyboardFocusResource.reset();
+        return 0;
+    });
     return {"hics-input-test", "Private test focus fault", "hics", "1"};
 }
 APICALL EXPORT void PLUGIN_EXIT() {}
