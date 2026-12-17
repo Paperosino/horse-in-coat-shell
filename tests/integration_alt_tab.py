@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         path=shell/"modules/launcher/Content.qml"
         path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property var tool: list.currentList?.currentItem?.modelData?.key ?? \"\"\n    readonly property bool searchFocused: searchObject.activeFocus",1))
         path = shell/'shell.qml'; source = path.read_text().replace("Chalk { blocked:", "Chalk { id: chalk; blocked:").replace('ShortcutHelp { authenticationActive:', 'ShortcutHelp { id: hints; authenticationActive:').replace('SwitcherModule.WindowSwitcher {}', '''SwitcherModule.WindowSwitcher {}
-    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({interactive:chalk.interactive,tool:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.tool,ink:chalk.count,colour:chalk.colour,drawing:chalk.drawing,ready:StartupPerformance.firstFrame,focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
+    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({tasks:ShellState.componentsFor(Quickshell.screens[0]).panels.dock.motionButtons.filter(b=>b.visible && b.objectName==="dockTaskButton").map(b=>{const p=b.mapToItem(null,b.width/2,b.height/2);return {x:p.x,y:p.y,ids:b.windows.map(w=>w.lastIpcObject.address)}}),interactive:chalk.interactive,tool:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.tool,ink:chalk.count,colour:chalk.colour,drawing:chalk.drawing,ready:StartupPerformance.firstFrame,focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
         function applyProfile(name: string): string {
             ShortcutEditor.configure({profile:name});
             return ShortcutEditor.error || ShortcutEditor.settings.profile;
@@ -49,6 +49,7 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         shutil.copy2(ROOT/'build/third_party/phantomat/libspatialoverview.so',base/'data/native/libspatialoverview.so')
         config=ROOT/'shell/assets/hyprland/config'; lua=base/'test.lua'
         lua.write_text('package.path='+json.dumps(str(config/'?.lua')+';')+'..package.path\npackage.preload["scheme.current"]=function()return require("scheme.default")end\nhl.monitor({output="WAYLAND-1",mode="1280x900@60",position="0x0",scale=1})\n'+''.join('dofile('+json.dumps(str(p))+')\n' for p in (config/'hyprland/animations.lua',config/'hyprland/gestures.lua',ROOT/'shell/assets/hyprland/layouts.lua')))
+        lua.write_text(lua.read_text()+'\nhl.device({name="wl_pointer",enabled=false})\n')
         settings = base/'config/hics/workspace.json'
         settings.write_text(json.dumps({'shortcuts':{'overrides':{'Shell: Open launcher\n':{'keys':['SUPER + Space'],'defaultKeys':['SUPER + SUPER_L','SUPER + D'],'modified':False}}}}))
         lua.write_text(lua.read_text().replace('dofile(' + json.dumps(str(ROOT/'shell/assets/hyprland/layouts.lua')),
@@ -242,6 +243,36 @@ app.exec()
         report=ctl('repl','return hl.plugin.hyprbars.input_status()')
         assert 'resource=mismatch' in report and 'resource=ok' in report.split('resource=mismatch')[-1],report
         print('PASS: stale seat binding repaired and recorded',flush=True)
+        (base/'config/hics/dock.json').write_text('{"enabled":true,"position":"bottom","iconSize":44}')
+        # Real pointer clicks from an XWayland window on workspace 1 to
+        # a native Qt text field on workspace 2. Keep the pointer over the dock.
+        import re
+        children=subprocess.check_output(['ps','--ppid',str(compositor.pid),'-o','args='],text=True)
+        display=re.search(r'Xwayland\s+(:\d+)',children)
+        assert display and display.group(1)!=os.environ.get('DISPLAY')
+        subprocess.run(['cc',str(fixture/'x11-csd-drag.c'),'-lxcb','-o',str(base/'xclient')],check=True)
+        ctl('eval','hl.dispatch(hl.dsp.focus({window=hl.get_window('+json.dumps('address:'+origin)+')}))')
+        xapp=subprocess.Popen([str(base/'xclient')],env=dict(env,DISPLAY=display.group(1)),stdout=subprocess.DEVNULL)
+        processes.append(xapp)
+        wait(lambda:json.loads(ctl('-j','activewindow')).get('pid')==xapp.pid,'X11 source missing')
+        xaddr=active()
+        wait(lambda:len(state()['tasks'])==4,'Dock not ready')
+        time.sleep(.65)
+        def click_task(address):
+            def button():
+                return next((b for b in state()['tasks'] if address in b['ids'] and b['y']<900),None)
+            b=wait(button,lambda:str(state()['tasks']),4)
+            point('move',round(b['x']),round(b['y']))
+            point('button',272,1);point('button',272,0)
+            wait(lambda:active()==address,lambda:str(state())+ctl('repl','return hl.plugin.hyprbars.input_status()')[-550:],3)
+        for i in range(10):
+            if i:click_task(xaddr)
+            click_task(target)
+            send(32,1);send(32,0)
+            wait(lambda:typed.read_text()=='abc'+'d'*(i+1),lambda:ctl('repl','return hl.plugin.hyprbars.input_status()')[-850:],2)
+        print('PASS: cross-workspace X11 to Qt dock clicks deliver the first key',flush=True)
+        xapp.terminate();xapp.wait(timeout=4)
+        (base/'config/hics/dock.json').write_text('{"enabled":false}')
         client.terminate();client.wait(timeout=4)
         ctl('eval','hl.dispatch(hl.dsp.focus({window=hl.get_window('+json.dumps('address:'+origin)+')}))')
         wait(lambda:state()['active']==origin,'Source not restored')
