@@ -30,10 +30,17 @@ struct Route {
     const char* owner;
     const char* resource;
     bool desktopMatches;
+    bool grabbed;
+    std::string_view layer;
+    int mode;
+    unsigned transition;
     bool operator==(const Route&) const = default;
 };
 using Clock = std::chrono::steady_clock;
 inline std::deque<std::pair<Clock::time_point, Route>> routes;
+inline unsigned transition = 0;
+inline PHLWINDOWREF lastObserved;
+inline CHyprSignalListener layerCommit;
 inline void observeRoute() {
     if (!g_pSeatManager || g_pSessionLockManager->isSessionLocked()) return;
     const auto window = Desktop::focusState()->window();
@@ -41,14 +48,29 @@ inline void observeRoute() {
     const auto current = g_pSeatManager->m_state.keyboardFocus.lock();
     const auto seat = g_pSeatManager->m_state.keyboardFocusResource.lock();
     const char* owner = !current ? "empty" : current == target ? "target" : "other";
-    if (g_pSeatManager->m_seatGrab) owner = "grab";
-    else if (current && current != target) {
+    if (lastObserved.lock() != window) {
+        lastObserved = window;
+        ++transition;
+    }
+    std::string_view name = "-";
+    int mode = -1;
+    if (current && current != target) {
         const auto view = Desktop::View::CWLSurface::fromResource(current);
-        if (view && Desktop::View::CLayerSurface::fromView(view->view())) owner = "layer";
+        const auto layer = view ? Desktop::View::CLayerSurface::fromView(view->view()) : nullptr;
+        if (layer) {
+            owner = "layer";
+            name = "other";
+#ifdef HICS_HYPRLAND_057
+            mode = layer->m_keyboardInteractivity;
+            for (const auto* known : {"hyprstack-background", "hyprstack-drawers", "hyprstack-area-picker",
+                                      "hyprstack-shortcut-help", "hics-keyboard-test"})
+                if (layer->m_namespace == known) name = known;
+#endif
+        }
     }
     const Route route{!target ? "none" : hics::window::x11(window) ? "x11" : "wayland",
         owner, !seat ? "absent" : current && seat->client() == current->client() ? "ok" : "mismatch",
-        target && target == Desktop::focusState()->surface()};
+        target && target == Desktop::focusState()->surface(), bool(g_pSeatManager->m_seatGrab), name, mode, transition};
     if (!routes.empty() && routes.back().second == route) return;
     if (routes.size() >= 48) routes.pop_front();
     routes.emplace_back(Clock::now(), route);
@@ -58,9 +80,9 @@ inline std::string routeReport() {
     std::string report;
     const auto now = Clock::now();
     for (const auto& [time, route] : routes)
-        report += std::format("{}ms ago {} owner={} resource={} desktop={}\n",
+        report += std::format("{}ms ago {} owner={} resource={} desktop={} grab={} layer={} mode={} switch={}\n",
             std::chrono::duration_cast<std::chrono::milliseconds>(now-time).count(),
-            route.backend, route.owner, route.resource, route.desktopMatches);
+            route.backend, route.owner, route.resource, route.desktopMatches, route.grabbed, route.layer, route.mode, route.transition);
     return report;
 }
 inline CHyprSignalListener seatChanged, workspaceChanged, key, windowChanged, windowOpened, windowClosed;
@@ -238,7 +260,24 @@ inline void install(HANDLE handle) {
 #ifndef NO_XWAYLAND
         syncXwm();
 #endif
-        if (promptPending || !g_pSeatManager->m_state.keyboardFocus.lock()) scheduleRepair();
+        layerCommit.reset();
+        const auto current = g_pSeatManager->m_state.keyboardFocus.lock();
+#ifdef HICS_HYPRLAND_057
+        const auto view = current ? Desktop::View::CWLSurface::fromResource(current) : nullptr;
+        const auto layer = view ? Desktop::View::CLayerSurface::fromView(view->view()) : nullptr;
+        if (layer) {
+            // An on-demand layer can relinquish input without unmapping.
+            // Recheck after the commit, never redirect an interactive field.
+            layerCommit = current->m_events.commit.listen([weak = PHLLSREF(layer), mode = layer->m_keyboardInteractivity]() mutable {
+                const auto live = weak.lock();
+                if (live && mode == live->m_keyboardInteractivity && mode != 0) return;
+                if (live) mode = live->m_keyboardInteractivity;
+                scheduleRepair();
+            });
+            scheduleRepair();
+        }
+#endif
+        if (promptPending || !current) scheduleRepair();
     });
     workspaceChanged = Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE) { scheduleRepair(true); });
     windowOpened = Event::bus()->m_events.window.open.listen([](PHLWINDOW window) {
@@ -265,6 +304,7 @@ inline void install(HANDLE handle) {
     key = Event::bus()->m_events.input.keyboard.key.listen(repairBeforeKey);
 }
 inline void remove() {
+    layerCommit.reset(); lastObserved.reset(); transition = 0;
     routes.clear();
     windowOpened.reset(); windowClosed.reset(); windowChanged.reset();
     prompt.reset(); promptPending = refreshPending = false;

@@ -231,6 +231,8 @@ ShellRoot {
    for iteration in range(8):
     set_layer('show',iteration);time.sleep(.2);send('move 40 40');send('button 272 1');send('button 272 0');time.sleep(.1)
     if iteration==0:
+     report=ctl('repl','return hl.plugin.hyprbars.input_status()')
+     assert 'layer=hics-keyboard-test mode=2' in report.splitlines()[-1],report
      before=count();key(30);assert count()==before,'A shell text field lost keyboard ownership to the application'
     if iteration%2:ctl('eval','hyprstack_layouts.action("dock-activate",'+json.dumps(address)+')')
     set_layer('hide' if iteration%3 else 'none',iteration);time.sleep(.25)
