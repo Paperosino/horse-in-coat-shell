@@ -3,6 +3,7 @@
 #include "../window-compat.hpp"
 #include <unistd.h>
 #include <hyprland/src/managers/SeatManager.hpp>
+#include <hyprland/src/protocols/core/Seat.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/devices/IKeyboard.hpp>
@@ -119,6 +120,16 @@ inline void repairFocus(bool shellReady, bool settled, bool lostXInput) {
     }
     const auto current = g_pSeatManager->m_state.keyboardFocus.lock();
     if (current == target) {
+#ifdef HICS_HYPRLAND_057
+        // sendKeyboardKey and sendKeyboardMods filter by the seat resource,
+        // independently of the focused surface. A retired wl_seat binding can
+        // leave that weak reference empty. Rebind only the same client, without
+        // a synthetic leave/enter or changing another surface's focus.
+        if (!g_pSeatManager->m_state.keyboardFocusResource && Desktop::focusState()->surface() == target) {
+            if (const auto seat = g_pSeatManager->seatResourceForClient(target->client()))
+                g_pSeatManager->m_state.keyboardFocusResource = seat;
+        }
+#endif
 #ifndef NO_XWAYLAND
         // Seat changes can precede the desktop active-window event. Recheck
         // activation once after the transition, without polling on keypress.
