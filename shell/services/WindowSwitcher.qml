@@ -17,8 +17,11 @@ Singleton {
     readonly property var selected: windows[index] ?? null
     readonly property var candidates: Hypr.toplevels.values.filter(w => Hypr.taskCandidate(w))
 
+    // A newly focused client can receive its IPC identity after activation.
+    readonly property string activeId: Hypr.activeToplevel?.lastIpcObject?.stableId ?? ""
+    onActiveIdChanged: remember()
     function remember(): void {
-        const id = Hypr.activeToplevel?.lastIpcObject.stableId;
+        const id = activeId;
         if (id) history = [id, ...history.filter(value => value !== id)].slice(0, 200);
     }
 
@@ -67,7 +70,6 @@ Singleton {
     Connections {
         target: Hypr
         function onActiveToplevelChanged(): void {
-            root.remember();
             if (root.opened) root.close();
         }
         function onStackingChanged(): void { root.close(); }
