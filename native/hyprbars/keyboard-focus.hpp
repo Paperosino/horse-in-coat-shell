@@ -40,7 +40,16 @@ using Clock = std::chrono::steady_clock;
 inline std::deque<std::pair<Clock::time_point, Route>> routes;
 inline unsigned transition = 0;
 inline PHLWINDOWREF lastObserved;
-inline CHyprSignalListener layerCommit;
+inline CHyprSignalListener layerCommit, pointerPress, touchFocus;
+inline WP<CWLSurfaceResource> desktopIntent;
+#ifdef HICS_HYPRLAND_057
+inline void rememberDesktopInput(const SP<CWLSurfaceResource>& surface) {
+    desktopIntent.reset();
+    const auto view = surface ? Desktop::View::CWLSurface::fromResource(surface) : nullptr;
+    const auto layer = view ? Desktop::View::CLayerSurface::fromView(view->view()) : nullptr;
+    if (layer && layer->m_namespace == "hyprstack-background") desktopIntent = surface;
+}
+#endif
 inline void observeRoute() {
     if (!g_pSeatManager || g_pSessionLockManager->isSessionLocked()) return;
     const auto window = Desktop::focusState()->window();
@@ -223,7 +232,14 @@ inline void repairFocus(bool shellReady, bool settled, bool lostXInput) {
         }
         // Never steal from another app, a text field or an interactive popup.
 #ifdef HICS_HYPRLAND_057
-        if (!layer || (Desktop::View::validMapped(layer) && layer->m_keyboardInteractivity != 0)) return;
+        if (!layer) return;
+        if (Desktop::View::validMapped(layer) && layer->m_keyboardInteractivity != 0) {
+            // The desktop can receive on-demand focus during a workspace
+            // transition without a click. Keep genuine desktop interactions,
+            // including menus and rename fields, until another window wins.
+            if (layer->m_keyboardInteractivity != 2 || layer->m_namespace != "hyprstack-background" ||
+                desktopIntent.lock() == current || !g_pGlobalState || !g_pGlobalState->config.enabled->value()) return;
+        }
 #else
         if (!layer || (Desktop::View::validMapped(layer) && layer->m_interactivity != 0)) return;
 #endif
@@ -254,6 +270,15 @@ inline void install(HANDLE handle) {
         activate = reinterpret_cast<Activate>(symbol.address);
         break;
     }
+#endif
+#ifdef HICS_HYPRLAND_057
+    pointerPress = Event::bus()->m_events.input.mouse.button.listen([](IPointer::SButtonEvent e, Event::SCallbackInfo&) {
+        if (e.state == WL_POINTER_BUTTON_STATE_PRESSED)
+            rememberDesktopInput(g_pSeatManager->m_state.pointerFocus.lock());
+    });
+    touchFocus = g_pSeatManager->m_events.touchFocusChange.listen([] {
+        if (const auto surface = g_pSeatManager->m_state.touchFocus.lock()) rememberDesktopInput(surface);
+    });
 #endif
     seatChanged = g_pSeatManager->m_events.keyboardFocusChange.listen([] {
         observeRoute();
@@ -293,6 +318,7 @@ inline void install(HANDLE handle) {
         }
     });
     windowChanged = Event::bus()->m_events.window.active.listen([](PHLWINDOW window, Desktop::eFocusReason reason) {
+        if (window) desktopIntent.reset();
         if (const auto dialog = prompt.lock(); dialog && window && dialog != window) {
             // A newly mapped browser or focus-follows-mouse must not take
             // input from the unlock request. Respect explicit user switches.
@@ -304,6 +330,7 @@ inline void install(HANDLE handle) {
     key = Event::bus()->m_events.input.keyboard.key.listen(repairBeforeKey);
 }
 inline void remove() {
+    pointerPress.reset(); touchFocus.reset(); desktopIntent.reset();
     layerCommit.reset(); lastObserved.reset(); transition = 0;
     routes.clear();
     windowOpened.reset(); windowClosed.reset(); windowChanged.reset();

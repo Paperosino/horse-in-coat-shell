@@ -153,7 +153,23 @@ class CStackingInput {
                         panel = panel || bool(Desktop::viewState()->hitTest().layerSurfaceAt(pos,
                             &monitor->m_layerSurfaceLayers[index], &local, &layer));
                 }
-                if (!window && !panel) Desktop::focusState()->fullWindowFocus(nullptr, Desktop::FOCUS_REASON_CLICK);
+                if (!window && !panel) {
+                    Desktop::focusState()->fullWindowFocus(nullptr, Desktop::FOCUS_REASON_CLICK);
+#ifdef HICS_HYPRLAND_057
+                    // Clearing the window also clears the seat. A deliberate
+                    // background click must still reach desktop icon controls.
+                    const auto surface = HicsKeyboardFocus::desktopIntent.lock();
+                    if (surface && surface == g_pSeatManager->m_state.pointerFocus.lock() &&
+                        !Desktop::focusState()->window() && !g_pSeatManager->m_state.keyboardFocus &&
+                        !g_pSeatManager->m_seatGrab && g_pInputManager->m_exclusiveKeyboardLSes.empty() &&
+                        !g_pSessionLockManager->isSessionLocked()) {
+                        const auto view = Desktop::View::CWLSurface::fromResource(surface);
+                        const auto layer = view ? Desktop::View::CLayerSurface::fromView(view->view()) : nullptr;
+                        if (layer && Desktop::View::validMapped(layer) && layer->m_keyboardInteractivity == 2)
+                            Desktop::focusState()->rawSurfaceFocus(surface);
+                    }
+#endif
+                }
             } else {
                 finishDrag();
             }
