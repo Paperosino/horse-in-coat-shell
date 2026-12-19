@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="460" viewBox="0 0 1440 460" role="img" aria-labelledby="title">
+  <title id="title">hics — horse in a coat shell</title>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".35">
+      <stop stop-color="#161528"/><stop offset=".44" stop-color="#262044"/><stop offset="1" stop-color="#684c91"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fff0b7"/><stop offset=".53" stop-color="#ffa998"/><stop offset="1" stop-color="#ed6f95"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="1440" height="460" rx="44"/></clipPath>
+    <path id="star" d="M0-24Q2-2 22 0Q2 2 0 24Q-2 2-22 0Q-2-2 0-24"/>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path fill="url(#sky)" d="M0 0H1440V460H0Z"/>
+    <g fill="none" stroke="#cdbbff" opacity=".16" stroke-width="2">
+      <circle cx="1070" cy="301" r="290"/><circle cx="1070" cy="301" r="322"/><circle cx="1070" cy="301" r="354"/>
+    </g>
+    <circle cx="1070" cy="301" r="258" fill="url(#sun)"/>
+    <path d="M475 469C785 370 809 181 1024 286S1243 169 1450 158V470H475" fill="#b696ee"/>
+    <path d="M520 452C737 415 769 279 905 327S1117 423 1235 333Q1364 233 1450 261V470H520" fill="#7055aa"/>
+    <path d="M240 468Q420 374 640 410T982 383Q1114 351 1271 377T1450 304V470Z" fill="#413474"/>
+    <g fill="#c6f4ce"><use href="#star" x="735" y="144"/><use href="#star" x="1356" y="89"/><circle cx="837" cy="71" r="5"/><circle cx="668" cy="281" r="5"/></g>
+    <g fill="#ffc5b4"><use href="#star" transform="translate(800 242) scale(.6)"/><use href="#star" transform="translate(1271 104) scale(.5)"/><circle cx="591" cy="69" r="4"/><circle cx="692" cy="93" r="3"/></g>
+    <!-- Original hics mascot, redrawn at poster scale. -->
+    <g transform="translate(760 29) scale(4.95)">
+      <path d="M16 91L22 63L37 53L59 52L74 64L85 91Z" fill="#ffd7a6"/>
+      <path d="M28 66L41 55L50 69L40 92H19ZM57 55L71 67L81 92H49Z" fill="#27203c"/>
+      <path d="M40 57L49 68L46 86L58 65L55 52Z" fill="#f3a277"/>
+      <path d="M29 55L32 39L38 31L39 16L47 24L55 11L59 28L70 36L82 43L85 52L78 61L61 59L52 51L48 63Z" fill="#ffdfae"/>
+      <path d="M29 58L21 51L30 41L20 43L32 29L24 31L37 17L40 29L47 20L45 33L37 45L36 57Z" fill="#171429"/>
+      <path d="M52 21L55 17L56 28L51 26Z" fill="#be785e"/>
+      <path d="M40 36L71 39L70 44L63 43L59 51L48 49L45 41L39 40Z" fill="#171429"/>
+      <path d="M51 40L55 40.4L50 46H49Z" fill="#9481c4"/>
+      <ellipse cx="77" cy="50" rx="2" ry="2.5" fill="#171429"/>
+      <path d="M68 57Q72 59 78 59" stroke="#171429" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <path d="M38 57L47 68L38 74L44 88M61 55L53 67L60 74L52 87" fill="none" stroke="#ffe0ad" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="46" cy="78" r="2" fill="#ffe0ad"/>
+    </g>
+    <path d="M119 255V106M119 209C119 141 219 141 219 209V255M297 168V255M455 176A55 55 0 1 0 455 247M610 172C573 148 516 162 521 191C525 216 611 201 609 237C608 267 549 276 515 249" fill="none" stroke="#fff4e5" stroke-width="40" stroke-linecap="round"/>
+    <circle cx="297" cy="102" r="26" fill="#aff1c2"/>
+    <text x="98" y="350" font-family="DejaVu Sans, sans-serif" font-size="35" letter-spacing="5" fill="#ddd2ff">horse in a coat shell</text>
+  </g>
+</svg>
