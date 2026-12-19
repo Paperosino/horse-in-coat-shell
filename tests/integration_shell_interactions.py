@@ -321,7 +321,16 @@ ShellRoot {
         wait(lambda:state()["snapReady"]==2,"No shell clients")
         original=window(b)['size']
         snap(a,'left')
-        time.sleep(.5)
+        # The whole body of Context B should be blue, including the upper
+        # left of the thumbnail during an overlapping focus handoff.
+        from PIL import Image
+        def captured():
+            path=base/'snap.png'
+            subprocess.run(['grim',str(path)],env=env,check=True)
+            with Image.open(path) as image:
+                return all(b>120 and r<85 and g<110
+                           for r,g,b in (image.getpixel((x,y))[:3] for x in (770,1120) for y in (385,590)))
+        wait(captured,'Missing or displaced snap thumbnail',4)
         send(keyboard,'key 28 1');send(keyboard,'key 28 0')
         time.sleep(.5)
         assert window(b)['at'][0]==640

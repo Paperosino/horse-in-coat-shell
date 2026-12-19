@@ -1584,6 +1584,12 @@ local function offer_snap(window, zone, zones)
             local bounds, f = maximized_geometry(window), zones[slot]
             local h = bounds.height + header_height(window)
             local r = mon.reserved
+            -- A live focus transformer exports monitor-space pixels into the
+            -- standalone thumbnail. Finish the handoff before the first capture.
+            local motion = hl.plugin.hics_motion
+            if motion and motion.focus_animation then
+                motion.focus_animation(window.address, windowIdentity.hex(window.stable_id), "off")
+            end
             assistSerial = assistSerial + 1
             assist = {serial=assistSerial, source=window.address, id=window.stable_id, zone=zone,
                 monitor=mon.name, workspace=ws.id, candidates=candidates, slot=slot}
