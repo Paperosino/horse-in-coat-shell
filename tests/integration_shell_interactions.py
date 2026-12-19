@@ -311,6 +311,10 @@ ShellRoot {
             time.sleep(.45)
             assert window(helper)['floating'] and window(helper)['size']==[360,220],(mode,rect(helper))
             print("PASS",mode,flush=True)
+        # Simulated metadata only, not a launch of Steam or PortProton.
+        for app,title,expected_float in (('steam','Friends List',True),('PortProton','Загрузка',True),('steam','Steam',False)):
+            probe=launch(['kitty','--class',app,'--title',title,'sleep','60'])
+            wait(lambda:window(probe)['floating']==expected_float,lambda:(app,title,window(probe)))
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_SNAP_ASSIST"):
         def snap(source,zone):
@@ -320,7 +324,14 @@ ShellRoot {
             wait(lambda:'snap-assist' in ctl('layers'),'No picker')
         wait(lambda:state()["snapReady"]==2,"No shell clients")
         original=window(b)['size']
-        snap(a,'left')
+        x,y=window(a)['at']
+        move(x+130,y-14)
+        send(pointer,'button 272 1')
+        for dx in (12,40,80):
+            move(x+130-dx,y-14+dx)
+        move(2,450)
+        send(pointer,'button 272 0')
+        wait(lambda:'snap-assist' in ctl('layers'),'No picker after edge drag')
         # The whole body of Context B should be blue, including the upper
         # left of the thumbnail during an overlapping focus handoff.
         from PIL import Image
