@@ -82,3 +82,20 @@ static bool centerFloatingWindow(PHLWINDOW window, bool inferParent) {
     window->layoutTarget()->setPositionGlobal(CBox{position, size});
     return true;
 }
+
+// Use client constraints, not the size imposed by a layout or the presence
+// of another toplevel from the same process.
+static bool isAuxiliaryWindow(const PHLWINDOW& window) {
+    if (hics::window::overrideRedirect(window)) return false;
+    if (hics::window::modal(window) || hics::window::parent(window)) return true;
+#ifdef HICS_HYPRLAND_057
+    if (window->backend().traits().transient) return true;
+    const auto hints = window->backend().geometryHints(Desktop::View::eBackendState::BACKEND_STATE_CURRENT);
+    const auto& lo = hints.minSize;
+    const auto& hi = hints.maxSize;
+#else
+    const auto lo = window->minSize();
+    const auto hi = window->maxSize();
+#endif
+    return lo && hi && lo->x > 0 && lo->y > 0 && *lo == *hi;
+}

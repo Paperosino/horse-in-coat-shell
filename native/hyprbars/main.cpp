@@ -260,6 +260,10 @@ int animateLuaWindow(lua_State* L) {
             std::format("{:x}", hics::window::stableID(w)) == id) { window = w; break; }
     }
     if (!window) { lua_pushboolean(L, false); return 1; }
+    if (operation == "auxiliary") {
+        lua_pushboolean(L, isAuxiliaryWindow(window));
+        return 1;
+    }
     if (operation == "keep-above") {
         lua_pushboolean(L,hics::above::set(window,lua_toboolean(L,4)));
         return 1;

@@ -444,8 +444,33 @@ local function layout_workspace(workspace)
     return workspace and (not workspace.special or not workspace.name:match("^special:hyprstack%-minimized%-"))
 end
 
+-- Window roles are independent of decoration policy. Keep the decision tied
+-- to the mapped instance, including through mode changes and minimize/restore.
+local auxiliary = {}
+local function is_auxiliary(window)
+    return window and windowIdentity.same(auxiliary[window.address], window.stable_id)
+end
+
+local function classify_auxiliary(window)
+    if not window or not window.mapped or window.pinned or not window.workspace then return false end
+    local plugin = hl.plugin.hyprbars
+    local class, title = (window.class or ""):lower(), window.title or ""
+    local helper = (class == "steam" and (title == "Friends" or title == "Friends List"
+        or title == "Друзья" or title == "Список друзей" or title == "Friends & Chat" or title == "Друзья и чат"))
+        or (class == "portproton" and (title == "Loading" or title == "Загрузка"
+        or title == "PortProton is starting" or title == "Запуск PortProton"))
+    if not helper and not is_auxiliary(window) and not (plugin and plugin.animate_window and
+        plugin.animate_window(window.address,windowIdentity.hex(window.stable_id),"auxiliary")) then return false end
+    auxiliary[window.address] = window.stable_id
+    if not window.floating and window.fullscreen == 0 then
+        hl.dispatch(hl.dsp.window.float({window=window, action="enable"}))
+    end
+    return true
+end
+hl.on("window.close", function(window) auxiliary[window.address] = nil end)
+
 local function stack_eligible(window)
-    return window and window.mapped and not window.pinned and layout_workspace(window.workspace)
+    return window and window.mapped and not window.pinned and not is_auxiliary(window) and layout_workspace(window.workspace)
 end
 
 local function record_for(window)
@@ -1272,7 +1297,7 @@ end
 function layouts.toggle_floating(window)
     if layouts.mode() == "canvas" then return layouts.canvas_action("fill") end
     window = window or hl.get_active_window()
-    if layouts.mode() ~= "scrolling" or not window or not eligible(window) then return end
+    if layouts.mode() ~= "scrolling" or not window or not eligible(window) or is_auxiliary(window) then return end
     change(function()
         local record = record_for(window) or { id = window.stable_id }
         records[window.address] = record
@@ -1540,7 +1565,7 @@ local function offer_snap(window, zone, zones)
     end
     local candidates, occupied = {}, {}
     for _, other in ipairs(hl.get_windows()) do
-        if other ~= window and eligible(other) and other.workspace == ws and other.monitor == mon and other.fullscreen ~= 2 then
+        if other ~= window and eligible(other) and not is_auxiliary(other) and other.workspace == ws and other.monitor == mon and other.fullscreen ~= 2 then
             local record = record_for(other)
             local fixed = record and record.snapped and zones[record.snapped.zone]
             if fixed and not record.maximized then
@@ -1578,7 +1603,7 @@ function layouts.choose_snap(serial, id)
     local address = s.candidates[id]
     if not address or layouts.mode() ~= "stacking" then return false end
     local source, target = hl.get_window("address:"..s.source), hl.get_window("address:"..address)
-    if not eligible(source) or not eligible(target) or not windowIdentity.same(source.stable_id,s.id)
+    if not eligible(source) or not eligible(target) or is_auxiliary(target) or target.fullscreen == 2 or not windowIdentity.same(source.stable_id,s.id)
         or not windowIdentity.same(target.stable_id,id) or target.workspace ~= source.workspace
         or source.workspace.id ~= s.workspace or source.monitor.name ~= s.monitor
         or target.monitor ~= source.monitor or source.monitor.active_workspace ~= source.workspace then return false end
@@ -1590,7 +1615,7 @@ end
 function layouts.snap(address, stable_id, zone, monitor_name)
     if layouts.mode() ~= "stacking" then return false end
     local window = hl.get_window("address:" .. address)
-    if not window or not windowIdentity.same(window.stable_id, stable_id) or not eligible(window) or window.fullscreen == 2 then return false end
+    if is_auxiliary(window) or not window or not windowIdentity.same(window.stable_id, stable_id) or not eligible(window) or window.fullscreen == 2 then return false end
     local zones = {
         full={0,0,1,1}, left={0,0,0.5,1}, right={0.5,0,1,1}, top={0,0,1,0.5}, bottom={0,0.5,1,1},
         ["top-left"]={0,0,0.5,0.5}, ["top-right"]={0.5,0,1,0.5},
@@ -3071,7 +3096,7 @@ hl.on("window.close", function(window)
     end
 end)
 for _, window in ipairs(hl.get_windows()) do
-    if window.pinned then place_picture_in_picture(window) end
+    if window.pinned then place_picture_in_picture(window) else classify_auxiliary(window) end
 end
 hl.on("window.title", place_picture_in_picture)
 -- Pinning alone spans workspaces; keep PiP above newly focused floating windows.
@@ -3085,6 +3110,7 @@ hl.on("window.active", function()
 end)
 hl.on("window.open", function(window)
     if place_picture_in_picture(window) then return end
+    classify_auxiliary(window)
     if layouts.mode() == "canvas" then return end
     place_telegram_webview(window)
     schedule_float_center(window)
@@ -3093,7 +3119,11 @@ hl.on("window.open", function(window)
     if window.fullscreen == 2 then layouts.fullscreen_space(window) end
     schedule_telegram_media(window)
 end)
-hl.on("window.title", schedule_telegram_media)
+hl.on("window.title", function(window)
+    local class = (window.class or ""):lower()
+    if class == "steam" or class == "portproton" then classify_auxiliary(window) end
+    schedule_telegram_media(window)
+end)
 hl.on("window.move_to_workspace", sync_window)
 local function sync_stacking_fullscreen(window)
     if telegram_media(window) then

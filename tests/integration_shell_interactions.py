@@ -274,6 +274,44 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_WINDOW_ROLES"):
+        wait(lambda:state()["snapReady"]==2,"No shell clients")
+        def pip():
+            p=launch(['kitty','--class','org.hics.PiP','--title','Picture-in-Picture','sleep','60'])
+            wait(lambda:window(p)['pinned'],'Not pinned')
+            return p
+        p=pip()
+        def move_pip(p):
+            ctl('repl','local w=hl.get_window('+json.dumps('address:'+window(p)['address'])+');hl.dispatch(hl.dsp.window.resize({window=w,x=420,y=280,relative=false}));hl.dispatch(hl.dsp.window.move({window=w,x=710,y=430,relative=false}))')
+        move_pip(p)
+        time.sleep(1.4)
+        rect=lambda p:(window(p)['at'],window(p)['size'])
+        expected=rect(p)
+        path=base/'config/hics/pip-geometry.json'
+        assert expected==([710,430],[420,280]) and path.exists()
+        p.terminate();p.wait(timeout=4)
+        wait(lambda:not window(p),'Old window still mapped')
+        assert json.loads(path.read_text())["width"]==420
+        assert ctl('reload')=='ok'
+        wait(lambda:ctl('repl','return type(hyprstack_layouts)')=='table','No layouts after reload')
+        p=pip()
+        time.sleep(.5)
+        print("PiP after reload",rect(p),flush=True)
+        assert rect(p)==expected
+        ctl("repl",'hyprstack_layouts.set_mode("tiling",false)')
+        helper=launch(['python3','-c','import gi;gi.require_version("Gtk","3.0");from gi.repository import Gtk;w=Gtk.Window(title="Fixed");w.set_default_size(360,220);w.set_resizable(False);w.show_all();Gtk.main()'],{'GDK_BACKEND':'wayland'})
+        def aux(p):
+            w=window(p)
+            return ctl("repl",'return hl.plugin.hyprbars.animate_window("'+w["address"]+'","'+w["stableId"]+'","auxiliary")')
+        time.sleep(.5)
+        print("Fixed",aux(helper),window(helper)['floating'],rect(helper),"normal",aux(a),flush=True)
+        assert aux(helper)=='true' and aux(a)=='false'
+        for mode in ('scrolling','stacking','canvas','tiling'):
+            assert ctl("repl",'return hyprstack_layouts.set_mode("'+mode+'",false)')=='true'
+            time.sleep(.45)
+            assert window(helper)['floating'] and window(helper)['size']==[360,220],(mode,rect(helper))
+            print("PASS",mode,flush=True)
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_SNAP_ASSIST"):
         def snap(source,zone):
             w=window(source)
