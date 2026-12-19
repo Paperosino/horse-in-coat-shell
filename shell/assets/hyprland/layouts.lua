@@ -3007,17 +3007,72 @@ local pip_pattern = "(?i)^(Picture[- ]in[- ]Picture|Картинка в карт
 hl.window_rule({name = "hics-pip", match = {title = pip_pattern}, float = true, pin = true,
     keep_aspect_ratio = true, no_initial_focus = true, ["hyprbars:no_bar"] = no_titlebar})
 local picture_in_picture_windows = {}
+local pip_path = config_dir .. "/pip-geometry.json"
+local pip_saved = read(pip_path)
+local pip_timer
+local function remember_pip(window)
+    local mon = window.monitor
+    if not mon or window.fullscreen ~= 0 or window.hidden or not window.floating then return end
+    local box = geometry(window)
+    if box.width < 2 or box.height < 2 then return end
+    box.x, box.y, box.monitor = box.x - mon.x, box.y - mon.y, mon.name
+    for field, value in pairs(box) do
+        if pip_saved[field] ~= value then
+            local ok, err = pcall(write, pip_path, box)
+            if ok then pip_saved = box else print("hics: PiP save failed", err) end
+            return
+        end
+    end
+end
+
+-- Some clients move PiP directly without starting a compositor drag.
+-- Sample only while PiP exists. A stationary window causes no writes.
+local function watch_pip()
+    if pip_timer or not next(picture_in_picture_windows) then return end
+    pip_timer = hl.timer(function()
+        pip_timer = nil
+        for address, w in pairs(picture_in_picture_windows) do
+            if w.mapped and w.pinned then remember_pip(w)
+            else picture_in_picture_windows[address] = nil end
+        end
+        watch_pip()
+    end, {timeout = 1000, type = "oneshot"})
+end
+
+local function restore_pip(window)
+    for _, field in ipairs({"x","y","width","height"}) do
+        if type(pip_saved[field]) ~= "number" or math.abs(pip_saved[field]) > 1000000 then return end
+    end
+    if pip_saved.width <= 1 or pip_saved.height <= 1 then return end
+    local mon = window.monitor
+    if not mon then return end
+    local target = fit_geometry(window, {x=mon.x+pip_saved.x, y=mon.y+pip_saved.y,
+        width=pip_saved.width, height=pip_saved.height}, 0)
+    set_geometry(window, target)
+end
 local function place_picture_in_picture(window)
     if not window or not window.mapped then return false end
     local title = (window.title or ""):lower():gsub("-", " ")
     if title ~= "picture in picture" and window.title ~= "Картинка в картинке" then return false end
     if not window.floating then float(window, true) end
     if not window.pinned then hl.dispatch(hl.dsp.window.pin({window = window, action = "enable"})) end
-    picture_in_picture_windows[window.address] = window
+    if picture_in_picture_windows[window.address] ~= window then
+        picture_in_picture_windows[window.address] = window
+        restore_pip(window)
+        watch_pip()
+    end
     raise(window)
     return true
 end
-hl.on("window.close", function(window) picture_in_picture_windows[window.address] = nil end)
+hl.on("window.close", function(window)
+    if picture_in_picture_windows[window.address] == window then
+        picture_in_picture_windows[window.address] = nil
+        remember_pip(window)
+    end
+end)
+for _, window in ipairs(hl.get_windows()) do
+    if window.pinned then place_picture_in_picture(window) end
+end
 hl.on("window.title", place_picture_in_picture)
 -- Pinning alone spans workspaces; keep PiP above newly focused floating windows.
 hl.on("window.active", function()
