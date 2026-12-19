@@ -1565,7 +1565,7 @@ local function offer_snap(window, zone, zones)
     end
     local candidates, occupied = {}, {}
     for _, other in ipairs(hl.get_windows()) do
-        if other ~= window and eligible(other) and not is_auxiliary(other) and other.workspace == ws and other.monitor == mon and other.fullscreen ~= 2 then
+        if other ~= window and stack_eligible(other) and other.workspace == ws and other.monitor == mon and other.fullscreen ~= 2 then
             local record = record_for(other)
             local fixed = record and record.snapped and zones[record.snapped.zone]
             if fixed and not record.maximized then
@@ -1592,9 +1592,9 @@ local function offer_snap(window, zone, zones)
             end
             assistSerial = assistSerial + 1
             assist = {serial=assistSerial, source=window.address, id=window.stable_id, zone=zone,
-                monitor=mon.name, workspace=ws.id, candidates=candidates, slot=slot}
+                monitor=mon.name, workspace=key(ws), candidates=candidates, slot=slot}
             hl.dispatch(hl.dsp.event("hics-snap:"..json.encode({serial=assistSerial, monitor=mon.name,
-                workspace=ws.id, origin=window.address, source=windowIdentity.hex(window.stable_id), candidates=candidates,
+                workspace=ws.id, workspaceName=ws.name, origin=window.address, source=windowIdentity.hex(window.stable_id), candidates=candidates,
                 x=r.left+f[1]*bounds.width, y=r.top+f[2]*h,
                 width=(f[3]-f[1])*bounds.width, height=(f[4]-f[2])*h})))
             return
@@ -1609,10 +1609,10 @@ function layouts.choose_snap(serial, id)
     local address = s.candidates[id]
     if not address or layouts.mode() ~= "stacking" then return false end
     local source, target = hl.get_window("address:"..s.source), hl.get_window("address:"..address)
-    if not eligible(source) or not eligible(target) or is_auxiliary(target) or target.fullscreen == 2 or not windowIdentity.same(source.stable_id,s.id)
+    if not stack_eligible(source) or not stack_eligible(target) or target.fullscreen == 2 or not windowIdentity.same(source.stable_id,s.id)
         or not windowIdentity.same(target.stable_id,id) or target.workspace ~= source.workspace
-        or source.workspace.id ~= s.workspace or source.monitor.name ~= s.monitor
-        or target.monitor ~= source.monitor or source.monitor.active_workspace ~= source.workspace then return false end
+        or key(source.workspace) ~= s.workspace or source.monitor.name ~= s.monitor
+        or target.monitor ~= source.monitor or (source.monitor.active_special_workspace or source.monitor.active_workspace) ~= source.workspace then return false end
     local record = record_for(source)
     if not record or not record.snapped or record.snapped.zone ~= s.zone then return false end
     return layouts.snap(address,id,s.slot,s.monitor)
@@ -1621,7 +1621,7 @@ end
 function layouts.snap(address, stable_id, zone, monitor_name)
     if layouts.mode() ~= "stacking" then return false end
     local window = hl.get_window("address:" .. address)
-    if is_auxiliary(window) or not window or not windowIdentity.same(window.stable_id, stable_id) or not eligible(window) or window.fullscreen == 2 then return false end
+    if not stack_eligible(window) or not windowIdentity.same(window.stable_id, stable_id) or window.fullscreen == 2 then return false end
     local zones = {
         full={0,0,1,1}, left={0,0,0.5,1}, right={0.5,0,1,1}, top={0,0,1,0.5}, bottom={0,0.5,1,1},
         ["top-left"]={0,0,0.5,0.5}, ["top-right"]={0.5,0,1,0.5},

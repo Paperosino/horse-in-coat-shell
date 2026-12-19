@@ -22,7 +22,8 @@ StyledWindow {
     readonly property real unit: Tokens.scale
     readonly property var windows: !offer ? [] : Hypr.toplevels.values.filter(w => {
         const ipc = w.lastIpcObject;
-        return ipc?.mapped && offer.candidates[ipc.stableId] === ipc.address && ipc.workspace?.id === offer.workspace;
+        return ipc?.mapped && offer.candidates[ipc.stableId] === ipc.address &&
+               (offer.workspaceName !== undefined ? ipc.workspace?.name === offer.workspaceName : ipc.workspace?.id === offer.workspace);
     }).sort((a,b) => a.lastIpcObject.focusHistoryID - b.lastIpcObject.focusHistoryID)
     name: "snap-assist"
     screen: Screens.screens.find(s => s.name === offer?.monitor) ?? Screens.screens[0]
