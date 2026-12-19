@@ -300,6 +300,9 @@ class CStackingInput {
         m_dragMode = MBIND_INVALID;
         m_dragMoved = false;
         if (!moved || mode == MBIND_INVALID) { HyprstackSnap::clear(); return; }
+        // The compositor may clear the preview before the release callback.
+        // Resolve the final pointer position even when no last frame ran.
+        if (mode == MBIND_MOVE) HyprstackSnap::update(window, pos);
         const auto snap = mode == MBIND_MOVE ? HyprstackSnap::drop() : HyprstackSnap::Drop{};
         HyprstackSnap::clear();
         if (m_releaseTimer) g_pEventLoopManager->removeTimer(m_releaseTimer);
