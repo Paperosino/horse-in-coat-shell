@@ -127,6 +127,8 @@ HICS_TEST_SNAP=1 python3 tests/integration_stacking_drag.py
 
 Выберите карточку мышью или стрелками и Enter. Escape, крестик и щелчок снаружи завершают подбор без изменения уже размещённых окон. В подбор попадают обычные открытые окна текущего рабочего стола и монитора. Окна, уже занявшие зоны, повторно не предлагаются. Перетащите окно за заголовок от края, чтобы вернуть его размер до первой привязки. Это работает и для окон из подбора.
 
+Привязка работает и на открытом специальном рабочем столе, например `special:music`. Подбор остаётся на этом столе. Окна с обычного стола под ним и свёрнутые окна из служебного хранилища в подбор не попадают.
+
 ## Вспомогательные окна и PiP
 
 В стакинге, скроллинге, тайлинге и на холсте hics оставляет плавающими модальные и дочерние окна, а также окна с одинаковыми положительными минимумом и максимумом по обеим осям. Для отдельных названий окон друзей Steam и запуска PortProton предусмотрены дополнительные правила. Если приложение не объявляет роль, задаёт свободный размер и использует другое название, его окно может остаться обычным. Правила заголовков от этих признаков не зависят.
@@ -139,4 +141,6 @@ HICS_TEST_SNAP=1 python3 tests/integration_stacking_drag.py
 HICS_TEST_SNAP=1 python3 tests/integration_stacking_drag.py
 HICS_TEST_SNAP_ASSIST=1 python3 tests/integration_shell_interactions.py
 HICS_TEST_WINDOW_ROLES=1 python3 tests/integration_shell_interactions.py
+HICS_TEST_SNAP_SPECIAL=1 HICS_TEST_SNAP=1 python3 tests/integration_stacking_drag.py
+HICS_TEST_SNAP_SPECIAL=1 HICS_TEST_SNAP_ASSIST=1 python3 tests/integration_shell_interactions.py
 ```

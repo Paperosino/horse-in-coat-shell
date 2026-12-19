@@ -307,6 +307,10 @@ ShellRoot {
    assert 'minimized' not in window(main.pid)['workspace']['name'],window(main.pid)
    print('PASS: native CSD maximize toggle, minimize and restore', 'X11 EWMH' if x11 else 'GTK4 xdg-shell',flush=True)
   if os.environ.get('HICS_TEST_SNAP'):
+   if os.environ.get('HICS_TEST_SNAP_SPECIAL'):
+    ctl('repl','local w=hl.get_window("address:'+address+'");hl.dispatch(hl.dsp.focus({workspace="special:music"}));hl.dispatch(hl.dsp.window.move({window=w,workspace="special:music",follow=false}));hl.dispatch(hl.dsp.focus({window=w}))')
+    time.sleep(.45)
+    assert window(main.pid)['workspace']['name']=='special:music'
    def snap_status():return json.loads(ctl('repl','return hl.plugin.hyprbars.snap_zones("status")'))
    width,height=monitor['width'],monitor['height']
    edges={'left':(2,height//2),'right':(width-2,height//2),'bottom':(width//2,height-2),
@@ -325,6 +329,7 @@ ShellRoot {
     status=snap_status();assert status['zone']==zone,(zone,status)
     send('button 272 0');time.sleep(.45)
     w=window(main.pid);box=status['preview']
+    if os.environ.get('HICS_TEST_SNAP_SPECIAL'):assert w['workspace']['name']=='special:music'
     assert not snap_status()['active']
     assert abs(w['at'][0]-box['x'])<=3 and abs(w['size'][0]-box['width'])<=3,(zone,box,w)
     assert abs(w['at'][1]+w['size'][1]-box['y']-box['height'])<=3,(zone,box,w)

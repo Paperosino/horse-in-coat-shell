@@ -71,6 +71,8 @@ try:
         with (base/('app-'+str(len(processes))+'.log')).open('w') as log:p=subprocess.Popen(command,env=dict(env,**(extra or {})),stdout=log,stderr=subprocess.STDOUT)
         processes.append(p);wait(lambda:window(p),'Client did not map');return p
     # Real external windows, copied plugins and the production drawer root.
+    if os.environ.get("HICS_TEST_SNAP_SPECIAL"):
+        ctl("repl",'hl.dispatch(hl.dsp.focus({workspace="special:music"}))')
     a=launch(['kitty','--class','org.hics.Context','--title','Context A','-o','background=#b02020','-o','confirm_os_window_close=0','sleep','180'])
     b=launch(['kitty','--class','org.hics.ContextB','--title','Context B','-o','background=#2030b0','-o','confirm_os_window_close=0','sleep','180'])
     for p,x,y in ((a,120,180),(b,240,260)):
@@ -323,6 +325,8 @@ ShellRoot {
             assert reply=="true",reply
             wait(lambda:'snap-assist' in ctl('layers'),'No picker')
         wait(lambda:state()["snapReady"]==2,"No shell clients")
+        if os.environ.get("HICS_TEST_SNAP_SPECIAL"):
+            assert all(window(p)["workspace"]["name"]=="special:music" for p in (a,b))
         original=window(b)['size']
         x,y=window(a)['at']
         move(x+130,y-14)
