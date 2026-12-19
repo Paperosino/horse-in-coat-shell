@@ -1,111 +1,100 @@
 <p align="center">
-  <img src="shell/assets/logo.svg" width="86" alt="hics">
+  <img src="docs/media/brand/cover.svg" width="100%" alt="hics · horse in a coat shell">
 </p>
-<h1 align="center">hics</h1>
-<p align="center"><strong>A Hyprland desktop with four window layouts</strong></p>
-<p align="center"><a href="INSTALL.en.md">Installation</a>　·　<a href="docs/media/README.md">Gallery</a>　·　<a href="#first-steps">Shortcuts</a>　·　<a href="MAINTENANCE.md#обновление">Updates</a>　·　<a href="README.md">Русский</a></p>
+<h1 align="center">Four window layouts for Hyprland</h1>
+<p align="center">
+  <a href="INSTALL.en.md">Install</a> · <a href="docs/media/README.md">Gallery</a> · <a href="#keys">Shortcuts</a> · <a href="README.md">Русский</a>
+</p>
+
+**hics** is a desktop shell for Hyprland. Put your editor beside a browser, scroll through columns of windows or zoom out to find a project on the canvas. Press **Super+F1** to choose a layout and keep working with the same apps.
 
 <a id="demo"></a>
-
 <p align="center">
-  <a href="docs/media/desktop/dashboard.gif"><img src="docs/media/desktop/dashboard.png" width="100%" alt="The hics dashboard with calendar, clock and system gauges"></a>
+  <a href="docs/media/desktop/dashboard.gif"><img src="docs/media/desktop/dashboard.png" width="100%" alt="The hics dashboard with a calendar, clock and resource monitors"></a>
   <br>
-  <a href="docs/media/desktop/dashboard.gif">▶ Watch the dashboard</a>　·　
-  <a href="docs/media/desktop/modes.png">Window layout picker</a>　·　
-  <a href="docs/media/README.md#stills">Still images</a>
+  <a href="docs/media/desktop/dashboard.gif">▶ Watch the dashboard</a> · <a href="docs/media/README.md#stills">Still images</a>
 </p>
 
-Move and overlap windows in **stacking**, divide the screen in **tiling**, or browse columns in **scrolling**. **Canvas** gives you an infinite workspace with zoom, pan and a minimap.
+## Arrange your windows
 
-Press **Super+F1** to see the current shortcuts or switch layouts. The shell remembers window placement. Choose Russian, English or the system language in Settings.
+![Stacking · Tiling · Scrolling · Canvas](docs/media/brand/layouts.svg)
 
-## Explore hics
+- **Stacking** — move windows freely. Drag one to an edge or corner and pick a neighbour from the previews. Pull it away to restore its previous size.
+- **Tiling** — open apps side by side. New windows share the available space automatically.
+- **Scrolling** — swipe through columns with three fingers or move between windows with **Super+H** and **Super+L**.
+- **Canvas** — spread projects across an infinite canvas. Zoom in and out and use the minimap to navigate.
+
+[First-run layout picker](docs/media/desktop/modes.png) · [Snapping and PiP (RU)](docs/WINDOW_DECORATIONS.md) · [Touchpad gestures (RU)](CONFIGURATION.md#жесты-тачпада)
+
+## Desktop tour
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/media/desktop/control.gif"><img src="docs/media/desktop/control.png" width="100%" alt="Control center"></a>
-      <br><strong><a href="docs/media/desktop/control.gif">▶ Control center</a></strong><br>Middle-click Power, then select the pencil to rearrange blocks and choose quick actions.
+      <a href="docs/media/desktop/launcher.gif"><img src="docs/media/desktop/launcher.png" width="100%" alt="Launcher"></a>
+      <br><strong><a href="docs/media/desktop/launcher.gif">▶ Launcher</a></strong><br>
+      Press Super+D to find apps and files, evaluate an expression or run a command.
     </td>
     <td width="50%" valign="top">
-      <a href="docs/media/desktop/launcher.gif"><img src="docs/media/desktop/launcher.png" width="100%" alt="Launcher"></a>
-      <br><strong><a href="docs/media/desktop/launcher.gif">▶ Launcher</a></strong><br>Press Super+D to open the launcher. Compare the grid, tiles, detailed list and minimal view.
+      <a href="docs/media/desktop/control.gif"><img src="docs/media/desktop/control.png" width="100%" alt="Control centre"></a>
+      <br><strong><a href="docs/media/desktop/control.gif">▶ Control centre</a></strong><br>
+      Switch devices, adjust brightness and record your screen. Middle-click the power icon to show system load.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <a href="docs/media/desktop/sidebar.gif"><img src="docs/media/desktop/sidebar.png" width="100%" alt="Notifications"></a>
-      <br><strong><a href="docs/media/desktop/sidebar.gif">▶ Notifications</a></strong><br>Select the bell and filter messages by app or text.
+      <br><strong><a href="docs/media/desktop/sidebar.gif">▶ Notifications</a></strong><br>
+      Click the bell to search your history by app or message text.
     </td>
     <td width="50%" valign="top">
-      <a href="docs/media/desktop/editor.png"><img src="docs/media/desktop/editor.png" width="100%" alt="Layout editor"></a>
-      <br><strong><a href="docs/media/desktop/editor.png">Layout editor</a></strong><br>Use the arrows to reorder blocks and the eye button to hide individual controls.
+      <a href="docs/media/desktop/editor.png"><img src="docs/media/desktop/editor.png" width="100%" alt="Panel editor"></a>
+      <br><strong><a href="docs/media/desktop/editor.png">Panel editor</a></strong><br>
+      Click the pencil. Move blocks with the arrows and hide the ones you rarely use with the eye icon.
     </td>
   </tr>
 </table>
 
-[All four recordings and earlier demos](docs/media/README.md) · [Configuration and shortcuts (Russian)](CONFIGURATION.md)
+[All recordings and archive](docs/media/README.md) · [Panel settings (RU)](CONFIGURATION.md#содержимое-панели-управления)
 
-Captured in a separate hics session with a sample profile, notifications and device states. Select a card marked ▶ to play a recording.
+Screenshots and recordings show hics 1.1.1-198 in a separate session with sample data and a Russian interface. Select ▶ to play a recording.
 
-## Features
+<details>
+<summary><strong>What else is in the shell?</strong></summary>
 
-- **Four window modes.** Scrolling, stacking, tiling and canvas — an infinite
-  canvas with zoom, panning, grid snapping and a minimap. One key binding
-  cycles the modes; window placement and sizes are remembered.
-- **Spatial overview.** Thumbnails of windows and workspaces. In stacking —
-  Alt+Tab with window previews.
-- **Taskbar.** App grouping, pinning and previews, workspaces, system tray.
-  Element composition and placement are configurable.
-- **Dock.** A panel with pinned and running apps plus the full app list;
-  pin and unpin from the right-click menu.
-- **Search & launch.** Applications, calculator, clipboard, theme and
-  wallpaper picking.
-- **Notifications.** History, grouping, actions and a do-not-disturb mode.
-- **System management.** Sound, network, Bluetooth, screenshots and screen
-  recording.
-- **Dashboard.** Calendar, media player, system state and weather.
-- **Appearance.** 18 built-in colour schemes, light and dark modes, accents,
-  UI scale, gaps, rounding, transparency and animations.
-- **Lock & auth.** A lock screen with PAM and a built-in Polkit agent.
+- **Workspaces.** Press Super+O to move windows between workspaces or reorder the workspaces themselves. The dock groups windows by app and shows previews.
+- **Personalisation.** Pick a light or dark palette, change the panel layout and adjust scaling, corner radii, transparency and motion.
+- **Devices.** Manage network connections, Bluetooth, audio, screenshots and screen recording from the desktop.
+- **Session.** The lock screen uses PAM. A built-in Polkit agent handles authorisation prompts.
 
-## Settings through the shell
-
-Advanced settings live right in the UI (**Settings**, opened from the panel
-or the application launcher) — no configuration files to hand-edit:
-
-- **Display.** Drag-and-drop monitor arrangement (with edge snapping),
-  resolution, refresh rate (dependent on the chosen resolution), scale,
-  orientation and VRR per output. Changes are saved to `monitors.lua` and
-  survive restarts.
-- **Keyboard.** Layouts from the full xkb catalogue with a variant per layout,
-  a switching shortcut, Caps Lock behaviour, compose key, Num Lock on login,
-  key repeat delay and rate. Saved to `keyboard.lua`.
-- **Power & lock.** Timeouts for locking, screen off (DPMS) and suspend:
-  presets, a custom value in minutes, or never.
-- **Dock.** Enable, position (top/bottom) and icon size.
-- **Appearance, panels, apps, language & region, keyboard shortcuts** —
-  themes, accents, scale, transparency, panel composition, favourite and
-  hidden apps, UI language, and a searchable list of active bindings.
+</details>
 
 ## Installation
 
-- [Arch Linux / CachyOS / EndeavourOS / Manjaro](INSTALL.en.md#arch) — the
-  recommended way is the package build: `packaging/arch/build-package.sh --install`.
-  The package bundles its own Quickshell and a private Qt runtime, so system
-  updates of `quickshell` and `qt6-*` never affect the shell.
-- [NixOS](INSTALL.en.md#nixos) — package with NixOS/Home Manager modules.
+**Arch Linux, CachyOS, EndeavourOS and Manjaro.** Run the installer as a regular user. Native modules require **Hyprland 0.57.2**. If the pinned build is missing, pacman may ask to replace your system Hyprland with `hics-hyprland`. [What the installer changes](INSTALL.en.md#arch)
 
-Requires **Hyprland 0.57.2**. After a Hyprland ABI change the native modules
-must be rebuilt.
+```bash
+git clone https://github.com/Paperosino/horse-in-coat-shell.git hics
+cd hics
+./install.sh
+```
 
-[Updates and recovery](MAINTENANCE.md#обновление).
+After installation, sign out and choose **HICS** on the login screen. The package bundles Quickshell and a private Qt runtime. Rebuild the native modules when the Hyprland ABI changes.
+
+**NixOS** · [Install with NixOS and Home Manager modules](INSTALL.en.md#nixos)
+
+**Already running hics?** [Updates](MAINTENANCE.md#обновление) · [Diagnostics](MAINTENANCE.md#диагностика) · [Recovery](MAINTENANCE.md#восстановление-прежнего-окружения) (RU)
+
+<a id="keys"></a>
 
 ## First steps
 
+These are the default shortcuts. Profiles and personal bindings can override them. Press **Super+F1** to see your active bindings.
+
 | Binding | Action |
 | --- | --- |
-| `Super+Ctrl+Shift+M` | Cycle window modes (scrolling → stacking → tiling → canvas) |
+| `Super+Ctrl+Shift+M` | Cycle window modes |
+| `Super+F1` | Window modes and shortcut help |
 | `Super` | Open the dashboard |
 | `Super+D` | Application launcher |
 | `Super+O` | Overview of windows and workspaces |
@@ -125,11 +114,20 @@ vertically to switch workspaces. Swipe up with four fingers to open overview;
 swipe down to activate the selection and close it.
 [Gesture settings (Russian)](CONFIGURATION.md#жесты-тачпада).
 
-## Documentation
+## Settings and documentation
 
-- [Configuration, shortcuts, themes and weather (Russian)](CONFIGURATION.md)
-- [Updates, diagnostics and manual removal (Russian)](MAINTENANCE.md)
-- [Third-party components and licences](THIRD_PARTY.md)
+The desktop supports English, Russian and the system language. The detailed guides below are in Russian.
+
+| Task | Guide |
+| --- | --- |
+| Arrange displays, enable VRR and change keyboard layouts | [Displays and keyboard](CONFIGURATION.md#экраны-и-клавиатура) |
+| Pick a palette, wallpaper and night light schedule | [Themes](CONFIGURATION.md#темы-и-обои) · [Night light](CONFIGURATION.md#яркость-и-ночной-свет) |
+| Customise the dock, window previews and motion | [Dock menu](CONFIGURATION.md#управление-окнами-и-меню-дока) · [Animations](CONFIGURATION.md#анимации-дока-и-окон-стакинга) |
+| Change the interface language or remap a shortcut | [Language](CONFIGURATION.md#язык-и-регион) · [Shortcuts](CONFIGURATION.md#горячие-клавиши) |
+| Change sleep and lock timers | [Power and lock](CONFIGURATION.md#питание-и-блокировка) |
+| Annotate a screenshot or extract text from it | [Pig Stump editor](https://github.com/Paperosino/pig-stump) |
+
+[All settings](CONFIGURATION.md) · [Maintenance](MAINTENANCE.md) · [Third-party components](THIRD_PARTY.md)
 
 ## Credits and licence
 
