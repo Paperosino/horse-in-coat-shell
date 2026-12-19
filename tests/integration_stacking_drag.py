@@ -306,6 +306,28 @@ ShellRoot {
    ctl('eval','hyprstack_layouts.action("restore",'+json.dumps(address)+')');time.sleep(.65)
    assert 'minimized' not in window(main.pid)['workspace']['name'],window(main.pid)
    print('PASS: native CSD maximize toggle, minimize and restore', 'X11 EWMH' if x11 else 'GTK4 xdg-shell',flush=True)
+  if os.environ.get('HICS_TEST_SNAP'):
+   def snap_status():return json.loads(ctl('repl','return hl.plugin.hyprbars.snap_zones("status")'))
+   width,height=monitor['width'],monitor['height']
+   edges={'left':(2,height//2),'right':(width-2,height//2),'bottom':(width//2,height-2),
+          'top-left':(2,2),'top-right':(width-2,2),'bottom-left':(2,height-2),
+          'bottom-right':(width-2,height-2),'full':(width//2,2)}
+   for zone,point in [*edges.items(),*((z,None) for z in [*edges,'top'])]:
+    w=window(main.pid)
+    sx=w['at'][0]+180;sy=w['at'][1]+(20 if csd else -14)
+    send(f'move {sx} {sy}');send('button 272 1')
+    for delta in (12,40,80):send(f'move {sx+delta} {sy+delta}')
+    if point is None:
+     item=next(c for c in snap_status()['choices'] if c['zone']==zone)
+     point=round(item['x']+item['width']/2),round(item['y']+item['height']/2)
+    send(f'move {point[0]} {point[1]}')
+    status=snap_status();assert status['zone']==zone,(zone,status)
+    send('button 272 0');time.sleep(.45)
+    w=window(main.pid);box=status['preview']
+    assert not snap_status()['active']
+    assert abs(w['at'][0]-box['x'])<=3 and abs(w['size'][0]-box['width'])<=3,(zone,box,w)
+    assert abs(w['at'][1]+w['size'][1]-box['y']-box['height'])<=3,(zone,box,w)
+    print('PASS: snap',zone,point,flush=True)
   if os.environ.get('HICS_TEST_KEYRING_FOCUS'):
    check_keyring_focus(env,base,ctl,apps)
   assert not ctl('configerrors'),ctl('configerrors')
