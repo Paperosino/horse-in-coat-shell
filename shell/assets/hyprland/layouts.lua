@@ -859,7 +859,8 @@ local function set_maximized(window, enabled)
     if enabled then
         -- Client-side maximize state is independent of the compositor's exclusive
         -- fullscreen layer. All stacking windows share one visual/input Z order.
-        record.maximized = record.maximized or { geometry = geometry(window) }
+        record.maximized = record.maximized or { geometry = (record.snapped and record.snapped.geometry) or geometry(window) }
+        record.snapped = nil
         hl.dispatch(hl.dsp.window.fullscreen_state({ window = window, internal = 0, client = 1, action = "set" }))
         set_geometry(window, maximized_geometry(window))
     else
@@ -1524,6 +1525,68 @@ function layouts.move_monitor(direction)
     if not ok then error(err) end
 end
 
+-- Keep placement authority in the compositor. The picker only sends an
+-- opaque generation and the stable ID of a candidate on this workspace.
+local assist, assistSerial = nil, 0
+local function offer_snap(window, zone, zones)
+    assist = nil
+    if zone == "full" then return end
+    local mon, ws = window.monitor, window.workspace
+    local opposite = {left="right",right="left",top="bottom",bottom="top"}
+    local slots = {opposite[zone]}
+    if not opposite[zone] then
+        local row, side = zone:match("^(%a+)%-(%a+)$")
+        slots = {row.."-"..opposite[side], opposite[row].."-"..side, opposite[row].."-"..opposite[side]}
+    end
+    local candidates, occupied = {}, {}
+    for _, other in ipairs(hl.get_windows()) do
+        if other ~= window and eligible(other) and other.workspace == ws and other.monitor == mon and other.fullscreen ~= 2 then
+            local record = record_for(other)
+            local fixed = record and record.snapped and zones[record.snapped.zone]
+            if fixed and not record.maximized then
+                for _, slot in ipairs(slots) do
+                    local box = zones[slot]
+                    if box[1]<fixed[3] and fixed[1]<box[3] and box[2]<fixed[4] and fixed[2]<box[4] then occupied[slot]=true end
+                end
+            else
+                candidates[windowIdentity.hex(other.stable_id)] = other.address
+            end
+        end
+    end
+    if not next(candidates) then return end
+    for _, slot in ipairs(slots) do
+        if not occupied[slot] then
+            local bounds, f = maximized_geometry(window), zones[slot]
+            local h = bounds.height + header_height(window)
+            local r = mon.reserved
+            assistSerial = assistSerial + 1
+            assist = {serial=assistSerial, source=window.address, id=window.stable_id, zone=zone,
+                monitor=mon.name, workspace=ws.id, candidates=candidates, slot=slot}
+            hl.dispatch(hl.dsp.event("hics-snap:"..json.encode({serial=assistSerial, monitor=mon.name,
+                workspace=ws.id, origin=window.address, source=windowIdentity.hex(window.stable_id), candidates=candidates,
+                x=r.left+f[1]*bounds.width, y=r.top+f[2]*h,
+                width=(f[3]-f[1])*bounds.width, height=(f[4]-f[2])*h})))
+            return
+        end
+    end
+end
+
+function layouts.choose_snap(serial, id)
+    local s = assist
+    if not s or s.serial ~= serial then return false end
+    assist = nil
+    local address = s.candidates[id]
+    if not address or layouts.mode() ~= "stacking" then return false end
+    local source, target = hl.get_window("address:"..s.source), hl.get_window("address:"..address)
+    if not eligible(source) or not eligible(target) or not windowIdentity.same(source.stable_id,s.id)
+        or not windowIdentity.same(target.stable_id,id) or target.workspace ~= source.workspace
+        or source.workspace.id ~= s.workspace or source.monitor.name ~= s.monitor
+        or target.monitor ~= source.monitor or source.monitor.active_workspace ~= source.workspace then return false end
+    local record = record_for(source)
+    if not record or not record.snapped or record.snapped.zone ~= s.zone then return false end
+    return layouts.snap(address,id,s.slot,s.monitor)
+end
+
 function layouts.snap(address, stable_id, zone, monitor_name)
     if layouts.mode() ~= "stacking" then return false end
     local window = hl.get_window("address:" .. address)
@@ -1567,6 +1630,7 @@ function layouts.snap(address, stable_id, zone, monitor_name)
     raise(window)
     hl.dispatch(hl.dsp.focus({window=window}))
     save()
+    offer_snap(window,zone,zones)
     return true
 end
 

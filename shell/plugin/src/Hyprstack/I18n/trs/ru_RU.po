@@ -15191,3 +15191,6 @@ msgstr "Включить основные звуки"
 #: modules/nexus/common/SoundLibrary.qml
 msgid "Devices, power, network, notifications and operations"
 msgstr "Устройства, питание, сеть, уведомления и операции"
+
+msgid "Choose a window"
+msgstr "Выберите окно"

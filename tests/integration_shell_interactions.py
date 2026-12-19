@@ -165,6 +165,7 @@ ShellRoot {
  Sounds.InterfaceSounds {id:sounds;options:({globalKey:root.feedback,globalClick:root.feedback})}
  FrameAnimation {running:root.checkAudio;onTriggered:{const p=ShellState.componentsFor(win.screen).panels;const a=root.box(p.osdWrapper),b=root.box(p.popoutsWrapper);if(a.w>2&&b.h>2&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h){console.error("AUDIO_OVERLAP",JSON.stringify(a),JSON.stringify(b));Qt.exit(9);}}}
  Switcher.WindowSwitcher {}
+ Switcher.SnapAssist { blocked: false }
  Drawers.ContentWindow {id:win;targetScreen:Quickshell.screens[0]}
  Drawers.Exclusions {screen:Quickshell.screens[0];bar:win.bar}
  Session.LogoutBlockersWindow {id:logout;visible:false;blockers:[{name:"Private editor",reason:"Unsaved data"}];onCancelRequested:visible=false}
@@ -233,7 +234,7 @@ ShellRoot {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
    const picker=find(p.utilities,"recordingModePicker");
    const inbox=find(p.sidebar,"sidebarNotifications"),search=find(p.dock,"dockLauncherSearch");
-   return JSON.stringify({clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
+   return JSON.stringify({snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
     confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,
     focusedAction:menuActions.find(row=>row.focused)?.name??"",authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
     canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
@@ -273,6 +274,48 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_SNAP_ASSIST"):
+        def snap(source,zone):
+            w=window(source)
+            reply=ctl("repl","return hyprstack_layouts.snap("+",".join(json.dumps(v) for v in (w["address"],w["stableId"],zone,"WAYLAND-1"))+")")
+            assert reply=="true",reply
+            wait(lambda:'snap-assist' in ctl('layers'),'No picker')
+        wait(lambda:state()["snapReady"]==2,"No shell clients")
+        original=window(b)['size']
+        snap(a,'left')
+        time.sleep(.5)
+        send(keyboard,'key 28 1');send(keyboard,'key 28 0')
+        time.sleep(.5)
+        assert window(b)['at'][0]==640
+        x,y=window(b)['at']
+        move(x+160,y-14)
+        send(pointer,'button 272 1')
+        for delta in (12,40,120,240):
+            move(x+160-delta,y-14+delta)
+            time.sleep(.04)
+        send(pointer,'button 272 0')
+        time.sleep(.5)
+        assert window(b)['size']==original,(window(b)['size'],original)
+        snap(a,'top-left')
+        escape()
+        wait(lambda:'snap-assist' not in ctl('layers'),'Escape did not dismiss picker')
+        assert window(b)['size']==original
+        snap(a,'top-left')
+        time.sleep(.3)
+        click(945,220)
+        wait(lambda:window(b)['at'][0]==640 and window(b)['size'][1]<450,'Quarter not filled')
+        print('PASS: snap assist, keyboard, restore, Escape, corner click')
+        c,d=[launch(['kitty','--class','org.hics.'+name,'--title',name,'sleep','60']) for name in ('Third','Fourth')]
+        wait(lambda:state()["snapReady"]==4,'Missing extra clients')
+        snap(a,'top-left')
+        for count in (3,4):
+            time.sleep(.35)
+            send(keyboard,'key 28 1');send(keyboard,'key 28 0')
+            wait(lambda:sum(w['size'][0]==640 for w in clients())==count,'Quarter not filled')
+        wait(lambda:'snap-assist' not in ctl('layers'),'Picker still visible')
+        assert len({tuple(w['at']) for w in clients()})==4
+        print('PASS: four quarters')
+        raise SystemExit(0)
     assert not state()['connected']
     command('feedback');wait(lambda:state()['connected'],'No private feedback connection')
     send(keyboard,'key 42 1');send(keyboard,'key 42 0')

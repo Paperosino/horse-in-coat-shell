@@ -4494,3 +4494,6 @@ msgstr ""
 #: assets/theme_manager.py
 msgid "Theme file is too large (maximum 1 MiB)"
 msgstr ""
+
+msgid "Choose a window"
+msgstr ""

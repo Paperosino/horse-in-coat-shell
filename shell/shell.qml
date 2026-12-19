@@ -115,6 +115,7 @@ ShellRoot {
     ShortcutHelp { authenticationActive: authentication.active || lockObject.lock.locked }
     OverviewModule.OverviewWindows {}
     SwitcherModule.WindowSwitcher {}
+    SwitcherModule.SnapAssist { blocked: lockObject.lock.locked || authentication.active || Onboarding.running }
     BatteryMonitor {}
     IdleMonitors {
         lock: lockObject

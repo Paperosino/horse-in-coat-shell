@@ -312,6 +312,7 @@ ShellRoot {
    edges={'left':(2,height//2),'right':(width-2,height//2),'bottom':(width//2,height-2),
           'top-left':(2,2),'top-right':(width-2,2),'bottom-left':(2,height-2),
           'bottom-right':(width-2,height-2),'full':(width//2,2)}
+   normal=window(main.pid)['size']
    for zone,point in [*edges.items(),*((z,None) for z in [*edges,'top'])]:
     w=window(main.pid)
     sx=w['at'][0]+180;sy=w['at'][1]+(20 if csd else -14)
@@ -328,6 +329,13 @@ ShellRoot {
     assert abs(w['at'][0]-box['x'])<=3 and abs(w['size'][0]-box['width'])<=3,(zone,box,w)
     assert abs(w['at'][1]+w['size'][1]-box['y']-box['height'])<=3,(zone,box,w)
     print('PASS: snap',zone,point,flush=True)
+   w=window(main.pid)
+   x=w['at'][0]+180;y=w['at'][1]+(20 if csd else -14)
+   send(f'move {x} {y}');send('button 272 1')
+   for delta in (12,40,120,240):send(f'move {x+delta} {y+delta}')
+   send('button 272 0');time.sleep(.45)
+   assert window(main.pid)['size']==normal,(normal,window(main.pid)['size'])
+   print('PASS: unsnap restores original size',normal,flush=True)
   if os.environ.get('HICS_TEST_KEYRING_FOCUS'):
    check_keyring_focus(env,base,ctl,apps)
   assert not ctl('configerrors'),ctl('configerrors')
