@@ -3136,7 +3136,7 @@ local function sync_stacking_fullscreen(window)
         schedule_telegram_media(window)
         return
     end
-    if changing or layouts.mode() ~= "stacking" or not eligible(window) then return end
+    if changing or layouts.mode() ~= "stacking" or not stack_eligible(window) then return end
     local internal, client = window.fullscreen, window.fullscreen_client
     local record = record_for(window)
     if internal == 2 and record then
@@ -3158,7 +3158,7 @@ local function sync_stacking_fullscreen(window)
     if internal == 1 or (internal == 0 and client == 0 and record and record.maximized) then
         local maximized = record and record.maximized
         hl.timer(function()
-            if layouts.mode() ~= "stacking" or not eligible(window) or record_for(window) ~= record
+            if layouts.mode() ~= "stacking" or not stack_eligible(window) or record_for(window) ~= record
                 or (record and (record.minimized or record.maximized ~= maximized))
                 or window.fullscreen ~= internal or window.fullscreen_client ~= client then return end
             set_maximized(window, internal == 1)
@@ -3201,7 +3201,7 @@ end
 local fullscreen_state_timers = {}
 hl.on("window.fullscreen", function(window)
     -- Preserve even a fullscreen round trip completed within one IPC request.
-    if not changing and layouts.mode() == "stacking" and eligible(window) and window.fullscreen == 2 then
+    if not changing and layouts.mode() == "stacking" and stack_eligible(window) and window.fullscreen == 2 then
         local record = record_for(window)
         if record then record.video_fullscreen = true end
     end
@@ -3231,7 +3231,7 @@ function layouts.refresh_maximized_windows()
     if changing or layouts.mode() ~= "stacking" then return end
     for _, window in ipairs(hl.get_windows()) do
         local record = record_for(window)
-        if eligible(window) and record and record.maximized and not record.minimized and window.fullscreen == 0 then
+        if stack_eligible(window) and record and record.maximized and not record.minimized and window.fullscreen == 0 then
             local bounds = maximized_geometry(window)
             local previous = geometry(window)
             if math.abs(previous.x - bounds.x) > .5 or math.abs(previous.y - bounds.y) > .5
@@ -3257,7 +3257,7 @@ local function keep_visible_floats(previous)
         local old = monitor and previous[monitor.name]
         local current = monitor and monitor_rects[monitor.name]
         local record = record_for(window)
-        if old and current and eligible(window) and window.floating and not window.hidden
+        if old and current and stack_eligible(window) and window.floating and not window.hidden
             and window.fullscreen == 0 and not (record and (record.maximized or record.minimized or record.snapped))
             and (old.x ~= current.x or old.y ~= current.y or old.width ~= current.width or old.height ~= current.height) then
             local box = geometry(window)
