@@ -13,6 +13,7 @@ Flickable {
     required property ScreenState screenState
     required property FileDialog facePicker
     required property var tabs
+    signal inspect(string key, Item source)
     function tabIndex(icon: string): int {
         return tabs.findIndex(tab => tab.iconName === icon);
     }
@@ -48,6 +49,7 @@ Flickable {
             Layout.fillHeight: true
             spacing: root.gap
             Card {
+                detailKey: "person"
                 implicitHeight: Math.max(124 * Tokens.scale, weather.implicitHeight)
                 User {
                     screenState: root.screenState
@@ -55,6 +57,7 @@ Flickable {
                 }
             }
             Card {
+                detailKey: "calendar"
                 Layout.fillHeight: true
                 implicitHeight: calendar.implicitHeight
                 Calendar {
@@ -73,12 +76,14 @@ Flickable {
             Layout.fillHeight: true
             spacing: root.gap
             Card {
+                detailKey: "clock"
                 Layout.fillHeight: true
                 color: Colours.palette.m3primaryContainer
                 implicitHeight: clock.implicitHeight + 2 * Tokens.padding.large
                 DateTime { id: clock }
             }
             Card {
+                detailKey: "cloud"
                 Layout.fillHeight: true
                 implicitHeight: weather.implicitHeight
                 color: Colours.palette.m3secondaryContainer
@@ -86,12 +91,14 @@ Flickable {
                 OpenTab { targetIcon: "cloud" }
             }
             Card {
+                detailKey: "speed"
                 implicitHeight: gauges.implicitHeight + 2 * Tokens.padding.large
                 Resources { id: gauges }
                 OpenTab { targetIcon: "speed" }
             }
         }
         Card {
+            detailKey: "queue_music"
             Layout.row: root.stacked ? 2 : root.wrapPlayer ? 1 : 0
             Layout.column: root.wrapPlayer ? 0 : 2
             Layout.columnSpan: root.wrapPlayer && !root.stacked ? 2 : 1
@@ -112,10 +119,17 @@ Flickable {
         keyboardFocusable: true
         radius: Tokens.rounding.extraLarge
         Accessible.name: root.tabs[position]?.text ?? ""
-        hintText: Accessible.name
+        hintText: enabled ? Accessible.name : ""
         onClicked: if (position >= 0) root.screenState.dashboardTab = position
     }
     component Card: StyledRect {
+        id: card
+        required property string detailKey
+        objectName: "dashboardCard_" + detailKey
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: root.inspect(card.detailKey, card)
+        }
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         radius: Tokens.rounding.extraLarge

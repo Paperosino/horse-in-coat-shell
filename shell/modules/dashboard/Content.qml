@@ -1,6 +1,10 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "dash" as Cards
+import qs.services
+import qs.utils
+import qs.modules.nexus.common as Settings
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
@@ -82,6 +86,7 @@ Item {
 
     Tabs {
         id: tabs
+        enabled: !reveal.visible
 
         anchors.top: parent.top
         anchors.left: parent.left
@@ -95,6 +100,7 @@ Item {
 
     ClippingRectangle {
         id: viewWrapper
+        enabled: !reveal.visible
 
         anchors.top: tabs.bottom
         anchors.left: parent.left
@@ -117,6 +123,7 @@ Item {
 
             anchors.fill: parent
 
+            interactive: root.dashboardTabs[currentIndex]?.iconName !== "cloud"
             flickableDirection: Flickable.HorizontalFlick
             boundsBehavior: Flickable.StopAtBounds
 
@@ -195,6 +202,7 @@ Item {
                 id: dashComponent
 
                 Dash {
+                    onInspect: (key, source) => root.openDetail(key, source)
                     tabs: root.dashboardTabs
                     screenState: root.screenState
                     facePicker: root.facePicker
@@ -243,6 +251,128 @@ Item {
         Anim {
             type: Anim.Standard
             duration: Tokens.anim.durations.expressiveFastSpatial
+        }
+    }
+
+    property string detailKey
+    property rect cardRect
+    function openDetail(key: string, source: Item): void {
+        const pos = source.mapToItem(root, 0, 0);
+        cardRect = Qt.rect(pos.x, pos.y, source.width, source.height);
+        detailKey = key;
+        reveal.expanded = true;
+    }
+    function closeDetail(): bool {
+        if (!reveal.expanded) return false;
+        reveal.expanded = false;
+        return true;
+    }
+    Connections {
+        target: root.screenState
+        function onDashboardChanged(): void { if (!root.screenState.dashboard) root.closeDetail(); }
+    }
+    Item {
+        anchors.fill: parent
+        visible: reveal.expanded || reveal.progress > 0
+        z: 10
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onClicked: root.closeDetail()
+            onWheel: event => event.accepted = true
+        }
+        WidgetReveal {
+            id: reveal
+            objectName: "dashboardWidgetReveal"
+            expanded: false
+            sourceRect: root.cardRect
+            finalWidth: root.width
+            finalHeight: root.height
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onClicked: event => { if (event.button === Qt.RightButton) root.closeDetail(); }
+            }
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: Tokens.padding.medium
+                spacing: Tokens.spacing.small
+                RowLayout {
+                    IconButton { icon: "arrow_back"; onClicked: root.closeDetail() }
+                    StyledText {
+                        Layout.fillWidth: true
+                        font: Tokens.font.title.large
+                        elide: Text.ElideRight
+                        text: root.dashboardTabs.find(t => t.iconName === root.detailKey)?.text
+                            ?? (root.detailKey === "person" ? SysInfo.user : Tr.tr("Time & date"))
+                    }
+                    IconButton { icon: "close"; onClicked: root.closeDetail() }
+                }
+                Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumWidth: 0
+                    Layout.minimumHeight: 0
+                    active: reveal.visible
+                    sourceComponent: root.detailKey === "cloud" ? weatherComponent
+                        : root.detailKey === "speed" ? performanceComponent
+                        : root.detailKey === "queue_music" ? mediaComponent
+                        : root.detailKey === "person" ? profile : dateDetails
+                }
+            }
+        }
+    }
+    Component {
+        id: dateDetails
+        DetailViewport {
+            pane: Column {
+                spacing: Tokens.spacing.small
+                StyledRect {
+                    width: parent.width
+                    height: largeClock.implicitHeight + 2 * Tokens.padding.medium
+                    color: Colours.palette.m3primaryContainer
+                    radius: Tokens.rounding.large
+                    Cards.DateTime { id: largeClock }
+                }
+                Cards.Calendar { screenState: root.screenState }
+            }
+        }
+    }
+    Component {
+        id: profile
+        DetailViewport {
+            pane: Column {
+                spacing: Tokens.spacing.medium
+                Item {
+                    width: parent.width
+                    height: 130 * Tokens.scale
+                    Cards.User { screenState: root.screenState; facePicker: root.facePicker }
+                }
+                Settings.InfoRow {
+                    width: parent.width
+                    icon: "computer"
+                    label: Tr.trCtx("Device", "system model name")
+                    value: SysInfo.device
+                }
+                Settings.InfoRow {
+                    width: parent.width
+                    icon: "desktop_windows"
+                    label: Tr.tr("Distro")
+                    value: SysInfo.osPrettyName || SysInfo.osName
+                }
+                Settings.InfoRow {
+                    width: parent.width
+                    icon: "memory"
+                    label: Tr.tr("Kernel")
+                    value: SysInfo.kernel
+                }
+                Settings.InfoRow {
+                    width: parent.width
+                    icon: "web_asset"
+                    label: Tr.tr("Window manager")
+                    value: SysInfo.wm
+                }
+            }
         }
     }
 }

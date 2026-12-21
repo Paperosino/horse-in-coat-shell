@@ -48,6 +48,7 @@ Item {
     property real offsetScale: shouldBeActive && contentPrepared ? 0 : 1
     focus: shouldBeActive
     Keys.onEscapePressed: {
+        if ((content.item as Content)?.closeDetail()) return;
         const interactions = ShellState.componentsFor(screenState.modelData)?.interactionWrapper;
         if (interactions) interactions.dashboardHoverBlocked = true;
         screenState.dashboard = false;
