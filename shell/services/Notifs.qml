@@ -79,11 +79,22 @@ Singleton {
         for(const notif of list)if(notif.popup&&notif.popupDeadline>0)deadline=Math.min(deadline,notif.popupDeadline);
         if(isFinite(deadline)){expiration.interval=Math.max(1,Math.min(2147483647,deadline-Date.now()));expiration.start();}
     }
-    Timer {id:expiration;onTriggered:{
+    Timer { id: expiration; onTriggered: root.expireDue() }
+    Connections {
+        target: SessionManager
+        function onResumed(): void {
+            if (NotificationPolicy.pausedUntil > 0 && !NotificationPolicy.paused)
+                NotificationPolicy.resume();
+            root.expireDue();
+            for (const notif of root.notClosed) notif.updateTimeStr();
+        }
+    }
+    function expireDue(): void {
         const now=Date.now();for(const notif of root.list)if(notif.popup&&notif.popupDeadline>0&&notif.popupDeadline<=now){
             notif.popupDeadline=0;if(GlobalConfig.notifs.expire||notif.hasFullscreen||notif.isTransient)notif.popup=false;
-        }root.armExpiration();
-    }}
+        }
+        root.armExpiration();
+    }
     Instantiator {model:root.list.filter(n=>!!n.notification);delegate:NotifLiveBinding {required property var modelData;notif:modelData}}
 
     property bool loaded

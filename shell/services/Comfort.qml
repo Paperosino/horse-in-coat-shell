@@ -26,6 +26,7 @@ Singleton {
     property double clock: Date.now()
     property var warnedBatteries: ({})
     function refreshClock(): void { clock = Date.now(); }
+    Connections { target: SessionManager; function onResumed(): void { root.refreshClock(); } }
     function beginFocus(): void {
         DesktopJobs.request("comfort.focus-start", {minutes:preferences.focusMinutes, breakMinutes:preferences.breakMinutes,
             longBreakMinutes:preferences.longBreakMinutes, rounds:preferences.focusRounds,

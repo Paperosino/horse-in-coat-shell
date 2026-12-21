@@ -96,11 +96,19 @@ Singleton {
         running:Object.keys(root.reports).length>0
         interval:30000
         repeat:true
-        onTriggered:{
-            const next=Object.assign({},root.reports);
-            for(const key of Object.keys(next)) if(next[key].until<=Date.now())delete next[key];
-            if(Object.keys(next).length!==Object.keys(root.reports).length)root.reports=next;
-        }
+        onTriggered: root.pruneReports()
+    }
+    Connections {
+        target: SessionManager
+        function onResumed(): void { root.pruneReports(); }
+    }
+    function pruneReports(): void {
+        const now = Date.now();
+        const expired = Object.keys(reports).filter(key => reports[key].until <= now);
+        if (!expired.length) return;
+        const next = Object.assign({}, reports);
+        for (const key of expired) delete next[key];
+        reports = next;
     }
     function snapshot() {
         return {order,hidden,gap,position,tiles,sizes,density,pluginOrder,disabledPlugins};
