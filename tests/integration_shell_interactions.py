@@ -227,6 +227,11 @@ ShellRoot {
    Backend.SessionManager.resumed();
    return !monitor.refresh.running && monitor.brightness===0.4;
   }
+  function widget(name:string):string {
+   const panels=ShellState.componentsFor(win.screen).panels;
+   const node=find(name==="controlWidgetReveal"?panels.session:name.startsWith("forecast")?find(panels.dashboard,"dashboardWidgetReveal"):panels.dashboard,name);
+   return JSON.stringify(node?Object.assign(box(node),{progress:node.progress,offset:node.contentX}):null);
+  }
   function weatherState():string {
    return JSON.stringify([Weather.provider, Weather.backup, Weather.activeProvider, Weather.loading,
      Weather.forecast.length, Weather.error, Weather.loc]);
@@ -333,6 +338,45 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_WIDGETS"):
+        def widget(name):return json.loads(ipc('widget',name))
+        def right(box):click(box['x']+box['w']/2,box['y']+box['h']/2,273)
+        def screenshot(name):subprocess.run(['grim',str(base/(name+'.png'))],env=env,check=True)
+        command('weatherMoscow')
+        command('dashboard')
+        wait(lambda:state()['aligned'],'dashboard not ready')
+        wait(lambda:json.loads(ipc('weatherState'))[4]>0,lambda:ipc('weatherState'),30)
+        wait(lambda:widget("dashboardCard_cloud")["y"]<640,"wait for dashboard animation")
+        for key in ['cloud','speed','clock','calendar','queue_music','person']:
+            card=widget('dashboardCard_'+key)
+            print(key,card,flush=True)
+            right(card)
+            wait(lambda:widget('dashboardWidgetReveal')['progress']==1,lambda:ipc('widget','dashboardWidgetReveal'),3)
+            screenshot(key)
+            if key=='cloud':
+                strip=widget('forecastHours')
+                print('hours',strip,flush=True)
+                x,y=strip['x']+strip["w"]*.55,strip['y']+strip['h']/2
+                move(x,y);send(pointer,'wheel 0 1')
+                wait(lambda:widget('forecastHours')['offset']>0,'forecast wheel',3)
+                start=widget('forecastHours')['offset']
+                send(pointer,'button 272 1')
+                for i in range(1,11):move(x-i*24,y)
+                send(pointer,'button 272 0')
+                wait(lambda:widget('forecastHours')['offset']>start,'forecast drag',3)
+            escape()
+            wait(lambda:widget('dashboardWidgetReveal')['progress']==0,lambda:ipc('widget','dashboardWidgetReveal'),3)
+        command('close')
+        move(400,310)
+        command("enableCorner")
+        move(1278,2 if state()["bottomBar"] else 898)
+        wait(lambda:state()['quick'] and state()['quick']['visible'],'quick actions')
+        wait(lambda:state()['quick']['x']<1100,'control panel opening')
+        right(state()['quick'])
+        wait(lambda:widget('controlWidgetReveal')['progress']==1,'control reveal',3)
+        screenshot('control')
+        print('PASS: dashboard and center widget reveals',flush=True)
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_WEATHER_LIVE"):
         for action, primary, backup in [('weatherMoscow','open-meteo','wttr.in'),
                 ('weatherMet','met.no','wttr.in'),('weatherSwap','wttr.in','met.no')]:

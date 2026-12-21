@@ -72,7 +72,7 @@ Item {
         spacing: Tokens.spacing.medium
 
         GridLayout {
-            columns: root.width < 600 * Tokens.scale ? 1 : 2
+            columns: root.width < 700 * Tokens.scale ? 1 : 3
             Layout.leftMargin: Tokens.padding.large
             Layout.rightMargin: Tokens.padding.large
             Layout.fillWidth: true
@@ -102,6 +102,31 @@ Item {
                 }
             }
 
+            RowLayout {
+                Layout.maximumWidth: root.width * 0.6
+                spacing: Tokens.spacing.small
+                MaterialIcon {
+                    text: Weather.icon
+                    fontStyle: Tokens.font.icon.builders.extraLarge.scale(1.35).build()
+                    color: Colours.palette.m3secondary
+                }
+                ColumnLayout {
+                    spacing: 0
+                    StyledText {
+                        text: Weather.temp
+                        font: Tokens.font.title.large
+                        color: Colours.palette.m3primary
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        wrapMode: Text.Wrap
+                        text: Weather.description
+                        font: Tokens.font.body.small
+                    }
+                }
+            }
+
             Row {
                 spacing: Tokens.spacing.largeIncreased
 
@@ -121,54 +146,17 @@ Item {
             }
         }
 
-        StyledRect {
-            Layout.fillWidth: true
-            implicitHeight: bigInfoRow.implicitHeight + Tokens.padding.small
-
-            radius: Tokens.rounding.extraLarge
-            color: Colours.palette.m3surfaceContainerHigh
-
-            RowLayout {
-                id: bigInfoRow
-
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.margins: Tokens.padding.large
-                spacing: Tokens.spacing.largeIncreased
-
-                MaterialIcon {
-                    Layout.alignment: Qt.AlignVCenter
-                    text: Weather.icon
-                    fontStyle: Tokens.font.icon.builders.extraLarge.scale(3).build()
-                    color: Colours.palette.m3secondary
-                    animate: true
-                }
-
-                ColumnLayout {
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    spacing: -Tokens.spacing.small
-
-                    StyledText {
-                        text: Weather.temp
-                        font: Tokens.font.body.builders.large.size(28 * 2).weight(Font.Medium).build()
-                        color: Colours.palette.m3primary
-                    }
-
-                    StyledText {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                        Layout.leftMargin: Tokens.padding.extraSmall
-                        text: Weather.description
-                        font: Tokens.font.body.medium
-                        color: Colours.palette.m3onSurfaceVariant
-                    }
-                }
-            }
+        StyledText {
+            visible: hours.count > 0
+            text: Tr.tr("Hourly forecast")
+            font: Tokens.font.title.medium
         }
+        ForecastStrip { id: hours; hourly: true; visible: count > 0 }
+        StyledText {
+            text: Tr.tr("%1-day forecast").arg(Weather.forecast.length)
+            font: Tokens.font.title.medium
+        }
+        ForecastStrip { hourly: false; onDayChosen: date => hours.showDate(date) }
 
         GridLayout {
             Layout.fillWidth: true
@@ -196,81 +184,6 @@ Item {
             }
         }
 
-        StyledText {
-            Layout.topMargin: Tokens.spacing.medium
-            Layout.leftMargin: Tokens.padding.medium
-            visible: forecastRepeater.count > 0
-            text: Tr.tr("%1-day forecast").arg(Weather.forecast.length)
-            font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
-            color: Colours.palette.m3onSurface
-        }
-
-        GridLayout {
-            Layout.fillWidth: true
-            columns: Math.max(1, Math.floor(root.width / (130 * Tokens.scale)))
-            rowSpacing: Tokens.spacing.medium
-            columnSpacing: Tokens.spacing.medium
-
-            Repeater {
-                id: forecastRepeater
-
-                model: Weather.forecast
-
-                StyledRect {
-                    id: forecastItem
-
-                    required property int index
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    implicitHeight: forecastItemColumn.implicitHeight + Tokens.padding.medium * 2
-
-                    radius: Tokens.rounding.large
-                    color: Colours.palette.m3surfaceContainerHigh
-
-                    ColumnLayout {
-                        id: forecastItemColumn
-
-                        anchors.centerIn: parent
-                        spacing: Tokens.spacing.small
-
-                        StyledText {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: forecastItem.index === 0 ? Tr.trCtx("Today", "forecast column") : new Date(forecastItem.modelData.date).toLocaleDateString(Tr.locale, "ddd")
-                            font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
-                            color: Colours.palette.m3primary
-                        }
-
-                        StyledText {
-                            Layout.topMargin: -Tokens.spacing.extraSmall
-                            Layout.alignment: Qt.AlignHCenter
-                            text: new Date(forecastItem.modelData.date).toLocaleDateString(Tr.locale, Tr.language.startsWith("ru") ? "d MMM" : "MMM d")
-                            font: Tokens.font.body.small
-                            opacity: 0.7
-                            color: Colours.palette.m3onSurfaceVariant
-                        }
-
-                        MaterialIcon {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: forecastItem.modelData.icon
-                            fontStyle: Tokens.font.icon.extraLarge
-                            color: Colours.palette.m3secondary
-                        }
-
-                        StyledText {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: {
-                                const min = Weather.formatTemp(forecastItem.modelData.minTempC, true);
-                                const max = Weather.formatTemp(forecastItem.modelData.maxTempC, true);
-                                return Tr.trCtx("%1 / %2", "min/max temperature").arg(min).arg(max);
-                            }
-                            font: Tokens.font.body.builders.small.weight(Font.DemiBold).build()
-                            color: Colours.palette.m3tertiary
-                        }
-                    }
-                }
-            }
-        }
     }
 
     component DetailCard: StyledRect {
