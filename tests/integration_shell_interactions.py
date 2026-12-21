@@ -20,6 +20,10 @@ def wait(check,description,timeout=12):
 
 try:
     shell=base/'shell';shutil.copytree(ROOT/'shell',shell,ignore=shutil.ignore_patterns('plugin','extras','__pycache__'))
+    if os.environ.get('HICS_TEST_CALENDAR'):
+        clock=shell/'services/Time.qml'
+        clock.write_text(clock.read_text().replace('readonly property date date: clock.date',
+            'property date date: new Date(2026, 11, 19, 23, 59)'))
     if os.environ.get('HICS_TEST_TRACE_DRAG'):
         path=shell/'modules/dock/DockContent.qml';source=path.read_text()
         source=source.replace('function updatePoint(p: point): void {','function updatePoint(p: point): void { console.log("DRAG_POINT",p.x,p.y);')
@@ -191,7 +195,15 @@ ShellRoot {
  function box(item){if(!item)return null;const p=item.mapToItem(win.contentItem,0,0);return {x:p.x,y:p.y,w:item.width,h:item.height,visible:item.visible};}
  IpcHandler {
   target:"interactions"
+  function calendar():string {
+   const panel=ShellState.componentsFor(win.screen).panels.dashboard;
+   const grid=find(panel,"calendarDates"), marker=find(panel,"calendarToday");
+   return JSON.stringify([grid?.year,grid?.month,marker?.todayItem?.model?.day??0]);
+  }
   function command(value:string):void {
+   if(value.startsWith("date:")) Time.date=new Date(...JSON.parse(value.slice(5)));
+   if(value==="browse") win.screenState.dashboardMonth=2027*12+4;
+   if(value==="today") win.screenState.dashboardMonth=-1;
    const panels=ShellState.componentsFor(win.screen).panels;
    if(value==="searchHistory")Clipboard.query="Example";
    if(value==="clipboard")win.screenState.clipboard=true;
@@ -276,6 +288,20 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_CALENDAR"):
+        command('dashboard')
+        wait(lambda:state()['aligned'],'Calendar not ready')
+        def check(year,month,day):
+            wait(lambda:json.loads(ipc('calendar'))==[year,month,day],lambda:ipc('calendar'),4)
+            print('PASS: calendar',year,month+1,day,flush=True)
+        check(2026,11,19)
+        command('date:[2026,11,21]');check(2026,11,21)
+        command('date:[2026,11,31]');check(2026,11,31)
+        command('date:[2027,0,1]');check(2027,0,1)
+        command('browse');check(2027,4,0)
+        command('date:[2027,1,1]');check(2027,4,0)
+        command('today');check(2027,1,1)
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_WINDOW_ROLES"):
         wait(lambda:state()["snapReady"]==2,"No shell clients")
         def pip():
