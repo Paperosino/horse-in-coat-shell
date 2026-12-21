@@ -17,11 +17,21 @@ CustomMouseArea {
     required property ScreenState screenState
 
     property bool scrollPage: false
-    property date currentDate: screenState.dashboardDate
-    readonly property int currMonth: currentDate.getMonth()
-    readonly property int currYear: currentDate.getFullYear()
-    readonly property int nonAnimCurrMonth: screenState.dashboardDate.getMonth()
-    readonly property int nonAnimCurrYear: screenState.dashboardDate.getFullYear()
+    readonly property int systemMonth: Time.date.getFullYear() * 12 + Time.date.getMonth()
+    readonly property int today: Time.date.getDate()
+    readonly property int selectedMonth: screenState.dashboardMonth < 0 ? systemMonth : screenState.dashboardMonth
+    property int currentMonth: selectedMonth
+
+    function browse(delta: int): void {
+        const next = selectedMonth + delta;
+        screenState.dashboardMonth = next === systemMonth ? -1 : next;
+    }
+
+    onSystemMonthChanged: {
+        if (screenState && screenState.dashboardMonth === systemMonth)
+            screenState.dashboardMonth = -1;
+    }
+
     readonly property real dayHeight: dayMetrics.height + Tokens.padding.small
 
     FontMetrics {
@@ -29,16 +39,16 @@ CustomMouseArea {
         font: Tokens.font.body.small
     }
 
-    readonly property int animDirection: screenState.dashboardDate > currentDate ? -1 : 1
+    readonly property int animDirection: selectedMonth > currentMonth ? -1 : 1
     property real animTranslate
     property real animOpacity: 1
 
     function onWheel(event: WheelEvent): void {
         if (scrollPage && !(event.modifiers & Qt.ControlModifier)) { event.accepted = false; return; }
         if (event.angleDelta.y > 0)
-            screenState.dashboardDate = new Date(nonAnimCurrYear, nonAnimCurrMonth - 1, 1);
+            browse(-1);
         else if (event.angleDelta.y < 0)
-            screenState.dashboardDate = new Date(nonAnimCurrYear, nonAnimCurrMonth + 1, 1);
+            browse(1);
     }
 
     anchors.left: parent.left
@@ -46,7 +56,7 @@ CustomMouseArea {
     implicitHeight: inner.implicitHeight + inner.anchors.margins * 2
 
     acceptedButtons: Qt.MiddleButton
-    onClicked: root.screenState.dashboardDate = new Date()
+    onClicked: root.screenState.dashboardMonth = -1
 
     Anim {
         id: trOutAnim
@@ -58,7 +68,7 @@ CustomMouseArea {
         type: Anim.FastSpatial
     }
 
-    Behavior on currentDate {
+    Behavior on currentMonth {
         SequentialAnimation {
             ParallelAnimation {
                 ScriptAction {
@@ -114,7 +124,7 @@ CustomMouseArea {
                 type: IconButton.Text
                 font: Tokens.font.icon.builders.small.weight(Font.Bold).build()
                 padding: Tokens.padding.small
-                onClicked: root.screenState.dashboardDate = new Date(root.nonAnimCurrYear, root.nonAnimCurrMonth - 1, 1)
+                onClicked: root.browse(-1)
             }
 
             Item {
@@ -129,11 +139,8 @@ CustomMouseArea {
                     id: pressArea1
                     color: Colours.palette.m3primary
                     radius: pressed ? Tokens.rounding.small : height / 2
-                    disabled: {
-                        const now = new Date();
-                        return root.nonAnimCurrMonth === now.getMonth() && root.nonAnimCurrYear === now.getFullYear();
-                    }
-                    onClicked: root.screenState.dashboardDate = new Date()
+                    disabled: root.selectedMonth === root.systemMonth
+                    onClicked: root.screenState.dashboardMonth = -1
 
                     Behavior on radius {
                         Anim {
@@ -151,7 +158,7 @@ CustomMouseArea {
                     }
 
                     anchors.centerIn: parent
-                    text: Tr.locale.standaloneMonthName(root.currMonth) + " " + root.currYear
+                    text: Tr.locale.standaloneMonthName(root.currentMonth % 12) + " " + Math.floor(root.currentMonth / 12)
                     color: Colours.palette.m3primary
                     font: Tokens.font.title.builders.small.capitalisation(Font.Capitalize).build()
                 }
@@ -163,7 +170,7 @@ CustomMouseArea {
                 type: IconButton.Text
                 font: Tokens.font.icon.builders.small.weight(Font.Bold).build()
                 padding: Tokens.padding.small
-                onClicked: root.screenState.dashboardDate = new Date(root.nonAnimCurrYear, root.nonAnimCurrMonth + 1, 1)
+                onClicked: root.browse(1)
             }
         }
 
@@ -198,8 +205,8 @@ CustomMouseArea {
                 id: grid
                 objectName: "calendarDates"
 
-                month: root.currMonth
-                year: root.currYear
+                month: root.currentMonth % 12
+                year: Math.floor(root.currentMonth / 12)
 
                 anchors.fill: parent
 
@@ -211,6 +218,7 @@ CustomMouseArea {
                     id: dayItem
 
                     required property var model
+                    readonly property bool isToday: model.year * 12 + model.month === root.systemMonth && model.day === root.today
 
                     implicitWidth: (grid.availableWidth - 6 * grid.spacing) / 7
                     implicitHeight: root.dayHeight
@@ -229,7 +237,7 @@ CustomMouseArea {
 
                             return Colours.palette.m3onSurfaceVariant;
                         }
-                        opacity: dayItem.model.today || dayItem.model.month === grid.month ? 1 : 0.4
+                        opacity: dayItem.isToday || dayItem.model.month === grid.month ? 1 : 0.4
                         font: Tokens.font.body.small
                     }
                 }
@@ -237,8 +245,9 @@ CustomMouseArea {
 
             MaterialShape {
                 id: todayIndicator
+                objectName: "calendarToday"
 
-                readonly property Item todayItem: grid.contentItem.children.find(c => c.model.today) ?? null
+                readonly property Item todayItem: grid.contentItem.children.find(c => c.isToday) ?? null
                 property Item today
 
                 onTodayItemChanged: {

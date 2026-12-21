@@ -29,5 +29,5 @@ PersistentProperties {
 
     // Dashboard state
     property int dashboardTab
-    property date dashboardDate: new Date()
+    property int dashboardMonth: -1 // Follow the system month until the user browses away.
 }
