@@ -95,7 +95,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    text: new Date().toLocaleDateString(Tr.locale, Tr.language.startsWith("ru") ? "dddd, d MMMM" : "dddd, MMMM d")
+                    text: Time.date.toLocaleDateString(Tr.locale, Tr.language.startsWith("ru") ? "dddd, d MMMM" : "dddd, MMMM d")
                     font: Tokens.font.body.small
                     color: Colours.palette.m3onSurfaceVariant
                 }

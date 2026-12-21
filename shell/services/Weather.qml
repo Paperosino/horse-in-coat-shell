@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Hyprstack
+import Hyprstack.Services
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.utils
@@ -41,7 +42,7 @@ Singleton {
 
     readonly property var cachedCities: new Map()
 
-    Component.onCompleted: reload()
+    Component.onCompleted: { if (GlobalConfig.services.weatherEnabled) hourly.start(); reload(); }
 
     function formatTemp(temp: var, compact = false): string {
         const unit = GlobalConfig.services.weatherUnits;
@@ -418,6 +419,7 @@ Singleton {
     Connections {
         function onWeatherEnabledChanged(): void {
             root.locationGeneration++;
+            hourly.running = GlobalConfig.services.weatherEnabled;
             root.reload();
         }
         function onWeatherLocationChanged(): void {
@@ -441,9 +443,30 @@ Singleton {
         target: GlobalConfig.services
     }
 
+    readonly property string localDay: Time.date.toDateString()
+    onLocalDayChanged: {
+        if (GlobalConfig.services.weatherEnabled) {
+            // Forecast slot zero is labelled "Today" on the dashboard and lock screen.
+            resetForecast();
+            Qt.callLater(refreshAfterTimeChange);
+        }
+    }
+    Connections {
+        target: SessionManager
+        function onResumed(): void { Qt.callLater(root.refreshAfterTimeChange); }
+    }
+    function refreshAfterTimeChange(): void {
+        if (!GlobalConfig.services.weatherEnabled) return;
+        // Midnight and resume can coincide. Discard replies started before the change.
+        locationGeneration++;
+        retryTimer.stop();
+        hourly.restart();
+        reload();
+    }
+
     Timer {
+        id: hourly
         interval: 3600000 // 1 hour
-        running: GlobalConfig.services.weatherEnabled
         repeat: true
         onTriggered: reload()
     }
