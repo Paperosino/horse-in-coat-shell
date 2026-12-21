@@ -227,6 +227,10 @@ ShellRoot {
    Backend.SessionManager.resumed();
    return !monitor.refresh.running && monitor.brightness===0.4;
   }
+  function weatherState():string {
+   return JSON.stringify([Weather.provider, Weather.backup, Weather.activeProvider, Weather.loading,
+     Weather.forecast.length, Weather.error, Weather.loc]);
+  }
   function weatherGeneration():int { return Weather.locationGeneration; }
   function weatherRequests():int { return Weather.requests; }
   function calendar():string {
@@ -235,6 +239,12 @@ ShellRoot {
    return JSON.stringify([grid?.year,grid?.month,marker?.todayItem?.model?.day??0]);
   }
   function command(value:string):void {
+   if(value==="weatherMoscow") {
+    Weather.selectCity({name:"Москва",latitude:55.7558,longitude:37.6173});
+    GlobalConfig.services.weatherEnabled=true;
+   }
+   if(value==="weatherMet") Weather.chooseProvider("met.no");
+   if(value==="weatherSwap") Weather.chooseProvider("wttr.in");
    if(value==="enableWeather") GlobalConfig.services.weatherEnabled=true;
    if(value.startsWith("date:")) Time.date=new Date(...JSON.parse(value.slice(5)));
    if(value==="browse") win.screenState.dashboardMonth=2027*12+4;
@@ -323,6 +333,17 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_WEATHER_LIVE"):
+        for action, primary, backup in [('weatherMoscow','open-meteo','wttr.in'),
+                ('weatherMet','met.no','wttr.in'),('weatherSwap','wttr.in','met.no')]:
+            command(action)
+            def loaded():
+                current=json.loads(ipc('weatherState'))
+                return current if current[:2]==[primary,backup] and not current[3] else None
+            result=wait(loaded,lambda:ipc('weatherState'),40)
+            print(result,flush=True)
+            assert result[2] in [primary,backup] and result[4]>0 and not result[5] and result[6]=='55.7558,37.6173'
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_RESUME"):
         command('enableWeather')
         requests=int(ipc('weatherRequests'))

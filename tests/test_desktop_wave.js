@@ -79,3 +79,41 @@ assert.equal(search.find("yjxyjq cdtn", null, searchIndex)[0].target, "nightLigh
 assert.equal(search.find("тшпре дшпре", null, searchIndex)[0].target, "nightLight");
 assert.equal(search.find("vpn", null, searchIndex).filter(x => x.target === "networkVpnSection").length, 1);
 assert.ok(search.find("буфер", text => text).some(row => row.page === 29));
+
+const weather = load("services/WeatherData.js");
+const countries = load("modules/nexus/pages/WeatherCountries.js");
+assert.equal(countries.matches("Россия", true)[0].code, "RU");
+assert.equal(countries.matches("JP", false)[0].name, "Japan");
+assert.deepEqual([...weather.coordinates("-33.87, 151.21")], [-33.87,151.21]);
+for (const invalid of ["91,0","0,-181","0,","40,40,40","NaN,0"])
+    assert.equal(weather.coordinates(invalid),null);
+assert.deepEqual([...weather.pair("wttr.in","wttr.in")],["wttr.in","open-meteo"]);
+assert.deepEqual([...weather.pair("bad","bad")],["open-meteo","wttr.in"]);
+function forecastOrder(backup, replies, expected) {
+    const requests = {}, displayed = [];
+    let finished;
+    weather.race("open-meteo",backup,(id,callback)=>requests[id]=callback,
+        id=>displayed.push(id),winner=>finished=winner);
+    assert.equal(Object.keys(requests).length,replies.length);
+    for (const [id,data] of replies) {
+        assert.equal(finished,undefined);
+        requests[id](data);
+    }
+    assert.deepEqual(displayed,expected);
+    assert.equal(finished,expected.at(-1) ?? "");
+}
+forecastOrder("met.no",[["met.no",{}],["open-meteo",{}]],["met.no","open-meteo"]);
+forecastOrder("met.no",[["open-meteo",{}],["met.no",{}]],["open-meteo"]);
+forecastOrder("met.no",[["open-meteo",null],["met.no",{}]],["met.no"]);
+forecastOrder("met.no",[["met.no",{}],["open-meteo",null]],["met.no"]);
+forecastOrder("met.no",[["met.no",null],["open-meteo",null]],[]);
+forecastOrder("off",[["open-meteo",{}]],["open-meteo"]);
+const sample = {time:"2026-01-01T10:00:00Z",data:{
+    instant:{details:{air_temperature:-3, wind_speed:5, relative_humidity:79}},
+    next_1_hours:{summary:{symbol_code:"snow"}, details:{}}}};
+const met = weather.parse("met.no",{properties:{timeseries:[sample]}},new Date(sample.time));
+assert.equal(met.current.windSpeed,18);
+assert.equal(met.current.weatherCode,71);
+assert.equal(met.hourly[0].precipChance,null);
+assert.throws(()=>weather.parse("met.no",{properties:{timeseries:[]}},new Date()));
+console.log("PASS weather providers, country search, coordinates and fallback ordering");
