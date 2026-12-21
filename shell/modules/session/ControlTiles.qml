@@ -23,8 +23,8 @@ Item {
     signal editRequested(string key)
     property string shownDetail: ""
     onDetailChanged: if (detail) shownDetail = detail
-    property real reveal: detail ? 1 : 0
-    Behavior on reveal { Anim { type: Anim.DefaultEffects } }
+    property rect tileRect
+    readonly property real reveal: transition.fraction
     implicitHeight: grid.implicitHeight + (sheetLoader.implicitHeight - grid.implicitHeight) * reveal
     clip: reveal > 0 && reveal < 1
     readonly property var names: ({
@@ -96,6 +96,8 @@ Item {
     }
     function expand(key) {
         failure="";
+        const source = tileRepeater.itemAt(entries.indexOf(key));
+        tileRect = source ? Qt.rect(source.x, source.y, source.width, source.height) : Qt.rect(0,0,width,grid.row);
         detail=key;
         if(key==="wifi" && Nmcli.wifiEnabled) Nmcli.rescanWifi();
     }
@@ -138,7 +140,7 @@ Item {
         width: root.width
         visible: root.reveal < 1
         enabled: !root.detail
-        opacity: Math.max(0, 1 - 2 * root.reveal)
+        opacity: 1 - root.reveal
         scale: 1 - 0.035 * root.reveal
         transformOrigin: Item.Top
         readonly property real gap: Tokens.spacing.small
@@ -172,6 +174,7 @@ Item {
             if(i>=0 && root.entries[i]!==key)ControlLayout.moveTile(key,ControlLayout.tiles.indexOf(root.entries[i]));
         }
         Repeater {
+            id: tileRepeater
             model:ScriptModel {values:root.entries}
             delegate:StyledRect {
                 id: tile
@@ -306,14 +309,23 @@ Item {
             }
         }
     }
-    Loader {
-        id: sheetLoader
-        width: root.width
-        active: !!root.detail || root.reveal > 0
-        enabled: !!root.detail
-        opacity: Math.max(0, 2 * root.reveal - 1)
-        y: (1 - root.reveal) * Tokens.spacing.large
-        sourceComponent:ShellSurface {
+    WidgetReveal {
+        id: transition
+        objectName: "controlWidgetReveal"
+        expanded: !!root.detail
+        sourceRect: root.tileRect
+        finalWidth: root.width
+        finalHeight: sheetLoader.implicitHeight
+        Loader {
+            id: sheetLoader
+            width: root.width
+            active: !!root.detail || transition.progress > 0
+            sourceComponent: detailSheet
+        }
+    }
+    Component {
+        id: detailSheet
+        ShellSurface {
             id: sheet
             implicitHeight:details.implicitHeight+2*inset
             ColumnLayout {
