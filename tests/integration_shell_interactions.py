@@ -20,10 +20,19 @@ def wait(check,description,timeout=12):
 
 try:
     shell=base/'shell';shutil.copytree(ROOT/'shell',shell,ignore=shutil.ignore_patterns('plugin','extras','__pycache__'))
-    if os.environ.get('HICS_TEST_CALENDAR'):
+    if os.environ.get('HICS_TEST_CALENDAR') or os.environ.get('HICS_TEST_RESUME'):
         clock=shell/'services/Time.qml'
         clock.write_text(clock.read_text().replace('readonly property date date: clock.date',
             'property date date: new Date(2026, 11, 19, 23, 59)'))
+    if os.environ.get('HICS_TEST_RESUME'):
+        brightness=shell/'services/Brightness.qml'
+        brightness.write_text(brightness.read_text()
+            .replace('return /^(eDP|LVDS|DSI)-/.test(name);','return true;')
+            .replace('PlatformResources.backlight()', '({device:"test",value:0.72})')
+            .replace('PlatformResources.hasExecutable("brightnessctl")','true'))
+        weather=shell/'services/Weather.qml'
+        weather.write_text(weather.read_text().replace('function reload(): void {',
+            'property int requests: 0\n    function reload(): void { if (GlobalConfig.services.weatherEnabled) requests++; }\n    function offlineReload(): void {'))
     if os.environ.get('HICS_TEST_TRACE_DRAG'):
         path=shell/'modules/dock/DockContent.qml';source=path.read_text()
         source=source.replace('function updatePoint(p: point): void {','function updatePoint(p: point): void { console.log("DRAG_POINT",p.x,p.y);')
@@ -93,6 +102,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Hyprstack.Config
+import Hyprstack.Services as Backend
 import qs.components
 import qs.components.controls as Controls
 import qs.services
@@ -195,12 +205,37 @@ ShellRoot {
  function box(item){if(!item)return null;const p=item.mapToItem(win.contentItem,0,0);return {x:p.x,y:p.y,w:item.width,h:item.height,visible:item.visible};}
  IpcHandler {
   target:"interactions"
+  function wake():string {
+   Brightness.monitors[0].brightness=0.25;
+   const requests=Weather.locationGeneration;
+   Comfort.clock=1;
+   ControlLayout.reports={old:{until:1},live:{until:Date.now()+60000}};
+   Notifs.list=[mailOne,mailTwo];
+   mailOne.popup=true; mailOne.popupDeadline=1;
+   mailTwo.popup=true; mailTwo.popupDeadline=Date.now()+60000;
+   Time.date=new Date(2026,11,21);
+   Backend.SessionManager.resumed();
+   return JSON.stringify([Comfort.clock>1,Object.keys(ControlLayout.reports),
+      mailOne.popupDeadline,mailTwo.popupDeadline>Date.now(),requests]);
+  }
+  function checkDimmer():bool {
+   const monitor=Brightness.monitors[0];
+   if (monitor.brightness!==0.72) return false;
+   monitor.software=true;
+   monitor.brightness=0.4;
+   GlobalConfig.services.weatherEnabled=false;
+   Backend.SessionManager.resumed();
+   return !monitor.refresh.running && monitor.brightness===0.4;
+  }
+  function weatherGeneration():int { return Weather.locationGeneration; }
+  function weatherRequests():int { return Weather.requests; }
   function calendar():string {
    const panel=ShellState.componentsFor(win.screen).panels.dashboard;
    const grid=find(panel,"calendarDates"), marker=find(panel,"calendarToday");
    return JSON.stringify([grid?.year,grid?.month,marker?.todayItem?.model?.day??0]);
   }
   function command(value:string):void {
+   if(value==="enableWeather") GlobalConfig.services.weatherEnabled=true;
    if(value.startsWith("date:")) Time.date=new Date(...JSON.parse(value.slice(5)));
    if(value==="browse") win.screenState.dashboardMonth=2027*12+4;
    if(value==="today") win.screenState.dashboardMonth=-1;
@@ -288,6 +323,17 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_RESUME"):
+        command('enableWeather')
+        requests=int(ipc('weatherRequests'))
+        result=json.loads(ipc('wake'))
+        assert result[:4]==[True,['live'],0,True],result
+        wait(lambda:int(ipc('weatherGeneration'))==result[4]+1,'Expected one forecast refresh')
+        assert int(ipc('weatherRequests'))>requests
+        wait(lambda:ipc('checkDimmer')=='true','Expected backlight refresh and preserved software dimming',5)
+        assert int(ipc('weatherGeneration'))==result[4]+2  # one more change when disabling weather
+        print('PASS: simulated resume checks deadlines, midnight forecast, backlight and dimming',flush=True)
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_CALENDAR"):
         command('dashboard')
         wait(lambda:state()['aligned'],'Calendar not ready')
