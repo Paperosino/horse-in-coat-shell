@@ -84,7 +84,7 @@ try:
         with (base/('app-'+str(len(processes))+'.log')).open('w') as log:p=subprocess.Popen(command,env=dict(env,**(extra or {})),stdout=log,stderr=subprocess.STDOUT)
         processes.append(p);wait(lambda:window(p),'Client did not map');return p
     # Real external windows, copied plugins and the production drawer root.
-    if os.environ.get("HICS_TEST_SNAP_SPECIAL"):
+    if os.environ.get("HICS_TEST_SNAP_SPECIAL") or os.environ.get("HICS_TEST_PIP_SWITCH"):
         ctl("repl",'hl.dispatch(hl.dsp.focus({workspace="special:music"}))')
     a=launch(['kitty','--class','org.hics.Context','--title','Context A','-o','background=#b02020','-o','confirm_os_window_close=0','sleep','180'])
     b=launch(['kitty','--class','org.hics.ContextB','--title','Context B','-o','background=#2030b0','-o','confirm_os_window_close=0','sleep','180'])
@@ -265,6 +265,7 @@ ShellRoot {
    if(value==="searchHistory")Clipboard.query="Example";
    if(value==="clipboard")win.screenState.clipboard=true;
    if(value==="switch")WindowSwitcher.step(1);
+   if(value==="acceptSwitch")WindowSwitcher.accept();
    if(value==="cancelSwitch")WindowSwitcher.close(false);
    if(value==="sidebar"){Notifs.list=[mailOne,mailTwo,otherNotice];win.screenState.sidebar=true;}
    if(value==="filter"){const field=find(panels.sidebar,"notificationSearch");field.forceActiveFocus();field.text="review";}
@@ -429,7 +430,7 @@ ShellRoot {
         command('date:[2027,1,1]');check(2027,4,0)
         command('today');check(2027,1,1)
         raise SystemExit(0)
-    if os.environ.get("HICS_TEST_WINDOW_ROLES"):
+    if os.environ.get("HICS_TEST_WINDOW_ROLES") or os.environ.get("HICS_TEST_PIP_SWITCH"):
         wait(lambda:state()["snapReady"]==2,"No shell clients")
         def pip():
             p=launch(['kitty','--class','org.hics.PiP','--title','Picture-in-Picture','sleep','60'])
@@ -439,6 +440,32 @@ ShellRoot {
         def move_pip(p):
             ctl('repl','local w=hl.get_window('+json.dumps('address:'+window(p)['address'])+');hl.dispatch(hl.dsp.window.resize({window=w,x=420,y=280,relative=false}));hl.dispatch(hl.dsp.window.move({window=w,x=710,y=430,relative=false}))')
         move_pip(p)
+        if os.environ.get("HICS_TEST_PIP_SWITCH"):
+            def special():
+                return json.loads(ctl('-j','monitors'))[0]['specialWorkspace']['name']
+            def focused(client):
+                return json.loads(ctl('-j','activewindow')).get('pid')==client.pid
+            wait(lambda:window(p)['at']==[710,430] and state()['snapReady']==3,'PiP not ready')
+            time.sleep(.5)  # Let the opening and move animations settle before hit testing.
+            click(400,350)
+            wait(lambda:focused(b),'Context B not focused')
+            click(900,550)
+            wait(lambda:focused(p),'PiP not focused')
+            assert special()=='special:music'
+            assert window(p)['workspace']['type']=='normal'
+            for target in (b,p,b):
+                command('switch')
+                wait(lambda:state()['switching'],'Switcher did not open')
+                command('acceptSwitch')
+                wait(lambda:focused(target),'Wrong switch target')
+                assert special()=='special:music', 'Switch hid special workspace'
+            pip_window=window(p)
+            ctl('repl','hyprstack_layouts.overview_activate('+json.dumps(pip_window['address'])+','+
+                json.dumps(pip_window['stableId'])+',1,"WAYLAND-1")')
+            wait(lambda:focused(p),'Overview did not focus PiP')
+            assert special()=='special:music'
+            print('PASS: switching to and from pinned PiP preserves special desktop')
+            raise SystemExit(0)
         time.sleep(1.4)
         rect=lambda p:(window(p)['at'],window(p)['size'])
         expected=rect(p)

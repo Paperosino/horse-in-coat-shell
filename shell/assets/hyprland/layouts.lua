@@ -1716,6 +1716,12 @@ function layouts.focus_layer(monitor, workspace)
     end
 end
 
+-- A click on a pinned window can reassign it to the monitor's base
+-- workspace. That bookkeeping must not dismiss the visible special desktop.
+function layouts.focus_window_layer(window)
+    if not window.pinned then layouts.focus_layer(window.monitor, window.workspace) end
+end
+
 -- Hyprland associates each rule with its own exec token and process tree.
 -- Only the numeric home is used for temporary fullscreen workspaces.
 function layouts.overview_launch(payload)
@@ -1907,11 +1913,11 @@ end
 function layouts.overview_activate(address, identity, workspace, name)
     local window = address ~= "" and hl.get_window("address:" .. address) or nil
     if window and window.mapped and windowIdentity.same(identity, window.stable_id) then
-        layouts.focus_layer(window.monitor, window.workspace)
+        layouts.focus_window_layer(window)
         if layouts.mode() == "stacking" then
             local record = record_for(window)
             local destination = record and record.minimized and tonumber(record.minimized.workspace) or (window.workspace and window.workspace.id)
-            if destination and destination > 0 then hl.dispatch(hl.dsp.focus({ workspace = tostring(destination) })) end
+            if not window.pinned and destination and destination > 0 then hl.dispatch(hl.dsp.focus({ workspace = tostring(destination) })) end
             if not (record and record.minimized) then layouts.action("activate", address, identity) end
         else
             hl.dispatch(hl.dsp.focus({ window = window }))
@@ -2236,7 +2242,7 @@ function layouts.restore_window(window, focus)
     end
     if hidden.pinned then hl.dispatch(hl.dsp.window.pin({ window = window, action = "enable" })) end
     if focus ~= false then
-        layouts.focus_layer(window.monitor, window.workspace)
+        layouts.focus_window_layer(window)
         raise(window)
         hl.dispatch(hl.dsp.focus({ window = window }))
     end
@@ -2266,7 +2272,7 @@ function layouts.action(operation, address, stable_id)
         if record and record.minimized then
             layouts.restore_window(window)
         else
-            layouts.focus_layer(window.monitor, window.workspace)
+            layouts.focus_window_layer(window)
             raise(window)
             hl.dispatch(hl.dsp.focus({ window = window }))
         end
