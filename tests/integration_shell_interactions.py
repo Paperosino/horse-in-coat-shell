@@ -230,7 +230,14 @@ ShellRoot {
   function widget(name:string):string {
    const panels=ShellState.componentsFor(win.screen).panels;
    const node=find(name==="controlWidgetReveal"?panels.session:name.startsWith("forecast")?find(panels.dashboard,"dashboardWidgetReveal"):panels.dashboard,name);
-   return JSON.stringify(node?Object.assign(box(node),{progress:node.progress,offset:node.contentX}):null);
+   if (!node) return "null";
+   const result=Object.assign(box(node),{progress:node.progress,offset:node.contentX});
+   if (name.endsWith("WidgetReveal")) {
+    const stage=node.stageItem;
+    result.fits=stage.opacity===0 || (stage.width*stage.scale<=node.width+0.5 && stage.height*stage.scale<=node.height+0.5);
+    result.sampling=node.preview.active || stage.layer.enabled;
+   }
+   return JSON.stringify(result);
   }
   function weatherState():string {
    return JSON.stringify([Weather.provider, Weather.backup, Weather.activeProvider, Weather.loading,
@@ -339,12 +346,19 @@ ShellRoot {
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
     if os.environ.get("HICS_TEST_WIDGETS"):
-        def widget(name):return json.loads(ipc('widget',name))
+        def widget(name):
+            sample=json.loads(ipc('widget',name))
+            if sample and name.endswith('WidgetReveal'):
+                assert sample['fits'],(name,sample)
+                if sample['progress'] in (0,1):
+                    assert not sample['sampling'],(name,sample)
+            return sample
         def right(box):click(box['x']+box['w']/2,box['y']+box['h']/2,273)
         def screenshot(name):subprocess.run(['grim',str(base/(name+'.png'))],env=env,check=True)
+        move(400,310)
         command('weatherMoscow')
         command('dashboard')
-        wait(lambda:state()['aligned'],'dashboard not ready')
+        wait(lambda:widget('dashboardCard_cloud') and widget('dashboardCard_cloud')['visible'],'dashboard not ready')
         wait(lambda:json.loads(ipc('weatherState'))[4]>0,lambda:ipc('weatherState'),30)
         wait(lambda:widget("dashboardCard_cloud")["y"]<640,"wait for dashboard animation")
         for key in ['cloud','speed','clock','calendar','queue_music','person']:
@@ -354,6 +368,8 @@ ShellRoot {
             wait(lambda:widget('dashboardWidgetReveal')['progress']==1,lambda:ipc('widget','dashboardWidgetReveal'),3)
             screenshot(key)
             if key=='cloud':
+                # An arriving primary forecast replaces the fallback ListView model.
+                wait(lambda:not json.loads(ipc('weatherState'))[3],lambda:ipc('weatherState'),40)
                 strip=widget('forecastHours')
                 print('hours',strip,flush=True)
                 x,y=strip['x']+strip["w"]*.55,strip['y']+strip['h']/2
@@ -363,7 +379,7 @@ ShellRoot {
                 send(pointer,'button 272 1')
                 for i in range(1,11):move(x-i*24,y)
                 send(pointer,'button 272 0')
-                wait(lambda:widget('forecastHours')['offset']>start,'forecast drag',3)
+                wait(lambda:widget('forecastHours')['offset']>start,lambda:widget('forecastHours'),3)
             escape()
             wait(lambda:widget('dashboardWidgetReveal')['progress']==0,lambda:ipc('widget','dashboardWidgetReveal'),3)
         command('close')
