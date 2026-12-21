@@ -96,6 +96,7 @@ Item {
                     Layout.minimumWidth: 0
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     text: Time.date.toLocaleDateString(Tr.locale, Tr.language.startsWith("ru") ? "dddd, d MMMM" : "dddd, MMMM d")
+                        + " · " + Weather.providerName + (Weather.usingBackup ? " · " + Tr.tr("Backup forecast") : "")
                     font: Tokens.font.body.small
                     color: Colours.palette.m3onSurfaceVariant
                 }

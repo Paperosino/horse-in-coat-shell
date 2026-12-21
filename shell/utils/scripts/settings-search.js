@@ -2461,6 +2461,18 @@ var catalogue = [
     "path": [
       "Language & region"
     ],
+    "label": "Backup weather provider",
+    "context": "",
+    "target": "weatherBackupProvider",
+    "match": "Backup weather provider",
+    "keywords": "MET Norway Open-Meteo wttr.in резерв погода"
+  },
+  {
+    "page": 12,
+    "subpages": [],
+    "path": [
+      "Language & region"
+    ],
     "label": "Weather location",
     "context": "",
     "target": "weatherLocation",

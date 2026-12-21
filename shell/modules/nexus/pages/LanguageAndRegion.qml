@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "WeatherCountries.js" as Countries
 import QtQuick.Layouts
 import Quickshell
 import Hyprstack.Config
@@ -14,6 +15,10 @@ PageBase {
     pageIcon: "language"
 
     property bool cityMode: GlobalConfig.services.weatherLocation.trim().length > 0
+    property int resultLimit: 8
+    property string countryCode
+    property string countryQuery
+    property string countryName
     property string cityQuery
     property string searchedCityQuery
     property var cityResults: []
@@ -29,8 +34,11 @@ PageBase {
         MenuItem {
             text: "wttr.in"
             value: "wttr.in"
-        }
+        },
+        MenuItem { text: "MET Norway"; value: "met.no" }
     ]
+    readonly property MenuItem noBackup: MenuItem { text: Tr.tr("Disabled"); value: "off" }
+    readonly property list<MenuItem> backupItems: [...weatherProviderItems.filter(item => item.value !== Weather.provider), noBackup]
     readonly property list<MenuItem> weatherLocationItems: [
         MenuItem {
             text: Tr.tr("Automatic by IP")
@@ -43,6 +51,7 @@ PageBase {
     ]
 
     function updateCityQuery(value: string): void {
+        resultLimit = 8;
         cityQuery = value;
         searchedCityQuery = "";
         citySearchGeneration++;
@@ -75,7 +84,7 @@ PageBase {
             root.citySearchLoading = false;
             root.searchedCityQuery = "";
             root.citySearchError = error;
-        });
+        }, root.countryCode);
     }
 
     function chooseCity(result: var): void {
@@ -293,10 +302,27 @@ PageBase {
             SelectRow {
                 objectName: "weatherProvider"
                 label: Tr.tr("Weather provider")
-                subtext: Weather.provider === "wttr.in" ? Tr.tr("3-day forecast, every 3 hours") : Tr.tr("7-day forecast, hourly")
+                subtext: Weather.provider === "met.no" ? Tr.tr("Up to 7 days, device time") : Weather.provider === "wttr.in" ? Tr.tr("3-day forecast, every 3 hours") : Tr.tr("7-day forecast, hourly")
                 menuItems: root.weatherProviderItems
                 active: root.weatherProviderItems.find(item => item.value === Weather.provider)
-                onSelected: item => GlobalConfig.services.weatherProvider = item.value
+                updateActiveOnSelection: false
+                onSelected: item => Weather.chooseProvider(item.value)
+            }
+
+            SelectRow {
+                objectName: "weatherBackupProvider"
+                label: Tr.tr("Backup weather provider")
+                subtext: Tr.tr("Both services receive the same coordinates. The primary forecast takes priority when ready.")
+                menuItems: root.backupItems
+                active: root.backupItems.find(item => item.value === Weather.backup) ?? root.noBackup
+                updateActiveOnSelection: false
+                onSelected: item => GlobalConfig.services.weatherBackupProvider = item.value
+            }
+
+            InfoRow {
+                visible: GlobalConfig.services.weatherEnabled && !!Weather.activeProvider
+                label: Tr.tr("Showing forecast from")
+                value: Weather.providerName + (Weather.usingBackup ? " · " + Tr.tr("Backup forecast") : "")
             }
 
             SelectRow {
@@ -329,11 +355,48 @@ PageBase {
             }
 
             TextFieldRow {
+                id: countryField
+                objectName: "weatherCountry"
+                visible: root.cityMode && !root.countryCode
+                label: Tr.tr("Filter by country")
+                placeholderText: Tr.tr("All countries")
+                subtext: Tr.tr("Enter a country name or ISO code")
+                onValueEdited: value => root.countryQuery = value
+            }
+
+            Repeater {
+                model: root.cityMode ? Countries.matches(root.countryQuery, Tr.language.startsWith("ru")) : []
+                RowButton {
+                    required property var modelData
+                    text: modelData.name + " · " + modelData.code
+                    icon: "public"
+                    onClicked: {
+                        root.countryCode = modelData.code;
+                        root.countryName = modelData.name;
+                        countryField.clear();
+                        root.countryQuery = "";
+                        root.updateCityQuery(root.cityQuery);
+                        cityField.field.forceActiveFocus();
+                    }
+                }
+            }
+
+            RowButton {
+                visible: root.cityMode && !!root.countryCode
+                text: root.countryName + " · " + Tr.tr("Clear country filter")
+                icon: "close"
+                onClicked: {
+                    root.countryCode = "";
+                    root.updateCityQuery(root.cityQuery);
+                }
+            }
+
+            TextFieldRow {
                 id: cityField
                 objectName: "weatherCitySearch"
                 visible: root.cityMode
                 label: Tr.tr("Weather city")
-                subtext: Tr.tr("Enter a name and select a city from the results")
+                subtext: Tr.tr("Enter a city or coordinates, e.g. 55.7558, 37.6173")
                 placeholderText: Tr.tr("City name")
                 onValueEdited: value => root.updateCityQuery(value)
                 onEditingFinished: value => {
@@ -356,7 +419,7 @@ PageBase {
             }
 
             Repeater {
-                model: root.cityMode ? root.cityResults : []
+                model: root.cityMode ? root.cityResults.slice(0, root.resultLimit) : []
 
                 RowButton {
                     required property var modelData
@@ -369,9 +432,16 @@ PageBase {
                 }
             }
 
+            RowButton {
+                visible: root.cityMode && root.resultLimit < root.cityResults.length
+                text: Tr.tr("More cities")
+                icon: "expand_more"
+                onClicked: root.resultLimit += 8
+            }
+
             InfoRow {
                 label: Tr.tr("Current weather location")
-                value: Weather.loading ? Tr.tr("Loading weather…") : Weather.error || Weather.city || Tr.tr("Automatic by IP")
+                value: Weather.loading && !Weather.cc ? Tr.tr("Loading weather…") : Weather.error || Weather.city || Tr.tr("Automatic by IP")
             }
 
             RowButton {

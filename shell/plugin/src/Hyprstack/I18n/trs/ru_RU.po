@@ -15194,3 +15194,39 @@ msgstr "Устройства, питание, сеть, уведомления �
 
 msgid "Choose a window"
 msgstr "Выберите окно"
+
+msgid "Up to 7 days, device time"
+msgstr "До 7 дней, время устройства"
+
+msgid "Backup weather provider"
+msgstr "Резервный сервис погоды"
+
+msgid "Both services receive the same coordinates. The primary forecast takes priority when ready."
+msgstr "Оба сервиса получают одни и те же координаты. Когда основной прогноз загрузится, он заменит резервный."
+
+msgid "Showing forecast from"
+msgstr "Источник прогноза"
+
+msgid "Backup forecast"
+msgstr "Резервный прогноз"
+
+msgid "Filter by country"
+msgstr "Фильтр по стране"
+
+msgid "All countries"
+msgstr "Все страны"
+
+msgid "Enter a country name or ISO code"
+msgstr "Введите страну или её код, например RU"
+
+msgid "Clear country filter"
+msgstr "Сбросить фильтр по стране"
+
+msgid "Enter a city or coordinates, e.g. 55.7558, 37.6173"
+msgstr "Введите город или координаты, например 55.7558, 37.6173"
+
+msgid "More cities"
+msgstr "Ещё города"
+
+msgid "Coordinates"
+msgstr "Координаты"

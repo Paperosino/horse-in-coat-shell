@@ -4497,3 +4497,39 @@ msgstr ""
 
 msgid "Choose a window"
 msgstr ""
+
+msgid "Up to 7 days, device time"
+msgstr ""
+
+msgid "Backup weather provider"
+msgstr ""
+
+msgid "Both services receive the same coordinates. The primary forecast takes priority when ready."
+msgstr ""
+
+msgid "Showing forecast from"
+msgstr ""
+
+msgid "Backup forecast"
+msgstr ""
+
+msgid "Filter by country"
+msgstr ""
+
+msgid "All countries"
+msgstr ""
+
+msgid "Enter a country name or ISO code"
+msgstr ""
+
+msgid "Clear country filter"
+msgstr ""
+
+msgid "Enter a city or coordinates, e.g. 55.7558, 37.6173"
+msgstr ""
+
+msgid "More cities"
+msgstr ""
+
+msgid "Coordinates"
+msgstr ""
