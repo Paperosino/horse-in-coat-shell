@@ -76,9 +76,12 @@ ShellRoot {
   with (base/'panels.log').open('w') as log:panel=subprocess.Popen(['/usr/share/hics/qs/bin/hics-qs','-p',str(base/'panels.qml')],env=env,stdout=log,stderr=subprocess.STDOUT)
   wait(lambda:monitor()['reserved'][3]>=70,'Panel did not reserve bottom edge')
   for klass in ('org.hics.WorkareaFixture','code'):
+   if os.environ.get("HICS_TEST_SPECIAL"):
+    ctl("eval",'hl.dispatch(hl.dsp.focus({workspace="special:music"}))')
    app=subprocess.Popen(['kitty','--class',klass,'--title','Fullscreen work area','-o','confirm_os_window_close=0','sleep','120'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);apps.append(app)
    wait(lambda:bool(window(app.pid)),'Application did not map');time.sleep(1)
    w=window(app.pid)
+   if os.environ.get("HICS_TEST_SPECIAL"):assert w["workspace"]["name"]=="special:music"
    action(w,'maximize-unset')
    command(w,'hl.dispatch(hl.dsp.window.resize({window=w,x=500,y=280,relative=false}));hl.dispatch(hl.dsp.window.move({window=w,x=180,y=180,relative=false}));hl.dispatch(hl.dsp.focus({window=w}))');time.sleep(.5)
    action(w,'remember-stacking')
