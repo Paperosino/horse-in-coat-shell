@@ -84,6 +84,9 @@ const weather = load("services/WeatherData.js");
 const countries = load("modules/nexus/pages/WeatherCountries.js");
 assert.equal(countries.matches("Россия", true)[0].code, "RU");
 assert.equal(countries.matches("JP", false)[0].name, "Japan");
+assert.equal(countries.selected("RU","",true).name,"Россия");
+assert.equal(countries.selected("","Tokyo, Japan",false).code,"JP");
+assert.equal(countries.selected("","55.75, 37.61",true).code,"");
 assert.deepEqual([...weather.coordinates("-33.87, 151.21")], [-33.87,151.21]);
 for (const invalid of ["91,0","0,-181","0,","40,40,40","NaN,0"])
     assert.equal(weather.coordinates(invalid),null);

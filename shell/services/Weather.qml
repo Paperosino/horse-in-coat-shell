@@ -234,7 +234,7 @@ Singleton {
                     && Number.isFinite(result.latitude)
                     && Number.isFinite(result.longitude) && Math.abs(result.latitude) <= 90
                     && Math.abs(result.longitude) <= 180).map(result => ({
-                        name:fixCityName(result.name),
+                        name:fixCityName(result.name), countryCode:result.country_code ?? "",
                         label:[fixCityName(result.name), result.admin1, result.country]
                             .filter((value, index, values) => value && values.indexOf(value) === index).join(", "),
                         latitude:result.latitude, longitude:result.longitude
@@ -250,12 +250,14 @@ Singleton {
         if (!result?.name || !Number.isFinite(result.latitude) || !Number.isFinite(result.longitude)
             || Math.abs(result.latitude) > 90 || Math.abs(result.longitude) > 180)
             return;
+        GlobalConfig.services.weatherCountryCode = result.countryCode || "";
         GlobalConfig.services.weatherLocationName = result.name;
         GlobalConfig.services.weatherLocationLabel = result.label || result.name;
         GlobalConfig.services.weatherLocation = `${result.latitude},${result.longitude}`;
     }
 
     function useAutomaticLocation(): void {
+        GlobalConfig.services.weatherCountryCode = "";
         GlobalConfig.services.weatherLocationName = "";
         GlobalConfig.services.weatherLocationLabel = "";
         GlobalConfig.services.weatherLocation = "";

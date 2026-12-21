@@ -4533,3 +4533,9 @@ msgstr ""
 
 msgid "Coordinates"
 msgstr ""
+
+msgid "No matching countries"
+msgstr ""
+
+msgid "Window manager"
+msgstr ""

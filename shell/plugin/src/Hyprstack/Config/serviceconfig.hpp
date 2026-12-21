@@ -25,11 +25,12 @@ class ServiceConfig : public settings::ObjectNode {
 
     CONFIG_GLOBAL_PROPERTY(bool, openRemovableVolumes, false)
 
-    CONFIG_GLOBAL_PROPERTY(bool, weatherEnabled, false)
+    CONFIG_GLOBAL_PROPERTY(bool, weatherEnabled, true)
 
     CONFIG_GLOBAL_PROPERTY(QString, weatherLocation, {})
     CONFIG_GLOBAL_PROPERTY(QString, weatherLocationName, {})
     CONFIG_GLOBAL_PROPERTY(QString, weatherLocationLabel, {})
+    CONFIG_GLOBAL_PROPERTY(QString, weatherCountryCode, {})
     CONFIG_GLOBAL_PROPERTY(QString, weatherProvider, u"open-meteo"_s)
     CONFIG_GLOBAL_PROPERTY(QString, weatherBackupProvider, u"wttr.in"_s)
     // Auto guesses based on locale

@@ -2485,6 +2485,18 @@ var catalogue = [
     "path": [
       "Language & region"
     ],
+    "label": "Filter by country",
+    "context": "",
+    "target": "weatherCountry",
+    "match": "Filter by country",
+    "keywords": "Enter a name and select a city from the results"
+  },
+  {
+    "page": 12,
+    "subpages": [],
+    "path": [
+      "Language & region"
+    ],
     "label": "Weather city",
     "context": "",
     "target": "weatherCitySearch",

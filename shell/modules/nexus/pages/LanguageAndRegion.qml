@@ -14,15 +14,14 @@ PageBase {
     id: root
     pageIcon: "language"
 
-    property bool cityMode: GlobalConfig.services.weatherLocation.trim().length > 0
-    property int resultLimit: 8
-    property string countryCode
+    readonly property var storedCountry: Countries.selected(GlobalConfig.services.weatherCountryCode,
+        GlobalConfig.services.weatherLocationLabel, Tr.language.startsWith("ru"))
+    property string countryCode: storedCountry.code
+    property string countryName: storedCountry.name
     property string countryQuery
-    property string countryName
     property string cityQuery
     property string searchedCityQuery
     property var cityResults: []
-    property bool citySearchLoading
     property string citySearchError
     property int citySearchGeneration
 
@@ -39,25 +38,12 @@ PageBase {
     ]
     readonly property MenuItem noBackup: MenuItem { text: Tr.tr("Disabled"); value: "off" }
     readonly property list<MenuItem> backupItems: [...weatherProviderItems.filter(item => item.value !== Weather.provider), noBackup]
-    readonly property list<MenuItem> weatherLocationItems: [
-        MenuItem {
-            text: Tr.tr("Automatic by IP")
-            value: "ip"
-        },
-        MenuItem {
-            text: Tr.tr("City")
-            value: "city"
-        }
-    ]
-
     function updateCityQuery(value: string): void {
-        resultLimit = 8;
         cityQuery = value;
         searchedCityQuery = "";
         citySearchGeneration++;
         cityResults = [];
         citySearchError = "";
-        citySearchLoading = false;
         if (value.trim().length >= 2)
             citySearchTimerObject.restart();
         else
@@ -69,19 +55,16 @@ PageBase {
         if (query.length < 2 || query === searchedCityQuery)
             return;
         searchedCityQuery = query;
-        citySearchLoading = true;
         citySearchError = "";
         const generation = ++citySearchGeneration;
         Weather.searchCities(query, results => {
             if (!root || generation !== root.citySearchGeneration)
                 return;
-            root.citySearchLoading = false;
             root.cityResults = results;
             root.citySearchError = results.length ? "" : Tr.tr("No matching cities");
         }, error => {
             if (!root || generation !== root.citySearchGeneration)
                 return;
-            root.citySearchLoading = false;
             root.searchedCityQuery = "";
             root.citySearchError = error;
         }, root.countryCode);
@@ -90,11 +73,13 @@ PageBase {
     function chooseCity(result: var): void {
         citySearchTimerObject.stop();
         citySearchGeneration++;
-        citySearchLoading = false;
         cityResults = [];
         citySearchError = "";
         Weather.selectCity(result);
-        cityField.clear();
+        countryCode = storedCountry.code;
+        countryName = storedCountry.name;
+        countryQuery = "";
+        countryField.dismiss();
         cityQuery = "";
     }
 
@@ -104,13 +89,13 @@ PageBase {
         onTriggered: root.searchCities()
     }
 
-    readonly property Connections weatherLocationConnection: Connections {
-        target: GlobalConfig.services
-        function onWeatherLocationChanged(): void {
-            root.cityMode = GlobalConfig.services.weatherLocation.trim().length > 0;
+    readonly property Connections scrollConnection: Connections {
+        target: root.flickable
+        function onMovementStarted(): void {
+            if (cityField.editing) cityField.dismiss();
+            if (countryField.editing) countryField.dismiss();
         }
     }
-
     Component.onDestruction: citySearchGeneration++
 
     // Temperature units (there must be one for each value of the TemperatureUnit enum)
@@ -286,10 +271,8 @@ PageBase {
             }
         }
         SettingsCard {
-            collapsible: true
-            expanded: false
             title: Tr.tr("Weather")
-            icon: "language"
+            icon: "cloud"
 
             ToggleRow {
                 objectName: "weatherEnabled"
@@ -325,123 +308,53 @@ PageBase {
                 value: Weather.providerName + (Weather.usingBackup ? " · " + Tr.tr("Backup forecast") : "")
             }
 
-            SelectRow {
-                objectName: "weatherLocation"
-                label: Tr.tr("Weather location")
-                subtext: root.cityMode ? Tr.tr("Choose a city below") : Tr.tr("Determine the city from your public IP address")
-                menuItems: root.weatherLocationItems
-                active: root.weatherLocationItems.find(item => item.value === (root.cityMode ? "city" : "ip"))
-                onSelected: item => {
-                    root.cityMode = item.value === "city";
-                    if (!root.cityMode) {
-                        citySearchTimerObject.stop();
-                        root.citySearchGeneration++;
-                        root.citySearchLoading = false;
-                        root.cityResults = [];
-                        root.citySearchError = "";
-                        root.cityQuery = "";
-                        cityField.clear();
-                        Weather.useAutomaticLocation();
-                    } else {
-                        cityField.field.forceActiveFocus();
-                    }
-                }
-            }
-
-            InfoRow {
-                visible: root.cityMode && GlobalConfig.services.weatherLocation.trim().length > 0
-                label: Tr.tr("Selected city")
-                value: GlobalConfig.services.weatherLocationLabel || GlobalConfig.services.weatherLocationName || Weather.city || GlobalConfig.services.weatherLocation
-            }
-
-            TextFieldRow {
+            LocationSearchRow {
                 id: countryField
                 objectName: "weatherCountry"
-                visible: root.cityMode && !root.countryCode
                 label: Tr.tr("Filter by country")
-                placeholderText: Tr.tr("All countries")
-                subtext: Tr.tr("Enter a country name or ISO code")
-                onValueEdited: value => root.countryQuery = value
-            }
-
-            Repeater {
-                model: root.cityMode ? Countries.matches(root.countryQuery, Tr.language.startsWith("ru")) : []
-                RowButton {
-                    required property var modelData
-                    text: modelData.name + " · " + modelData.code
-                    icon: "public"
-                    onClicked: {
-                        root.countryCode = modelData.code;
-                        root.countryName = modelData.name;
-                        countryField.clear();
-                        root.countryQuery = "";
-                        root.updateCityQuery(root.cityQuery);
-                        cityField.field.forceActiveFocus();
-                    }
+                placeholder: Tr.tr("All countries")
+                selection: root.countryName
+                results: Countries.matches(root.countryQuery, Tr.language.startsWith("ru"))
+                status: Tr.tr("No matching countries")
+                onQuery: value => root.countryQuery = value
+                onChosen: result => {
+                    root.countryCode = result.code;
+                    root.countryName = result.name;
+                    root.updateCityQuery("");
+                    cityField.field.forceActiveFocus();
                 }
-            }
-
-            RowButton {
-                visible: root.cityMode && !!root.countryCode
-                text: root.countryName + " · " + Tr.tr("Clear country filter")
-                icon: "close"
-                onClicked: {
+                onReset: {
                     root.countryCode = "";
-                    root.updateCityQuery(root.cityQuery);
+                    root.countryName = "";
+                    root.countryQuery = "";
+                    root.updateCityQuery("");
                 }
             }
 
-            TextFieldRow {
+            LocationSearchRow {
                 id: cityField
                 objectName: "weatherCitySearch"
-                visible: root.cityMode
                 label: Tr.tr("Weather city")
-                subtext: Tr.tr("Enter a city or coordinates, e.g. 55.7558, 37.6173")
-                placeholderText: Tr.tr("City name")
-                onValueEdited: value => root.updateCityQuery(value)
-                onEditingFinished: value => {
-                    citySearchTimerObject.stop();
-                    root.searchCities();
+                placeholder: Tr.tr("Automatic by IP")
+                selection: GlobalConfig.services.weatherLocationName || GlobalConfig.services.weatherLocation
+                results: root.cityResults
+                status: root.cityQuery.trim().length < 2 ? Tr.tr("Enter at least two characters to search")
+                    : root.citySearchError || Tr.tr("Searching for cities…")
+                onQuery: value => root.updateCityQuery(value)
+                onChosen: result => root.chooseCity(result)
+                onReset: {
+                    root.updateCityQuery("");
+                    Weather.useAutomaticLocation();
+                    countryField.reset();
                 }
-            }
-
-            StyledText {
-                Layout.fillWidth: true
-                Layout.leftMargin: Tokens.padding.largeIncreased
-                Layout.rightMargin: Tokens.padding.largeIncreased
-                Layout.topMargin: Tokens.padding.small
-                Layout.bottomMargin: Tokens.padding.small
-                visible: root.cityMode && (root.citySearchLoading || root.citySearchError || root.cityQuery.trim().length < 2)
-                text: root.citySearchLoading ? Tr.tr("Searching for cities…") : root.citySearchError || Tr.tr("Enter at least two characters to search")
-                color: root.citySearchError ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
-                font: Tokens.font.body.small
-                wrapMode: Text.WordWrap
-            }
-
-            Repeater {
-                model: root.cityMode ? root.cityResults.slice(0, root.resultLimit) : []
-
-                RowButton {
-                    required property var modelData
-                    required property int index
-                    objectName: "weatherCityResult_" + index
-                    text: modelData.name
-                    subtext: modelData.label
-                    icon: "location_city"
-                    onClicked: root.chooseCity(modelData)
-                }
-            }
-
-            RowButton {
-                visible: root.cityMode && root.resultLimit < root.cityResults.length
-                text: Tr.tr("More cities")
-                icon: "expand_more"
-                onClicked: root.resultLimit += 8
             }
 
             InfoRow {
+                objectName: "weatherLocation"
                 label: Tr.tr("Current weather location")
-                value: Weather.loading && !Weather.cc ? Tr.tr("Loading weather…") : Weather.error || Weather.city || Tr.tr("Automatic by IP")
+                value: Weather.error || (GlobalConfig.services.weatherLocation
+                    ? GlobalConfig.services.weatherLocationLabel || Weather.city || GlobalConfig.services.weatherLocation
+                    : Tr.tr("Automatic by IP") + (Weather.city ? " · " + Weather.city : ""))
             }
 
             RowButton {

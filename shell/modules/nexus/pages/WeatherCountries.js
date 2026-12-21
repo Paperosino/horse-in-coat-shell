@@ -259,3 +259,9 @@ function matches(query, russian) {
         .sort((a,b) => Number(b[0].toLowerCase() === key) - Number(a[0].toLowerCase() === key))
         .slice(0,6).map(row => ({code:row[0], name:row[russian ? 2 : 1]}));
 }
+
+function selected(code, label, russian) {
+    const name = label.split(", ").pop();
+    const row = countries.find(c => code ? c[0] === code : c[1] === name || c[2] === name);
+    return row ? {code:row[0],name:row[russian ? 2 : 1]} : {code:"",name:""};
+}
