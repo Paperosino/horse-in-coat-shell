@@ -31,6 +31,7 @@ class ServiceConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(QString, weatherLocationName, {})
     CONFIG_GLOBAL_PROPERTY(QString, weatherLocationLabel, {})
     CONFIG_GLOBAL_PROPERTY(QString, weatherProvider, u"open-meteo"_s)
+    CONFIG_GLOBAL_PROPERTY(QString, weatherBackupProvider, u"wttr.in"_s)
     // Auto guesses based on locale
     CONFIG_GLOBAL_ENUM_PROPERTY(TemperatureUnit, weatherUnits, TemperatureUnit::Auto)
     // Always Celsius by default cause apparently even imperial system users don't use Fahrenheit for perf temps?

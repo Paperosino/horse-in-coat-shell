@@ -27,8 +27,23 @@ Singleton {
     property bool cityRequestPending: false
     property int locationGeneration: 0
     readonly property bool loading: locationRequestPending || weatherRequestPending || cityRequestPending
-    readonly property string provider: GlobalConfig.services.weatherProvider === "wttr.in" ? "wttr.in" : "open-meteo"
-    readonly property string providerName: provider === "wttr.in" ? "wttr.in" : "Open-Meteo"
+    readonly property var providers: WeatherData.pair(GlobalConfig.services.weatherProvider, GlobalConfig.services.weatherBackupProvider)
+    readonly property string provider: providers[0]
+    readonly property string backup: providers[1]
+    property string activeProvider: ""
+    readonly property string providerName: providerTitle(activeProvider || provider)
+    readonly property bool usingBackup: activeProvider !== "" && activeProvider === backup
+    readonly property var cache: new Map()
+    readonly property var inFlight: new Map()
+    function providerTitle(id: string): string {
+        return id === "met.no" ? "MET Norway" : id === "wttr.in" ? "wttr.in" : "Open-Meteo";
+    }
+    function chooseProvider(id: string): void {
+        const previous = provider;
+        const swap = id === backup;
+        GlobalConfig.services.weatherProvider = id;
+        if (swap) GlobalConfig.services.weatherBackupProvider = previous;
+    }
 
     readonly property string icon: cc ? Icons.getWeatherIcon(cc.weatherCode) : "cloud_alert"
     readonly property string description: cc ? getWeatherCondition(cc.weatherCode)
@@ -56,7 +71,7 @@ Singleton {
         function status(): string {
             return JSON.stringify({enabled:GlobalConfig.services.weatherEnabled,loading:root.loading,
                 city:root.city,coordinates:root.loc,temperature:root.cc?.tempC ?? null,
-                provider:root.provider,locationMode:GlobalConfig.services.weatherLocation.trim() ? "city" : "ip",
+                provider:root.provider,backup:root.backup,activeProvider:root.activeProvider,locationMode:GlobalConfig.services.weatherLocation.trim() ? "city" : "ip",
                 error:root.error,forecastDays:root.forecast.length});
         }
     }
@@ -84,7 +99,9 @@ Singleton {
             } else {
                 fetchCoordsFromCity(configLocation);
             }
-        } else if ((!loc || timer.elapsed() > 900) && !locationRequestPending) {
+        } else if (locationRequestPending || weatherRequestPending) {
+            return;
+        } else if (!loc || timer.elapsed() > 900) {
             locationRequestPending = true;
             const generation = locationGeneration;
 
@@ -118,6 +135,7 @@ Singleton {
                 const lat = response.latitude, lon = response.longitude;
                 if (!response.success || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180)
                     throw new Error("invalid location");
+                if (loc !== `${lat},${lon}`) resetForecast();
                 city = fixCityName(response.city ?? "");
                 loc = `${lat},${lon}`;
                 timer.restart();
@@ -197,9 +215,16 @@ Singleton {
         return /^[a-z]{2}$/.test(language) ? language : "en";
     }
 
-    function searchCities(query: string, onSuccess: var, onError: var): void {
+    function searchCities(query: string, onSuccess: var, onError: var, country = ""): void {
+        if (/^[+-]?[\d.]+\s*,/.test(query.trim())) {
+            const point = WeatherData.coordinates(query);
+            if (!point) onError(Tr.tr("Invalid weather coordinates"));
+            else onSuccess([{name:point.join(", "),label:Tr.tr("Coordinates"),latitude:point[0],longitude:point[1]}]);
+            return;
+        }
+        const filter = /^[A-Z]{2}$/.test(country) ? "&countryCode=" + country : "";
         const lang = citySearchLanguage(query);
-        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query.trim())}&count=6&language=${lang}&format=json`;
+        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query.trim())}&count=100&language=${lang}&format=json${filter}`;
         Requests.get(url, text => {
             try {
                 const json = JSON.parse(text);
@@ -322,41 +347,62 @@ Singleton {
     }
 
     function fetchWeatherData(): void {
-        const url = getWeatherUrl();
-        if (url === "" || !GlobalConfig.services.weatherEnabled || weatherRequestPending)
-            return;
+        if (!GlobalConfig.services.weatherEnabled || !loc || weatherRequestPending) return;
+        const generation = locationGeneration, point = loc;
         weatherRequestPending = true;
-        const requestedLocation = loc, requestedProvider = provider, generation = locationGeneration;
-
-        Requests.get(url, text => {
+        WeatherData.race(provider, backup, root.requestForecast, (id, data) => {
+            if (generation !== locationGeneration || point !== loc || !GlobalConfig.services.weatherEnabled) return;
+            activeProvider = id;
+            cc = data.current;
+            forecast = data.forecast.map(day => Object.assign({icon:Icons.getWeatherIcon(day.weatherCode)}, day));
+            hourlyForecast = data.hourly.map(hour => Object.assign({icon:Icons.getWeatherIcon(hour.weatherCode)}, hour));
+            error = "";
+            retryTimer.stop();
+        }, winner => {
+            if (generation !== locationGeneration) return;
             weatherRequestPending = false;
-            if (obsoleteRequest(generation) || requestedLocation !== loc || requestedProvider !== provider)
-                return;
-            try {
-                const data = WeatherData.parse(requestedProvider, JSON.parse(text), new Date());
-                cc = data.current;
-                forecast = data.forecast.map(day => Object.assign({icon:Icons.getWeatherIcon(day.weatherCode)}, day));
-                hourlyForecast = data.hourly.map(hour => Object.assign({icon:Icons.getWeatherIcon(hour.weatherCode)}, hour));
-                error = "";
-                retryTimer.stop();
-            } catch (err) {
-                console.warn(lc, `Unable to read weather forecast: ${err}`);
-                root.fail(Tr.tr("Unable to load weather"));
-            }
-        }, err => {
-            weatherRequestPending = false;
-            if (!obsoleteRequest(generation) && requestedLocation === loc && requestedProvider === provider) {
-                console.warn(lc, `Weather request failed (${requestedProvider}): ${err}`);
-                root.fail(Tr.tr("Unable to load weather"));
-            }
+            if (!winner) root.fail(Tr.tr("Unable to load weather"));
         });
     }
 
-    function getWeatherUrl(): string {
-        if (!loc || loc.indexOf(",") === -1)
-            return "";
+    function requestForecast(id: string, done: var): void {
+        const url = getWeatherUrl(id);
+        const key = locationGeneration + ":" + url;
+        const saved = cache.get(url);
+        function decode(text) {
+            try { return WeatherData.parse(id, JSON.parse(text), new Date()); }
+            catch (err) { return null; }
+        }
+        if (saved && saved.until > Date.now() && saved.day === localDay) {
+            done(decode(saved.body));
+            return;
+        }
+        if (inFlight.has(key)) {
+            inFlight.get(key).push(done);
+            return;
+        }
+        inFlight.set(key, [done]);
+        const day = localDay;
+        function complete(data) {
+            const callbacks = root.inFlight.get(key);
+            root.inFlight.delete(key);
+            for (const callback of callbacks) callback(data);
+        }
+        Requests.get(url, (text, meta) => {
+            const data = decode(text);
+            if (data && id === "met.no" && day === root.localDay) {
+                const expires = Date.parse(meta?.headers?.expires ?? "");
+                if (root.cache.size >= 8) root.cache.delete(root.cache.keys().next().value);
+                root.cache.set(url, {day, body:text, until:Number.isFinite(expires) ? expires : Date.now()+600000});
+            }
+            complete(data);
+        }, () => complete(null), {"User-Agent":"hics/" + CUtils.version + " (https://github.com/Paperosino/horse-in-coat-shell)"});
+    }
 
-        const [lat, lon] = loc.split(",").map(s => s.trim());
+    function getWeatherUrl(provider: string): string {
+        const [lat, lon] = loc.split(",").map(Number);
+        if (provider === "met.no")
+            return `https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
         if (provider === "wttr.in")
             return `https://wttr.in/${lat},${lon}?format=j1`;
         const baseUrl = "https://api.open-meteo.com/v1/forecast";
@@ -366,6 +412,7 @@ Singleton {
     }
 
     function resetForecast(): void {
+        root.activeProvider = "";
         root.cc = null;
         root.forecast = [];
         root.hourlyForecast = [];
@@ -406,7 +453,6 @@ Singleton {
         return conditions[code] || Tr.trCtx("Unknown", "weather condition");
     }
 
-    onLocChanged: fetchWeatherData()
     onCitiesLoadedChanged: {
         if (!citiesLoaded || !pendingCoords)
             return;
@@ -416,10 +462,17 @@ Singleton {
         fetchCityFromCoords(coords);
     }
 
+    onLocationGenerationChanged: weatherRequestPending = false
+    function reloadProviders(): void {
+        locationGeneration++;
+        resetForecast();
+        reload();
+    }
     Connections {
         function onWeatherEnabledChanged(): void {
             root.locationGeneration++;
             hourly.running = GlobalConfig.services.weatherEnabled;
+            if (!GlobalConfig.services.weatherEnabled) root.resetForecast();
             root.reload();
         }
         function onWeatherLocationChanged(): void {
@@ -430,11 +483,8 @@ Singleton {
             retryTimer.restart();
             root.reload();
         }
-        function onWeatherProviderChanged(): void {
-            root.locationGeneration++;
-            root.resetForecast();
-            root.reload();
-        }
+        function onWeatherProviderChanged(): void { Qt.callLater(root.reloadProviders); }
+        function onWeatherBackupProviderChanged(): void { Qt.callLater(root.reloadProviders); }
         function onWeatherLocationNameChanged(): void {
             if (GlobalConfig.services.weatherLocation.trim() && GlobalConfig.services.weatherLocationName)
                 root.city = GlobalConfig.services.weatherLocationName;
