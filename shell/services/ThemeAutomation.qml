@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.utils
+import Hyprstack.Services
 
 Singleton {
     id: root
@@ -49,5 +50,6 @@ Singleton {
         }
         onLoadFailed: root.loaded = true
     }
+    Connections { target: SessionManager; function onResumed(): void { root.apply(); } }
     Timer { interval: 60000; repeat: true; running: root.enabled; onTriggered: root.apply() }
 }

@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Hyprstack.Services
 import Hyprstack.Config
 import Hyprstack.I18n
 
@@ -21,6 +22,17 @@ Singleton {
 
     function format(fmt: string): string {
         return clock.date.toLocaleString(Tr.locale, fmt);
+    }
+
+    Connections {
+        target: SessionManager
+        function onResumed(): void {
+            // Restart the minute/second boundary timer against local wall time.
+            if (clock.enabled) {
+                clock.enabled = false;
+                clock.enabled = true;
+            }
+        }
     }
 
     SystemClock {

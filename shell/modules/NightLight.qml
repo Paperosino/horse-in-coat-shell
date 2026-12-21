@@ -1,17 +1,15 @@
 import QtQuick
-import Quickshell
+import qs.services
 import Quickshell.Io
 import "Schedule.js" as Schedule
 
 Item {
     id: root
     required property var settings
-    readonly property int target: Schedule.temperature(settings, clock.hours)
+    readonly property int target: Schedule.temperature(settings, Time.hours)
     property int applied: 0
     property bool stopping: false
     property bool failed: false
-
-    SystemClock { id: clock; precision: SystemClock.Minutes }
 
     // Reconfigure only our child. Wait for it to release the compositor protocol.
     function reconcile(): void {
