@@ -63,6 +63,7 @@ Item {
     component DetailViewport: Flickable {
         id: viewport
         required property Item pane
+        property Item sharedTarget
         readonly property real gutter: Tokens.spacing.small
         implicitWidth: Math.max(1, Math.min(pane.implicitWidth + gutter, root.screenState.modelData.width - 2 * Tokens.padding.extraLarge))
         implicitHeight: Math.max(1, Math.min(pane.implicitHeight, root.screenState.modelData.height * 0.68))
@@ -87,6 +88,7 @@ Item {
     Tabs {
         id: tabs
         enabled: !reveal.visible
+        opacity: 1 - reveal.smoothStep(0, 0.78)
 
         anchors.top: parent.top
         anchors.left: parent.left
@@ -101,6 +103,7 @@ Item {
     ClippingRectangle {
         id: viewWrapper
         enabled: !reveal.visible
+        opacity: 1 - reveal.smoothStep(0, 0.78)
 
         anchors.top: tabs.bottom
         anchors.left: parent.left
@@ -202,7 +205,8 @@ Item {
                 id: dashComponent
 
                 Dash {
-                    onInspect: (key, source) => root.openDetail(key, source)
+                    inspecting: reveal.visible
+                    onInspect: (key, source, face) => root.openDetail(key, source, face)
                     tabs: root.dashboardTabs
                     screenState: root.screenState
                     facePicker: root.facePicker
@@ -226,7 +230,10 @@ Item {
             Component {
                 id: weatherComponent
 
-                DetailViewport { pane: WeatherTab { screenState: root.screenState } }
+                DetailViewport {
+                    sharedTarget: weatherPane.currentConditions
+                    pane: WeatherTab { id: weatherPane; screenState: root.screenState }
+                }
             }
 
             Behavior on contentX {
@@ -255,9 +262,13 @@ Item {
     }
 
     property string detailKey
+    property Item selectedFace
+    property Item selectedCard
     property rect cardRect
-    function openDetail(key: string, source: Item): void {
+    function openDetail(key: string, source: Item, face: Item): void {
         const pos = source.mapToItem(root, 0, 0);
+        selectedFace = face;
+        selectedCard = source;
         cardRect = Qt.rect(pos.x, pos.y, source.width, source.height);
         detailKey = key;
         reveal.expanded = true;
@@ -285,6 +296,9 @@ Item {
             id: reveal
             objectName: "dashboardWidgetReveal"
             expanded: false
+            sourceTile: root.selectedCard
+            sourceFace: root.selectedFace
+            destination: (detailLoader.item as DetailViewport)?.sharedTarget ?? null
             sourceRect: root.cardRect
             finalWidth: root.width
             finalHeight: root.height
@@ -309,6 +323,7 @@ Item {
                     IconButton { icon: "close"; onClicked: root.closeDetail() }
                 }
                 Loader {
+                    id: detailLoader
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumWidth: 0
@@ -325,6 +340,7 @@ Item {
     Component {
         id: dateDetails
         DetailViewport {
+            sharedTarget: root.detailKey === "clock" ? largeClock : null
             pane: Column {
                 spacing: Tokens.spacing.small
                 StyledRect {

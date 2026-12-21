@@ -1,4 +1,5 @@
 import QtQuick
+import "dash" as Cards
 import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.I18n
@@ -12,6 +13,7 @@ Item {
     id: root
 
     required property ScreenState screenState
+    readonly property Item currentConditions: Weather.cc ? conditions : null
     readonly property var today: Weather.forecast && Weather.forecast.length > 0 ? Weather.forecast[0] : null
 
     implicitWidth: (Weather.cc ? 860 : 660) * Tokens.scale
@@ -69,9 +71,10 @@ Item {
         visible: !!Weather.cc
 
         anchors.fill: parent
-        spacing: Tokens.spacing.medium
+        spacing: Tokens.spacing.small
 
         GridLayout {
+            columnSpacing: Tokens.spacing.large
             columns: root.width < 700 * Tokens.scale ? 1 : 3
             Layout.leftMargin: Tokens.padding.large
             Layout.rightMargin: Tokens.padding.large
@@ -102,29 +105,9 @@ Item {
                 }
             }
 
-            RowLayout {
-                Layout.maximumWidth: root.width * 0.6
-                spacing: Tokens.spacing.small
-                MaterialIcon {
-                    text: Weather.icon
-                    fontStyle: Tokens.font.icon.builders.extraLarge.scale(1.35).build()
-                    color: Colours.palette.m3secondary
-                }
-                ColumnLayout {
-                    spacing: 0
-                    StyledText {
-                        text: Weather.temp
-                        font: Tokens.font.title.large
-                        color: Colours.palette.m3primary
-                    }
-                    StyledText {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        wrapMode: Text.Wrap
-                        text: Weather.description
-                        font: Tokens.font.body.small
-                    }
-                }
+            Cards.SmallWeather {
+                id: conditions
+                inHeader: true
             }
 
             Row {

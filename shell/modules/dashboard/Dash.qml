@@ -13,7 +13,8 @@ Flickable {
     required property ScreenState screenState
     required property FileDialog facePicker
     required property var tabs
-    signal inspect(string key, Item source)
+    required property bool inspecting
+    signal inspect(string key, Item source, Item content)
     function tabIndex(icon: string): int {
         return tabs.findIndex(tab => tab.iconName === icon);
     }
@@ -80,6 +81,7 @@ Flickable {
                 Layout.fillHeight: true
                 color: Colours.palette.m3primaryContainer
                 implicitHeight: clock.implicitHeight + 2 * Tokens.padding.large
+                sharedFace: clock
                 DateTime { id: clock }
             }
             Card {
@@ -87,6 +89,7 @@ Flickable {
                 Layout.fillHeight: true
                 implicitHeight: weather.implicitHeight
                 color: Colours.palette.m3secondaryContainer
+                sharedFace: weather
                 SmallWeather { id: weather }
                 OpenTab { targetIcon: "cloud" }
             }
@@ -115,7 +118,7 @@ Flickable {
     component OpenTab: StateLayer {
         required property string targetIcon
         readonly property int position: root.tabIndex(targetIcon)
-        visible: position >= 0
+        visible: position >= 0 && !root.inspecting
         keyboardFocusable: true
         radius: Tokens.rounding.extraLarge
         Accessible.name: root.tabs[position]?.text ?? ""
@@ -124,11 +127,18 @@ Flickable {
     }
     component Card: StyledRect {
         id: card
+        default property alias face: innerFace.data
+        property Item faceItem: Item {
+            id: innerFace
+            parent: card
+            anchors.fill: parent
+        }
+        property Item sharedFace: faceItem
         required property string detailKey
         objectName: "dashboardCard_" + detailKey
         TapHandler {
             acceptedButtons: Qt.RightButton
-            onTapped: root.inspect(card.detailKey, card)
+            onTapped: root.inspect(card.detailKey, card, card.sharedFace)
         }
         Layout.fillWidth: true
         Layout.minimumWidth: 0

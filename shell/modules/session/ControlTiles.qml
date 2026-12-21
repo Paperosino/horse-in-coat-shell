@@ -23,6 +23,8 @@ Item {
     signal editRequested(string key)
     property string shownDetail: ""
     onDetailChanged: if (detail) shownDetail = detail
+    property Item selectedFace
+    property Item selectedTile
     property rect tileRect
     readonly property real reveal: transition.fraction
     implicitHeight: grid.implicitHeight + (sheetLoader.implicitHeight - grid.implicitHeight) * reveal
@@ -94,9 +96,12 @@ Item {
         screenState.session=false;
         ShellState.runLauncherTool(screenState,key);
     }
+    component ActionTile: StyledRect { required property Item face }
     function expand(key) {
         failure="";
-        const source = tileRepeater.itemAt(entries.indexOf(key));
+        const source = tileRepeater.itemAt(entries.indexOf(key)) as ActionTile;
+        selectedTile = source;
+        selectedFace = source?.face ?? null;
         tileRect = source ? Qt.rect(source.x, source.y, source.width, source.height) : Qt.rect(0,0,width,grid.row);
         detail=key;
         if(key==="wifi" && Nmcli.wifiEnabled) Nmcli.rescanWifi();
@@ -140,7 +145,7 @@ Item {
         width: root.width
         visible: root.reveal < 1
         enabled: !root.detail
-        opacity: 1 - root.reveal
+        opacity: 1 - transition.smoothStep(0, 0.78)
         scale: 1 - 0.035 * root.reveal
         transformOrigin: Item.Top
         readonly property real gap: Tokens.spacing.small
@@ -176,8 +181,9 @@ Item {
         Repeater {
             id: tileRepeater
             model:ScriptModel {values:root.entries}
-            delegate:StyledRect {
+            delegate:ActionTile {
                 id: tile
+                face: tileFace
                 required property string modelData
                 required property int index
                 readonly property var box:grid.plan.boxes[index] ?? {x:0,y:0,w:1,h:1}
@@ -234,6 +240,7 @@ Item {
                     }
                 }
                 GridLayout {
+                    id: tileFace
                     anchors.centerIn:parent
                     width:Math.max(1,parent.width-2*(tile.wide?Tokens.padding.medium:Tokens.padding.small))
                     columns:tile.wide?3:1
@@ -313,6 +320,8 @@ Item {
         id: transition
         objectName: "controlWidgetReveal"
         expanded: !!root.detail
+        sourceTile: root.selectedTile
+        sourceFace: root.selectedFace
         sourceRect: root.tileRect
         finalWidth: root.width
         finalHeight: sheetLoader.implicitHeight
