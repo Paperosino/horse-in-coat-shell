@@ -181,6 +181,18 @@ Singleton {
         target: "brightness"
     }
 
+    Connections {
+        target: SessionManager
+        function onResumed(): void {
+            for (const monitor of root.monitors) {
+                if (monitor.ready && !monitor.software) {
+                    monitor.retries = 2;
+                    monitor.refresh.restart();
+                }
+            }
+        }
+    }
+
     component Monitor: QtObject {
         id: monitor
 
@@ -218,6 +230,24 @@ Singleton {
             ready = true;
             software = true;
         }
+        // DDC can be temporarily unavailable while the display wakes up.
+        property int retries: 0
+        readonly property Timer refresh: Timer {
+            interval: monitor.retries === 2 ? 750 : 2500
+            onTriggered: {
+                if (!monitor.ready || monitor.software || monitor.pending) return;
+                if (monitor.io.running) monitor.readFailed();
+                else monitor.initialize();
+            }
+        }
+        function readFailed(): void {
+            if (!ready) fallback();
+            else if (retries > 0) {
+                retries--;
+                refresh.restart();
+            }
+            Qt.callLater(flush);
+        }
         function initialize(): void {
             if (io.running || backend === "wait") return;
             if (backend === "software") {
@@ -226,7 +256,7 @@ Singleton {
                 // Never drive a laptop's internal backlight for an external output.
                 const info = PlatformResources.backlight();
                 if (!info.device || !Number.isFinite(info.value) || !PlatformResources.hasExecutable("brightnessctl")) {
-                    fallback();
+                    readFailed();
                     return;
                 }
                 device = info.device;
@@ -238,6 +268,8 @@ Singleton {
             }
         }
         onBackendChanged: {
+            refresh.stop();
+            retries = 0;
             ready = false;
             software = false;
             Qt.callLater(initialize);
@@ -261,13 +293,14 @@ Singleton {
                     return;
                 }
                 if (status !== 0 || code !== 0) {
-                    monitor.fallback();
+                    if (reading) monitor.readFailed();
+                    else monitor.fallback();
                     return;
                 }
                 if (reading) {
                     const level = Protocol.level(reply.text, monitor.apple);
                     if (!level) {
-                        monitor.fallback();
+                        monitor.readFailed();
                         return;
                     }
                     monitor.maximum = level.maximum;
