@@ -2,7 +2,7 @@
 
 pkgname=hic-shell
 pkgver=1.1.1
-pkgrel=235
+pkgrel=236
 pkgdesc="hics desktop shell for Hyprland, with a bundled private quickshell and Qt runtime"
 arch=(x86_64)
 # Preserve bundled runtime/plugin checksums generated during packaging.
@@ -17,7 +17,7 @@ depends=(hyprsunset sound-theme-freedesktop gnome-keyring 'ffmpeg' 'hics-hyprlan
     glib2 dconf gvfs libnotify brightnessctl networkmanager libnm libsecret pipewire pipewire-pulse libpulse wireplumber rtkit upower
     polkit hyprlock hyprpicker xdg-utils xdg-user-dirs libxml2
     adwaita-icon-theme noto-fonts-emoji dbus udisks2 qt5ct qt6ct libxcursor libx11 xorg-setxkbmap xorg-xkbcomp xorg-xauth xorg-xrdb
-    gtk2 gtk3 gtk4 libadwaita webkitgtk-6.0 blueman bluez bluez-obex pacman-contrib gsettings-desktop-schemas
+    desktop-file-utils fontconfig gtk-update-icon-cache gtk2 gtk3 gtk4 libadwaita webkitgtk-6.0 blueman bluez bluez-obex pacman-contrib gsettings-desktop-schemas
     'util-linux>=2.41' kmod btrfs-progs bubblewrap
     orca python-atspi at-spi2-core speech-dispatcher espeak-ng
     xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-hyprland python-dbus python-gobject sdbus-cpp)
