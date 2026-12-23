@@ -509,7 +509,14 @@ def repair_invalid_json():
    if not isinstance(parsed,dict):raise ValueError('Expected configuration object')
   except (ValueError,UnicodeError):
    if latest is None:
-    entries=history();latest=load_snapshot(HISTORY/(entries[0]['id']+'.json.gz'))['files'] if entries else {}
+    latest={}
+    # A newer snapshot can omit a deleted section. Find the newest verified
+    # value for each section rather than resetting it to an empty object.
+    for entry in history():
+     try:files=load_snapshot(HISTORY/(entry['id']+'.json.gz'))['files']
+     except (ValueError,OSError):continue
+     for section,text in files.items():latest.setdefault(section,text)
+     if names.issubset(latest):break
     from shell_recovery import good
     try:latest.update(good(STATE/'shell-startup-good.json').get('files',{}))
     except (OSError,ValueError):pass
@@ -580,7 +587,9 @@ def watch():
    def observe(startup=False):
     nonlocal last_hash,paused_warning
     try:
-     repair_invalid_json();current=digest(gather());policy=preferences()
+     from healing_policy import enabled
+     if enabled('json') and not preview_present():repair_invalid_json()
+     current=digest(gather());policy=preferences()
      if policy['enabled'] and not preview_present() and (policy['captureOnLogin'] if startup else current!=last_hash):snapshot()
      last_hash=current
      if paused_warning:

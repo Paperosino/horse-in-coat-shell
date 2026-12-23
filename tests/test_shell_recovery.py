@@ -157,6 +157,14 @@ class RecoveryTests(unittest.TestCase):
   self.assertEqual(json.loads(f.read_text())['appearance']['scale'],1)
   backups=list((r.STATE/'configuration-recovery').glob('*.invalid'))
   self.assertEqual(len(backups),1);self.assertEqual(backups[0].read_bytes(),b'{invalid\xff')
+ def test_missing_section_falls_back_to_earlier_history(self):
+  r=self.r;m=self.configuration_manager;r.CONFIG.mkdir(parents=True,exist_ok=True)
+  f=r.CONFIG/'notification-rules.json';f.write_text('{"saved":true}')
+  m.snapshot('Before removal',False)
+  f.unlink();(r.CONFIG/'effects.json').write_text('{}')
+  with patch.object(m,'complete_snapshot',side_effect=lambda files:files):m.snapshot('Older format without section',False)
+  f.write_text('{');m.repair_invalid_json()
+  self.assertEqual(json.loads(f.read_text()),{'saved':True})
  def test_actual_shell_wrapper_uses_independent_root_and_skips_migration(self):
   import subprocess
   data=self.base/'installed';qs=data/'qs/bin/hics-qs';qs.parent.mkdir(parents=True)
