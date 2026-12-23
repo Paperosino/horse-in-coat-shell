@@ -121,14 +121,18 @@ def caches(rule, stage):
         for i,path in enumerate(APPS.glob('*.desktop')):
             if i>=2048:
                 raise ValueError('Too many desktop files')
-            if path.is_file() and path.stat().st_size<1048576:
-                (stage/path.name).symlink_to(path)
+            if not path.is_file() or path.stat().st_size>1048576:
+                return
+            (stage/path.name).symlink_to(path)
         # Native tool handles nested IDs on a real tree. Do not lose entries.
         if any(p.is_dir() and not p.name.startswith('.') for p in APPS.iterdir()):
             return
         command(['update-desktop-database',str(stage)])
         data=(stage/dest.name).read_bytes()
-        if data.startswith(b'[MIME Cache]') and old!=data:
+        def mapping(content):
+            return sorted((key,sorted(items.split(b';'))) for key,_,items in
+                          (line.partition(b'=') for line in content.splitlines()))
+        if data.startswith(b'[MIME Cache]') and mapping(old or b'')!=mapping(data):
             yield dest,old,data
     if rule=='icons':
         name=read_json(CONFIG/'appearance.json').get('icons','')
@@ -149,10 +153,12 @@ def caches(rule, stage):
             folder=stage/theme
             folder.mkdir()
             for item in base.iterdir():
-                if item!=dest and not item.is_symlink():
+                if item!=dest:
                     (folder/item.name).symlink_to(item)
             command(['gtk-update-icon-cache','-t','-i','-f',str(folder)])
             command(['gtk-update-icon-cache','-v',str(folder)])
+            if (folder/dest.name).stat().st_size>MAX:
+                continue
             new=(folder/dest.name).read_bytes()
             if new and new!=old:
                 yield dest,old,new
@@ -164,7 +170,9 @@ def caches(rule, stage):
         cfg.write_text('<fontconfig><dir>'+escape(str(FONTS))+'</dir><cachedir>'+escape(str(stage))+'</cachedir></fontconfig>')
         env=dict(os.environ,FONTCONFIG_FILE=str(cfg),FONTCONFIG_PATH=str(stage))
         command(['fc-cache','-f',str(FONTS)],env)
-        for cache in stage.glob('*.cache-*'):
+        for index,cache in enumerate(stage.glob('*.cache-*')):
+            if index>=128:
+                break
             dest=FONT_CACHE/cache.name
             if not allowed(rule,dest) or cache.is_symlink() or cache.stat().st_size>MAX:
                 continue

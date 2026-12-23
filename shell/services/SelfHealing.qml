@@ -46,6 +46,13 @@ Singleton {
     function request(args: var): void {
         worker.call(args, null, result => {
             if (!result?.rules) return;
+            if (args[0] === "wake" && !root.locked && result.active && result.rules.widgets) {
+                Audio.refreshNodes();
+                Nmcli.refreshOnConnectionChange();
+                Hypr.refreshToplevels();
+                Hypr.refreshMonitors();
+                Hypr.extras.refreshDevices();
+            }
             root.rules = result.rules;
             root.history = result.history;
             root.status = result.status;
@@ -80,13 +87,6 @@ Singleton {
             const action = root.pending;
             root.pending = "";
             root.request([action]);
-            if (action === "wake" && LaunchIssues.automatic && root.rules.widgets !== false) {
-                Audio.refreshNodes();
-                Nmcli.refreshOnConnectionChange();
-                Hypr.refreshToplevels();
-                Hypr.refreshMonitors();
-                Hypr.extras.refreshDevices();
-            }
         }
     }
 }

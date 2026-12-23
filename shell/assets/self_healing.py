@@ -116,11 +116,14 @@ def process(op,key='',value=''):
     if op=='fix' and key not in SESSION+FILE_RULES:
         raise ValueError()
     for row in history:
+        if now-row['stamp']>=7*86400 and row['state']!='pending':
+            continue
         undo=op=='undo' and row['id']==key and row['state'] in ('fixed','conflict') and row['files']
         if undo or (row['state']=='pending' and op in ('auto','wake')):
             try:
                 rollback(row)
             except Exception:
+                attempts[row['rule']]=now+6*86400
                 report(row,'conflict')
             else:
                 attempts[row['rule']]=now+6*86400
@@ -134,7 +137,12 @@ def process(op,key='',value=''):
             continue
         if auto and now-attempts.get(rule,0)<86400:
             continue
-        if auto and rule in ('fonts','icons','mime') and now-journal.get('cacheCheck',0)<21600:
+        if auto and rule in ('fonts','icons','mime'):
+            checks=journal.setdefault('cacheChecks',{})
+            if now-checks.get(rule,0)<21600:
+                continue
+            checks[rule]=now
+        if auto and any(r['state']=='conflict' and r['rule']==rule for r in history):
             continue
         row=dict(id=os.urandom(16).hex(),stamp=now,rule=rule,files=[],state='checking')
         try:
@@ -156,6 +164,8 @@ def process(op,key='',value=''):
                     continue
             if op=='check':
                 status[rule]='found'
+                continue
+            if auto and not policy.enabled(rule):
                 continue
             attempts[rule]=now
             history.insert(0,row)
@@ -179,8 +189,7 @@ def process(op,key='',value=''):
                 except Exception:
                     state='conflict'
             report(row,state)
-    if op=='auto' and all(policy.enabled(k) for k in ('fonts','icons','mime')) and now-journal.get('cacheCheck',0)>=21600:
-        journal['cacheCheck']=now
+
     history[:]=[r for r in history if now-r['stamp']<7*86400][:40]
     save()
     keep={backup(r,i) for r in history for i in range(len(r['files']))}
@@ -192,7 +201,7 @@ def process(op,key='',value=''):
     def public(r):
         return dict(id=r['id'],stamp=r['stamp'],rule=r['rule'],state=r['state'],reason=r.get('reason',''),
                     undoable=bool(r['files']) and r['state'] in ('fixed','conflict'))
-    return dict(rules=policy.policy(),status=status,history=list(map(public,history)),events=list(map(public,events)))
+    return dict(active=read_json(STATE/'automatic-repairs.json').get('enabled',True) is True, rules=policy.policy(),status=status,history=list(map(public,history)),events=list(map(public,events)))
 
 
 if __name__=='__main__':
