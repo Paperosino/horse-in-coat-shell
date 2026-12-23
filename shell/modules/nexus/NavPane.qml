@@ -59,6 +59,7 @@ Item {
         font: Tokens.font.body.medium
 
         bg.color: Colours.tPalette.m3surfaceContainerHigh
+        bg.border.width: activeFocus ? 2 * Tokens.scale : GlobalConfig.appearance.highContrast ? 1 * Tokens.scale : 0
         bg.border.color: activeFocus ? Colours.palette.m3primary : Colours.palette.m3outlineVariant
         searchIcon.fontStyle: Tokens.font.icon.medium
         searchIcon.anchors.leftMargin: Tokens.padding.largeIncreased

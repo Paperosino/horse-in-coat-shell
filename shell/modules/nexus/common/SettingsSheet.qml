@@ -49,13 +49,13 @@ Controls.Popup {
     enter: Transition {
         enabled: !GlobalConfig.appearance.reducedMotion
         ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 140 }
-            NumberAnimation { property: "scale"; from: 0.94; to: 1; duration: 230; easing.type: Easing.OutCubic }
+            Anim { property: "opacity"; from: 0; to: 1; type: Anim.FastEffects }
+            Anim { property: "scale"; from: 0.94; to: 1; type: Anim.DefaultSpatial }
         }
     }
     exit: Transition {
         enabled: !GlobalConfig.appearance.reducedMotion
-        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 100 }
+        Anim { property: "opacity"; from: 1; to: 0; type: Anim.FastEffects }
     }
     width: Math.max(1, Math.min((compact ? 480 : 760) * unit, (Controls.Overlay.overlay?.width ?? 0) - 2 * padding))
     height: Math.max(1, Math.min(frame.implicitHeight + 2 * padding, (Controls.Overlay.overlay?.height ?? 0) - 2 * padding))
@@ -98,7 +98,7 @@ Controls.Popup {
                 contentWidth: width
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                Controls.ScrollBar.vertical: Controls.ScrollBar {}
+                StyledScrollBar.vertical: StyledScrollBar { flickable: scroll }
                 ColumnLayout {
                     id: fields
                     width: Math.max(0, scroll.width - Tokens.spacing.small)

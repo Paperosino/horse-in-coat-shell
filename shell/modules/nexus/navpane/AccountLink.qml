@@ -14,7 +14,9 @@ StyledRect {
     signal clicked
     implicitHeight: 78 * Tokens.scale
     color: accountPress.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
-    radius: Tokens.rounding.large
+    radius: accountPress.pressed ? Tokens.rounding.medium : Tokens.rounding.large
+    Behavior on color { CAnim {} }
+    Behavior on radius { Anim { type: Anim.FastSpatial } }
     transform: ButtonPress { input: accountPress; down: accountPress.motionPressed }
     StateLayer {
         id: accountPress

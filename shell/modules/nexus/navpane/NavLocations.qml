@@ -63,7 +63,7 @@ VerticalFadeFlickable {
                 readonly property bool isCurrentPage: modelData.id === root.nState.sectionId
                 Layout.fillWidth: true
                 implicitHeight: Math.max(50 * Tokens.scale, layout.implicitHeight + Tokens.padding.small * 2)
-                radius: stateLayer.pressed ? Tokens.rounding.medium : Tokens.rounding.large
+                radius: stateLayer.pressed ? Tokens.rounding.medium : isCurrentPage ? Tokens.rounding.extraLarge : Tokens.rounding.large
                 color: isCurrentPage ? Colours.palette.m3secondaryContainer
                     : stateLayer.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : "transparent"
                 Behavior on color { CAnim {} }
@@ -117,6 +117,8 @@ VerticalFadeFlickable {
                         color: item.isCurrentPage ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
                         fontStyle: Tokens.font.icon.medium
                         fill: item.isCurrentPage && !item.modelData.noFill ? 1 : 0
+                        Behavior on color { CAnim {} }
+                        Behavior on fill { Anim { type: Anim.FastEffects } }
                     }
 
                     ColumnLayout {
@@ -128,7 +130,8 @@ VerticalFadeFlickable {
                         StyledText {
                             Layout.fillWidth: true
                             text: item.modelData.label
-                            font: Tokens.font.body.small
+                            font: item.isCurrentPage ? Tokens.font.label.builders.large.weight(Font.DemiBold).build() : Tokens.font.label.large
+                            color: item.isCurrentPage ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                             Layout.minimumWidth: 0
                             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         }
@@ -141,7 +144,7 @@ VerticalFadeFlickable {
 
     component RadiusBehavior: Behavior {
         Anim {
-            type: Anim.DefaultEffects
+            type: Anim.FastSpatial
         }
     }
 }

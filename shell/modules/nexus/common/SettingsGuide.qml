@@ -24,8 +24,8 @@ StyledRect {
             MaterialIcon { text:root.icon; fontStyle:Tokens.font.icon.extraLarge; color:Colours.palette.m3onSecondaryContainer }
             ColumnLayout {
                 Layout.fillWidth:true
-                StyledText { Layout.fillWidth:true;text:root.title;font:Tokens.font.title.medium;wrapMode:Text.WordWrap;color:Colours.palette.m3onSecondaryContainer }
-                StyledText { Layout.fillWidth:true;text:root.description;font:Tokens.font.body.small;wrapMode:Text.WordWrap;color:Colours.palette.m3onSecondaryContainer }
+                StyledText { Layout.fillWidth:true;text:root.title;font:Tokens.font.title.medium;wrapMode:Text.WrapAtWordBoundaryOrAnywhere;color:Colours.palette.m3onSecondaryContainer }
+                StyledText { Layout.fillWidth:true;visible:!!text;text:root.description;font:Tokens.font.body.small;wrapMode:Text.WrapAtWordBoundaryOrAnywhere;color:Colours.palette.m3onSecondaryContainer }
             }
         }
         StyledText {

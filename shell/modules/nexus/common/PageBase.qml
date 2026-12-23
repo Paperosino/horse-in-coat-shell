@@ -348,7 +348,10 @@ ColumnLayout {
             if (!root.contentLayoutSettled.running || dragging)
                 root.preferredContentY = contentY;
         }
-        StyledScrollBar.vertical: StyledScrollBar {flickable:root.flickable;visible:root.explicitWheelScrolling;shouldBeActive:root.explicitWheelScrolling}
+        StyledScrollBar.vertical: StyledScrollBar {
+            flickable: root.flickable
+            shouldBeActive: root.explicitWheelScrolling || root.flickable.moving
+        }
         contentHeight: root.settledContentHeight
         contentItem.children: [root.contentChild, searchOutline]
 

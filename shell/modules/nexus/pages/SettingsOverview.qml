@@ -96,7 +96,7 @@ PageBase {
         SettingsCard {
             visible: root.home
             title: Tr.tr("Quick access")
-            icon: "tune"
+            icon: "bolt"
             GridLayout {
                 Layout.fillWidth: true
                 columns: width >= 620 * Tokens.scale ? 2 : 1

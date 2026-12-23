@@ -28,8 +28,8 @@ Item {
     readonly property bool hideRail: width < 680 * Tokens.scale
     readonly property real gutter: shallow ? Tokens.padding.extraSmall : width < 740 * Tokens.scale ? Tokens.padding.small : Tokens.padding.large
     readonly property real railWidth: hideRail ? 0 : 80 * Tokens.scale
-    readonly property real sidebarWidth: Math.min(Tokens.sizes.nexus.maxNavWidth, 288 * Tokens.scale,
-        Math.round(width * (narrowNavigation ? 0.8 : 0.26)))
+    readonly property real sidebarWidth: Math.min(Tokens.sizes.nexus.maxNavWidth, 312 * Tokens.scale,
+        Math.round(width * (narrowNavigation ? 0.8 : 0.28)))
     onNarrowNavigationChanged: navigationExpanded = false
 
     signal close
