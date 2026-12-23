@@ -66,7 +66,6 @@ PageBase {
                 visible: root.showSettings
                 Layout.fillWidth: true
                 spacing: Tokens.spacing.small
-                SectionHeader { text: Tr.tr("Provider") }
                 GenericSettingRow {
                     spec: ({label: "Provider", type: "choice", choices: ["ollama", "compatible"]})
                     value: Assistant.config.provider
@@ -82,6 +81,7 @@ PageBase {
                     placeholderText: Tr.tr("Filter models")
                 }
                 ListView {
+                    id: availableModelsList
                     objectName: "availableModels"
                     Layout.fillWidth: true
                     implicitHeight: Math.min(230 * Tokens.scale, contentHeight)
@@ -90,7 +90,7 @@ PageBase {
                     clip: true
                     reuseItems: true
                     model: Assistant.models.filter(name => name.toLocaleLowerCase().includes(modelFilter.text.trim().toLocaleLowerCase()))
-                    QQC.ScrollBar.vertical: QQC.ScrollBar {}
+                    StyledScrollBar.vertical: StyledScrollBar { flickable: availableModelsList }
                     delegate: RowButton {
                         required property string modelData
                         width: ListView.view.width
@@ -101,7 +101,6 @@ PageBase {
                         onClicked: Assistant.configure({model: modelData})
                     }
                 }
-                SectionHeader { text: Tr.tr("API key") }
                 TextFieldRow {
                     label: Tr.tr("API key")
                     value: ""
@@ -112,7 +111,7 @@ PageBase {
                 ConfirmRow { visible: !!Assistant.config.hasKey; text: Tr.tr("Forget API key"); confirmText: text; icon: "key_off"; onConfirmed: Assistant.forgetKey() }
                 SettingsCard {
                     title: Tr.tr("Response settings")
-                    icon: "tune"
+                    icon: "psychology"
                     collapsible: true
                     expanded: false
                     GenericSettingRow { spec: ({label: "Temperature", type: "number", min: 0, max: 2}); value: Assistant.config.temperature; onEdited: v => Assistant.configure({temperature: v}) }
@@ -135,7 +134,7 @@ PageBase {
             reuseItems: true
             currentIndex: -1
             boundsBehavior: Flickable.StopAtBounds
-            QQC.ScrollBar.vertical: QQC.ScrollBar {}
+            StyledScrollBar.vertical: StyledScrollBar { flickable: conversation }
             property bool following: true
             onMovementEnded: following = atYEnd
             onMovementStarted: following = false
@@ -210,6 +209,7 @@ PageBase {
             TextButton { visible: Assistant.busy; text: Tr.tr("Stop"); onClicked: Assistant.stop() }
             TextButton {
                 id: send
+                type: TextButton.Filled
                 opacity: enabled ? 1 : 0.55
                 text: Tr.tr("Send")
                 enabled: !Assistant.busy && !Assistant.settingsBusy && !!Assistant.config.model && !!prompt.text.trim()

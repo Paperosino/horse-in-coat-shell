@@ -59,7 +59,7 @@ PageBase {
         // Launcher
         SettingsCard {
             title: Tr.tr("Launcher")
-            icon: "tune"
+            icon: "apps"
 
             ToggleRow {
                 first: true
@@ -91,7 +91,7 @@ PageBase {
             title: Tr.tr("Details")
             collapsible: true
             expanded: false
-            icon: "tune"
+            icon: "info"
 
             WrapInfoRow {
                 id: appId

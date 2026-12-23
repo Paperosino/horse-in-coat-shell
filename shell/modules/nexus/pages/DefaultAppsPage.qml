@@ -35,7 +35,7 @@ PageBase {
         // Default applications
         SettingsCard {
             title: Tr.tr("Everyday applications")
-            icon: "tune"
+            icon: "apps"
 
             DefaultRow {
                 first: true

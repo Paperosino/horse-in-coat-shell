@@ -133,7 +133,7 @@ PageBase {
             collapsible: true
             expanded: false
             title: Tr.tr("Service tuning")
-            icon: "music_note"
+            icon: "settings"
 
             StepperRow {
                 first: true

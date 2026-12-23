@@ -39,7 +39,7 @@ PageBase {
             }
             RowButton {text:Tr.tr("Remove clipboard formatting");subtext:Tr.tr("Keeps the current text for Ctrl+V and marks the converted copy sensitive. Your clipboard privacy settings remain in control.");icon:"format_clear";onClicked:Comfort.plainText()}
             FeatureError {error:root.backend.error}
-            StyledText {Layout.fillWidth:true;text:root.config.paused?Tr.tr("Capture is paused. Existing entries remain available."):(root.backend.capturing?Tr.tr("Watching for copied text and images"):Tr.tr("Clipboard capture is not running"));wrapMode:Text.WordWrap;color:Colours.palette.m3onSurfaceVariant;font:Tokens.font.body.small}
+            StyledText {Layout.fillWidth:true;text:root.config.paused?Tr.tr("Capture is paused. Existing entries remain available."):(root.backend.capturing?Tr.tr("Watching for copied text and images"):Tr.tr("Clipboard capture is not running"));wrapMode: Text.WrapAtWordBoundaryOrAnywhere;color:Colours.palette.m3onSurfaceVariant;font:Tokens.font.body.small}
         }
         SettingsCard {
             title:Tr.tr("Recent and pinned")
@@ -80,7 +80,7 @@ PageBase {
                 reuseItems: true
                 currentIndex: -1
                 boundsBehavior: Flickable.StopAtBounds
-                QQC.ScrollBar.vertical: QQC.ScrollBar {}
+                StyledScrollBar.vertical: StyledScrollBar { flickable: recent }
                 model: root.backend.entries.filter(item => (!pinnedOnly.checked || item.pinned)
                     && (!historyQuery.query || [item.text, item.application].join(" ").toLocaleLowerCase().includes(historyQuery.query)))
                 delegate: ConnectedRect {
@@ -95,7 +95,7 @@ PageBase {
                         Image {visible:entry.modelData.isBinary;source:entry.modelData.imagePath??"";Layout.preferredWidth:48 * Tokens.scale;Layout.preferredHeight:48 * Tokens.scale;sourceSize: Qt.size(96,96);fillMode:Image.PreserveAspectFit;asynchronous:true}
                         MaterialIcon {visible:!entry.modelData.isBinary;text:entry.modelData.pinned?"keep":"text_snippet";color:Colours.palette.m3primary}
                         ColumnLayout {
-                            Layout.fillWidth:true;Layout.minimumWidth:0;spacing:2
+                            Layout.fillWidth:true;Layout.minimumWidth:0;spacing:Tokens.spacing.extraSmall / 2
                             StyledText {Layout.fillWidth:true;text:entry.modelData.text;textFormat:Text.PlainText;elide:Text.ElideRight;maximumLineCount:2;wrapMode:Text.WrapAnywhere}
                             StyledText {Layout.fillWidth:true;text:(entry.modelData.application??"")+" · "+new Date((entry.modelData.timestamp??0)*1000).toLocaleString();font:Tokens.font.label.small;color:Colours.palette.m3onSurfaceVariant;elide:Text.ElideRight}
                         }
@@ -105,7 +105,11 @@ PageBase {
                     }
                 }
             }
-            StyledText {visible:!root.backend.entries.length;text:Tr.tr("Copy something to start your history");color:Colours.palette.m3onSurfaceVariant}
+            SettingsGuide {
+                visible: !root.backend.entries.length
+                icon: "content_paste"
+                title: Tr.tr("Copy something to start your history")
+            }
         }
         SettingsCard {
             collapsible: true

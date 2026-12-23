@@ -84,7 +84,7 @@ PageBase {
             objectName: "extensionCatalogue"
             title:Tr.tr("Extension catalogue")
             description:Tr.tr("Browse bundled extensions or load a compatible HTTPS catalogue. Installation does not enable third-party code automatically.")
-            icon:"extension"
+            icon:"explore"
             SearchBar {
                 id: catalogueSearch
                 Layout.fillWidth: true
@@ -113,7 +113,7 @@ PageBase {
             collapsible: true
             expanded: false
             title: Tr.tr("Install an extension")
-            icon: "extension"
+            icon: "download"
 
             TextFieldRow {
                 id: sourceObject
@@ -155,7 +155,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Restore removed extension")
-            icon: "extension"
+            icon: "restore"
             visible: Plugins.removed.length > 0
 
             Repeater {

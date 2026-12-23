@@ -35,10 +35,11 @@ PageBase {
    RowButton {text:Tr.tr("Copy files");subtext:Tr.tr("Existing files are never overwritten. Cancel stops the current file; files already copied are kept.");icon:"file_copy";disabled:!root.copySources.length||!root.copyTarget||root.transferBackend.busy;onClicked:root.transferBackend.call("transfer.copy",{sources:root.copySources,target:root.copyTarget})}
    FeatureError {error:root.transferBackend.error}
   }
-  InfoRow {
+  SettingsGuide {
    visible: jobs.count === 0
-   label: Tr.tr("Operations centre")
-   value: Tr.tr("No operations to display")
+   icon: "checklist"
+   title: Tr.tr("Operations centre")
+   description: Tr.tr("No operations to display")
   }
   Repeater {
    id: jobs
