@@ -49,6 +49,19 @@ class LaunchIssues(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     system_controls.add_application('../bad')
 
+    def test_skipped_entries(self):
+        for entry,key in [
+                ({'OnlyShowIn':'TestOther;'},'desktop'),
+                ({'NotShowIn':'HICS;'},'desktop'),
+                ({'TryExec':'/missing/hics-probe'},'tryexec'),
+                ({'X-systemd-skip':'true'},'skip'),
+                ({'Exec':'"unfinished'},'invalid'),
+                ({'Exec':'/usr/bin/gio launch "/missing/foo bar.desktop"'},'shortcut'),
+                ({'Exec':'/usr/bin/true','Path':'/missing/hics-dir'},'folder'),
+                ({'Exec':'/usr/bin/true %U'},'')]:
+            with self.subTest(entry=entry), patch.dict(os.environ,XDG_CURRENT_DESKTOP='HICS:Hyprland'):
+                self.assertEqual(system_controls.startup_blocker(entry),key)
+
     def test_failure_codes(self):
         self.assertEqual(issues.exit_reason(203,False),'missing')
         self.assertEqual(issues.reason('could not connect to display'),'display')

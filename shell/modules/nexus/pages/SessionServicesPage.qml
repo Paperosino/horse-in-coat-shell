@@ -40,7 +40,6 @@ PageBase {
             spacing: Tokens.spacing.small
             Layout.fillWidth: true
             visible: root.autostartOnly
-            LaunchHistory {}
             SettingsForm {
                 id: picker
                 title: Tr.tr("Add autostart application")
@@ -75,7 +74,8 @@ PageBase {
                         text: modelData?.name ?? ""
                         subtext: modelData?.id ?? ""
                         readonly property bool added: SystemControls.autostart.some(a => a.enabled && a.id === modelData?.id + ".desktop")
-                        icon: added ? "check" : "add"
+                        applicationIcon: modelData?.icon ?? ""
+                        trailingIcon: added ? "check" : "add"
                         disabled: added || SystemControls.busy
                         onClicked: SystemControls.createEntry(["autostart-app", modelData.id])
                     }
@@ -120,15 +120,16 @@ PageBase {
                     }
                 }
             }
+            LaunchHistory {}
             Repeater {
                 id: startupItems
                 model: SystemControls.autostart.filter(a => !query.needle || [a.name, a.command].join(" ").toLocaleLowerCase().includes(query.needle))
                 delegate: ToggleRow {
                     required property var modelData
                     text: modelData.name
-                    subtext: modelData.command
+                    subtext: modelData.issue ? LaunchIssues.labels[modelData.issue] + "\n" + modelData.path : modelData.command
                     checked: modelData.enabled
-                    enabled: !SystemControls.busy
+                    enabled: !SystemControls.busy && !modelData.broken
                     onToggled: SystemControls.setAutostart(modelData.id, checked)
                 }
             }

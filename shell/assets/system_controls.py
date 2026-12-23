@@ -136,6 +136,32 @@ def apply_change(key,value,reset=False):
         hook.write_text(source)
     return {'ok':True,'key':key,'value':value}
 
+def startup_blocker(entry):
+    import shutil
+    desktops=set(os.getenv('XDG_CURRENT_DESKTOP','HICS:Hyprland').split(':'))
+    only=set(entry.get('OnlyShowIn','').split(';'))-{''}
+    excluded=set(entry.get('NotShowIn','').split(';'))-{''}
+    if (only and not desktops.intersection(only)) or desktops.intersection(excluded):
+        return 'desktop'
+    if entry.get('X-systemd-skip','').lower()=='true':
+        return 'skip'
+    if entry.get('TryExec') and not shutil.which(entry['TryExec']):
+        return 'tryexec'
+    try:
+        args=shlex.split(entry.get('Exec',''))
+    except ValueError:
+        return 'invalid'
+    if not args:
+        return 'invalid'
+    if not shutil.which(args[0]):
+        return 'permission' if Path(args[0]).exists() else 'missing'
+    if len(args)==3 and Path(args[0]).name=='gio' and args[1]=='launch' and args[2].startswith('/'):
+        if not Path(args[2].replace('%%','%')).is_file():
+            return 'shortcut'
+    if entry.get('Path') and not Path(entry['Path']).is_dir():
+        return 'folder'
+    return ''
+
 def autostart_list():
     out=[];seen=set()
     for directory in [Path(os.environ.get('XDG_CONFIG_HOME',Path.home()/'.config'))/'autostart',Path('/etc/xdg/autostart')]:
@@ -143,8 +169,14 @@ def autostart_list():
             if path.name in seen:continue
             seen.add(path.name);parser=configparser.ConfigParser(interpolation=None,strict=False)
             try:
-                parser.read(path);e=parser['Desktop Entry'];out.append({'id':path.name,'name':e.get('Name',path.stem),'command':e.get('Exec',''),'enabled':e.get('Hidden','false').lower()!='true','path':str(path)})
-            except (KeyError,configparser.Error):pass
+                parser.read(path)
+                entry=parser['Desktop Entry']
+                enabled=entry.get('Hidden','false').lower()!='true'
+                out.append({'id':path.name,'name':entry.get('Name',path.stem),'command':entry.get('Exec',''),
+                            'enabled':enabled,'path':str(path),'issue':startup_blocker(entry) if enabled else ''})
+            except (KeyError,configparser.Error,UnicodeError,ValueError):
+                out.append({'id':path.name,'name':path.stem,'command':'','enabled':False,
+                            'path':str(path),'issue':'invalid','broken':True})
     return out
 
 def autostart_set(identifier,enabled):

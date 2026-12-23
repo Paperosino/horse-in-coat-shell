@@ -37,6 +37,7 @@ ConnectedRect {
         event.accepted = true;
     }
 
+    property string applicationIcon
     property string trailingIcon
     property alias disabled: stateLayer.disabled
 
@@ -79,6 +80,12 @@ ConnectedRect {
 
         Behavior on opacity {
             Anim {}
+        }
+
+        Loader {
+            active: !!root.applicationIcon
+            visible: active
+            sourceComponent: ApplicationBadge { label: root.text; icon: root.applicationIcon }
         }
 
         MaterialIcon {
