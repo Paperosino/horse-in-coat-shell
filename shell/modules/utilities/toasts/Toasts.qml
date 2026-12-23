@@ -6,6 +6,7 @@ import Hyprstack
 import Hyprstack.Config
 import qs.components
 import qs.services
+import qs.modules.nexus
 
 Item {
     id: root
@@ -107,7 +108,8 @@ Item {
         Accessible.onPressAction: activate()
         function activate(): void {
             if (!enabled) return;
-            if (actionable) LaunchIssues.open(modelData.issue);
+            if (modelData.issue.healingId) WindowFactory.openPage("self-healing");
+            else if (actionable) LaunchIssues.open(modelData.issue);
             modelData.close();
         }
         onClicked: event => {

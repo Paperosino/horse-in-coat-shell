@@ -1,0 +1,92 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import Hyprstack
+import Hyprstack.I18n
+import Hyprstack.Services
+import qs.components
+
+Singleton {
+    id: root
+    property var rules: ({})
+    property var status: ({})
+    property var history: []
+    property string pending: ""
+    property bool locked: true
+    readonly property bool busy: worker.busy
+    readonly property string error: worker.error
+    readonly property var labels: ({
+        autostart: Tr.tr("Broken autostart entries"),
+        shortcuts: Tr.tr("Application shortcuts"),
+        directories: Tr.tr("Missing private folders"),
+        gtk: Tr.tr("Generated GTK styles"),
+        qt: Tr.tr("Generated Qt palettes"),
+        fonts: Tr.tr("Personal font cache"),
+        icons: Tr.tr("Icon theme caches"),
+        mime: Tr.tr("Application MIME index"),
+        cursor: Tr.tr("Synchronize the saved cursor across GTK, Wayland and X11"),
+        environment: Tr.tr("Restore session variables and Qt scaling for new applications"),
+        json: Tr.tr("Recover damaged settings from checkpoints"),
+        monitors: Tr.tr("Enable a remaining screen after disconnection"),
+        widgets: Tr.tr("Refresh audio, network and window widgets after sleep"),
+        bindings: Tr.tr("Restore missing shortcuts on unoccupied keys")
+    })
+    readonly property var states: ({
+        ok: Tr.tr("No applicable fixes"),
+        found: Tr.tr("Repair available"),
+        fixed: Tr.tr("Repair verified"),
+        reverted: Tr.tr("Verification failed. Previous files restored."),
+        failed: Tr.tr("Check or repair failed"),
+        conflict: Tr.tr("Undo blocked. Check for later changes."),
+        undone: Tr.tr("Repair undone"),
+        checking: Tr.tr("Verification interrupted")
+    })
+    FeatureBackend { id: worker; helper: "self_healing.py" }
+    function request(args: var): void {
+        worker.call(args, null, result => {
+            if (!result?.rules) return;
+            root.rules = result.rules;
+            root.history = result.history;
+            root.status = result.status;
+            for (const event of result.events) {
+                if (root.locked) break;
+                const success = ["fixed", "undone"].includes(event.state);
+                Toaster.toast(root.labels[event.rule], root.states[event.state] + (event.reason ? " · " + event.reason : ""),
+                    "build", success ? Toast.Success : Toast.Warning, 15000,
+                    {name:"hics", key:"recovery", detail:event.rule, stamp:Date.now()*1000,
+                     healingId:event.id, repairId:event.undoable ? event.id : ""});
+            }
+        });
+    }
+    function undo(token: string): void {
+        if (!locked) request(["undo", token]);
+    }
+    function schedule(action: string): void {
+        if (Quickshell.env("HYPRSTACK_NESTED")) return;
+        if (pending !== "auto") pending = action;
+        if (!locked) delay.restart();
+    }
+    onLockedChanged: if (!locked && pending) delay.restart()
+    Connections {
+        target: SessionManager
+        function onResumed(): void { root.schedule("wake"); }
+    }
+    Timer {
+        id: delay
+        interval: 1800
+        onTriggered: {
+            if (root.locked || !root.pending) return;
+            const action = root.pending;
+            root.pending = "";
+            root.request([action]);
+            if (action === "wake" && LaunchIssues.automatic && root.rules.widgets !== false) {
+                Audio.refreshNodes();
+                Nmcli.refreshOnConnectionChange();
+                Hypr.refreshToplevels();
+                Hypr.refreshMonitors();
+                Hypr.extras.refreshDevices();
+            }
+        }
+    }
+}

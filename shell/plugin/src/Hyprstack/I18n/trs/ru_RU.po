@@ -15866,3 +15866,99 @@ msgstr "Исправлять личные ярлыки и создавать н�
 
 msgid "Repair history unavailable. Check your user state directory."
 msgstr "История исправлений недоступна. Проверьте каталог состояния пользователя."
+
+msgid "Broken autostart entries"
+msgstr "Повреждённые записи автозапуска"
+
+msgid "Application shortcuts"
+msgstr "Ярлыки приложений"
+
+msgid "Missing private folders"
+msgstr "Недостающие личные папки"
+
+msgid "Generated GTK styles"
+msgstr "Стили GTK, созданные hics"
+
+msgid "Generated Qt palettes"
+msgstr "Палитры Qt, созданные hics"
+
+msgid "Personal font cache"
+msgstr "Кэш личных шрифтов"
+
+msgid "Icon theme caches"
+msgstr "Кэши тем значков"
+
+msgid "Application MIME index"
+msgstr "Индекс типов файлов приложений"
+
+msgid "Synchronize the saved cursor across GTK, Wayland and X11"
+msgstr "Синхронизировать выбранный курсор в GTK, Wayland и X11"
+
+msgid "Restore session variables and Qt scaling for new applications"
+msgstr "Восстанавливать переменные сеанса и масштаб Qt для новых приложений"
+
+msgid "Recover damaged settings from checkpoints"
+msgstr "Восстанавливать повреждённые настройки из контрольных точек"
+
+msgid "Enable a remaining screen after disconnection"
+msgstr "Включать оставшийся экран при отключении монитора"
+
+msgid "Refresh audio, network and window widgets after sleep"
+msgstr "Обновлять виджеты звука, сети и окон после сна"
+
+msgid "Restore missing shortcuts on unoccupied keys"
+msgstr "Возвращать пропавшие сочетания, если клавиши свободны"
+
+msgid "No applicable fixes"
+msgstr "Подходящих исправлений нет"
+
+msgid "Repair available"
+msgstr "Доступно исправление"
+
+msgid "Repair verified"
+msgstr "Исправление проверено"
+
+msgid "Verification failed. Previous files restored."
+msgstr "Проверка не прошла. Исходные файлы восстановлены."
+
+msgid "Check or repair failed"
+msgstr "Не удалось проверить или исправить"
+
+msgid "Undo blocked. Check for later changes."
+msgstr "Откат остановлен. Проверьте последние изменения файлов."
+
+msgid "Verification interrupted"
+msgstr "Проверка прервана"
+
+msgid "Self-healing"
+msgstr "Самовосстановление"
+
+msgid "Automatic repairs and undo history"
+msgstr "Автоисправления и история откатов"
+
+msgid "File repairs can be undone for seven days unless you edit the files. Session changes have no undo."
+msgstr "Изменения файлов можно отменить в течение семи дней, если файлы не редактировались. Изменения сеанса необратимы."
+
+msgid "Automatic repairs"
+msgstr "Автоматические исправления"
+
+msgid "Checking…"
+msgstr "Проверка…"
+
+msgid "Check files and session"
+msgstr "Проверить файлы и сеанс"
+
+msgid "Repair"
+msgstr "Исправить"
+
+msgid "Application launch"
+msgstr "Запуск приложений"
+
+msgid "Themes and caches"
+msgstr "Темы и кэши"
+
+msgid "Session and devices"
+msgstr "Сеанс и устройства"
+
+msgid "Repair history"
+msgstr "История исправлений"

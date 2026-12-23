@@ -141,7 +141,8 @@ StyledRect {
                 text: Tr.tr("Undo repair")
                 enabled: !LaunchIssues.busy
                 onClicked: {
-                    LaunchIssues.undo({id: root.modelData.issue.repairId});
+                    if (root.modelData.issue.healingId) SelfHealing.undo(root.modelData.issue.healingId);
+                    else LaunchIssues.undo({id: root.modelData.issue.repairId});
                     root.modelData.close();
                 }
             }

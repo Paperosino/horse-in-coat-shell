@@ -272,7 +272,8 @@ QtObject {
         Component { StackPage { Component { FirmwarePage {} } } },
         Component { StackPage { Component { DesktopRulesPage { devicesOnly:true;tabletsOnly:true } } } },
         Component { StackPage { Component { ColourProfilesPage {} } } },
-        Component { StackPage { Component { DailyPage {} } } }
+        Component { StackPage { Component { DailyPage {} } } },
+        Component { StackPage { Component { SelfHealingPage {} } } }
     ]
 
     readonly property Component placeholderComp: Component {

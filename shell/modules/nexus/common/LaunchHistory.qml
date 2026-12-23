@@ -7,6 +7,7 @@ import qs.services
 
 SettingsForm {
     id: root
+    property bool showMaster: true
     objectName: "launchHistory"
     title: Tr.tr("Recent failures")
     description: Tr.tr("Application and shell failures from the last seven days")
@@ -14,6 +15,7 @@ SettingsForm {
     onExpandedChanged: if (expanded) LaunchIssues.refresh()
     FeatureError { error: LaunchIssues.repairUnavailable ? Tr.tr("Repair history unavailable. Check your user state directory.") : "" }
     ToggleRow {
+        visible: root.showMaster
         text: Tr.tr("Automatically apply reversible fixes")
         subtext: Tr.tr("Repair personal shortcuts and create missing private folders. Undo here for seven days.")
         checked: LaunchIssues.automatic

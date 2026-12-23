@@ -42,7 +42,7 @@ QtObject {
             landing:"accessibility",groups:[{label:"",pages:["accessibility"]}]},
         {id:"privacy", label:Tr.tr("Privacy & security"), icon:"shield", description:Tr.tr("Passwords, application access and recovery"), groups:[{label:Tr.tr("Protection and recovery"),pages:["accounts","passwords","backup"]}]},
         {id:"maintenance", label:Tr.tr("Maintenance & help"), icon:"handyman", description:Tr.tr("Troubleshooting, services and configuration recovery"), groups:[
-            {label:Tr.tr("Help and diagnostics"),pages:["desktop-health","first-steps"]},
+            {label:Tr.tr("Help and diagnostics"),pages:["desktop-health","self-healing","first-steps"]},
             {label:Tr.tr("Advanced administration"),pages:["firmware","services","configuration-history","settings-workbench"]}]}
     ]
     function section(id: string): var { return sections.find(value => value.id === id) ?? sections[0]; }
@@ -289,5 +289,6 @@ QtObject {
         {id:"tablets",label:Tr.tr("Graphics tablets & pens"),icon:"draw",description:Tr.tr("Monitor mapping, orientation and active areas"),category:"connectivity"},
         {id:"colour-profiles",label:Tr.tr("Display colour profiles"),icon:"palette",description:Tr.tr("ICC import, colord and per-monitor colour correction"),category:"connectivity"},
         {id:"daily",label:Tr.tr("Daily settings"),icon:"history",description:Tr.tr("Frequently visited settings"),category:"shell"},
+        {id:"self-healing",label:Tr.tr("Self-healing"),icon:"build",description:Tr.tr("Automatic repairs and undo history"),category:"shell"},
     ]
 }
