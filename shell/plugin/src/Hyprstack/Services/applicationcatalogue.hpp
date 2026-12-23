@@ -82,6 +82,7 @@ public:
   Q_INVOKABLE void refresh(bool force = false);
 signals:
   void applicationsChanged();
+  void launchFailed(const QString &appId, const QString &message);
   void errorChanged();
   void iconsChanged();
 

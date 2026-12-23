@@ -58,13 +58,17 @@ DesktopApplicationAction::DesktopApplicationAction(QString path, QString id,
       m_name(std::move(name)) {}
 void DesktopApplicationAction::execute() {
   const auto helper = QStandardPaths::findExecutable("hics-launch");
-  if (helper.isEmpty()) return;
+  auto *entry = qobject_cast<DesktopApplication *>(parent());
+  if (helper.isEmpty()) {
+    if (entry) emit entry->launchFailed(QStringLiteral("hics-launch not found"));
+    return;
+  }
   QProcess launch;
   launch.setProcessEnvironment(hics::util::applicationEnvironment());
   launch.setProgram(helper);
   launch.setArguments({"--desktop-action", m_path, m_id});
   hics::util::isolateApplication(launch);
-  launch.startDetached();
+  if (!launch.startDetached() && entry) emit entry->launchFailed(launch.errorString());
 }
 void DesktopApplication::execute() {
   // GIO handles DBusActivatable, quoting, field codes and the current desktop
@@ -92,16 +96,13 @@ void DesktopApplication::execute() {
     QFile::rename(logPath, logPath + ".old");
   }
   QFile log(logPath);
-  if (!log.open(QIODevice::WriteOnly | QIODevice::Append)) {
-    emit launchFailed(tr("Cannot open application launch log: %1").arg(log.errorString()));
-    process->deleteLater();
-    return;
-  }
-  log.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
-  const auto logOffset = log.size();
+  // An unwritable state directory must not prevent a working app from opening.
+  const bool logging = log.open(QIODevice::WriteOnly | QIODevice::Append);
+  if (logging) log.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+  const auto logOffset = logging ? log.size() : -1;
   log.close();
   process->setProcessChannelMode(QProcess::MergedChannels);
-  process->setStandardOutputFile(logPath, QIODevice::Append);
+  process->setStandardOutputFile(logging ? logPath : QProcess::nullDevice(), QIODevice::Append);
   connect(process, &QProcess::errorOccurred, this, [this, process] {
     emit launchFailed(process->errorString());
     process->deleteLater();
@@ -110,7 +111,7 @@ void DesktopApplication::execute() {
     if (code) {
       QFile output(logPath);
       QString detail;
-      if (output.open(QIODevice::ReadOnly)) {
+      if (logOffset >= 0 && output.open(QIODevice::ReadOnly)) {
         output.seek(logOffset);
         detail = QString::fromUtf8(output.read(16384)).trimmed();
       }
@@ -355,8 +356,9 @@ void ApplicationCatalogue::scan(bool force) {
         entry = new DesktopApplication(this);
         m_entries.insert(id, entry);
         connect(entry, &DesktopApplication::launchFailed, this,
-                [this](const QString &message) {
+                [this, entry](const QString &message) {
                   m_error = message;
+                  emit launchFailed(entry->id(), message);
                   emit errorChanged();
                 });
       }
