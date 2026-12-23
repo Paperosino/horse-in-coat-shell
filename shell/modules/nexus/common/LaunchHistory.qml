@@ -28,7 +28,7 @@ SettingsForm {
     Repeater {
         model: root.expanded ? LaunchIssues.rows : []
         delegate: SettingsCard {
-            id: failure
+            id: incidentCard
             required property var modelData
             title: LaunchIssues.title(modelData.name)
             badge: Qt.formatDateTime(new Date(modelData.stamp / 1000), "dd.MM hh:mm")
@@ -36,10 +36,10 @@ SettingsForm {
             collapsible: true
             expanded: false
             icon: "error"
-            InfoRow {
-                label: Tr.tr("Technical details")
-                value: Qt.formatDateTime(new Date(failure.modelData.stamp / 1000), "dd.MM.yyyy hh:mm:ss")
-                       + "\n" + failure.modelData.name + "\n" + failure.modelData.key + " · " + failure.modelData.detail
+            Loader {
+                Layout.fillWidth: true
+                active: incidentCard.expanded
+                sourceComponent: IssueActions { issue: incidentCard.modelData }
             }
         }
     }

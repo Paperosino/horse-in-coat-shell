@@ -15413,3 +15413,45 @@ msgstr "Композитор не смог запустить приложени
 
 msgid "A shell component failed during startup. Check the session log."
 msgstr "Не удалось запустить компонент оболочки. Проверьте журнал сеанса."
+
+msgid "The service has changed. Reopen the details to check it again."
+msgstr "Состояние службы изменилось. Откройте подробности снова для повторной проверки."
+
+msgid "Packaged service restored. Backup saved to %1"
+msgstr "Штатная служба восстановлена. Резервная копия сохранена в %1"
+
+msgid "Start limit cleared. You can try again."
+msgstr "Ограничение снято. Можно повторить запуск."
+
+msgid "Copy details"
+msgstr "Скопировать подробности"
+
+msgid "Confirm service restoration"
+msgstr "Подтвердить восстановление службы"
+
+msgid "Restore packaged service"
+msgstr "Восстановить штатную службу"
+
+msgid "Clear start limit"
+msgstr "Сбросить ограничение запусков"
+
+msgid "Back up the obsolete Flatpak service and use the installed system package."
+msgstr "Сохранить резервную копию устаревшей службы Flatpak и использовать установленный системный пакет."
+
+msgid "Allow another start attempt. The original error may still need attention."
+msgstr "Разрешить повторный запуск. Первоначальная причина ошибки может сохраниться."
+
+msgid "Application shortcut is missing or its executable is unavailable"
+msgstr "Ярлык приложения отсутствует или программа недоступна"
+
+msgid "Launch requested. Check the application or its tray icon."
+msgstr "Запрос на запуск отправлен. Проверьте окно приложения или значок в трее."
+
+msgid "Error details"
+msgstr "Подробности ошибки"
+
+msgid "Could not check the user service. You can still copy the details."
+msgstr "Не удалось проверить пользовательскую службу. Подробности можно скопировать."
+
+msgid "Repair failed. Check the user service before retrying."
+msgstr "Не удалось исправить ошибку. Проверьте пользовательскую службу перед повторным запуском."
