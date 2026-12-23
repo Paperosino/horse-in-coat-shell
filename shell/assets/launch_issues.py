@@ -1,5 +1,7 @@
 """Private, bounded launch history. Never persist command lines or raw journal text."""
 from issue_repair import SERVICES
+import issue_patterns
+import xdg_fixes
 import fcntl
 import json
 import os
@@ -43,7 +45,7 @@ RULES = [
 ]
 
 def reason(text, fallback='launch'):
-    return next((key for key, pattern in RULES if re.search(pattern, text[:16384], re.I)), fallback)
+    return issue_patterns.classify(text) or xdg_fixes.classify(text) or next((key for key, pattern in RULES if re.search(pattern, text[:16384], re.I)), fallback)
 
 def item(name, key, detail='', stamp=None):
     return dict(name=re.sub(r'[^\w ·.@()+\\:-]', '_', name)[:160], key=key,
@@ -121,10 +123,9 @@ def collect():
                 continue
             row = item(unit,exit_reason(code,kind!='exited'),kind+' = '+code,stamp)
             if kind == 'exited':
-                row['key'] = {'205':'limits','216':'identity','217':'identity','226':'namespace',
-                              '243':'credentials'}.get(code, row['key'])
+                row['key'] = issue_patterns.status(code) or row['key']
             inv = event.get('USER_INVOCATION_ID','')
-            if row['key']=='exit' and re.fullmatch('[a-f0-9]{32}',inv) and len(probes)<6:
+            if row['key'] in ('exit','missing','unit-directory') and re.fullmatch('[a-f0-9]{32}',inv) and len(probes)<6:
                 probes.setdefault(unit,(inv,row))
         rows.append(row)
     if probes:
@@ -133,8 +134,10 @@ def collect():
                        '_SYSTEMD_INVOCATION_ID,MESSAGE')
         for log in reversed(logs):
             row = lookup.get(log.get('_SYSTEMD_INVOCATION_ID'))
-            if row and row['key']=='exit' and isinstance(log.get('MESSAGE'),str):
-                row['key']=reason(log['MESSAGE'],'exit')
+            if row and row['key'] in ('exit','missing','unit-directory') and isinstance(log.get('MESSAGE'),str):
+                precise = reason(log['MESSAGE'],'')
+                if precise and (row['key']=='exit' or precise in ('invalid','permission','interpreter') or xdg_fixes.path_for(precise)):
+                    row['key']=precise
         # Collapse earlier retries from the same restart burst.
         rows = [r for r in rows if r['key']!='exit' or r['name'] not in probes or
                 probes[r['name']][1]['stamp']-r['stamp']>120000000 or r is probes[r['name']][1]]
@@ -142,7 +145,10 @@ def collect():
 
 if __name__=='__main__':
     try:
-        if sys.argv[1]=='record':
+        op = sys.argv[1]
+        if op in ('undo','automatic'):
+            data=save()
+        elif op=='record':
             payload=json.load(sys.stdin)
             message=payload['message']
             key=message if message in ('terminal','workspace','launch','xkb') else reason(message)
@@ -155,6 +161,16 @@ if __name__=='__main__':
             except (OSError,ValueError,subprocess.SubprocessError):
                 data=save()
                 data['unavailable']=True
+        if op != 'seen':
+            import safe_repairs
+            fresh = [row for row in data['rows'] if row['stamp'] > data['seen']]
+            try:
+                data.update(safe_repairs.update(fresh,
+                    automatic=op in ('list','record') and '--automatic' in sys.argv[2:],
+                    undo=sys.argv[2] if op=='undo' else '',
+                    enabled=sys.argv[2]=='on' if op=='automatic' else None))
+            except (OSError,ValueError,TypeError,KeyError,RuntimeError):
+                data['repairUnavailable']=True
         print(json.dumps(data))
     except (OSError,ValueError,KeyError,TypeError) as error:
         print(json.dumps({'error':str(error)}))
