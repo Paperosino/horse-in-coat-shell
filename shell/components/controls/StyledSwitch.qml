@@ -29,8 +29,8 @@ Switch {
             return root.checked ? Colours.palette.m3primary : Colours.layer(Colours.palette.m3surfaceContainerHighest, root.cLayer);
         }
 
-        implicitWidth: implicitHeight * 1.7
-        implicitHeight: Tokens.font.body.medium.pointSize + Tokens.padding.small * 2
+        implicitWidth: Math.round(implicitHeight * 1.625)
+        implicitHeight: Math.max(28 * Tokens.scale, Tokens.font.body.medium.pointSize + Tokens.padding.small * 2)
 
         StyledRect {
             readonly property real nonAnimWidth: root.pressed ? implicitHeight * 1.2 : implicitHeight

@@ -11,6 +11,10 @@ StyledSwitch {
     property string subtext
     property alias first: bg.first
     property alias last: bg.last
+    property alias grouped: bg.grouped
+    property alias autoFirst: bg.autoFirst
+    property alias autoLast: bg.autoLast
+    readonly property bool settingsRow: true
     readonly property alias bg: bg
 
     Layout.fillWidth: true

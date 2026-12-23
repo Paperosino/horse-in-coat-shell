@@ -23,7 +23,66 @@ ConnectedRect {
     readonly property real expansionExtent: viewport.animatedHeight
     property var motionPage: null
     property bool motionReady: false
-    Component.onCompleted: Qt.callLater(() => { if (root) root.motionReady = true; })
+    property bool segmentSyncQueued: false
+    property var trackedSegmentChildren: []
+    function disconnectSegmentChildren(): void {
+        for (let i = 0; i < trackedSegmentChildren.length; ++i) {
+            const c = trackedSegmentChildren[i];
+            if (c && typeof c.visibleChanged?.disconnect === "function")
+                c.visibleChanged.disconnect(root.queueSegmentSync);
+        }
+        trackedSegmentChildren = [];
+    }
+    function syncSegmentListeners(): void {
+        disconnectSegmentChildren();
+        const kids = body.children;
+        const next = [];
+        for (let i = 0; i < kids.length; ++i) {
+            const c = kids[i];
+            if (c && typeof c.visibleChanged?.connect === "function") {
+                c.visibleChanged.connect(root.queueSegmentSync);
+                next.push(c);
+            }
+        }
+        trackedSegmentChildren = next;
+    }
+    function queueSegmentSync(): void {
+        if (segmentSyncQueued) return;
+        segmentSyncQueued = true;
+        Qt.callLater(() => {
+            segmentSyncQueued = false;
+            if (!root || (motionPage && motionPage.pageDisposing)) return;
+            const kids = body.children;
+            let run = [];
+            function flushRun() {
+                const len = run.length;
+                for (let j = 0; j < len; ++j) {
+                    const row = run[j];
+                    row.grouped = true;
+                    row.autoFirst = (j === 0);
+                    row.autoLast = (j === len - 1);
+                }
+                run = [];
+            }
+            for (let i = 0; i < kids.length; ++i) {
+                const c = kids[i];
+                if (!c || !c.visible) continue;
+                if (c.settingsRow === true && !c.settingsCard) {
+                    run.push(c);
+                } else {
+                    flushRun();
+                }
+            }
+            flushRun();
+        });
+    }
+    Component.onCompleted: Qt.callLater(() => {
+        if (root) {
+            root.motionReady = true;
+            root.syncSegmentListeners();
+            root.queueSegmentSync();
+        }
+    })
     function notifyLayoutMotion(running: bool): void {
         if (running) {
             for (let item = root.parent; item; item = item.parent) {
@@ -39,6 +98,7 @@ ConnectedRect {
             motionPage = null;
     }
     Component.onDestruction: {
+        disconnectSegmentChildren();
         if (motionPage && !motionPage.pageDisposing)
             motionPage.layoutAnimationChanged(root, false, true);
     }
@@ -59,9 +119,7 @@ ConnectedRect {
     Layout.topMargin: parent instanceof SettingsColumn ? (parent as SettingsColumn).beforeSection(root) : 0
     readonly property ColumnLayout frame: ColumnLayout {
         parent: root
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
+        width: root.width
         spacing: 0
         Item {
             Layout.fillWidth: true
@@ -168,6 +226,7 @@ ConnectedRect {
                 anchors.right: parent.right
                 y: heading.visible ? viewport.reveal * Tokens.spacing.small : 0
                 spacing: Tokens.spacing.small
+                onChildrenChanged: { root.syncSegmentListeners(); root.queueSegmentSync(); }
                 opacity: !root.collapsible || root.expanded ? 1 : 0
                 Behavior on opacity {
                     enabled: root.collapsible
