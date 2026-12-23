@@ -254,8 +254,20 @@ class Manager:
         if same_layout(rows,capture(self.monitors)):self.active=p['id'];return
         self.start(rows,p['name'],p['id'],True)
     def refresh(self):
+        from healing_policy import enabled
         live=connected()
         if self.pending and topology(live,True)!=topology(self.pending['devices'],True):self.rollback('Connected displays changed; display preview was reverted')
+        # DPMS off is not a disconnected output. Only recover after a real
+        # topology loss, and never persist emergency geometry in monitors.lua.
+        removed = {m['name'] for m in self.monitors} - {m['name'] for m in live}
+        physical = [m for m in live if not m['name'].startswith(('HEADLESS-', 'FALLBACK'))]
+        if removed and physical and not self.pending and all(m.get('disabled') for m in physical) and enabled('monitors'):
+            candidate = next((m for m in physical if m['name'].startswith(('eDP-', 'LVDS-'))), physical[0])
+            apply_outputs([dict(name=candidate['name'],mode='preferred',scale=1,x=0,y=0,transform=0,disabled=False)])
+            live = connected()
+            if not any(not m.get('disabled') for m in live if m['name']==candidate['name']):
+                raise ValueError('No active display after hotplug recovery')
+            self.notice='Recovered the last connected display'
         self.monitors=live;self.automatic();self.publish()
     def dispatch(self,request):
         op=request.get('operation');value=request.get('value') or {};self.error=''

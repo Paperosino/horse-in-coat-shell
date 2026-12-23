@@ -14,6 +14,17 @@ class DisplayProfiles(unittest.TestCase):
   for p in (patch.object(displays,'REGISTRY',self.registry),patch.object(displays,'MONITOR_CONFIG',self.config),patch.object(displays,'connected',lambda:copy.deepcopy(self.live)),patch.object(displays,'apply_outputs',self.apply)):
    p.start();self.addCleanup(p.stop)
   self.manager=displays.Manager(self.folder)
+ def test_loss_of_active_output(self):
+  with patch('healing_policy.enabled',return_value=True):
+   self.live=[monitor('eDP-1','internal')]
+   self.live[0]['disabled']=True
+   self.manager.refresh()
+   self.assertEqual(len(self.applied),1)
+   self.assertFalse(self.live[0]['disabled'])
+   self.assertFalse(self.config.exists())
+   self.live[0]['dpmsStatus']=False
+   self.manager.refresh()
+   self.assertEqual(len(self.applied),1)
  def apply(self,rows):
   self.applied.append(copy.deepcopy(rows))
   for row in rows:
