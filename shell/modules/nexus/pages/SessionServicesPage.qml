@@ -124,13 +124,28 @@ PageBase {
             Repeater {
                 id: startupItems
                 model: SystemControls.autostart.filter(a => !query.needle || [a.name, a.command].join(" ").toLocaleLowerCase().includes(query.needle))
-                delegate: ToggleRow {
+                delegate: ColumnLayout {
+                    id: startupEntry
                     required property var modelData
-                    text: modelData.name
-                    subtext: modelData.issue ? LaunchIssues.labels[modelData.issue] + "\n" + modelData.path : modelData.command
-                    checked: modelData.enabled
-                    enabled: !SystemControls.busy && !modelData.broken
-                    onToggled: SystemControls.setAutostart(modelData.id, checked)
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.small
+                    ToggleRow {
+                        text: startupEntry.modelData.name
+                        subtext: startupEntry.modelData.issue ? LaunchIssues.labels[startupEntry.modelData.issue] + "\n" + startupEntry.modelData.path : startupEntry.modelData.command
+                        checked: startupEntry.modelData.enabled
+                        enabled: !SystemControls.busy && !startupEntry.modelData.broken
+                        onToggled: SystemControls.setAutostart(startupEntry.modelData.id, checked)
+                    }
+                    RowButton {
+                        visible: !!startupEntry.modelData.issue
+                        icon: "build"
+                        text: Tr.tr("Check available fixes")
+                        onClicked: LaunchIssues.open({
+                            name: "app-" + startupEntry.modelData.id.slice(0, -8) + "@autostart.service",
+                            key: startupEntry.modelData.issue, detail: startupEntry.modelData.id,
+                            stamp: Date.now() * 1000
+                        })
+                    }
                 }
             }
 

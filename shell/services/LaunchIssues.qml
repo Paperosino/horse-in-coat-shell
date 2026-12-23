@@ -52,6 +52,7 @@ Singleton {
         "identity": Tr.tr("The service user or group is unavailable."),
         "namespace": Tr.tr("Could not set up service isolation."),
         "credentials": Tr.tr("Service credentials unavailable."),
+        "xwayland": Tr.tr("Could not connect to XWayland to authorize local administrative applications."),
         "xkb": Tr.tr("Could not restore the XWayland keyboard layouts."),
         "startup": Tr.tr("A shell component failed during startup. Check the session log."),
         "workspace": Tr.tr("The compositor could not start the application on the selected workspace."),
@@ -94,6 +95,8 @@ Singleton {
     })
     function guidance(key: string): var {
         switch (key) {
+        case "xwayland":
+            return { page: "desktop-health", text: Tr.tr("Try opening an X11 application. If it works, the connection is available now. Otherwise save your work and sign in again to recreate the display and session authorization.") };
         case "xkb":
             return { page: "keyboard", text: Tr.tr("Check the layouts and their order. If another input method manages X11, choose one layout manager and sign in again.") };
         case "dns":

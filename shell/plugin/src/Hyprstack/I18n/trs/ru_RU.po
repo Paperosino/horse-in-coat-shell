@@ -15623,3 +15623,111 @@ msgstr "Резервная копия сохранена в %1"
 
 msgid "The original problem has changed. Reopen details to check again."
 msgstr "Состояние изменилось. Откройте подробности снова для повторной проверки."
+
+msgid "Restore XWayland connection"
+msgstr "Восстановить соединение с XWayland"
+
+msgid "Reconnect the missing socket to the current compositor and check authorization."
+msgstr "Восстановить отсутствующий сокет текущего сеанса и проверить авторизацию."
+
+msgid "XWayland connection verified."
+msgstr "Подключение к XWayland проверено."
+
+msgid "Restore X11 layouts"
+msgstr "Восстановить раскладки X11"
+
+msgid "Rebuild the missing keyboard groups from Hyprland and check the active layout."
+msgstr "Восстановить потерянные группы клавиатуры по настройкам Hyprland и проверить активную раскладку."
+
+msgid "X11 layouts restored."
+msgstr "Раскладки X11 восстановлены."
+
+msgid "Update session environment"
+msgstr "Обновить окружение сеанса"
+
+msgid "Send the current display settings to D-Bus and user services for future launches."
+msgstr "Передать актуальные параметры дисплея D-Bus и пользовательским службам для следующих запусков."
+
+msgid "Display settings updated. Retry the application."
+msgstr "Параметры дисплея обновлены. Повторите запуск приложения."
+
+msgid "Flush DNS cache"
+msgstr "Очистить кеш DNS"
+
+msgid "Remove cached DNS replies from systemd-resolved. This can help after a network or VPN change."
+msgstr "Очистить сохранённые ответы systemd-resolved. Это может помочь после смены сети или VPN."
+
+msgid "DNS cache flushed. Check the connection again."
+msgstr "Кеш DNS очищен. Проверьте подключение ещё раз."
+
+msgid "Restore application colours"
+msgstr "Восстановить цвета приложений"
+
+msgid "Reapply the saved shell palette to GTK and Qt applications."
+msgstr "Повторно применить сохранённую палитру оболочки к приложениям GTK и Qt."
+
+msgid "Palette applied. Reopen affected applications."
+msgstr "Палитра применена. Переоткройте затронутые приложения."
+
+msgid "Reapply cursor settings"
+msgstr "Повторно применить параметры курсора"
+
+msgid "Restore the saved cursor theme and size in Hyprland and X11."
+msgstr "Восстановить сохранённые тему и размер курсора в Hyprland и X11."
+
+msgid "Cursor settings applied."
+msgstr "Параметры курсора применены."
+
+msgid "Rebuild the QML cache on restart"
+msgstr "Пересобрать кеш QML при перезапуске"
+
+msgid "Move the Quickshell QML cache to a backup. This can help after Qt updates."
+msgstr "Переместить кеш QML Quickshell в резервную копию. Это может помочь после обновления Qt."
+
+msgid "Restart the shell to regenerate the cache."
+msgstr "Перезапустите оболочку для создания нового кеша."
+
+msgid "Rebuild the graphics cache on restart"
+msgstr "Пересобрать графический кеш при перезапуске"
+
+msgid "Back up the hics graphics pipeline cache. Try this if crashes started after a driver update."
+msgstr "Сохранить кеш графических конвейеров hics отдельно. Это может помочь при сбоях после обновления драйвера."
+
+msgid "Unblock and start the service"
+msgstr "Разблокировать и запустить службу"
+
+msgid "Clear the start limit for this system component and check that it starts."
+msgstr "Сбросить лимит запусков этого компонента и проверить, что он запустился."
+
+msgid "Fix the executable check"
+msgstr "Исправить проверку программы"
+
+msgid "Back up the shortcut and point TryExec to the installed program used by Exec."
+msgstr "Сохранить копию ярлыка и направить TryExec на установленную программу из Exec."
+
+msgid "Executable check updated."
+msgstr "Проверка программы обновлена."
+
+msgid "Update program path"
+msgstr "Обновить путь к программе"
+
+msgid "Back up the shortcut and use the matching packaged executable with the original arguments."
+msgstr "Сохранить копию ярлыка и указать программу из системного пакета, сохранив аргументы."
+
+msgid "Program path updated."
+msgstr "Путь к программе обновлён."
+
+msgid "Could not check the current state. You can still copy the details."
+msgstr "Не удалось проверить текущее состояние. Подробности можно скопировать."
+
+msgid "Repair could not be verified. Follow the steps below before retrying."
+msgstr "Не удалось подтвердить исправление. Перед повтором выполните рекомендации ниже."
+
+msgid "Could not connect to XWayland to authorize local administrative applications."
+msgstr "Не удалось подключиться к XWayland для авторизации локальных административных приложений."
+
+msgid "Try opening an X11 application. If it works, the connection is available now. Otherwise save your work and sign in again to recreate the display and session authorization."
+msgstr "Откройте приложение X11. Если оно запускается, соединение уже доступно. Иначе сохраните работу и войдите в сеанс заново, чтобы пересоздать дисплей и авторизацию."
+
+msgid "Check available fixes"
+msgstr "Проверить доступные исправления"
