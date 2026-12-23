@@ -119,6 +119,59 @@ class RepairTest(unittest.TestCase):
             self.assertIn(str(appfile),dest.read_text())
             self.ctl.assert_called_once_with('daemon-reload')
 
+    def test_dependency_changes_after_confirmation(self):
+        failed = dict(self.info,LoadState='loaded',UnitFileState='enabled')
+        healthy = {'ActiveState':'active'}
+        self.state.side_effect = [failed,failed,healthy,failed]
+        self.assertEqual(helper.repair('sample','audio','inspect')['candidate'],'start:pipewire.service')
+        self.assertTrue(helper.repair('sample','audio','start:pipewire.service')['changed'])
+        self.ctl.assert_not_called()
+        self.state.side_effect = [failed,failed,healthy]
+        self.assertTrue(helper.repair('sample','audio','start:pipewire.service')['done'])
+        self.ctl.assert_called_once_with('start','pipewire.service')
+
+    def test_resume_only_known_component(self):
+        self.info.update(LoadState='loaded',UnitFileState='enabled',Result='start-limit-hit')
+        self.state.side_effect = [self.info,self.info,dict(self.info,ActiveState='active')]
+        self.assertEqual(helper.repair('wireplumber.service','start-limit-hit','inspect')['candidate'],'resume')
+        self.assertTrue(helper.repair('wireplumber.service','start-limit-hit','resume')['done'])
+        self.assertEqual(self.ctl.call_args_list,[call('reset-failed','wireplumber.service'),call('start','wireplumber.service')])
+
+    def test_environment_is_limited_and_verified(self):
+        with patch.object(helper,'missing_environment',side_effect=[['WAYLAND_DISPLAY'],['WAYLAND_DISPLAY'],[]]):
+            self.assertTrue(helper.repair('sample','display','environment')['done'])
+        self.flatpak.assert_called_once_with('dbus-update-activation-environment','--systemd','WAYLAND_DISPLAY')
+
+    def test_keyboard_groups_rechecked(self):
+        with patch.object(helper,'xkb_spec',return_value='{}'):
+            self.flatpak.side_effect=['missing','unchanged']
+            self.assertEqual(helper.repair('hics','xkb','inspect')['candidate'],'xkb')
+            self.assertFalse(helper.repair('hics','xkb','xkb'))
+            self.assertNotIn(call('hics-xkb-guard','--repair','{}'),self.flatpak.call_args_list)
+
+    def test_cache_backup(self):
+        with patch.dict(helper.os.environ,XDG_CACHE_HOME=str(helper.USER)):
+            cache = helper.USER/'quickshell/qmlcache'
+            cache.mkdir(parents=True)
+            (cache/'example').write_text('cached')
+            self.assertFalse(helper.repair('another-app','qml','qmlcache'))
+            self.assertTrue(cache.exists())
+            result = helper.repair('hics','qml','qmlcache')
+            self.assertEqual((Path(result['backup'])/'example').read_text(),'cached')
+            self.assertFalse(cache.exists())
+            cache.symlink_to(helper.VENDOR)
+            self.assertFalse(helper.repair('hics','qml','qmlcache'))
+
+    def test_autostart_tryexec(self):
+        with patch.dict(helper.os.environ,XDG_CONFIG_HOME=str(helper.USER)):
+            path = helper.USER/'autostart/example.desktop'
+            path.parent.mkdir()
+            path.write_text('[Desktop Entry]\nType=Application\nName=Probe\nExec=/usr/bin/true\nTryExec=/missing/true\n')
+            unit = 'app-example@autostart.service'
+            self.assertEqual(helper.repair(unit,'tryexec','inspect')['candidate'],'tryexec')
+            self.assertTrue(helper.repair(unit,'tryexec','tryexec')['done'])
+            self.assertIn('TryExec=/usr/bin/true', path.read_text())
+
     def test_no_arbitrary_units(self):
         for unit in ('app-../a.service','--help','hic-session.service','app-*.service'):
             self.assertFalse(helper.repair(unit,'start-limit-hit','reset'))

@@ -93,6 +93,29 @@ def desktop_repair(unit, key, action):
             from system_controls import launch_command
             entry.set_string(section, 'Exec', launch_command(app.get_filename()))
             candidate = 'relink'
+        elif (key in ('missing','tryexec','exit','launch') and args
+              and Path(args[0]).is_absolute() and not Path(args[0]).exists()
+              and re.fullmatch(r'[\w.+-]+', Path(args[0]).name)
+              and get('Exec').startswith(args[0]) and get('Exec').split(maxsplit=1)[0] == args[0]
+              and Path('/usr/bin', Path(args[0]).name).is_file()
+              and os.access(Path('/usr/bin', Path(args[0]).name), os.X_OK)):
+            installed = '/usr/bin/' + Path(args[0]).name
+            # Require the same application ID and executable in the vendor entry.
+            vendor = GioUnix.DesktopAppInfo.new_from_filename(str(Path('/usr/share/applications')/path.name))
+            if not vendor or vendor.get_executable() not in (installed, Path(installed).name):
+                return {}
+            entry.set_string(section, 'Exec', installed + get('Exec')[len(args[0]):])
+            if get('TryExec') == args[0]:
+                entry.set_string(section, 'TryExec', installed)
+            candidate = 'executable'
+        elif (key in ('tryexec','missing','launch') and args and get('TryExec')
+              and Path(get('TryExec')).is_absolute() and not Path(get('TryExec')).exists()
+              and Path(args[0]).name == Path(get('TryExec')).name
+              and args[0] in (Path(args[0]).name, '/usr/bin/'+Path(args[0]).name)
+              and Path('/usr/bin',Path(args[0]).name).is_file()
+              and os.access(Path('/usr/bin',Path(args[0]).name), os.X_OK)):
+            entry.set_string(section, 'TryExec', '/usr/bin/'+Path(args[0]).name)
+            candidate = 'tryexec'
         elif (not auto and args and Path(args[0]).is_absolute() and not Path(args[0]).exists()
               and key in ('missing','tryexec','shortcut')):
             vendor = Path('/usr/share/applications')/path.name
@@ -128,11 +151,134 @@ def desktop_repair(unit, key, action):
     return {'done': True, 'backup': str(backup)}
 
 
+DEPENDENCIES = {
+    'audio': ('pipewire.service', 'wireplumber.service', 'pipewire-pulse.service'),
+    'portal': ('xdg-desktop-portal.service', 'xdg-desktop-portal-hyprland.service',
+               'xdg-desktop-portal-gtk.service'),
+}
+
+
+def missing_environment():
+    # Do not redirect services belonging to another live graphical session.
+    runtime = Path(os.environ.get('XDG_RUNTIME_DIR', '/'))
+    wl = os.getenv('WAYLAND_DISPLAY', '')
+    if not os.environ.get('XDG_RUNTIME_DIR') or not re.fullmatch(r'wayland-\d+', wl) or not (runtime/wl).is_socket() or (runtime/wl).stat().st_uid != os.getuid():
+        return []
+    manager = dict(line.split('=', 1) for line in ctl('show-environment').splitlines() if '=' in line)
+    old = manager.get('WAYLAND_DISPLAY')
+    if old and old != wl and (runtime/old).exists():
+        return []
+    keys = ['WAYLAND_DISPLAY']
+    display = os.getenv('DISPLAY', '')
+    auth = os.getenv('XAUTHORITY', '')
+    if (re.fullmatch(r':\d+', display) and manager.get('DISPLAY', display) == display
+            and auth and auth == os.getenv('HICS_XWAYLAND_AUTHORITY')
+            and Path(auth).is_file() and Path(auth).stat().st_uid == os.getuid()
+            and Path('/tmp/.X11-unix/X'+display[1:]).is_socket()):
+        keys += ['DISPLAY','XAUTHORITY']
+    return [k for k in keys if manager.get(k) != os.environ[k]]
+
+
+def xkb_spec():
+    option = json.loads(run('hyprctl','-j','getoption','input:kb_file'))
+    if option.get('str') not in ('','[[EMPTY]]'):
+        return None
+    keyboards = json.loads(run('hyprctl','-j','devices'))['keyboards']
+    kb = next((k for k in keyboards if k.get('main')), None)
+    if not kb or ',' not in kb.get('layout',''):
+        return None
+    return json.dumps({k:kb.get(k) for k in ('layout','variant','model','rules','options',
+                                              'active_keymap','active_layout_index')})
+
+
+def session_repair(unit, key, action):
+    import xwayland_auth
+    candidate = ''
+    label = unit.replace('hics _ ', 'hics · ')
+    if key in ('xwayland','xkb','display','platform') and xwayland_auth.missing_socket():
+        candidate = 'socket'
+    elif key == 'xkb' and unit == 'hics':
+        spec = xkb_spec()
+        if spec and run('hics-xkb-guard','--check',spec).strip() == 'missing':
+            candidate = 'xkb'
+    elif key in ('display','platform','portal','bus') and missing_environment():
+        candidate = 'environment'
+    elif key == 'dns' and Path('/run/systemd/resolve/io.systemd.Resolve').is_socket():
+        candidate = 'dns'
+    elif label == 'hics · GTK' and key in ('startup','permission','missing'):
+        scheme = Path(os.environ.get('XDG_STATE_HOME', Path.home()/'.local/state'))/'hics/scheme.json'
+        if scheme.is_file():
+            candidate = 'palette'
+    elif label == 'hics · appearance' and key == 'startup':
+        from appearance_themes import STATE
+        if STATE.is_file():
+            candidate = 'cursor'
+    elif unit in ('hics','hics-qs','quickshell') and key in ('qml','gpu','SIGSEGV','SIGABRT','SIGBUS'):
+        cache = Path(os.environ.get('XDG_CACHE_HOME', Path.home()/'.cache'))/'quickshell'
+        folder = cache/('qmlcache' if key == 'qml' else 'hics-pipelines')
+        if cache.is_absolute() and not cache.is_symlink() and not folder.is_symlink() and folder.is_dir() and folder.stat().st_uid == os.getuid():
+            candidate = 'qmlcache' if key == 'qml' else 'pipelines'
+    if not candidate:
+        return {}
+    if action == 'inspect':
+        return {'candidate':candidate}
+    if action != candidate:
+        return {'changed':True}
+    if candidate == 'socket':
+        if not xwayland_auth.recover_socket():
+            return {'changed':True}
+        run(sys.executable, str(Path(__file__).with_name('xwayland_auth.py')), 'startup')
+    elif candidate == 'xkb':
+        if run('hics-xkb-guard','--repair',spec).strip() != 'repaired':
+            return {'changed':True}
+    elif candidate == 'environment':
+        keys = missing_environment()
+        if not keys:
+            return {'changed':True}
+        run('dbus-update-activation-environment','--systemd',*keys)
+        if missing_environment():
+            raise RuntimeError('Session environment still stale')
+    elif candidate == 'dns':
+        run('resolvectl','flush-caches')
+    elif candidate == 'palette':
+        run(sys.executable,str(Path(__file__).with_name('gtk_theme.py')))
+    elif candidate == 'cursor':
+        result = json.loads(run(sys.executable,str(Path(__file__).with_name('appearance_themes.py')),'restore'))
+        if result.get('warnings') or result.get('error'):
+            raise RuntimeError('Cursor restore incomplete')
+    else:
+        backup = Path(tempfile.mkdtemp(prefix='.hics-backup-',dir=cache))/folder.name
+        folder.rename(backup)
+        return {'done':True,'backup':str(backup)}
+    return {'done':True}
+
+
 def repair(unit, key, action):
+    result = session_repair(unit,key,action)
+    if result:
+        return result
+    for dependency in DEPENDENCIES.get(key, ()):
+        info = state(dependency)
+        if info.get('ActiveState') == 'failed' and info.get('LoadState') == 'loaded':
+            verb, _, target = action.partition(':')
+            if action != 'inspect' and target != dependency:
+                return {'changed':True}
+            result = service_repair(dependency, key, verb)
+            if result.get('candidate'):
+                result['candidate'] += ':'+dependency
+            if result.get('candidate') or action != 'inspect':
+                return result
+
     if key in ('folder','missing','shortcut','tryexec','exit','launch'):
         result = desktop_repair(unit, key, action)
         if result:
             return result
+    if unit.endswith('@autostart.service') and key in ('shortcut','tryexec','folder','invalid','skip','desktop','missing','permission'):
+        return {}
+    return service_repair(unit, key, action)
+
+
+def service_repair(unit, key, action):
     if unit not in SERVICES and not re.fullmatch(r'app-[A-Za-z0-9_.-]+(?:@autostart)?\.service',unit):
         return {}
     info = state(unit)
@@ -143,7 +289,7 @@ def repair(unit, key, action):
         elif info.get('NeedDaemonReload') == 'yes':
             candidate = 'reload'
         elif info.get('Result')=='start-limit-hit':
-            candidate = 'reset'
+            candidate = 'resume' if unit in SERVICES and info.get('UnitFileState') != 'disabled' else 'reset'
         elif unit in SERVICES and info.get('LoadState') == 'loaded' and info.get('UnitFileState') not in ('disabled','masked'):
             candidate = 'start'
     if action=='inspect':
@@ -155,7 +301,9 @@ def repair(unit, key, action):
         if state(unit).get('NeedDaemonReload') != 'no':
             raise RuntimeError('Unit still requires reload')
         return {'done': True}
-    if action == 'start':
+    if action in ('start','resume'):
+        if action == 'resume':
+            ctl('reset-failed',unit)
         ctl('start',unit)
         if state(unit).get('ActiveState') != 'active':
             raise RuntimeError('Service is not active')
@@ -184,5 +332,5 @@ def repair(unit, key, action):
 if __name__=='__main__':
     try:
         print(json.dumps(repair(*sys.argv[1:])))
-    except (OSError,ValueError,RuntimeError,subprocess.SubprocessError) as error:
+    except (OSError,ValueError,KeyError,TypeError,RuntimeError,subprocess.SubprocessError) as error:
         print(json.dumps({'error':str(error)}))
