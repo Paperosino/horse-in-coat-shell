@@ -118,15 +118,27 @@ def caches(rule, stage):
     if rule=='mime' and APPS.is_dir():
         dest=APPS/'mimeinfo.cache'
         old=original(rule,dest)
-        for i,path in enumerate(APPS.glob('*.desktop')):
-            if i>=2048:
-                raise ValueError('Too many desktop files')
-            if not path.is_file() or path.stat().st_size>1048576:
-                return
-            (stage/path.name).symlink_to(path)
-        # Native tool handles nested IDs on a real tree. Do not lose entries.
-        if any(p.is_dir() and not p.name.startswith('.') for p in APPS.iterdir()):
-            return
+        # Mirror the hierarchy so the native indexer preserves nested desktop IDs.
+        pending=[APPS]
+        count=total=0
+        while pending:
+            folder=pending.pop()
+            for path in folder.iterdir():
+                count+=1
+                relative=path.relative_to(APPS)
+                if count>4096 or len(relative.parts)>16:
+                    raise ValueError('Application tree exceeds scan budget')
+                if path.is_dir():
+                    if path.is_symlink():
+                        raise ValueError('Linked application directory')
+                    (stage/relative).mkdir()
+                    pending.append(path)
+                elif path.suffix=='.desktop':
+                    size=path.stat().st_size
+                    total+=size
+                    if not path.is_file() or size>1048576 or total>33554432:
+                        raise ValueError('Application index exceeds scan budget')
+                    (stage/relative).symlink_to(path)
         command(['update-desktop-database',str(stage)])
         data=(stage/dest.name).read_bytes()
         def mapping(content):

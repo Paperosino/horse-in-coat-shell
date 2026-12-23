@@ -94,3 +94,14 @@ assert h.inspect('environment')=={'QT_SCALE_FACTOR':'1.5'}
 os.environ['QT_SCALE_FACTOR']='bad'
 assert not h.inspect('environment')
 """],env=self.env,check=True)
+
+    def test_nested_desktop_id(self):
+        folder=self.apps/'vendor'
+        folder.mkdir()
+        (self.apps/'probe.desktop').rename(folder/'probe.desktop')
+        self.assertEqual(self.worker('fix','mime')['status']['mime'],'fixed')
+        self.assertIn(b'vendor-probe.desktop',self.cache.read_bytes())
+        self.assertEqual(self.worker('check')['status']['mime'],'ok')
+        (folder/'loop').symlink_to(self.apps)
+        self.assertEqual(self.worker('fix','mime')['status']['mime'],'failed')
+        self.assertIn(b'vendor-probe.desktop',self.cache.read_bytes())
