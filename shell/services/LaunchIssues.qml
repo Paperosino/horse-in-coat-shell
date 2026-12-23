@@ -17,6 +17,13 @@ Singleton {
     readonly property string error: backend.error
     readonly property bool busy: backend.busy
     readonly property var labels: ({
+        "startup": Tr.tr("A shell component failed during startup. Check the session log."),
+        "workspace": Tr.tr("The compositor could not start the application on the selected workspace."),
+        "terminal": Tr.tr("The configured terminal could not start. Check the default terminal."),
+        "shortcut": Tr.tr("The application shortcut was removed. Select the installed application again."),
+        "tryexec": Tr.tr("The program required by TryExec was not found or is not executable."),
+        "skip": Tr.tr("This shortcut disables systemd autostart. Check X-systemd-skip."),
+        "desktop": Tr.tr("The shortcut excludes this desktop. Check OnlyShowIn and NotShowIn."),
         "flatpak": Tr.tr("Flatpak application or runtime missing. Check the user service and reinstall or replace the old shortcut."),
         "library": Tr.tr("A library is missing or incompatible. Update the application and its dependencies together."),
         "disk": Tr.tr("Disk space or quota exhausted. Free space in your home directory."),
@@ -49,6 +56,11 @@ Singleton {
         "protocol": Tr.tr("The service did not complete its startup protocol."),
         "service": Tr.tr("The service failed. Check its user journal.")
     })
+    function title(name: string): string {
+        const id = name.startsWith("app-") && name.endsWith(".service")
+            ? name.slice(4,-8).replace(/@autostart$/, "") : name;
+        return (ApplicationCatalogue.byId(id) as DesktopApplication)?.name || id;
+    }
     function show(result: var): void {
         if (result.error) {
             if (watching && !locked) Toaster.toast(Tr.tr("Launch history unavailable"), result.error, "error", Toast.Warning);
@@ -58,7 +70,7 @@ Singleton {
         if (JSON.stringify(rows) !== JSON.stringify(result.rows)) rows = result.rows ?? [];
         const latest = rows[0];
         if (!watching || !latest || latest.stamp <= result.seen || locked) return;
-        Toaster.toast(latest.name, labels[latest.key] + " " + Tr.tr("Open Desktop health for details."), "error", Toast.Warning, 9000);
+        Toaster.toast(title(latest.name), labels[latest.key] + " " + Tr.tr("Open Desktop health for details."), "error", Toast.Warning, 9000);
         backend.call(["seen",String(latest.stamp)], null, null);
     }
     function refresh(): void {

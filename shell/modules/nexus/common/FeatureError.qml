@@ -24,6 +24,24 @@ StyledRect {
             return Tr.tr("Could not reach the system bus. System settings are unavailable.");
         if (displayedError === "Could not connect: No such file or directory")
             return Tr.tr("Could not reach the service. Check that it is running.");
+        if (!displayedError) return "";
+        const detail = displayedError.slice(0, 2048).toLowerCase();
+        if (detail.includes("no space left") || detail.includes("quota exceeded") || detail.includes("нет места"))
+            return LaunchIssues.labels.disk;
+        if (detail.includes("read-only file system") || detail.includes("только для чтения"))
+            return LaunchIssues.labels.readonly;
+        if (detail.includes("permission denied") || detail.includes("отказано в доступе") || detail.includes("org.freedesktop.dbus.error.accessdenied"))
+            return LaunchIssues.labels.permission;
+        if (detail.includes("timed out") || detail.includes("org.freedesktop.dbus.error.noreply"))
+            return LaunchIssues.labels.timeout;
+        if (detail.includes("cannot allocate memory") || detail.includes("out of memory"))
+            return LaunchIssues.labels.memory;
+        if (detail.includes("error while loading shared libraries") || detail.includes("undefined symbol"))
+            return LaunchIssues.labels.library;
+        if (detail.includes("shortcut is missing") || detail.includes("no such file or directory"))
+            return LaunchIssues.labels.missing;
+        if (detail.includes("org.freedesktop.dbus.error.serviceunknown"))
+            return LaunchIssues.labels.bus;
         return "";
     }
     readonly property bool notice: displayedError === "Sign out and back in to load hics capture rules"
@@ -64,7 +82,7 @@ StyledRect {
             text: root.explanation ? root.explanation + (root.expanded ? "\n" + root.displayedError : "") : Tr.tr(root.displayedError)
             textFormat: Text.PlainText
             color: root.ink
-            wrapMode: Text.Wrap
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             font: Tokens.font.body.medium
             Accessible.role: root.notice ? Accessible.StaticText : Accessible.AlertMessage
         }

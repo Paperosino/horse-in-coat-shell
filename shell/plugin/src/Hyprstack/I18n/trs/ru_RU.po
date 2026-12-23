@@ -15392,3 +15392,24 @@ msgstr "Подробности в разделе «Диагностика окр
 
 msgid "Launch history unavailable"
 msgstr "История запусков недоступна"
+
+msgid "The shortcut excludes this desktop. Check OnlyShowIn and NotShowIn."
+msgstr "Ярлык исключает эту оболочку. Проверьте OnlyShowIn и NotShowIn."
+
+msgid "This shortcut disables systemd autostart. Check X-systemd-skip."
+msgstr "Ярлык запрещает автозапуск через systemd. Проверьте X-systemd-skip."
+
+msgid "The program required by TryExec was not found or is not executable."
+msgstr "Программа из TryExec отсутствует или у неё нет права на запуск."
+
+msgid "The application shortcut was removed. Select the installed application again."
+msgstr "Ярлык приложения удалён. Проверьте установку приложения."
+
+msgid "The configured terminal could not start. Check the default terminal."
+msgstr "Не удалось запустить терминал. Проверьте терминал по умолчанию."
+
+msgid "The compositor could not start the application on the selected workspace."
+msgstr "Композитор не смог запустить приложение на выбранном рабочем столе."
+
+msgid "A shell component failed during startup. Check the session log."
+msgstr "Не удалось запустить компонент оболочки. Проверьте журнал сеанса."

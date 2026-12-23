@@ -30,7 +30,8 @@ SettingsForm {
         delegate: SettingsCard {
             id: failure
             required property var modelData
-            title: modelData.name
+            title: LaunchIssues.title(modelData.name)
+            badge: Qt.formatDateTime(new Date(modelData.stamp / 1000), "dd.MM hh:mm")
             description: LaunchIssues.labels[modelData.key] ?? LaunchIssues.labels.service
             collapsible: true
             expanded: false
