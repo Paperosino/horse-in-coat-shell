@@ -1,11 +1,12 @@
 """Shared per-user policy for the session, display and configuration workers."""
+from healing_units import UNITS
 from feature_common import CONFIG, STATE, read_json, atomic_json
 
 PREFS = CONFIG/'self-healing.json'
 RULES = ('autostart','shortcuts','directories','gtk','qt','fonts','icons','mime','cursor',
-         'environment','json','monitors','widgets','bindings')
+         'environment','json','monitors','widgets','bindings') + UNITS
 # Session-wide environment changes and login commands require explicit opt-in.
-OPT_IN = {'environment','cursor','autostart','bindings'}
+OPT_IN = {'environment','cursor','autostart','bindings'} | set(UNITS)
 
 
 def policy():

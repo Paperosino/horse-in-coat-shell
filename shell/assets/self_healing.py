@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -12,6 +13,7 @@ from feature_common import STATE, atomic_json, read_json, output
 import healing_policy as policy
 import healing_files as files
 import issue_repair
+import healing_units as units
 
 LOG = STATE/'self-healing.json'
 BACK = STATE/'healing-backups'
@@ -113,7 +115,9 @@ def process(op,key='',value=''):
         if value not in ('on','off'):
             raise ValueError()
         policy.set_rule(key,value=='on')
-    if op=='fix' and key not in SESSION+FILE_RULES:
+    if op=='resume' and key not in units.UNITS:
+        raise ValueError()
+    if op=='fix' and key not in SESSION+FILE_RULES+units.UNITS:
         raise ValueError()
     for row in history:
         if now-row['stamp']>=7*86400 and row['state'] not in ('pending','undoing'):
@@ -134,12 +138,29 @@ def process(op,key='',value=''):
                 report(row,'undone' if undo else 'reverted')
     if op=='undo' and not events:
         raise ValueError('Expired')
-    rules={'check':SESSION+FILE_RULES,'auto':SESSION+FILE_RULES,'wake':SESSION,'fix':(key,)}.get(op,())
+    startup=units.UNITS+SESSION+FILE_RULES
+    rules={'check':startup,'auto':startup,'wake':units.UNITS+SESSION,
+           'failures':units.UNITS+('autostart',),'fix':(key,),'resume':(key,)}.get(op,())
+    auto=op in ('auto','wake','failures')
+    failed=None
     for rule in rules:
-        auto=op in ('auto','wake')
         if auto and not policy.enabled(rule):
             continue
+        if rule in units.UNITS and (auto or op=='check'):
+            if failed is None:
+                try:
+                    failed=units.failed()
+                except (OSError,subprocess.SubprocessError):
+                    failed=False
+            if failed is False:
+                status[rule]='unavailable'
+                continue
+            if rule not in failed:
+                status[rule]='ok'
+                continue
         if auto and now-attempts.get(rule,0)<86400:
+            if rule in units.UNITS:
+                status[rule]='cooldown'
             continue
         if auto and rule in ('fonts','icons','mime'):
             checks=journal.setdefault('cacheChecks',{})
@@ -151,7 +172,12 @@ def process(op,key='',value=''):
         row=dict(id=os.urandom(16).hex(),stamp=now,rule=rule,files=[],state='checking')
         try:
             changes=[]
-            if rule in SESSION:
+            if rule in units.UNITS:
+                action=units.plan(rule)
+                if action in ('ok','blocked') or (action=='resume' and op!='resume') or (op=='resume' and action!='resume'):
+                    status[rule]='found' if action=='start' else action
+                    continue
+            elif rule in SESSION:
                 import healing_session
                 if not healing_session.inspect(rule):
                     status[rule]='ok'
@@ -173,6 +199,10 @@ def process(op,key='',value=''):
                 continue
             attempts[rule]=now
             history.insert(0,row)
+            if rule in units.UNITS:
+                save()
+                report(row,units.apply(rule,action))
+                continue
             if rule in SESSION:
                 save()
                 healing_session.apply(rule)

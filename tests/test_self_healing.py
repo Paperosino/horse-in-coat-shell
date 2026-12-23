@@ -115,3 +115,57 @@ assert not h.inspect('environment')
         self.assertTrue(self.worker('status')['history'])
         self.assertEqual(self.worker('wake')['events'][0]['state'],'undone')
         self.assertEqual(self.cache.read_bytes(),b'broken-private')
+
+    def fake_service(self, result='exit-code', enabled='enabled'):
+        self.unit='wireplumber.service'
+        self.trace=self.root/'calls'
+        stub=self.root/'systemctl'
+        stub.write_text("""#!/bin/sh
+echo "$*" >> "$HOME/calls"
+case "$2" in
+list-units) echo 'wireplumber.service loaded failed failed test';;
+show)
+    if test -f "$HOME/up"; then echo ActiveState=active; else echo ActiveState=failed; fi
+    echo LoadState=loaded
+    echo NeedDaemonReload=no
+    echo UnitFileState="""+enabled+"""
+    echo Result="""+result+"""
+    ;;
+start) touch "$HOME/up";;
+esac
+""")
+        stub.chmod(0o700)
+
+    def test_service_opt_in_verify_and_cooldown(self):
+        self.fake_service()
+        self.assertEqual(self.worker('check')['status'][self.unit],'found')
+        self.worker('failures')
+        self.assertNotIn('--user start ',self.trace.read_text())
+        self.worker('set',self.unit,'on')
+        row=self.worker('failures')['events'][0]
+        self.assertEqual(row['state'],'fixed')
+        self.assertFalse(row['undoable'])
+        (self.root/'up').unlink()
+        self.worker('failures')
+        self.assertEqual(self.trace.read_text().count('--user start '),1)
+
+    def test_limit_requires_explicit_resume(self):
+        self.fake_service('start-limit-hit')
+        self.worker('set',self.unit,'on')
+        for args in [('wake',),('fix',self.unit)]:
+            self.assertEqual(self.worker(*args)['status'][self.unit],'resume')
+        self.assertNotIn('reset-failed',self.trace.read_text())
+        self.assertEqual(self.worker('resume',self.unit)['status'][self.unit],'fixed')
+        self.assertIn('--user reset-failed wireplumber.service',self.trace.read_text())
+
+    def test_disabled_unit_and_foreign_name(self):
+        self.fake_service(enabled='disabled')
+        self.assertEqual(self.worker('fix',self.unit)['status'][self.unit],'blocked')
+        self.assertIn('error',self.worker('fix','other.service'))
+        self.assertNotIn('--user start ',self.trace.read_text())
+
+    def test_service_already_recovered(self):
+        self.fake_service()
+        (self.root/'up').touch()
+        self.assertEqual(self.worker('fix',self.unit)['status'][self.unit],'ok')
+        self.assertNotIn('--user start ',self.trace.read_text())
