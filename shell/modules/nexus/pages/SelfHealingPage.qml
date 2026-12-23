@@ -19,6 +19,7 @@ PageBase {
         width: root.cappedWidth
         anchors.horizontalCenter: parent.horizontalCenter
         FeatureError { error: SelfHealing.error }
+        FeatureError { error: Object.values(SelfHealing.status).includes("unavailable") ? SelfHealing.states.unavailable : "" }
         SettingsCard {
             title: Tr.tr("Automatic repairs and undo history")
             icon: "build"
@@ -36,14 +37,20 @@ PageBase {
                 onClicked: SelfHealing.request(["check"])
             }
             Repeater {
-                model: Object.keys(SelfHealing.status).filter(k => ["found","failed","conflict","reverted"].includes(SelfHealing.status[k]))
+                model: Object.keys(SelfHealing.status).filter(k => ["found","failed","conflict","reverted","resume","blocked","cooldown","changed"].includes(SelfHealing.status[k]))
                 delegate: RowButton {
                     required property string modelData
-                    text: Tr.tr("Repair") + " · " + SelfHealing.labels[modelData]
+                    readonly property string outcome: SelfHealing.status[modelData] ?? ""
+                    readonly property string actionText: outcome === "blocked" ? Tr.tr("User services and timers")
+                        : outcome === "resume" ? Tr.tr("Reset limit and start") : Tr.tr("Repair")
+                    text: actionText + " · " + SelfHealing.label(modelData)
                     subtext: SelfHealing.states[SelfHealing.status[modelData]]
                     icon: "build"
                     disabled: SelfHealing.busy || SelfHealing.status[modelData] === "conflict"
-                    onClicked: SelfHealing.request(["fix",modelData])
+                    onClicked: {
+                        if (outcome === "blocked") root.nState.openPage("services");
+                        else SelfHealing.request([outcome === "resume" ? "resume" : "fix",modelData]);
+                    }
                 }
             }
         }
@@ -51,6 +58,9 @@ PageBase {
             model: [
                 {name:Tr.tr("Application launch"), icon:"apps", keys:["autostart","shortcuts","directories"]},
                 {name:Tr.tr("Themes and caches"), icon:"palette", keys:["gtk","qt","icons","fonts","mime"]},
+                {name:Tr.tr("Audio services"), icon:"volume_up", keys:SelfHealing.audioUnits},
+                {name:Tr.tr("Desktop portals"), icon:"screen_share", keys:SelfHealing.portalUnits},
+                {name:Tr.tr("hics background services"), icon:"settings", keys:SelfHealing.desktopUnits},
                 {name:Tr.tr("Session and devices"), icon:"desktop_windows", keys:["environment","cursor","bindings","widgets","monitors","json"]}
             ]
             delegate: SettingsForm {
@@ -58,11 +68,19 @@ PageBase {
                 required property var modelData
                 title: modelData.name
                 icon: modelData.icon
+                description: modelData.keys[0].endsWith(".service")
+                    ? modelData.keys.filter(key => SelfHealing.rules[key]).length + " / " + modelData.keys.length : ""
+                StyledText {
+                    visible: group.modelData.keys[0].endsWith(".service")
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: Tr.tr("Start failed services only. Running and stopped services are left alone.")
+                }
                 Repeater {
                     model: group.modelData.keys
                     delegate: ToggleRow {
                         required property string modelData
-                        text: SelfHealing.labels[modelData]
+                        text: SelfHealing.label(modelData)
                         subtext: SelfHealing.states[SelfHealing.status[modelData]] ?? ""
                         checked: SelfHealing.rules[modelData] === true
                         enabled: !SelfHealing.busy && LaunchIssues.automatic
@@ -78,8 +96,8 @@ PageBase {
                 model: SelfHealing.history
                 delegate: RowButton {
                     required property var modelData
-                    text: (modelData.undoable ? Tr.tr("Undo repair") + " · " : "") + SelfHealing.labels[modelData.rule]
-                    subtext: Qt.formatDateTime(new Date(modelData.stamp*1000),"dd.MM hh:mm") + " · " + (modelData.state === "fixed" ? SelfHealing.details[modelData.rule] : SelfHealing.states[modelData.state]) + " " + modelData.reason
+                    text: (modelData.undoable ? Tr.tr("Undo repair") + " · " : "") + SelfHealing.label(modelData.rule)
+                    subtext: Qt.formatDateTime(new Date(modelData.stamp*1000),"dd.MM hh:mm") + " · " + SelfHealing.explain(modelData)
                     icon: modelData.undoable ? "undo" : "history"
                     disabled: SelfHealing.busy || !modelData.undoable
                     onClicked: SelfHealing.undo(modelData.id)

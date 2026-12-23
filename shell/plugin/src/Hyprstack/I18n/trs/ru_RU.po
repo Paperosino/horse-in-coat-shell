@@ -15989,3 +15989,33 @@ msgstr "Устаревшие переменные сеанса обновлен�
 
 msgid "Reapplied the saved cursor theme and size after a mismatch."
 msgstr "Обнаружено расхождение. Повторно применены выбранные тема и размер курсора."
+
+msgid "The failed service was started and its active state was verified."
+msgstr "Служба после сбоя запущена. Проверка подтвердила, что она активна."
+
+msgid "Check the service settings and journal before restarting."
+msgstr "Перед запуском проверьте параметры службы и журнал ошибок."
+
+msgid "Start limit reached. Check the first failure before resetting the limit."
+msgstr "Достигнут лимит запусков. Перед сбросом проверьте причину первого сбоя."
+
+msgid "Cannot reach the user service manager."
+msgstr "Нет связи с диспетчером пользовательских служб."
+
+msgid "Failed again. Automatic retry is paused for 24 hours."
+msgstr "Повторный сбой. Автозапуск после ошибки приостановлен на сутки."
+
+msgid "The service state changed. Check again."
+msgstr "Состояние службы изменилось. Повторите проверку."
+
+msgid "Reset limit and start"
+msgstr "Сбросить лимит и запустить"
+
+msgid "Audio services"
+msgstr "Службы звука"
+
+msgid "hics background services"
+msgstr "Фоновые службы hics"
+
+msgid "Start failed services only. Running and stopped services are left alone."
+msgstr "Восстанавливать только после сбоя. Работающие и остановленные службы сохранят своё состояние."

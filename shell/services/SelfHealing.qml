@@ -17,6 +17,14 @@ Singleton {
     property bool locked: true
     readonly property bool busy: worker.busy
     readonly property string error: worker.error
+    readonly property var audioUnits: ["pipewire.service","wireplumber.service","pipewire-pulse.service","hics-equalizer.service"]
+    readonly property var portalUnits: ["xdg-desktop-portal.service","xdg-desktop-portal-hyprland.service","xdg-desktop-portal-gtk.service"]
+    readonly property var desktopUnits: ["hics-desktop.service","hics-displays.service","hics-configuration.service","hics-palette-bridge.service"]
+    function label(key: string): string { return labels[key] ?? key; }
+    function explain(event: var): string {
+        if (event.state === "fixed") return details[event.rule] ?? Tr.tr("The failed service was started and its active state was verified.");
+        return (states[event.state] ?? event.state) + (event.reason ? " · " + event.reason : "");
+    }
     readonly property var labels: ({
         autostart: Tr.tr("Broken autostart entries"),
         shortcuts: Tr.tr("Application shortcuts"),
@@ -45,6 +53,11 @@ Singleton {
         cursor: Tr.tr("Reapplied the saved cursor theme and size after a mismatch."),
     })
     readonly property var states: ({
+        blocked: Tr.tr("Check the service settings and journal before restarting."),
+        resume: Tr.tr("Start limit reached. Check the first failure before resetting the limit."),
+        unavailable: Tr.tr("Cannot reach the user service manager."),
+        cooldown: Tr.tr("Failed again. Automatic retry is paused for 24 hours."),
+        changed: Tr.tr("The service state changed. Check again."),
         ok: Tr.tr("No applicable fixes"),
         found: Tr.tr("Repair available"),
         fixed: Tr.tr("Repair verified"),
@@ -68,7 +81,7 @@ Singleton {
             for (const event of result.events) {
                 if (root.locked) break;
                 const success = ["fixed", "undone"].includes(event.state);
-                Toaster.toast(root.labels[event.rule], (event.state === "fixed" ? root.details[event.rule] : root.states[event.state]) + (event.reason ? " · " + event.reason : ""),
+                Toaster.toast(root.label(event.rule), root.explain(event),
                     "build", success ? Toast.Success : Toast.Warning, 15000,
                     {name:"hics", key:"recovery", detail:event.rule, stamp:Date.now()*1000,
                      healingId:event.id, repairId:event.undoable ? event.id : ""});
@@ -95,6 +108,23 @@ Singleton {
         if (locked) delay.stop();
         else if (pending) delay.restart();
         else if (refreshPending) schedule("wake");
+    }
+    Connections {
+        target: LaunchIssues
+        function onFreshFailures(failures: var): void {
+            if (Quickshell.env("HYPRSTACK_NESTED") || !LaunchIssues.automatic) return;
+            if (failures.some(row => row.name.endsWith("@autostart.service") ? root.rules.autostart : root.rules[row.name] === true))
+                failuresDelay.restart();
+        }
+    }
+    Timer {
+        id: failuresDelay
+        interval: 1800
+        onTriggered: {
+            if (root.locked) { root.schedule("auto"); return; }
+            if (root.busy) { restart(); return; }
+            root.request(["failures"]);
+        }
     }
     Connections {
         target: SessionManager

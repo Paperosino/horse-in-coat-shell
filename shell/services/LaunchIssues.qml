@@ -10,6 +10,7 @@ import qs.components
 
 Singleton {
     id: root
+    signal freshFailures(var failures)
     property var rows: []
     property var selected: null
     property var repairs: []
@@ -263,6 +264,7 @@ Singleton {
         if (!watching || !latest || latest.stamp <= Math.max(result.seen, notified) || locked) return;
         const cutoff = Math.max(result.seen, notified);
         notified = latest.stamp;
+        freshFailures(rows.filter(row => row.stamp > cutoff && row.name.endsWith(".service")));
         if (!receipt(latest))
             Toaster.toast(title(latest.name), labels[latest.key] ?? labels.service, "error", Toast.Warning, 9000, latest);
         for (const record of repairs) {
