@@ -120,12 +120,12 @@ ColumnLayout {
         InfoRow {
             first: true
             last: true
-            visible: !root.volume.mountEditable
+            visible: root.volume.mountEditable !== true
             label: Tr.tr("System mount configuration is protected")
             value: Tr.tr("System volumes and volumes with multiple mount entries are managed outside this page")
         }
         ColumnLayout {
-            visible: root.volume.mountEditable
+            visible: root.volume.mountEditable === true
             enabled: !root.backend.busy
             Layout.fillWidth: true
             spacing: Tokens.spacing.small

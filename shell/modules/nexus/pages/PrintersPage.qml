@@ -27,7 +27,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Your print jobs")
-            icon: "print"
+            icon: "receipt_long"
             visible: !!system.state.available
             badge: String(system.state.jobs?.length ?? 0)
             collapsible: true
@@ -87,7 +87,7 @@ PageBase {
                     InfoRow {
                         visible: !!printer.modelData.model
                         label: Tr.tr("Model")
-                        value: printer.modelData.model
+                        value: printer.modelData.model ?? ""
                     }
                     RowButton {
                         visible: !printer.modelData.isDefault
@@ -134,68 +134,79 @@ PageBase {
                     visible: root.adding
                     Layout.fillWidth: true
                     spacing: Tokens.spacing.small
-                    RowButton {
-                        first: true
-                        last: true
-                        text: Tr.tr("Find network printers")
+                    SettingsCard {
+                        title: Tr.tr("Network discovery")
                         icon: "search"
-                        disabled: system.busy
-                        onClicked: system.discoverPrinters()
-                    }
-                    InfoRow {
-                        visible: system.discovered && !system.discoveredPrinters.length
-                        first: true
-                        last: true
-                        label: Tr.tr("No network printers found")
-                        value: Tr.tr("You can enter the IPP address manually")
-                    }
-                    Repeater {
-                        model: system.discoveredPrinters
                         RowButton {
-                            required property var modelData
-                            text: modelData.name
-                            subtext: modelData.uri
-                            icon: "print"
-                            onClicked: {
-                                root.printerName = modelData.name.replace(/[^A-Za-z0-9_.-]/g, "_");
-                                root.printerDescription = modelData.name;
-                                root.printerUri = modelData.uri;
+                            first: true
+                            last: true
+                            text: Tr.tr("Find network printers")
+                            icon: "search"
+                            disabled: system.busy
+                            onClicked: system.discoverPrinters()
+                        }
+                        InfoRow {
+                            visible: system.discovered && !system.discoveredPrinters.length
+                            first: true
+                            last: true
+                            label: Tr.tr("No network printers found")
+                            value: Tr.tr("You can enter the IPP address manually")
+                        }
+                        Repeater {
+                            model: system.discoveredPrinters
+                            RowButton {
+                                required property var modelData
+                                text: modelData.name
+                                subtext: modelData.uri
+                                icon: "print"
+                                onClicked: {
+                                    root.printerName = modelData.name.replace(/[^A-Za-z0-9_.-]/g, "_");
+                                    root.printerDescription = modelData.name;
+                                    root.printerUri = modelData.uri;
+                                }
                             }
                         }
                     }
-                    TextFieldRow {
-                        first: true
-                        label: Tr.tr("Queue name")
-                        value: root.printerName
-                        placeholderText: "Office_Printer"
-                        maximumLength: 127
-                        onValueEdited: v => root.printerName = v
+                    SettingsCard {
+                        title: Tr.tr("Printer details")
+                        icon: "edit"
+                        TextFieldRow {
+                            first: true
+                            label: Tr.tr("Queue name")
+                            value: root.printerName
+                            placeholderText: "Office_Printer"
+                            maximumLength: 127
+                            onValueEdited: v => root.printerName = v
+                        }
+                        TextFieldRow {
+                            label: Tr.tr("Description")
+                            value: root.printerDescription
+                            maximumLength: 256
+                            onValueEdited: v => root.printerDescription = v
+                        }
+                        TextFieldRow {
+                            last: true
+                            label: Tr.tr("Printer address")
+                            value: root.printerUri
+                            placeholderText: "ipp://printer.local/ipp/print"
+                            maximumLength: 2048
+                            onValueEdited: v => root.printerUri = v
+                        }
                     }
-                    TextFieldRow {
-                        label: Tr.tr("Description")
-                        value: root.printerDescription
-                        maximumLength: 256
-                        onValueEdited: v => root.printerDescription = v
-                    }
-                    TextFieldRow {
-                        label: Tr.tr("Printer address")
-                        value: root.printerUri
-                        placeholderText: "ipp://printer.local/ipp/print"
-                        maximumLength: 2048
-                        onValueEdited: v => root.printerUri = v
-                    }
-                    RowButton {
-                        last: true
-                        text: Tr.tr("Add printer")
-                        subtext: Tr.tr("Uses IPP Everywhere for driverless network printing")
-                        icon: "print_add"
-                        disabled: system.busy || !root.printerName || !root.printerUri
-                        onClicked: system.apply("add", {
-                            name: root.printerName,
-                            uri: root.printerUri,
-                            description: root.printerDescription || root.printerName
-                        })
-                    }
+                }
+                footer: RowButton {
+                    anchors.fill: parent
+                    first: true
+                    last: true
+                    text: Tr.tr("Add printer")
+                    subtext: Tr.tr("Uses IPP Everywhere for driverless network printing")
+                    icon: "print_add"
+                    disabled: system.busy || !root.printerName || !root.printerUri
+                    onClicked: system.apply("add", {
+                        name: root.printerName,
+                        uri: root.printerUri,
+                        description: root.printerDescription || root.printerName
+                    })
                 }
             }
         }

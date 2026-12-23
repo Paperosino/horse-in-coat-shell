@@ -106,7 +106,7 @@ PageBase {
                     text: Tr.tr("Select a volume to view its health and connection settings")
                     color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.body.small
-                    wrapMode: Text.WordWrap
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     Layout.fillWidth: true
                 }
             }
@@ -183,7 +183,7 @@ PageBase {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
-                                    spacing: 2 * Tokens.scale
+                                    spacing: Tokens.spacing.extraSmall / 2
                                     StyledText {
                                         Layout.fillWidth: true
                                         text: partition.modelData.label || (partition.modelData.mountPoint === "/" ? Tr.tr("System volume") : partition.modelData.device.split("/").pop())
