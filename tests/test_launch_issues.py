@@ -21,6 +21,17 @@ class LaunchIssues(unittest.TestCase):
         self.assertEqual(rows[0]['key'],'flatpak')
         self.assertNotIn('secret',str(rows))
 
+    def test_extra_causes(self):
+        for message,key in [('Could not resolve host','dns'), ('certificate verify failed','certificate'),
+                            ('address already in use','port'), ('bad interpreter: no such file','interpreter'),
+                            ('PipeWire: connection refused','audio'), ('xdg-desktop-portal not found','portal'),
+                            ('Too many open files','files'), ('Failed to initialize EGL','gpu')]:
+            self.assertEqual(issues.reason(message),key)
+        event=dict(USER_UNIT='pipewire.service',__REALTIME_TIMESTAMP='1000',
+                   MESSAGE_ID=issues.EXIT,EXIT_CODE='exited',EXIT_STATUS='226')
+        with patch.object(issues,'journal',return_value=[event]):
+            self.assertEqual(issues.collect()[0]['key'],'namespace')
+
     def test_history(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(issues,'FILE',Path(tmp)/'history.json'):
             issues.shell_exit(-11)

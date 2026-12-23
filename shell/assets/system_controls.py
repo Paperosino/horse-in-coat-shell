@@ -188,6 +188,10 @@ def autostart_set(identifier,enabled):
     with dest.open('w') as f:parser.write(f,space_around_delimiters=False)
     return {'ok':True}
 
+def launch_command(path):
+    quoted=re.sub(r'([\\`"$])',r'\\\1',path.replace('%','%%'))
+    return '/usr/bin/gio launch "'+quoted+'"'
+
 def add_application(identifier):
     # Resolve the current desktop file, including Flatpak exports. Let GIO
     # expand field codes, DBusActivatable, Terminal and Path at login.
@@ -205,8 +209,7 @@ def add_application(identifier):
     from gi.repository import GLib
     entry=GLib.KeyFile.new()
     path=app.get_filename()
-    quoted=re.sub(r'([\\`"$])',r'\\\1',path.replace('%','%%'))
-    for key,value in [('Type','Application'),('Name',app.get_name()),('Exec','/usr/bin/gio launch "'+quoted+'"')]:
+    for key,value in [('Type','Application'),('Name',app.get_name()),('Exec',launch_command(path))]:
         entry.set_string('Desktop Entry',key,value)
     dest.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=dest.parent) as tmp:

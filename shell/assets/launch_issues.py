@@ -1,4 +1,5 @@
 """Private, bounded launch history. Never persist command lines or raw journal text."""
+from issue_repair import SERVICES
 import fcntl
 import json
 import os
@@ -16,6 +17,14 @@ EXIT = '98e322203f7a4ed290d09fe03c09fe15'
 CORE = 'fc2e22bc6ee647b6b90729ab34a250b1'
 LIMIT = 40
 RULES = [
+    ('dns', r'temporary failure in name resolution|name or service not known|could not resolve host'),
+    ('certificate', r'certificate (?:verify failed|has expired|is not yet valid)|TLS certificate error'),
+    ('files', r'too many open files|file descriptor limit'),
+    ('interpreter', r'bad interpreter|missing interpreter'),
+    ('gpu', r'failed to (?:initialize|create) (?:EGL|OpenGL|Vulkan)|VK_ERROR_INCOMPATIBLE_DRIVER'),
+    ('portal', r'(?:org\.freedesktop\.portal|xdg-desktop-portal).*(?:unavailable|failed|not provided|not found|timeout)'),
+    ('audio', r'(?:pipewire|pulseaudio).*(?:connection refused|not available|failed to connect)'),
+    ('port', r'address already in use|адрес уже используется'),
     ('flatpak', r'(flatpak|app/|runtime/).*(not installed|не установлен|no such ref)'),
     ('library', r'error while loading shared libraries|undefined symbol|cannot open shared object'),
     ('disk', r'no space left|нет места|quota exceeded|enospc'),
@@ -94,7 +103,7 @@ def collect():
             rows.append(item(Path(str(event.get('COREDUMP_EXE') or event.get('COREDUMP_COMM','?'))).name,exit_reason(code,True),'signal = '+code,stamp))
             continue
         unit = event.get('USER_UNIT','')
-        if not isinstance(unit,str) or not (unit.startswith(('app-','hic-','hics-','hyprstack-')) or '@autostart.service' in unit):
+        if not isinstance(unit,str) or not (unit in SERVICES or unit.startswith(('app-','hic-','hics-','hyprstack-')) or '@autostart.service' in unit):
             continue
         result = event.get('UNIT_RESULT')
         if result in ('exit-code','core-dump','signal'):
@@ -108,6 +117,9 @@ def collect():
             if (kind,code) in [('exited','0'),('killed','15'),('killed','2'),('killed','1')]:
                 continue
             row = item(unit,exit_reason(code,kind!='exited'),kind+' = '+code,stamp)
+            if kind == 'exited':
+                row['key'] = {'205':'limits','216':'identity','217':'identity','226':'namespace',
+                              '243':'credentials'}.get(code, row['key'])
             inv = event.get('USER_INVOCATION_ID','')
             if row['key']=='exit' and re.fullmatch('[a-f0-9]{32}',inv) and len(probes)<6:
                 probes.setdefault(unit,(inv,row))
