@@ -3,7 +3,7 @@ import os, subprocess as sp, select, sys, tempfile, secrets
 from pathlib import Path
 with tempfile.TemporaryDirectory() as tmp:
     auth = Path(tmp) / 'Xauthority'
-    auth.touch(mode=384)
+    auth.touch(mode=0o600)
     cookie = secrets.token_hex(16)
 
     def authorize(number):

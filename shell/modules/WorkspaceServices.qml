@@ -18,12 +18,13 @@ Scope {
     Binding { target: LaunchIssues; property: "watching"; value: !Quickshell.env("HYPRSTACK_NESTED") }
     Process {
         id: keyboardGuard
+        readonly property var liveOptions: Hypr.options
         readonly property string spec: JSON.stringify(Hypr.keyboard?.lastIpcObject ?? {})
         command: ["hics-xkb-guard"]
         stdinEnabled: true
         running: !root.locked && !Quickshell.env("HYPRSTACK_NESTED")
                  && /^:[0-9]+(\.[0-9]+)?$/.test(Quickshell.env("DISPLAY") ?? "")
-                 && Hypr.keyboardCount > 1 && ["", "[[EMPTY]]"].includes(Hypr.options["input:kb_file"])
+                 && Hypr.keyboardCount > 1 && ["", "[[EMPTY]]"].includes(liveOptions["input:kb_file"])
         onStarted: write(spec + "\n")
         onSpecChanged: if (running) write(spec + "\n")
         stdout: SplitParser {

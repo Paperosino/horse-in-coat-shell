@@ -116,6 +116,8 @@ int main(int argc, char **argv) {
   XFlush(display);
   QJsonObject spec;
   QElapsedTimer attempted;
+  bool retryScheduled = false;
+  bool retryUsed = false;
   QTimer settle;
   settle.setSingleShot(true);
   settle.setInterval(180);
@@ -128,8 +130,21 @@ int main(int argc, char **argv) {
     if (actual.isEmpty() || actual.size() >= count)
       return;
     // Never get into a rewrite loop with a separate input manager.
-    if (attempted.isValid() && attempted.elapsed() < 30000)
+    if (attempted.isValid() && attempted.elapsed() < 30000) {
+      if (!retryScheduled && !retryUsed) {
+        retryScheduled = true;
+        QTimer::singleShot(30100 - attempted.elapsed(), &settle, [&] {
+          retryScheduled = false;
+          retryUsed = true;
+          settle.start();
+        });
+      } else if (retryUsed) {
+        report("failed");
+      }
       return;
+    }
+    if (attempted.isValid() && attempted.elapsed() > 60000)
+      retryUsed = false;
     attempted.start();
     if (!apply(spec, actual) || groups(display).size() != count) {
       report("failed");
