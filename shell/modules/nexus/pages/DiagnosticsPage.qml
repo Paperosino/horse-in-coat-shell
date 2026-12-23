@@ -22,6 +22,7 @@ PageBase {
  function repair(id:string):void {backend.call("diagnostics.repair",{id},()=>root.check());}
  SettingsColumn {
   width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
+  LaunchHistory {}
   SettingsCard {
    title:Tr.tr("What is not working?");icon:"healing"
    description:Tr.tr("Choose a problem, run checks and follow concrete steps. The report includes only named checks and numeric states; passwords, tokens, connection names and raw logs are excluded.")

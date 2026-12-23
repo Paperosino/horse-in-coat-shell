@@ -40,6 +40,7 @@ PageBase {
             spacing: Tokens.spacing.small
             Layout.fillWidth: true
             visible: root.autostartOnly
+            LaunchHistory {}
             SettingsForm {
                 id: picker
                 title: Tr.tr("Add autostart application")

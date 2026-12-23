@@ -14,6 +14,8 @@ import qs.services
 Scope {
     id:root
     property bool locked:false
+    Binding { target: LaunchIssues; property: "locked"; value: root.locked }
+    Binding { target: LaunchIssues; property: "watching"; value: !Quickshell.env("HYPRSTACK_NESTED") }
     onLockedChanged:{ClipboardHistory.setLocked(locked);PerformancePolicy.locked=locked;}
     Component.onCompleted:{PerformancePolicy.locked=locked;ClipboardHistory.setLocked(locked);ShortcutEditor.refresh();WorkspaceSession.refresh();startup.running=true}
     Process {id:startup;command:["hics-workspace","startup"];onExited:WorkspaceSession.refresh()}

@@ -317,6 +317,12 @@ def run_session(force_safe=False):
             try:
                 stop_child_groups(children, session_disconnected)
                 if 'shell_recovery' in locals():
+                    if result not in (0,-signal.SIGTERM,-signal.SIGINT,-signal.SIGHUP) and not termination_requested:
+                        try:
+                            from launch_issues import shell_exit
+                            shell_exit(result)
+                        except (ImportError,OSError,ValueError,TypeError,KeyError) as error:
+                            print('Cannot record shell failure:',error,file=sys.stderr)
                     try: shell_recovery.finish(result)
                     except (OSError,ValueError) as error: print('Unable to record shell exit:',error,file=sys.stderr)
                 if extensions_started:

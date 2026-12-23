@@ -15281,3 +15281,114 @@ msgstr "Очереди печати, принтер по умолчанию и �
 
 msgid "Add a command"
 msgstr "Добавить команду"
+
+msgid "Flatpak application or runtime missing. Check the user service and reinstall or replace the old shortcut."
+msgstr "Нет приложения или среды Flatpak. Проверьте пользовательскую службу и замените устаревший ярлык."
+
+msgid "A library is missing or incompatible. Update the application and its dependencies together."
+msgstr "Библиотека отсутствует или несовместима. Обновите приложение вместе с зависимостями."
+
+msgid "Disk space or quota exhausted. Free space in your home directory."
+msgstr "Закончилось место или исчерпана квота. Освободите место в домашней папке."
+
+msgid "The filesystem is read-only. Check the drive before retrying."
+msgstr "Файловая система доступна только для чтения. Проверьте накопитель."
+
+msgid "Access denied. Check file permissions and sandbox restrictions."
+msgstr "Доступ запрещён. Проверьте права на файл и ограничения песочницы."
+
+msgid "No connection to the display. Check the graphical session and its environment."
+msgstr "Нет подключения к экрану. Проверьте графический сеанс и его окружение."
+
+msgid "The Qt platform plugin could not load. Check Wayland and X11 support."
+msgstr "Не удалось загрузить платформенный модуль Qt. Проверьте поддержку Wayland и X11."
+
+msgid "The interface failed to load. Check QML modules and recent changes."
+msgstr "Не загрузился интерфейс. Проверьте модули QML и последние изменения."
+
+msgid "Memory allocation failed. Close unused applications and try again."
+msgstr "Не удалось выделить память. Закройте лишние приложения и повторите попытку."
+
+msgid "Another instance or a busy port may be blocking startup."
+msgstr "Запуску может мешать второй экземпляр приложения или занятый порт."
+
+msgid "The session bus is unavailable. Check D-Bus and user services."
+msgstr "Недоступна шина сеанса. Проверьте D-Bus и пользовательские службы."
+
+msgid "The operation timed out. Check the service and its dependencies."
+msgstr "Время ожидания истекло. Проверьте службу и её зависимости."
+
+msgid "Working directory unavailable. Check the shortcut path and permissions."
+msgstr "Недоступна рабочая папка. Проверьте путь в ярлыке и права доступа."
+
+msgid "Invalid shortcut or executable format. Check the installed package."
+msgstr "Неверный формат ярлыка или программы. Проверьте установленный пакет."
+
+msgid "A file could not be opened or executed. Check the shortcut and installation."
+msgstr "Не удалось открыть или выполнить файл. Проверьте ярлык и установку приложения."
+
+msgid "The launcher could not start the application. Check the shortcut and application log."
+msgstr "Не удалось запустить приложение. Проверьте ярлык и журнал приложения."
+
+msgid "The process reported a failure. Check its log for the exit code below."
+msgstr "Процесс сообщил об ошибке. Найдите указанный ниже код завершения в его журнале."
+
+msgid "Invalid memory access. Update the application and check its extensions."
+msgstr "Недопустимый доступ к памяти. Обновите приложение и проверьте его расширения."
+
+msgid "The process aborted. Check the application log for an internal error."
+msgstr "Процесс аварийно прерван. Проверьте журнал приложения на внутренние ошибки."
+
+msgid "Illegal CPU instruction. Check the build and CPU compatibility."
+msgstr "Недопустимая инструкция процессора. Проверьте совместимость сборки с процессором."
+
+msgid "An arithmetic exception stopped the process."
+msgstr "Процесс остановлен из-за арифметической ошибки."
+
+msgid "Memory access error. Check mapped files and storage."
+msgstr "Ошибка доступа к памяти. Проверьте файлы и накопитель."
+
+msgid "The process was forcibly stopped. Check memory pressure and service limits."
+msgstr "Процесс остановлен принудительно. Проверьте нагрузку на память и ограничения службы."
+
+msgid "System call rejected. Check sandbox restrictions."
+msgstr "Системный вызов отклонён. Проверьте ограничения песочницы."
+
+msgid "A signal stopped the process. See the signal number below."
+msgstr "Процесс остановлен сигналом. Его номер указан ниже."
+
+msgid "Too many failed starts. Fix the preceding error before retrying."
+msgstr "Слишком много неудачных запусков. Перед повтором устраните предыдущую ошибку."
+
+msgid "The system stopped the service due to low memory."
+msgstr "Система остановила службу из-за нехватки памяти."
+
+msgid "The service stopped responding to health checks."
+msgstr "Служба перестала отвечать на проверки работоспособности."
+
+msgid "The service manager could not allocate resources."
+msgstr "Диспетчеру служб не удалось выделить ресурсы."
+
+msgid "The service did not complete its startup protocol."
+msgstr "Служба не выполнила протокол запуска."
+
+msgid "The service failed. Check its user journal."
+msgstr "Ошибка службы. Проверьте её пользовательский журнал."
+
+msgid "Recent failures"
+msgstr "Недавние ошибки"
+
+msgid "Application and shell failures from the last seven days"
+msgstr "Сбои приложений и оболочки за последние семь дней"
+
+msgid "No recent failures recorded."
+msgstr "За последние дни ошибок не зарегистрировано."
+
+msgid "Journal unavailable. Only saved events are shown."
+msgstr "Журнал недоступен. Показаны только сохранённые события."
+
+msgid "Open Desktop health for details."
+msgstr "Подробности в разделе «Диагностика окружения»."
+
+msgid "Launch history unavailable"
+msgstr "История запусков недоступна"
