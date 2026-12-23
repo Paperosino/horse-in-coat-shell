@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(prefix='hics-workspace-integration-') as temp:
   'hl.monitor({output="WAYLAND-1",mode="1280x900@60",position="0x0",scale=1})\n'+
   'dofile('+json.dumps(str(ROOT/'shell/assets/hyprland/config/hyprland/gestures.lua'))+')\n'+
   'hics_shortcuts=dofile('+json.dumps(str(ROOT/'shell/assets/hyprland/shortcuts.lua'))+').install()\n'+
-  'hl.bind("SUPER + F8",function() local f=assert(io.open('+json.dumps(str(marker))+',"w"));f:write("callback");f:close() end,{description="Test: Preserve callback"})\n'+
+  'hl.bind("SUPER + F8",function() local f=assert(io.open('+json.dumps(str(marker))+',"w"));f:write("callback");f:close() end,{description="Shell: Preserve callback"})\n'+
   'dofile('+json.dumps(str(ROOT/'shell/assets/hyprland/layouts.lua'))+')\n')
  (config/'hics/layouts.json').write_text(json.dumps({'mode':'stacking'}))
  env=dict(os.environ,AQ_BACKEND='wayland',XDG_CONFIG_HOME=str(config),XDG_DATA_HOME=str(base/'data'),XDG_STATE_HOME=str(base/'state'),HYPRSTACK_DATA_DIR=str(base),XDG_CURRENT_DESKTOP='Hyprland',HICS_WORKSPACE_HELPER=str(helper));env.pop('HYPRLAND_INSTANCE_SIGNATURE',None)
@@ -43,12 +43,16 @@ with tempfile.TemporaryDirectory(prefix='hics-workspace-integration-') as temp:
   assert not ctl('configerrors'),ctl('configerrors')
   catalogue=Path(env['XDG_RUNTIME_DIR'])/('hics-shortcuts-'+instance['instance']+'.json')
   assert catalogue.exists(),'Shortcut catalogue not written'
-  actions=json.loads(catalogue.read_text())['actions'];action=next(a for a in actions if a['description']=='Test: Preserve callback')
+  actions=json.loads(catalogue.read_text())['actions'];action=next(a for a in actions if a['description']=='Shell: Preserve callback')
   action['keys']=['SUPER + F9']
   # Write the same validated settings format used by the native editor.
   (config/'hics/workspace.json').write_text(json.dumps({'shortcuts':{'overrides':{action['id']:action}},'session':{'windowTimeout':5,'launchDelay':0}}))
   ctl('reload');time.sleep(.5);assert not ctl('configerrors'),ctl('configerrors')
-  binds=json.loads(ctl('-j','binds'));match=[b for b in binds if b['description']=='Test: Preserve callback'];assert len(match)==1 and match[0]['key']=='F9',match
+  binds=json.loads(ctl('-j','binds'));match=[b for b in binds if b['description']=='Shell: Preserve callback'];assert len(match)==1 and match[0]['key']=='F9',match
+  # Simulate lost compositor state, then exercise the original callback.
+  ctl('eval','hl.unbind("SUPER + F9")')
+  probe = 'import binding_recovery as b;print(b.missing());assert b.restore();assert not b.missing()[1]'
+  subprocess.run(['python3','-c',probe],env=dict(env,PYTHONPATH=str(ROOT/'shell/assets')),check=True)
   subprocess.run([str(base/'keyboard'),'66'],env=env,check=True);time.sleep(.2);assert not marker.exists(),'Old key still active'
   subprocess.run([str(base/'keyboard'),'67'],env=env,check=True);time.sleep(.2);assert marker.read_text()=='callback'
   print('PASS: remapped shortcut preserves its real Lua callback after reload',flush=True)

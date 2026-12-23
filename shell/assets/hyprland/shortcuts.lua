@@ -86,19 +86,45 @@ function M.install()
     end
     -- Only registered modifier shortcuts can be displayed. There is no stream of
     -- typed keys, application text, custom command arguments or password input.
+    -- Keep native dispatchers in Lua. Only descriptions and effective chords
+    -- leave this process, never command lines or callback identifiers.
+    local recovery, serial = {}, 0
+    local ready = false
+    local generation = tostring(os.time()) .. tostring(math.random(10000000,99999999))
+    local function remember(keys,callback,options)
+        local handle=bind(keys,callback,options)
+        if current=="" and not options.mouse and not options.release and
+            type(options.description)=="string" and options.description:match("^Shell: ") then
+            serial=serial+1
+            recovery[canonical(keys)]={index=serial,keys=keys,callback=callback,options=options,handle=handle}
+        end
+        return handle
+    end
+    function M.recover(token,index)
+        if token~=generation or not ready then return false end
+        for _,entry in pairs(recovery) do
+            if entry.index==index and entry.ready then
+                local valid,enabled=pcall(function() return entry.handle:is_enabled() end)
+                if valid and enabled then return false end
+                entry.handle=bind(entry.keys,entry.callback,entry.options)
+                return true
+            end
+        end
+        return false
+    end
     local function register(keys, callback, options)
         local first = keys:upper():match("^%s*([A-Z]+)%s*%+")
         local modified = first == "SUPER" or first == "CTRL" or first == "ALT" or first == "CONTROL"
         if options.locked or options.mouse or options.release
             or options.repeating or not modified or keys:find("SUPER_L")
             or options.description == "Shell: Toggle shortcut hints" then
-            return bind(keys,callback,options)
+            return remember(keys,callback,options)
         end
         -- Native dispatcher objects must retain their press/release lifecycle.
         bind(keys, function()
             if cast then hl.dispatch(hl.dsp.event("hics-hint:" .. keys)) end
         end, {non_consuming=true,transparent=true})
-        return bind(keys,callback,options)
+        return remember(keys,callback,options)
     end
     function M.watchSuper(callback)
         bind("SUPER + SUPER_L",callback,{non_consuming=true,transparent=true})
@@ -115,7 +141,7 @@ function M.install()
         -- Legacy keybinds.lua registers the launcher on solo Super before
         -- layouts.lua assigns it to the dashboard. Keep it out of the editor.
         if id=="Shell: Open launcher\n" and keys:upper():gsub("%s","")=="SUPER+SUPER_L" then
-            return bind(keys,callback,options)
+            return remember(keys,callback,options)
         end
         if current=="" and not options.profileAction then keys=remap(keys) end
         options.profileAction=nil
@@ -203,12 +229,21 @@ function M.install()
             installed=true
             installFallback()
         end
+        local expected={}
+        for _,entry in pairs(recovery) do
+            local ok,enabled=pcall(function() return entry.handle:is_enabled() end)
+            if ok and enabled then
+                entry.ready=true
+                table.insert(expected,{index=entry.index,keys=entry.keys,description=entry.options.description})
+            end
+        end
+        ready=true
         local actions={};for _,entry in pairs(catalogue) do table.insert(actions,entry) end
         local runtime=os.getenv("XDG_RUNTIME_DIR");local signature=os.getenv("HYPRLAND_INSTANCE_SIGNATURE")
         if runtime and signature and signature:match("^[%w_.-]+$") then
             local path=runtime.."/hics-shortcuts-"..signature..".json"
             local out=io.open(path..".tmp","w")
-            if out then out:write(json.encode({actions=actions}));out:close();os.rename(path..".tmp",path) end
+            if out then out:write(json.encode({actions=actions,recovery=expected,generation=generation}));out:close();os.rename(path..".tmp",path) end
         end
     end
     hl.on("config.reloaded",function() M.finish() end)
