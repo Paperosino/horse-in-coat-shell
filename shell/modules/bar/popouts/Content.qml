@@ -23,7 +23,8 @@ Item {
 
     readonly property real inset: Tokens.padding.large
     implicitWidth: currentPopout ? Math.min(currentPopout.implicitWidth + inset * 2, popouts.screen.width - 2 * inset) : 0
-    implicitHeight: currentPopout ? Math.min(currentPopout.implicitHeight + inset * 2, popouts.screen.height * 0.8) : 0
+    readonly property real heightLimit: popouts.screen.height * 0.8
+    implicitHeight: currentPopout ? Math.min(currentPopout.implicitHeight + inset * 2, heightLimit) : 0
 
     // Keep the outer membrane attached to its trigger even when a panel
     // needs more space than the output can provide.
@@ -67,6 +68,7 @@ Item {
         Popout {
             name: "network"
             sourceComponent: Network {
+                availableHeight: root.heightLimit - 2 * root.inset
                 popouts: root.popouts
             }
         }

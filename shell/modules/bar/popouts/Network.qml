@@ -31,12 +31,27 @@ ColumnLayout {
         wifiBusy = false;
         networkBackend.lastError = result.success ? "" : result.error;
     }
-    readonly property real rowHeight: 52 * Tokens.scale
-    readonly property int capacity: Math.max(3, Math.min(10,
-        Math.floor(((popouts?.screen?.height ?? Screen.height) * 0.75 - 260 * Tokens.scale) / rowHeight)))
-    readonly property int wiredSlots: Math.min(wired.rows.length, Math.max(1, capacity - wifi.rows.length - vpn.rows.length))
-    readonly property int remaining: capacity - wiredSlots
-    readonly property int wifiSlots: Math.min(wifi.rows.length, Math.max(Math.ceil(remaining / 2), remaining - vpn.rows.length))
+    property real availableHeight: (popouts?.screen?.height ?? Screen.height) * 0.8 - 2 * Tokens.padding.large
+    // Measure only non-list content. Using the full implicitHeight here would
+    // feed the assigned slot counts back into their own calculation.
+    readonly property real listBudget: {
+        let used = -spacing;
+        for (const item of visibleChildren) {
+            used += spacing + (item instanceof Section ? item.headingHeight : item.implicitHeight);
+        }
+        if (passwordForm.visible) used += passwordForm.implicitHeight;
+        return Math.max(0, availableHeight - used);
+    }
+    FontMetrics { id: rowFont; font: Tokens.font.body.medium }
+    readonly property real minRowHeight: Math.ceil(Math.max(40 * Tokens.scale, rowFont.height + Tokens.padding.small))
+    readonly property int wifiCount: wifi.visible && !passwordSsid ? wifi.rows.length : 0
+    readonly property int capacity: Math.max(1, Math.min(10, Math.floor(listBudget / minRowHeight)))
+    readonly property int wiredSlots: Math.min(wired.rows.length, Math.max(1, capacity - wifiCount - vpn.rows.length))
+    readonly property int remaining: Math.max(0, capacity - wiredSlots)
+    readonly property int wifiSlots: Math.min(wifiCount, Math.max(1, Math.ceil(remaining / 2), remaining - vpn.rows.length))
+    readonly property int vpnSlots: Math.min(vpn.rows.length, Math.max(1, remaining - wifiSlots))
+    readonly property real rowHeight: Math.max(minRowHeight, Math.min(52 * Tokens.scale,
+        Math.floor(listBudget / Math.max(1, wiredSlots + wifiSlots + vpnSlots))))
     readonly property alias passwordField: password
     readonly property alias wirelessList: wifi.list
     readonly property alias connectionList: vpn.list
@@ -132,9 +147,12 @@ ColumnLayout {
         property bool wireless: false
         property bool tunnel: false
         readonly property alias list: connections
+        readonly property real headingHeight: Math.max(heading.implicitHeight, heading.Layout.minimumHeight)
+            + (empty.visible ? empty.implicitHeight : 0)
         Layout.fillWidth: true
         spacing: 0
         RowLayout {
+            id: heading
             Layout.fillWidth: true
             Layout.minimumHeight: 36 * Tokens.scale
             MaterialIcon { text: networkGroup.symbol; color: Colours.palette.m3primary }
@@ -165,6 +183,7 @@ ColumnLayout {
             }
         }
         StyledText {
+            id: empty
             visible: !networkGroup.rows.length && !!text
             text: networkGroup.emptyText
             Layout.fillWidth: true
@@ -270,6 +289,7 @@ ColumnLayout {
         emptyText: !root.networkBackend.wifiEnabled ? "" : root.networkBackend.scanning ? Tr.tr("Searching…") : Tr.tr("No networks found")
         onVisibleChanged: if (!visible && root.passwordSsid) root.clearPassword()
         ColumnLayout {
+            id: passwordForm
             visible: !!root.passwordSsid && root.networkBackend.wifiEnabled
             Layout.fillWidth: true
             spacing: Tokens.spacing.small
@@ -313,7 +333,7 @@ ColumnLayout {
         tunnel: true
         title: Tr.tr("VPN")
         symbol: "vpn_key"
-        slotsAvailable: root.remaining - root.wifiSlots
+        slotsAvailable: root.vpnSlots
         rows: root.vpnBackend.profiles.map(profile => ({
             kind:"vpn", name:profile.name, active:profile.active, pending:profile.active && profile.state !== 2, data:profile
         })).sort((a,b) => Number(b.active)-Number(a.active) || a.name.localeCompare(b.name))
