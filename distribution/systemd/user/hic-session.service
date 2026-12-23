@@ -1,6 +1,7 @@
 [Unit]
 Description=hics desktop session
 PartOf=graphical-session.target
+Wants=xdg-desktop-autostart.target
 ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
 StartLimitIntervalSec=60
 StartLimitBurst=3
