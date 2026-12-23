@@ -316,11 +316,21 @@ ShellRoot {
     if(!root.check(root.fakeQuickVpn.activated==="/profile/1","busy VPN action is not duplicated"))return;
     list.contentY=quickNetwork.rowHeight*12;list.preferredY=list.contentY;
     root.fakeQuickVpn.profiles=root.fakeQuickVpn.profiles.map(p=>Object.assign({},p));
-   }else{
+   }else if(step===1){
     if(!root.check(Math.abs(list.contentY-quickNetwork.rowHeight*12)<1,"popup scroll survives VPN status refresh"))return;
     list.positionViewAtEnd();
     if(!root.check(list.contentY>quickNetwork.rowHeight*10,"VPN connections past the tenth row can be reached"))return;
     if(!root.check(PageRegistry.route("vpn").id==="network"&&!PageRegistry.navigationPages.some(p=>p.id==="vpn"),"VPN belongs to network settings"))return;
+    quickNetwork.availableHeight=850;
+   }else if(step===2){
+    const wifi=quickNetwork.wirelessList;
+    if(!root.check(wifi.height===5*quickNetwork.rowHeight && list.height===wifi.height,"large popup fills ten slots"))return;
+    root.fakeWireless.networks=root.fakeWireless.networks.slice(0,1);
+   }else if(step===3){
+    if(!root.check(list.height===9*quickNetwork.rowHeight,"unused Wi-Fi slots go to VPN"))return;
+    quickNetwork.availableHeight=460;
+   }else{
+    if(!root.check(quickNetwork.implicitHeight<=461 && list.height<9*quickNetwork.rowHeight && list.height>0,"small popup fits the viewport"))return;
     console.log("NETWORK_QUICK_VPN_OK");quickNetwork.visible=false;stop();
    }
    step++;
