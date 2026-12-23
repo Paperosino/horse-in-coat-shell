@@ -65,6 +65,12 @@ public:
                 if (auto *helper = dialogs->createPlatformDialogHelper(type)) return helper;
         return m_base ? m_base->createPlatformDialogHelper(type) : QPlatformTheme::createPlatformDialogHelper(type);
     }
+#if QT_CONFIG(systemtrayicon)
+    // Keep qt5ct/qt6ct's StatusNotifierItem backend and its D-Bus menu.
+    QPlatformSystemTrayIcon *createPlatformSystemTrayIcon() const override {
+        return m_base ? m_base->createPlatformSystemTrayIcon() : QPlatformTheme::createPlatformSystemTrayIcon();
+    }
+#endif
     QIconEngine *createIconEngine(const QString &name) const override {
         return m_base ? m_base->createIconEngine(name) : QPlatformTheme::createIconEngine(name);
     }
