@@ -103,6 +103,17 @@ static bool apply(const QJsonObject &spec, const QStringList &current) {
          compiler.exitCode() == 0;
 }
 
+static bool restore(Display *display, const QJsonObject &spec,
+                    const QStringList &actual, int index, int count) {
+  if (!apply(spec, actual) || groups(display).size() != count)
+    return false;
+  XkbLockGroup(display, XkbUseCoreKbd, static_cast<unsigned>(index));
+  XSync(display, False);
+  XkbStateRec state{};
+  return XkbGetState(display, XkbUseCoreKbd, &state) == Success &&
+         state.group == index;
+}
+
 int main(int argc, char **argv) {
   QCoreApplication app(argc, argv);
   int opcode, base, error, major = XkbMajorVersion, minor = XkbMinorVersion;
@@ -110,6 +121,24 @@ int main(int argc, char **argv) {
   if (!display ||
       !XkbQueryExtension(display, &opcode, &base, &error, &major, &minor))
     return 1;
+  if (argc == 3) {
+    const auto spec = QJsonDocument::fromJson(argv[2]).object();
+    const auto count = spec["layout"].toString().count(',') + 1;
+    const int index = spec["active_layout_index"].toInt(-1);
+    const auto actual = groups(display);
+    if (count < 2 || count > 4 || index < 0 || index >= count || actual.isEmpty())
+      return 1;
+    if (actual.size() >= count)
+      report("unchanged");
+    else if (QByteArray(argv[1]) == "--check")
+      report("missing");
+    else if (QByteArray(argv[1]) == "--repair" && restore(display, spec, actual, index, count))
+      report("repaired");
+    else
+      return 1;
+    XCloseDisplay(display);
+    return 0;
+  }
   const unsigned mask =
       XkbNewKeyboardNotifyMask | XkbMapNotifyMask | XkbNamesNotifyMask;
   XkbSelectEvents(display, XkbUseCoreKbd, mask, mask);
@@ -146,17 +175,7 @@ int main(int argc, char **argv) {
     if (attempted.isValid() && attempted.elapsed() > 60000)
       retryUsed = false;
     attempted.start();
-    if (!apply(spec, actual) || groups(display).size() != count) {
-      report("failed");
-      return;
-    }
-    XkbLockGroup(display, XkbUseCoreKbd, static_cast<unsigned>(index));
-    XSync(display, False);
-    XkbStateRec state{};
-    report(XkbGetState(display, XkbUseCoreKbd, &state) == Success &&
-                   state.group == index
-               ? "repaired"
-               : "failed");
+    report(restore(display, spec, actual, index, count) ? "repaired" : "failed");
   });
   QSocketNotifier events(ConnectionNumber(display), QSocketNotifier::Read);
   QObject::connect(&events, &QSocketNotifier::activated, [&] {

@@ -34,7 +34,11 @@ with tempfile.TemporaryDirectory() as tmp:
         def setmap(layout):
             keymap = sp.check_output(['setxkbmap', '-variant', '', '-layout', layout, '-option', '', '-print'], env=env)
             sp.run(['xkbcomp', '-w', '0', '-', env['DISPLAY']], env=env, input=keymap, check=True)
-        setmap('us,ru')
+        spec = '{"layout":"us,ru","variant":",","options":"grp:alt_shift_toggle","active_keymap":"Russian","active_layout_index":1}'
+        setmap('us')
+        assert sp.check_output([sys.argv[1], '--check', spec], env=env).strip() == b'missing'
+        assert sp.check_output([sys.argv[1], '--repair', spec], env=env).strip() == b'repaired'
+        assert sp.check_output([sys.argv[1], '--check', spec], env=env).strip() == b'unchanged'
         assert len(groups()) == 2
         with sp.Popen([sys.argv[1]], env=env, stdin=sp.PIPE, stdout=sp.PIPE) as guard:
             try:
