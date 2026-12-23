@@ -246,7 +246,9 @@ ShellRoot {
      const detail=details[root.shots[index]];
      if(detail){
       const item=root.named(settings,detail);
-      if(!item && root.previewAttempts++<6)return;
+      // SettingsCatalogue attaches its model on the first frame with valid geometry.
+      const waitingForGrid = item?.grid && item.entries.length > 0 && !item.grid.ready;
+      if((!item || waitingForGrid) && root.previewAttempts++<6)return;
       if(!root.check(!!item,"missing nested page "+detail))return;
       root.previewAttempts=0;
       if(root.shots[index]==="wallpaper-folder" && !root.check(item.entries.length===96,"wallpaper folder was not loaded"))return;
