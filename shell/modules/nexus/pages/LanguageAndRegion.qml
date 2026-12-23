@@ -225,7 +225,7 @@ PageBase {
 
         SettingsCard {
             title: Tr.tr("Units")
-            icon: "language"
+            icon: "straighten"
 
             SelectRow {
                 first: true
@@ -257,7 +257,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Time & date")
-            icon: "language"
+            icon: "calendar_today"
 
             SelectRow {
                 first: true

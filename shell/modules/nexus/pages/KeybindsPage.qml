@@ -39,7 +39,7 @@ PageBase {
         StyledText {
             Layout.fillWidth: true
             text: Tr.tr("Current Hyprland shortcuts, including your custom bindings. Super is the Windows/Meta key.")
-            wrapMode: Text.WordWrap
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             color: Colours.palette.m3onSurfaceVariant
         }
 
@@ -47,7 +47,7 @@ PageBase {
             Layout.fillWidth: true
             visible: LayoutModes.mode === "canvas"
             text: Tr.tr("Ctrl+wheel: zoom; Super+middle-drag: pan; Super+left/right drag: move/resize")
-            wrapMode: Text.WordWrap
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             color: Colours.palette.m3onSurfaceVariant
         }
 
@@ -100,7 +100,7 @@ PageBase {
                             Layout.fillWidth: true
                             text: root.translated(entry.modelData.action)
                             textFormat: Text.PlainText
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         }
                         StyledText {
                             Layout.fillWidth: true
@@ -108,7 +108,7 @@ PageBase {
                             textFormat: Text.PlainText
                             color: Colours.palette.m3primary
                             font: Tokens.font.body.small
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         }
                     }
                 }

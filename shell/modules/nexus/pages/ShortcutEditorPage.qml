@@ -98,10 +98,12 @@ PageBase {
                 TextFieldRow {label:Tr.tr("Key combination");subtext:Tr.tr("For example SUPER + SHIFT + T. Physical keys can use code: followed by a Hyprland keycode.");value:root.chord;onValueEdited:v=>root.chord=v}
                 FeatureError {error:root.conflicts.length?Tr.tr("Already assigned")+": "+root.conflicts.map(a=>a.description).join(", "):""}
                 ToggleRow {text:Tr.trCtx("Enabled", "toggle label");checked:!root.editing.disabled;onToggled: root.set("disabled",!checked)}
-                RowButton {text:Tr.tr("Advanced behaviour");icon:"tune";trailingIcon:root.advanced?"expand_less":"expand_more";onClicked:root.advanced=!root.advanced}
-                ColumnLayout {
-                    spacing: Tokens.spacing.small
-                    visible:root.advanced;Layout.fillWidth:true
+                SettingsCard {
+                    collapsible: true
+                    expanded: root.advanced
+                    expansionHandler: v => root.advanced = v
+                    title: Tr.tr("Advanced behaviour")
+                    icon: "settings"
                     ToggleRow {text:Tr.tr("Bind by physical key position");subtext:Tr.tr("Recorded keys use a keycode and work independently of the keyboard layout.");checked:root.backend.settings.physicalKeys??false;onToggled: root.backend.configure({physicalKeys:checked})}
                     ToggleRow {text:Tr.tr("Repeat while held");checked:root.editing.flags?.repeating??false;onToggled: root.flag("repeating",checked)}
                     ToggleRow {text:Tr.tr("Trigger on release");checked:root.editing.flags?.release??false;onToggled: root.flag("release",checked)}
@@ -110,13 +112,12 @@ PageBase {
                     ToggleRow {text:Tr.tr("Do not consume input");checked:root.editing.flags?.non_consuming??false;onToggled: root.flag("non_consuming",checked)}
                     TextFieldRow {visible:root.editing.custom===true;label:Tr.tr("Submap");subtext:Tr.tr("Leave empty for a global shortcut.");value:root.editing.submap??"";onValueEdited:v=>root.set("submap",v)}
                 }
-                RowLayout {
-                    spacing: Tokens.spacing.small
-                    Layout.fillWidth:true
-                    RowButton {objectName:"saveShortcut";text:Tr.tr("Save shortcut");icon:"check";disabled:root.conflicts.length>0;onClicked:root.save()}
-                    RowButton {text:Tr.tr("Cancel");icon:"close";onClicked:{root.editing=({});root.recording=false}}
-                }
                 RowButton {visible:!!root.editing.id;text:Tr.tr(root.editing.custom?"Delete shortcut":"Restore default");icon:root.editing.custom?"delete":"restart_alt";onClicked:{root.backend.reset(root.editing.id);if(!root.backend.error)root.editing=({})}}
+            }
+            footer: ActionGrid {
+                anchors.fill: parent
+                RowButton {objectName:"saveShortcut";text:Tr.tr("Save shortcut");icon:"check";disabled:root.conflicts.length>0;onClicked:root.save()}
+                RowButton {text:Tr.tr("Cancel");icon:"close";onClicked:{root.editing=({});root.recording=false}}
             }
         }
         SettingsCard {

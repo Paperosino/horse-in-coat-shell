@@ -227,20 +227,18 @@ PageBase {
                 subtext: Tr.trN("%n layout configured", "%n layouts configured", KeyboardConf.layoutCodes.length)
                 onClicked: root.nState.openSubPage(1)
             }
+            TextFieldRow {
+                objectName: "layoutTest"
+                label: Tr.tr("Test your layout")
+                placeholderText: Tr.tr("Type here")
+                maximumLength: 120
+            }
 
-        }
-        TextFieldRow {
-            objectName: "layoutTest"
-            first: true
-            last: true
-            label: Tr.tr("Test your layout")
-            placeholderText: Tr.tr("Type here")
-            maximumLength: 120
         }
 
         SettingsCard {
             title: Tr.tr("Switching")
-            icon: "keyboard"
+            icon: "swap_horiz"
 
             SelectRow {
                 first: true
@@ -255,7 +253,7 @@ PageBase {
 
         }
         SettingsCard {
-            title:Tr.tr("A keyboard layout for each application");icon:"keyboard"
+            title:Tr.tr("A keyboard layout for each application");icon:"apps"
             description:Tr.tr("Remember layout choices per application during this session. Changing the configured layout list clears incompatible choices; at most 128 applications are kept.")
             headerAction: StyledSwitch {Accessible.name:Tr.tr("Restore the layout when switching applications");checked:GlobalConfig.utilities.comfort.applicationLayouts;onToggled:GlobalConfig.utilities.comfort.applicationLayouts=checked}
             ConfirmRow {
@@ -273,7 +271,7 @@ PageBase {
             expanded: false
             description: Tr.tr("Repeat delay") + "  " + KeyboardConf.repeatDelay + " ms  ·  " +
                 Tr.tr("Repeat rate") + "  " + KeyboardConf.repeatRate
-            icon: "keyboard"
+            icon: "text_fields"
 
             ToggleRow {
                 first: true
@@ -311,7 +309,7 @@ PageBase {
             collapsible: true
             expanded: false
             title:Tr.tr("Show shortcut hints")
-            icon:"keyboard"
+            icon:"help"
             description:Tr.tr("Toggle with Super+F2. Shows registered shortcuts and common Ctrl combinations.")
             headerAction: StyledSwitch {
                 Accessible.name:Tr.tr("Toggle shortcut hints")
@@ -335,7 +333,7 @@ PageBase {
             expanded: false
             title: Tr.tr("Caps Lock")
             badge: root.capsItems.find(i => i.value === KeyboardConf.capsOption)?.text ?? Tr.tr("Custom")
-            icon: "keyboard"
+            icon: "keyboard_capslock"
 
             SelectRow {
                 first: true
@@ -357,7 +355,7 @@ PageBase {
             expanded: false
             title: Tr.tr("Compose key")
             badge: root.composeItems.find(i => i.value === KeyboardConf.composeOption)?.text ?? Tr.tr("Custom")
-            icon: "keyboard"
+            icon: "special_character"
 
             SelectRow {
                 first: true
@@ -376,7 +374,7 @@ PageBase {
             collapsible: true
             expanded: false
             title: Tr.tr("Pointing devices")
-            icon: "keyboard"
+            icon: "mouse"
 
             NavRow {
                 first: true

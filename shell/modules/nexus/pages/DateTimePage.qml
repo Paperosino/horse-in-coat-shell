@@ -66,7 +66,7 @@ PageBase {
         SettingsCard {
             title: Tr.tr("Time zone")
             description: localClock.visible ? "" : system.state.timezone ?? ""
-            icon: "schedule"
+            icon: "public"
 
             SearchBar {
                 Layout.fillWidth: true
@@ -98,7 +98,7 @@ PageBase {
             collapsible: true
             expanded: false
             title: Tr.tr("Set time manually")
-            icon: "schedule"
+            icon: "edit_calendar"
 
             TextFieldRow {
                 first: true
