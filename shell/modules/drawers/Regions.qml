@@ -139,6 +139,12 @@ Region {
                 ? panel.width + root.borderThickness + sessionRegion.width : 0)
     }
 
+    Region {
+        id: toastCutout
+        intersection: Intersection.Subtract
+        Component.onCompleted: toastCutout.regions.push(root.panels.toasts.issueInput)
+    }
+
     R {
         panel: root.panels.notifications
         y: 0

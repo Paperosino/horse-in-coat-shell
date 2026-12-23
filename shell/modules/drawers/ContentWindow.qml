@@ -152,6 +152,7 @@ StyledWindow {
 
     Region {
         id: emptyRegion
+        Component.onCompleted: emptyRegion.regions.push(panelsObject.toasts.issueInput)
 
         x: panelsObject.x + panelsObject.notifications.x
         y: panelsObject.y + panelsObject.notifications.y

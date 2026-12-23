@@ -11,6 +11,7 @@ Item {
     id: root
 
     readonly property int spacing: Tokens.spacing.small
+    readonly property Region issueInput: Region {}
     property bool flag
 
     function shouldShowToast(toast: Toast): bool {
@@ -98,9 +99,33 @@ Item {
         implicitHeight: toastInner.implicitHeight
 
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-        onClicked: modelData.close()
+        readonly property bool actionable: !!modelData.issue.stamp
+        enabled: !previewHidden && !modelData.closed
+        cursorShape: actionable ? Qt.PointingHandCursor : Qt.ArrowCursor
+        Accessible.role: Accessible.Button
+        Accessible.name: modelData.title + " " + modelData.message
+        Accessible.onPressAction: activate()
+        function activate(): void {
+            if (!enabled) return;
+            if (actionable) LaunchIssues.open(modelData.issue);
+            modelData.close();
+        }
+        onClicked: event => {
+            if (event.button === Qt.LeftButton) activate();
+            else modelData.close();
+        }
 
-        Component.onCompleted: modelData.lock(this)
+        readonly property Region hit: Region {
+            x: root.parent.x + root.x + toast.x + (toast.width - width) / 2
+            y: root.parent.y + root.y + toast.y + (toast.height - height) / 2
+            width: toast.actionable && toast.enabled && toast.visible && toast.opacity > 0 ? toast.width * toast.scale : 0
+            height: width ? toast.height * toast.scale : 0
+            radius: toastInner.radius * toast.scale
+        }
+        Component.onCompleted: {
+            modelData.lock(this);
+            if (actionable) root.issueInput.regions.push(hit);
+        }
 
         Anim {
             id: initAnim

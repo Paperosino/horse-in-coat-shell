@@ -97,6 +97,7 @@ StyledRect {
                 id: title
 
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: Tr.trMarked(root.modelData.title)
                 color: {
                     if (root.modelData.type === Toast.Success)
@@ -113,7 +114,9 @@ StyledRect {
 
             StyledText {
                 Layout.fillWidth: true
-                textFormat: Text.StyledText
+                textFormat: root.modelData.issue.stamp ? Text.PlainText : Text.StyledText
+                wrapMode: root.modelData.issue.stamp ? Text.Wrap : Text.NoWrap
+                maximumLineCount: 3
                 text: Tr.trMarked(root.modelData.message)
                 color: {
                     if (root.modelData.type === Toast.Success)
@@ -127,6 +130,12 @@ StyledRect {
                 opacity: 0.8
                 elide: Text.ElideRight
             }
+        }
+        MaterialIcon {
+            visible: !!root.modelData.issue.stamp
+            text: "chevron_right"
+            color: title.color
+            fontStyle: Tokens.font.icon.medium
         }
     }
 
