@@ -47,7 +47,25 @@ with tempfile.TemporaryDirectory(prefix='hics-auth-check-') as temp:
    time.sleep(.1)
   assert result.returncode==0,result.stderr.decode()
   subprocess.run([sys.executable,str(data/'shell/assets/xwayland_auth.py')],env=env,check=True,timeout=5)
-  print('PASS: real nested Hyprland 0.56.2 started XWayland with -auth, client authenticated with session cookie, root ACL applied; private Xauthority mode',oct(Path(env['XAUTHORITY']).stat().st_mode & 0o777))
+  # Only simulate loss on this test compositor. Verify kernel credentials
+  # on both endpoints before moving the temporary session's primary socket.
+  import socket,struct
+  env.update(HYPRLAND_INSTANCE_SIGNATURE=instance['instance'], WAYLAND_DISPLAY=instance['wl_socket'])
+  if env['DISPLAY'] == os.getenv('DISPLAY') or not env['DISPLAY'][1:].isdigit():
+   raise RuntimeError('Expected an isolated X11 display')
+  endpoint=Path('/tmp/.X11-unix')/('X'+env['DISPLAY'][1:])
+  for path in (endpoint,endpoint.with_name(endpoint.name+'_')):
+   with socket.socket(socket.AF_UNIX) as check:
+    check.settimeout(1)
+    check.connect(str(path))
+    if struct.unpack('3i',check.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))[0]!=p.pid:
+     raise RuntimeError('Not our test compositor')
+  with tempfile.TemporaryDirectory(dir=endpoint.parent) as saved:
+   endpoint.rename(Path(saved)/'original')
+   subprocess.run([sys.executable,str(data/'shell/assets/xwayland_auth.py')],env=env,check=True,timeout=5)
+   assert endpoint.samefile(endpoint.with_name(endpoint.name+'_'))
+   subprocess.run([sys.executable,'-c',probe],env=env,check=True,timeout=5)
+  print('PASS: real nested Hyprland restored a missing display endpoint and started XWayland with -auth, client authenticated with session cookie, root ACL applied; private Xauthority mode',oct(Path(env['XAUTHORITY']).stat().st_mode & 0o777))
  finally:
   os.killpg(p.pid,signal.SIGTERM)
   try:p.wait(timeout=5)
