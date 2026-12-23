@@ -135,7 +135,7 @@ PageBase {
         // ---- Connection info (only shows when active) ---------------------------------
         SettingsCard {
             title: Tr.tr("Connection")
-            icon: "tune"
+            icon: "wifi"
             visible: root.isActive
 
             InfoRow {
@@ -164,7 +164,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Behaviour")
-            icon: "tune"
+            icon: "settings"
 
             ToggleRow {
                 Layout.fillWidth: true
@@ -184,7 +184,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("IPv4")
-            icon: "tune"
+            icon: "router"
 
             SelectRow {
                 id: methodSelect

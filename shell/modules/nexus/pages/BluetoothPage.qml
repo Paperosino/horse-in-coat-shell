@@ -52,27 +52,32 @@ PageBase {
             heading: devices[0]?.name || Tr.tr("Bluetooth")
             hint: Tr.tr("Connected devices") + "  ·  " + devices.length
         }
-        ToggleRow {
-            objectName: "bluetoothPowerToggle"
-            first: true
-            text: Tr.tr("Bluetooth")
-            font: Tokens.font.body.medium
-            horizontalPadding: Tokens.padding.largeIncreased
-            checked: root.btEnabled
-            disabled: !root.adapter
-            subtext: !root.adapter ? Tr.tr("Check that a Bluetooth adapter is connected and the Bluetooth service is running.") : ""
-            onToggled: {
-                if (root.adapter)
-                    root.adapter.enabled = checked;
+        SettingsCard {
+            title: Tr.tr("Connection")
+            icon: "bluetooth"
+
+            ToggleRow {
+                objectName: "bluetoothPowerToggle"
+                first: true
+                text: Tr.tr("Bluetooth")
+                font: Tokens.font.body.medium
+                horizontalPadding: Tokens.padding.largeIncreased
+                checked: root.btEnabled
+                disabled: !root.adapter
+                subtext: !root.adapter ? Tr.tr("Check that a Bluetooth adapter is connected and the Bluetooth service is running.") : ""
+                onToggled: {
+                    if (root.adapter)
+                        root.adapter.enabled = checked;
+                }
             }
-        }
-        RowButton {
-            last: true
-            icon: "add"
-            visible: !!root.adapter
-            text: Tr.tr("Pair new device")
-            disabled: !root.btEnabled
-            onClicked: root.nState.openSubPage(2)
+            RowButton {
+                last: true
+                icon: "add"
+                visible: !!root.adapter
+                text: Tr.tr("Pair new device")
+                disabled: !root.btEnabled
+                onClicked: root.nState.openSubPage(2)
+            }
         }
         SearchBar {
             id: deviceQuery

@@ -186,7 +186,13 @@ ColumnLayout {
             visible: root.choosingType
             Layout.fillWidth: true
             spacing: Tokens.spacing.small
+            InfoRow {
+                visible: !root.availableProtocols.length
+                label: Tr.tr("Protocol")
+                value: root.vpnBackend.busy ? Tr.tr("Loading…") : Tr.tr("Not available")
+            }
             GenericSettingRow {
+                visible: root.availableProtocols.length > 0
                 spec: ({
                         label: "Protocol",
                         type: "choice",

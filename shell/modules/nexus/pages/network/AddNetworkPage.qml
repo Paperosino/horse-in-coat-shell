@@ -93,7 +93,7 @@ PageBase {
             text: Tr.tr("Enter the details below to manually connect to a network.")
             color: Colours.palette.m3onSurfaceVariant
             font: Tokens.font.body.small
-            wrapMode: Text.WordWrap
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
         }
 
         StyledTextField {

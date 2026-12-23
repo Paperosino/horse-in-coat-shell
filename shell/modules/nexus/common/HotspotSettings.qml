@@ -12,7 +12,6 @@ ColumnLayout {
     property string adapter: DesktopIntegration.wifiDevices[0]?.path ?? ""
     spacing: Tokens.spacing.small
     Layout.fillWidth: true
-    SectionHeader { text: Tr.tr("Wi-Fi hotspot") }
     InfoRow { first: true; label: Tr.tr("Internet sharing"); value: Tr.tr("Starting a hotspot may disconnect Wi-Fi on this adapter") }
     InfoRow { visible: !DesktopIntegration.wifiDevices.length; label: Tr.tr("Wi-Fi"); value: Tr.tr("No Wi-Fi adapters are available") }
     Repeater {

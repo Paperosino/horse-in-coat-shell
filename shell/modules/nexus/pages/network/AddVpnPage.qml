@@ -110,7 +110,7 @@ PageBase {
             text: Tr.tr("Built-in names (wireguard, warp, tailscale, netbird) auto-fill their commands. For others, provide the connect/disconnect commands.")
             color: Colours.palette.m3onSurfaceVariant
             font: Tokens.font.body.small
-            wrapMode: Text.WordWrap
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
         }
 
         StyledTextField {
@@ -155,7 +155,7 @@ PageBase {
 
         SettingsCard {
             title: Tr.tr("Custom commands (optional)")
-            icon: "tune"
+            icon: "terminal"
 
             StyledTextField {
                 id: connectField

@@ -190,7 +190,7 @@ PageBase {
                     visible: !!root.pendingProtocol
                     first: true
                     last: true
-                    label: Tr.tr("Change VPN type")
+                    label: Tr.tr("Connection")
                     value: Tr.tr("The server address and username are copied where compatible. Enter credentials for the new protocol; the saved connection changes only after saving.")
                 }
                 RowButton {

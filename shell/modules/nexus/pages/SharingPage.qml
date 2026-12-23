@@ -57,7 +57,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Screen recording")
-            icon: "screen_share"
+            icon: "videocam"
 
             ToggleRow {
                 id: sound
@@ -113,17 +113,19 @@ PageBase {
             Repeater {model:Audio.microphoneStreams;InfoRow {required property var modelData;first:true;last:true;label:Audio.getStreamName(modelData);value:modelData.audio?.muted?Tr.tr("Microphone stream muted"):Tr.tr("Audio capture stream")}}
             FeatureError {error:DesktopConveniences.error}
         }
-        InfoRow {
-            first: true
-            last: true
-            label: Tr.tr("Screen sharing")
-            value: Tr.tr("Start sharing in your application. The desktop portal lets you select a screen or window and controls access.")
-        }
-        InfoRow {
-            first: true
-            last: true
-            label: Tr.tr("Desktop portal")
-            value: DesktopIntegration.portalSourceTypes === 0 ? Tr.tr("Screen sharing portal is unavailable") : (DesktopIntegration.portalSourceTypes & 2) ? Tr.tr("Screen and window selection is supported") : Tr.tr("Screen selection is supported")
+        SettingsCard {
+            title: Tr.tr("Screen sharing")
+            icon: "screen_share"
+            InfoRow {
+                first: true
+                label: Tr.tr("Screen sharing")
+                value: Tr.tr("Start sharing in your application. The desktop portal lets you select a screen or window and controls access.")
+            }
+            InfoRow {
+                last: true
+                label: Tr.tr("Desktop portal")
+                value: DesktopIntegration.portalSourceTypes === 0 ? Tr.tr("Screen sharing portal is unavailable") : (DesktopIntegration.portalSourceTypes & 2) ? Tr.tr("Screen and window selection is supported") : Tr.tr("Screen selection is supported")
+            }
         }
         SettingsCard {
             title: Tr.tr("Desktop portals"); icon: "hub"; collapsible: true; expanded: false
