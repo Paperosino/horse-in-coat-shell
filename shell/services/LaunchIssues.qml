@@ -11,6 +11,29 @@ import qs.components
 Singleton {
     id: root
     property var rows: []
+    property var selected: null
+    readonly property FeatureBackend repair: FeatureBackend { helper: "issue_repair.py" }
+    function open(issue: var): void {
+        // Detach the snapshot before the toast and its QVariantMap are destroyed.
+        if (!locked && issue?.stamp) selected = Object.assign({}, issue);
+    }
+    function details(issue: var): string {
+        return [title(issue.name), labels[issue.key] ?? labels.service,
+                Qt.formatDateTime(new Date(issue.stamp / 1000), "dd.MM.yyyy hh:mm:ss"),
+                issue.name, issue.key + " · " + issue.detail].join("\n");
+    }
+    function application(issue: var): DesktopApplication {
+        const name = issue.name;
+        if (name === "hics" || name.startsWith("hics · ") || name.endsWith(".service") && !name.startsWith("app-")) return null;
+        const id = name.startsWith("app-") && name.endsWith(".service")
+            ? name.slice(4,-8).replace(/@autostart$/, "") : name;
+        const entry = ApplicationCatalogue.byId(id) as DesktopApplication;
+        if (entry && !entry.noDisplay) return entry;
+        if (!issue.detail.startsWith("signal = ")) return null;
+        const matches = ApplicationCatalogue.applications.values.filter(a => a && !a.noDisplay
+            && a.command?.[0]?.split("/").pop() === name);
+        return matches.length === 1 ? matches[0] : null;
+    }
     property bool unavailable: false
     property bool watching: false
     property bool locked: false
@@ -70,7 +93,7 @@ Singleton {
         if (JSON.stringify(rows) !== JSON.stringify(result.rows)) rows = result.rows ?? [];
         const latest = rows[0];
         if (!watching || !latest || latest.stamp <= result.seen || locked) return;
-        Toaster.toast(title(latest.name), labels[latest.key] + " " + Tr.tr("Open Desktop health for details."), "error", Toast.Warning, 9000);
+        Toaster.toast(title(latest.name), labels[latest.key] ?? labels.service, "error", Toast.Warning, 9000, latest);
         backend.call(["seen",String(latest.stamp)], null, null);
     }
     function refresh(): void {
@@ -85,7 +108,10 @@ Singleton {
             backend.call(["record"], {name:name,message:message.slice(0,16384)}, result => show(result));
     }
     onWatchingChanged: if (watching) reload.restart()
-    onLockedChanged: if (!locked && watching) reload.restart()
+    onLockedChanged: {
+        if (locked) selected = null;
+        else if (watching) reload.restart();
+    }
     FeatureBackend { id: backend; helper: "launch_issues.py" }
     Timer { id: reload; interval: 1500; onTriggered: root.refresh() }
     Connections {

@@ -6,6 +6,7 @@
 #include <qqmlintegration.h>
 #include <qqmllist.h>
 #include <qset.h>
+#include <QVariantMap>
 
 namespace hyprstack {
 
@@ -14,6 +15,7 @@ class Toast : public QObject {
     QML_ELEMENT
     QML_UNCREATABLE("Toast instances can only be retrieved from a Toaster")
 
+    Q_PROPERTY(QVariantMap issue MEMBER m_issue CONSTANT)
     Q_PROPERTY(bool closed READ closed NOTIFY closedChanged)
     Q_PROPERTY(QString title READ title CONSTANT)
     Q_PROPERTY(QString message READ message CONSTANT)
@@ -30,7 +32,7 @@ public:
     };
     Q_ENUM(Type)
 
-    explicit Toast(QString title, QString message, QString icon, Type type, int timeout, QObject* parent = nullptr);
+    explicit Toast(QString title, QString message, QString icon, Type type, int timeout, QObject* parent = nullptr, QVariantMap issue = {});
 
     [[nodiscard]] bool closed() const;
     [[nodiscard]] QString title() const;
@@ -48,6 +50,7 @@ signals:
     void finishedClose();
 
 private:
+    QVariantMap m_issue;
     QSet<QObject*> m_locks;
 
     bool m_closed;
@@ -72,7 +75,7 @@ public:
     [[nodiscard]] QQmlListProperty<Toast> toasts();
 
     Q_INVOKABLE void toast(const QString& title, const QString& message, const QString& icon = {},
-        hyprstack::Toast::Type type = Toast::Type::Info, int timeout = 5000);
+        hyprstack::Toast::Type type = Toast::Type::Info, int timeout = 5000, const QVariantMap& issue = {});
 
 signals:
     void toastsChanged();
