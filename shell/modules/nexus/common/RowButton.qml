@@ -60,7 +60,7 @@ ConnectedRect {
         keyboardFocusable: true
         onActiveFocusChanged: if (activeFocus && root.menuView) Qt.callLater(root.revealAction)
         Accessible.name: root.text
-        Accessible.description: root.subtext
+        Accessible.description: root.subtext || root.hint
         Accessible.role: Accessible.Button
 
         onClicked: e => root.clicked(e)

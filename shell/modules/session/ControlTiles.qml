@@ -376,7 +376,7 @@ Item {
                         text:modelData.name
                         icon:"bluetooth"
                         trailingIcon:modelData.connected?"link_off":"link"
-                        subtext:modelData.connected?Tr.tr("Disconnect"):Tr.tr("Connect")
+                        hint:modelData.connected?Tr.tr("Disconnect"):Tr.tr("Connect")
                         disabled:modelData.state===BluetoothDeviceState.Connecting || modelData.state===BluetoothDeviceState.Disconnecting
                         onClicked:modelData.connected=!modelData.connected
                     }
