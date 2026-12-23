@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Hyprstack.Config
+import Hyprstack.Services
 import Hyprstack.I18n
 import qs.components
 import qs.components.controls
@@ -40,10 +41,54 @@ PageBase {
             Layout.fillWidth: true
             visible: root.autostartOnly
             SettingsForm {
+                id: picker
+                title: Tr.tr("Add autostart application")
+                icon: "apps"
+                FeatureError { error: SystemControls.error }
+                Connections {
+                    target: SystemControls
+                    function onAutostartAdded(): void {
+                        picker.expanded = false;
+                        filter.clear();
+                    }
+                }
+                SearchBar {
+                    id: filter
+                    Layout.fillWidth: true
+                    placeholderText: Tr.tr("Find an installed application")
+                    onTextChanged: choices.positionViewAtBeginning()
+                }
+                ListView {
+                    id: choices
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(contentHeight, 360 * Tokens.scale)
+                    clip: true
+                    spacing: Tokens.spacing.small
+                    boundsBehavior: Flickable.StopAtBounds
+                    readonly property var apps: picker.expanded ? [...ApplicationCatalogue.applications.values]
+                        .filter(a => a && !a.noDisplay).sort((a,b) => a.name.localeCompare(b.name)) : []
+                    model: apps.filter(a => a && (a.name+" "+a.id+" "+(a.genericName ?? "")).toLocaleLowerCase().includes(filter.text.trim().toLocaleLowerCase()))
+                    delegate: RowButton {
+                        required property var modelData
+                        width: choices.width
+                        text: modelData?.name ?? ""
+                        subtext: modelData?.id ?? ""
+                        readonly property bool added: SystemControls.autostart.some(a => a.enabled && a.id === modelData?.id + ".desktop")
+                        icon: added ? "check" : "add"
+                        disabled: added || SystemControls.busy
+                        onClicked: SystemControls.createEntry(["autostart-app", modelData.id])
+                    }
+                }
+                StyledText {
+                    visible: !choices.count
+                    text: Tr.tr("Nothing matches this filter.")
+                }
+            }
+            SettingsForm {
                 id: createEntry
                 objectName: "newStartupEntry"
-                title: Tr.tr("Add autostart application")
-                icon: "add"
+                title: Tr.tr("Add a command")
+                icon: "terminal"
                 FeatureError { error: SystemControls.error }
                 Connections {
                     target: SystemControls
@@ -65,7 +110,7 @@ PageBase {
                     value: ""
                 }
                 RowButton {
-                    text: Tr.tr("Add autostart application")
+                    text: Tr.tr("Add a command")
                     icon: "add"
                     disabled: !appName.field.text.trim() || !appCommand.field.text.trim() || SystemControls.busy
                     onClicked: {

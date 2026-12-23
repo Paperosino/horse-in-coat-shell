@@ -15278,3 +15278,6 @@ msgstr "Нет подключения"
 
 msgid "Print queues, default printer and print jobs"
 msgstr "Очереди печати, принтер по умолчанию и задания"
+
+msgid "Add a command"
+msgstr "Добавить команду"

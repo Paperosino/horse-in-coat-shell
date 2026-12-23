@@ -50,7 +50,10 @@ Singleton {
     function setAutostart(id: string, value: bool): void { backend.call(["autostart-set", id, value ? "true" : "false"], null, d => reloadAutostart()); }
     signal autostartAdded()
     function addAutostart(name: string, command: string): void {
-        backend.call(["autostart-add", name, command], null, d => {
+        createEntry(["autostart-add", name, command]);
+    }
+    function createEntry(args: var): void {
+        backend.call(args, null, d => {
             if (d.error) return;
             root.autostartAdded();
             root.reloadAutostart();

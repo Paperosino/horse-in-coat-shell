@@ -156,6 +156,33 @@ def autostart_set(identifier,enabled):
     with dest.open('w') as f:parser.write(f,space_around_delimiters=False)
     return {'ok':True}
 
+def add_application(identifier):
+    # Resolve the current desktop file, including Flatpak exports. Let GIO
+    # expand field codes, DBusActivatable, Terminal and Path at login.
+    from gi.repository import GioUnix
+    if not identifier or '/' in identifier or any(ord(c)<32 for c in identifier):
+        raise ValueError('Invalid desktop ID')
+    filename=identifier+'.desktop'
+    app=GioUnix.DesktopAppInfo.new(filename)
+    if not app or not app.get_filename():
+        raise ValueError('Application shortcut is missing or its executable is unavailable')
+    dest=Path(os.environ.get('XDG_CONFIG_HOME',Path.home()/'.config'))/'autostart'/filename
+    if dest.exists() or (Path('/etc/xdg/autostart')/filename).exists():
+        return autostart_set(filename,True)
+    import tempfile
+    from gi.repository import GLib
+    entry=GLib.KeyFile.new()
+    path=app.get_filename()
+    quoted=re.sub(r'([\\`"$])',r'\\\1',path.replace('%','%%'))
+    for key,value in [('Type','Application'),('Name',app.get_name()),('Exec','/usr/bin/gio launch "'+quoted+'"')]:
+        entry.set_string('Desktop Entry',key,value)
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=dest.parent) as tmp:
+        tmp.write(entry.to_data()[0].encode())
+        tmp.flush()
+        os.link(tmp.name,dest)
+    return {'ok':True}
+
 def add_autostart(name,command):
     if not name.strip() or not command.strip() or '\n' in command or '\n' in name:raise ValueError('Enter a name and a command')
     shlex.split(command)
@@ -174,13 +201,14 @@ def services():
     return [{'id':p[0],'enabled':p[1] in ('enabled','enabled-runtime'),'state':p[1],**states.get(p[0],{'active':'inactive','sub':'dead'})} for l in text.splitlines() if len(p:=l.split())>=2]
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('command',choices=['list','set','reset','autostart','autostart-set','autostart-add','services','service']);p.add_argument('args',nargs='*');a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('command',choices=['list','set','reset','autostart','autostart-set','autostart-add','autostart-app','services','service']);p.add_argument('args',nargs='*');a=p.parse_args()
     try:
         if a.command=='list':v=snapshot()
         elif a.command=='set':v=apply_change(a.args[0],json.loads(a.args[1]))
         elif a.command=='reset':v=apply_change(a.args[0],None,True)
         elif a.command=='autostart':v=autostart_list()
         elif a.command=='autostart-set':v=autostart_set(a.args[0],a.args[1]=='true')
+        elif a.command=='autostart-app':v=add_application(a.args[0])
         elif a.command=='autostart-add':v=add_autostart(*a.args[:2])
         elif a.command=='services':v=services()
         else:
