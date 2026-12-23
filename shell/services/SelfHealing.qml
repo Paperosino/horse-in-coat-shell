@@ -32,6 +32,17 @@ Singleton {
         widgets: Tr.tr("Refresh audio, network and window widgets after sleep"),
         bindings: Tr.tr("Restore missing shortcuts on unoccupied keys")
     })
+    readonly property var details: ({
+        autostart: Tr.tr("Repaired an invalid path in an autostart entry. The application was not launched."),
+        gtk: Tr.tr("Restored missing or damaged GTK styles from the current palette."),
+        qt: Tr.tr("Restored missing or damaged Qt colors from the current palette."),
+        icons: Tr.tr("Rebuilt an unreadable or missing icon index."),
+        mime: Tr.tr("Rebuilt the application index to match installed shortcuts."),
+        fonts: Tr.tr("Rebuilt missing or damaged personal font caches."),
+        bindings: Tr.tr("Restored missing shell shortcuts on free keys."),
+        environment: Tr.tr("Updated stale session variables for new applications."),
+        cursor: Tr.tr("Reapplied the saved cursor theme and size after a mismatch."),
+    })
     readonly property var states: ({
         ok: Tr.tr("No applicable fixes"),
         found: Tr.tr("Repair available"),
@@ -59,7 +70,7 @@ Singleton {
             for (const event of result.events) {
                 if (root.locked) break;
                 const success = ["fixed", "undone"].includes(event.state);
-                Toaster.toast(root.labels[event.rule], root.states[event.state] + (event.reason ? " · " + event.reason : ""),
+                Toaster.toast(root.labels[event.rule], (event.state === "fixed" ? root.details[event.rule] : root.states[event.state]) + (event.reason ? " · " + event.reason : ""),
                     "build", success ? Toast.Success : Toast.Warning, 15000,
                     {name:"hics", key:"recovery", detail:event.rule, stamp:Date.now()*1000,
                      healingId:event.id, repairId:event.undoable ? event.id : ""});

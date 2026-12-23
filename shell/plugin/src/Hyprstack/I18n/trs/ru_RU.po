@@ -15962,3 +15962,30 @@ msgstr "Сеанс и устройства"
 
 msgid "Repair history"
 msgstr "История исправлений"
+
+msgid "Repaired an invalid path in an autostart entry. The application was not launched."
+msgstr "Исправлен неверный путь в записи автозапуска. Приложение не запускалось."
+
+msgid "Restored missing or damaged GTK styles from the current palette."
+msgstr "Отсутствующие или повреждённые стили GTK восстановлены из текущей палитры."
+
+msgid "Restored missing or damaged Qt colors from the current palette."
+msgstr "Отсутствующие или повреждённые цвета Qt восстановлены из текущей палитры."
+
+msgid "Rebuilt an unreadable or missing icon index."
+msgstr "Отсутствующий или нечитаемый индекс значков создан заново."
+
+msgid "Rebuilt the application index to match installed shortcuts."
+msgstr "Индекс типов файлов пересобран по установленным ярлыкам."
+
+msgid "Rebuilt missing or damaged personal font caches."
+msgstr "Повреждённые или отсутствующие кэши личных шрифтов созданы заново."
+
+msgid "Restored missing shell shortcuts on free keys."
+msgstr "Утерянные сочетания оболочки вновь назначены на свободные клавиши."
+
+msgid "Updated stale session variables for new applications."
+msgstr "Устаревшие переменные сеанса обновлены для новых приложений."
+
+msgid "Reapplied the saved cursor theme and size after a mismatch."
+msgstr "Обнаружено расхождение. Повторно применены выбранные тема и размер курсора."

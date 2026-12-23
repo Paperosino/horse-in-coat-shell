@@ -79,7 +79,7 @@ PageBase {
                 delegate: RowButton {
                     required property var modelData
                     text: (modelData.undoable ? Tr.tr("Undo repair") + " · " : "") + SelfHealing.labels[modelData.rule]
-                    subtext: Qt.formatDateTime(new Date(modelData.stamp*1000),"dd.MM hh:mm") + " · " + SelfHealing.states[modelData.state] + " " + modelData.reason
+                    subtext: Qt.formatDateTime(new Date(modelData.stamp*1000),"dd.MM hh:mm") + " · " + (modelData.state === "fixed" ? SelfHealing.details[modelData.rule] : SelfHealing.states[modelData.state]) + " " + modelData.reason
                     icon: modelData.undoable ? "undo" : "history"
                     disabled: SelfHealing.busy || !modelData.undoable
                     onClicked: SelfHealing.undo(modelData.id)
