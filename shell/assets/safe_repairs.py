@@ -146,6 +146,9 @@ def update(rows, automatic=False, undo='', enabled=None):
                 if not candidate:
                     continue
                 path, old, action, new = candidate
+                from healing_policy import policy
+                if not policy()["directories" if action == "mkdir" else "shortcuts"]:
+                    continue
                 token = os.urandom(16).hex()
                 if action == 'mkdir':
                     try:
