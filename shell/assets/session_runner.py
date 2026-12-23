@@ -112,7 +112,7 @@ def report_startup_failure(label, error):
     # Diagnostics must not prevent recovery even when the state disk is full.
     try:
         from launch_issues import save, item, reason
-        key = reason(str(error), 'startup')
+        key = 'xwayland' if label == 'XWayland authorization' else reason(str(error), 'startup')
         detail = f'exit = {error}' if isinstance(error, int) else type(error).__name__
         save([item('hics · '+label, key, detail)])
     except (ImportError,OSError,ValueError,TypeError,KeyError):
@@ -126,6 +126,12 @@ def prepare_session(cancelled=lambda: False):
     Each child has its own deadline and cannot survive a failed preflight.
     """
     from appearance_themes import STATE, session_environment
+    # xrdb and XKB need the same endpoint as the authorization job.
+    from xwayland_auth import recover_socket
+    try:
+        recover_socket()
+    except OSError as error:
+        print("XWayland socket recovery:", error, file=sys.stderr)
     jobs = [("accessibility", "accessibility_manager.py", "startup", 20),
             ("XWayland authorization", "xwayland_auth.py", "startup", 5),
             ("display protection", "display_profiles.py", "status", 20),

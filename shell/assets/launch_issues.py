@@ -46,7 +46,7 @@ def reason(text, fallback='launch'):
     return next((key for key, pattern in RULES if re.search(pattern, text[:16384], re.I)), fallback)
 
 def item(name, key, detail='', stamp=None):
-    return dict(name=re.sub(r'[^\w .@()+\\:-]', '_', name)[:160], key=key,
+    return dict(name=re.sub(r'[^\w ·.@()+\\:-]', '_', name)[:160], key=key,
                 detail=detail[:200], stamp=stamp or time.time_ns()//1000)
 
 def save(rows=(), seen=0):
@@ -57,6 +57,9 @@ def save(rows=(), seen=0):
         old = data.get('rows', [])
         old = [r for r in old if isinstance(r,dict) and type(r.get('stamp')) is int
                and all(isinstance(r.get(k),str) for k in ('name','key','detail'))] if isinstance(old,list) else []
+        for row in old:
+            if row['name'] == 'hics _ XWayland authorization' and row['key'] == 'startup':
+                row.update(name='hics · XWayland authorization', key='xwayland')
         if type(data.get('seen')) is not int:
             data['seen']=0
         cutoff = (time.time()-7*86400)*1e6

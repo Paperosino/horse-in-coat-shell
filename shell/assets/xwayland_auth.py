@@ -41,6 +41,52 @@ def server_arguments(arguments):
     return [*arguments, '-auth', authority, '-nolisten', 'tcp']
 
 
+def missing_socket():
+    """Only trust a second listener owned by this compositor and display."""
+    import socket
+    import struct
+    match = re.fullmatch(r':([0-9]{1,5})(?:\.0)?', os.getenv('DISPLAY', ''))
+    signature = os.getenv('HYPRLAND_INSTANCE_SIGNATURE', '')
+    if not match or not re.fullmatch(r'[A-Za-z0-9_-]+', signature):
+        return None
+    target = Path('/tmp/.X11-unix')/('X'+match[1])
+    if os.path.lexists(target):
+        return None
+    source = target.with_name(target.name+'_')
+    try:
+        info = source.lstat()
+        if info.st_uid != os.getuid() or not stat.S_ISSOCK(info.st_mode):
+            return None
+        lock = Path(os.environ['XDG_RUNTIME_DIR'])/'hypr'/signature/'hyprland.lock'
+        pid, wayland = lock.read_text().splitlines()[:2]
+        if not pid.isdecimal() or wayland != os.getenv('WAYLAND_DISPLAY'):
+            return None
+        with socket.socket(socket.AF_UNIX) as probe:
+            probe.settimeout(.3)
+            probe.connect(str(source))
+            peer, uid, _ = struct.unpack('3i', probe.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        if str(peer) == pid and uid == os.getuid():
+            return source, target, info.st_ino
+    except (OSError, KeyError, ValueError):
+        pass
+    return None
+
+
+def recover_socket():
+    pair = missing_socket()
+    if not pair:
+        return False
+    source, target, inode = pair
+    if source.lstat().st_ino != inode:
+        return False
+    try:
+        # Atomic, no replacement of a concurrent server's socket, same ACL.
+        os.link(source, target, follow_symlinks=False)
+    except FileExistsError:
+        return False
+    return target.lstat().st_ino == inode
+
+
 def allow_root():
     """Equivalent to xhost +SI:localuser:root; keep access control enabled."""
     class Host(ctypes.Structure):
@@ -68,6 +114,8 @@ def allow_root():
 
 if __name__ == '__main__':
     try:
-        allow_root()
+        if os.getenv('DISPLAY'):
+            recover_socket()
+            allow_root()
     except (OSError, ValueError) as error:
         raise SystemExit('hics XWayland authorization: ' + str(error))

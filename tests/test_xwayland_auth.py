@@ -52,3 +52,24 @@ class XwaylandAuth(unittest.TestCase):
         with patch.dict(os.environ):
             os.environ.pop('HICS_XWAYLAND_AUTHORITY', None)
             self.assertEqual(auth.server_arguments([':9']), [':9'])
+
+    def test_recover_only_missing_socket_same_compositor(self):
+        import socket
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {
+                'XDG_RUNTIME_DIR': tmp, 'HYPRLAND_INSTANCE_SIGNATURE':'fixture',
+                'DISPLAY':':42', 'WAYLAND_DISPLAY':'wayland-test'}):
+            base = Path(tmp)
+            lock = base/'hypr/fixture/hyprland.lock'
+            lock.parent.mkdir(parents=True)
+            lock.write_text(f'{os.getpid()}\nwayland-test\n')
+            with socket.socket(socket.AF_UNIX) as server, patch.object(auth, 'Path', side_effect=lambda path: base if path == '/tmp/.X11-unix' else Path(path)):
+                server.bind(str(base/'X42_'))
+                server.listen()
+                self.assertTrue(auth.recover_socket())
+                self.assertTrue((base/'X42').samefile(base/'X42_'))
+                (base/'X42').unlink()
+                lock.write_text('1\nwayland-test\n')
+                self.assertFalse(auth.recover_socket())
+                (base/'X42').write_text('occupied')
+                self.assertFalse(auth.recover_socket())
+                self.assertEqual((base/'X42').read_text(), 'occupied')
