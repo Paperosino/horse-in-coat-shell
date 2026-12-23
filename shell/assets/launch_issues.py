@@ -130,7 +130,7 @@ if __name__=='__main__':
         if sys.argv[1]=='record':
             payload=json.load(sys.stdin)
             message=payload['message']
-            key=message if message in ('terminal','workspace','launch') else reason(message)
+            key=message if message in ('terminal','workspace','launch','xkb') else reason(message)
             data=save([item(payload['name'],key,'hics' if key==message else 'GIO')])
         elif sys.argv[1]=='seen':
             data=save(seen=int(sys.argv[2]))

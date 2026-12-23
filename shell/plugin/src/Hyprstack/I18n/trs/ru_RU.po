@@ -15458,3 +15458,6 @@ msgstr "Не удалось исправить ошибку. Проверьте 
 
 msgid "Could not switch keyboard layout"
 msgstr "Не удалось переключить раскладку клавиатуры"
+
+msgid "Could not restore the XWayland keyboard layouts."
+msgstr "Не удалось восстановить раскладки клавиатуры в XWayland."

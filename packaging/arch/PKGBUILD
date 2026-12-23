@@ -16,7 +16,7 @@ depends=(hyprsunset sound-theme-freedesktop gnome-keyring 'ffmpeg' 'hics-hyprlan
     btop pavucontrol wl-clipboard pciutils zint zbar tesseract tesseract-data-eng tesseract-data-rus cliphist grim slurp wf-recorder
     glib2 dconf gvfs libnotify brightnessctl networkmanager libnm libsecret pipewire pipewire-pulse libpulse wireplumber rtkit upower
     polkit hyprlock hyprpicker xdg-utils xdg-user-dirs libxml2
-    adwaita-icon-theme noto-fonts-emoji dbus udisks2 qt5ct qt6ct libxcursor libx11 xorg-xauth xorg-xrdb
+    adwaita-icon-theme noto-fonts-emoji dbus udisks2 qt5ct qt6ct libxcursor libx11 xorg-setxkbmap xorg-xkbcomp xorg-xauth xorg-xrdb
     gtk2 gtk3 gtk4 libadwaita webkitgtk-6.0 blueman bluez bluez-obex pacman-contrib gsettings-desktop-schemas
     'util-linux>=2.41' kmod btrfs-progs bubblewrap
     orca python-atspi at-spi2-core speech-dispatcher espeak-ng

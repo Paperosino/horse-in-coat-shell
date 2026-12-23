@@ -16,6 +16,22 @@ Scope {
     property bool locked:false
     Binding { target: LaunchIssues; property: "locked"; value: root.locked }
     Binding { target: LaunchIssues; property: "watching"; value: !Quickshell.env("HYPRSTACK_NESTED") }
+    Process {
+        id: keyboardGuard
+        readonly property string spec: JSON.stringify(Hypr.keyboard?.lastIpcObject ?? {})
+        command: ["hics-xkb-guard"]
+        stdinEnabled: true
+        running: !root.locked && !Quickshell.env("HYPRSTACK_NESTED")
+                 && /^:[0-9]+(\.[0-9]+)?$/.test(Quickshell.env("DISPLAY") ?? "")
+                 && Hypr.keyboardCount > 1 && ["", "[[EMPTY]]"].includes(Hypr.options["input:kb_file"])
+        onStarted: write(spec + "\n")
+        onSpecChanged: if (running) write(spec + "\n")
+        stdout: SplitParser {
+            onRead: line => {
+                if (line === "failed") LaunchIssues.failed("hics", "xkb");
+            }
+        }
+    }
     LazyLoader {
         active: !!LaunchIssues.selected && !root.locked
         IssueWindow {}

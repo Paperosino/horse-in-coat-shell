@@ -176,7 +176,7 @@ void HyprExtras::refreshOptions(bool afterReload) {
         }
         // On the Lua engine descriptions.current is metadata, not the live
         // value. Read the options consumed by the shell in a single IPC batch.
-        const QStringList liveKeys{u"animations:enabled"_s, u"decoration:shadow:enabled"_s,
+        const QStringList liveKeys{u"input:kb_file"_s, u"animations:enabled"_s, u"decoration:shadow:enabled"_s,
             u"decoration:blur:enabled"_s, u"general:gaps_in"_s, u"general:gaps_out"_s,
             u"general:border_size"_s, u"decoration:rounding"_s, u"general:allow_tearing"_s, u"render:direct_scanout"_s};
         QString request = u"[[BATCH]]"_s;

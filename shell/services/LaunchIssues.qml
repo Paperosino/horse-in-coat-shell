@@ -40,6 +40,7 @@ Singleton {
     readonly property string error: backend.error
     readonly property bool busy: backend.busy
     readonly property var labels: ({
+        "xkb": Tr.tr("Could not restore the XWayland keyboard layouts."),
         "startup": Tr.tr("A shell component failed during startup. Check the session log."),
         "workspace": Tr.tr("The compositor could not start the application on the selected workspace."),
         "terminal": Tr.tr("The configured terminal could not start. Check the default terminal."),
