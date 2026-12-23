@@ -55,7 +55,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Interface scale")
-            icon: "style"
+            icon: "aspect_ratio"
 
             StepperRow {
                 first: true
@@ -148,64 +148,71 @@ PageBase {
                 Layout.fillWidth: true
                 visible: FontRendering.notice.length > 0
                 text: FontRendering.notice
-                wrapMode: Text.WordWrap
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                 color: Colours.palette.m3onSurfaceVariant
             }
         }
 
-        ToggleRow {
-            objectName: "appearanceDesktopFrame"
-            text: Tr.tr("Desktop frame in tiling mode")
-            checked: Tiling.desktopFrame
-            onToggled: Tiling.set("desktopFrame", checked)
-        }
+        SettingsCard {
+            title: Tr.tr("Windows and borders")
+            icon: "crop_square"
 
-        ToggleRow {
-            objectName: "appearanceTilingGaps"
-            text: Tr.tr("Gaps in tiling mode")
-            subtext: Tr.tr("Toggle with Win+G")
-            checked: Tiling.gaps
-            onToggled: Tiling.set("gaps", checked)
-        }
+            ToggleRow {
+                first: true
+                objectName: "appearanceDesktopFrame"
+                text: Tr.tr("Desktop frame in tiling mode")
+                checked: Tiling.desktopFrame
+                onToggled: Tiling.set("desktopFrame", checked)
+            }
 
-        StepperRow {
-            objectName: "appearanceFocusBorderWidth"
-            label: Tr.tr("Window border width")
-            subtext: Tr.tr("Scrolling mode only; 0 hides the window border")
-            value: Tiling.focusBorderWidth
-            from: 0
-            to: 10
-            onMoved: v => Tiling.set("focusBorderWidth", v)
-        }
+            ToggleRow {
+                objectName: "appearanceTilingGaps"
+                text: Tr.tr("Gaps in tiling mode")
+                subtext: Tr.tr("Toggle with Win+G")
+                checked: Tiling.gaps
+                onToggled: Tiling.set("gaps", checked)
+            }
 
-        PaletteRow {
-            objectName: "appearanceFocusBorderColor"
-            label: Tr.tr("Window border colour")
-            subtext: Tr.tr("Scrolling mode; choose a colour from the current scheme independently of the theme accent")
-            value: Tiling.focusBorderColor
-            rolePalette: Colours.current
-            choices: Tiling.borderColorChoices.map(choice => ({
-                        role: choice.role,
-                        label: Tr.tr(choice.label)
-                    }))
-            onSelected: role => Tiling.set("focusBorderColor", role)
-        }
+            StepperRow {
+                objectName: "appearanceFocusBorderWidth"
+                label: Tr.tr("Window border width")
+                subtext: Tr.tr("Scrolling mode only; 0 hides the window border")
+                value: Tiling.focusBorderWidth
+                from: 0
+                to: 10
+                onMoved: v => Tiling.set("focusBorderWidth", v)
+            }
 
-        StepperRow {
-            objectName: "appearanceWindowRounding"
-            label: Tr.tr("Window corner rounding")
-            subtext: Tr.tr("Radius in pixels; 0 makes window corners square")
-            value: Tiling.windowRounding
-            from: 0
-            to: 60
-            onMoved: v => Tiling.set("windowRounding", v)
+            PaletteRow {
+                objectName: "appearanceFocusBorderColor"
+                label: Tr.tr("Window border colour")
+                subtext: Tr.tr("Scrolling mode; choose a colour from the current scheme independently of the theme accent")
+                value: Tiling.focusBorderColor
+                rolePalette: Colours.current
+                choices: Tiling.borderColorChoices.map(choice => ({
+                            role: choice.role,
+                            label: Tr.tr(choice.label)
+                        }))
+                onSelected: role => Tiling.set("focusBorderColor", role)
+            }
+
+            StepperRow {
+                last: true
+                objectName: "appearanceWindowRounding"
+                label: Tr.tr("Window corner rounding")
+                subtext: Tr.tr("Radius in pixels; 0 makes window corners square")
+                value: Tiling.windowRounding
+                from: 0
+                to: 60
+                onMoved: v => Tiling.set("windowRounding", v)
+            }
         }
 
         SettingsCard {
             collapsible: true
             expanded: false
             title: Tr.tr("Window gaps")
-            icon: "style"
+            icon: "view_agenda"
 
             StepperRow {
                 first: true
@@ -233,7 +240,7 @@ PageBase {
             collapsible: true
             expanded: false
             title: Tr.tr("Shadows")
-            icon: "style"
+            icon: "layers"
 
             ToggleRow {
                 first: true

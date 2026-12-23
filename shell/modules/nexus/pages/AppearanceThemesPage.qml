@@ -33,7 +33,7 @@ PageBase {
         width:root.cappedWidth
         anchors.horizontalCenter:parent.horizontalCenter
         FeatureError { error:AppearanceThemes.error }
-        StyledText { Layout.fillWidth:true;visible:AppearanceThemes.notice.length>0;text:AppearanceThemes.notice;wrapMode:Text.WordWrap;font:Tokens.font.body.small;textFormat:Text.PlainText }
+        StyledText { Layout.fillWidth:true;visible:AppearanceThemes.notice.length>0;text:AppearanceThemes.notice;wrapMode: Text.WrapAtWordBoundaryOrAnywhere;font:Tokens.font.body.small;textFormat:Text.PlainText }
         ConnectedRect {
             Layout.fillWidth:true
             implicitHeight: selection.implicitHeight + Tokens.padding.large * 2
@@ -49,7 +49,7 @@ PageBase {
                     rowSpacing: Tokens.spacing.small
                     ColumnLayout {
                         Layout.fillWidth:true
-                        StyledText { Layout.fillWidth:true;text:root.chosen?.name ?? root.choice;font:Tokens.font.title.medium;wrapMode:Text.WordWrap;textFormat:Text.PlainText }
+                        StyledText { Layout.fillWidth:true;text:root.chosen?.name ?? root.choice;font:Tokens.font.title.medium;wrapMode: Text.WrapAtWordBoundaryOrAnywhere;textFormat:Text.PlainText }
                         StyledText { Layout.fillWidth:true;text:root.applied ? Tr.tr("Current theme") : Tr.tr("Preview — not applied yet");font:Tokens.font.body.small;color:Colours.palette.m3onSurfaceVariant }
                     }
                     TextButton {
@@ -153,7 +153,7 @@ PageBase {
         StyledText {
             Layout.fillWidth:true
             text:Tr.tr("GTK, Qt 5 and Qt 6 share this selection. Changes are saved for your next sign-in. Applications with built-in icons or cursors may keep their own appearance.") + (AppearanceThemes.flatpak ? "\n"+Tr.tr("Flatpak: settings are updated for installed applications without granting access to your home folder. Support depends on the application's runtime.") : "")
-            font:Tokens.font.body.small;color:Colours.palette.m3onSurfaceVariant;wrapMode:Text.WordWrap
+            font:Tokens.font.body.small;color:Colours.palette.m3onSurfaceVariant;wrapMode: Text.WrapAtWordBoundaryOrAnywhere
         }
     }
 }

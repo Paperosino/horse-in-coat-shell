@@ -135,7 +135,7 @@ PageBase {
                     + (accentList.visible ? accentList.implicitHeight + Tokens.spacing.small : 0)
                 radius: Tokens.rounding.large
                 color: Colours.layer(card.selected ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainerHigh, 2)
-                border.width: card.selected ? 2 : 0
+                border.width: card.selected ? 2 * Tokens.scale : 0
                 border.color: Colours.palette.m3primary
 
                 HoverHandler {
@@ -168,13 +168,13 @@ PageBase {
                         Layout.preferredHeight: 50 * Tokens.scale
                         radius: Tokens.rounding.small
                         color: "#" + (card.variant?.colours.surface ?? "000000")
-                        border.width: 1
+                        border.width: 1 * Tokens.scale
                         border.color: "#" + (card.variant?.colours.outlineVariant ?? "808080")
 
                         StyledText {
                             anchors.left: parent.left
                             anchors.top: parent.top
-                            anchors.margins: 8 * Tokens.scale
+                            anchors.margins: Tokens.padding.small
                             text: "Aa"
                             color: "#" + (card.variant?.colours.onSurface ?? "ffffff")
                             font: Tokens.font.body.medium
@@ -183,8 +183,8 @@ PageBase {
                         Row {
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            anchors.margins: 8 * Tokens.scale
-                            spacing: 4 * Tokens.scale
+                            anchors.margins: Tokens.padding.small
+                            spacing: Tokens.spacing.extraSmall
 
                             Repeater {
                                 model: ["primary", "term1", "term2", "term3", "term4", "term5", "term6"]
@@ -202,7 +202,7 @@ PageBase {
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        spacing: 2 * Tokens.scale
+                        spacing: Tokens.spacing.extraSmall / 2
 
                         StyledText {
                             Layout.fillWidth: true
@@ -256,7 +256,7 @@ PageBase {
                             height: 32 * Tokens.scale
                             radius: Tokens.rounding.full
                             color: selected ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainer
-                            border.width: selected ? 2 : 1
+                            border.width: selected ? 2 * Tokens.scale : 1 * Tokens.scale
                             border.color: selected ? Colours.palette.m3primary : Colours.palette.m3outlineVariant
                             activeFocusOnTab: true
                             Accessible.role: Accessible.RadioButton
@@ -299,91 +299,78 @@ PageBase {
             title: Tr.tr("Create a colour scheme")
             requested: root.showEditor
             onDismissed: root.showEditor = false
-            StyledRect {
-                id: editorCard
-
+            ColumnLayout {
+                id: editor
                 Layout.fillWidth: true
                 visible: root.showEditor
-                implicitHeight: editor.implicitHeight + Tokens.padding.large * 2
-                radius: Tokens.rounding.large
-                color: Colours.tPalette.m3surfaceContainer
+                spacing: Tokens.spacing.medium
 
-                ColumnLayout {
-                    id: editor
+                StyledTextField {
+                    id: themeName
 
-                    anchors.fill: parent
-                    anchors.margins: Tokens.padding.large
-                    spacing: Tokens.spacing.medium
+                    objectName: "customThemeName"
+                    Layout.fillWidth: true
+                    placeholderText: Tr.tr("Theme name")
+                    maximumLength: 80
+                }
 
-
-
-                    StyledTextField {
-                        id: themeName
-
-                        objectName: "customThemeName"
-                        Layout.fillWidth: true
-                        placeholderText: Tr.tr("Theme name")
-                        maximumLength: 80
-                    }
-
-                    RowLayout {
-                        Repeater {
-                            model: [{id: "dark", label: Tr.tr("Dark")}, {id: "light", label: Tr.tr("Light")}]
-                            TextButton {
-                                required property var modelData
-                                text: modelData.label
-                                type: TextButton.Tonal
-                                isToggle: true
-                                checked: root.editorMode === modelData.id
-                                onClicked: root.editorMode = modelData.id
-                            }
-                        }
-                    }
-
+                RowLayout {
                     Repeater {
-                        model: [{key: "background", label: Tr.tr("Background")},
-                                {key: "foreground", label: Tr.tr("Text")}, {key: "accent", label: Tr.tr("Accent")}]
-
-                        RowLayout {
-                            id: colourRow
+                        model: [{id: "dark", label: Tr.tr("Dark")}, {id: "light", label: Tr.tr("Light")}]
+                        TextButton {
                             required property var modelData
+                            text: modelData.label
+                            type: TextButton.Tonal
+                            isToggle: true
+                            checked: root.editorMode === modelData.id
+                            onClicked: root.editorMode = modelData.id
+                        }
+                    }
+                }
 
-                            Layout.fillWidth: true
-                            StyledText { Layout.fillWidth: true; text: colourRow.modelData.label }
-                            StyledTextField {
-                                Layout.preferredWidth: 160 * Tokens.scale
-                                text: root.draft[root.editorMode][colourRow.modelData.key] ?? ""
-                                placeholderText: "#RRGGBB"
-                                maximumLength: 7
-                                validate: /^#?[0-9a-fA-F]{6}$/
-                                emptyIsValid: false
-                                onTextEdited: {
-                                    const draft = Object.assign({}, root.draft);
-                                    draft[root.editorMode] = Object.assign({}, draft[root.editorMode], {[colourRow.modelData.key]: text});
-                                    root.draft = draft;
-                                }
+                Repeater {
+                    model: [{key: "background", label: Tr.tr("Background")},
+                            {key: "foreground", label: Tr.tr("Text")}, {key: "accent", label: Tr.tr("Accent")}]
+
+                    RowLayout {
+                        id: colourRow
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        StyledText { Layout.fillWidth: true; text: colourRow.modelData.label }
+                        StyledTextField {
+                            Layout.preferredWidth: 160 * Tokens.scale
+                            text: root.draft[root.editorMode][colourRow.modelData.key] ?? ""
+                            placeholderText: "#RRGGBB"
+                            maximumLength: 7
+                            validate: /^#?[0-9a-fA-F]{6}$/
+                            emptyIsValid: false
+                            onTextEdited: {
+                                const draft = Object.assign({}, root.draft);
+                                draft[root.editorMode] = Object.assign({}, draft[root.editorMode], {[colourRow.modelData.key]: text});
+                                root.draft = draft;
                             }
                         }
                     }
-
-                    RowLayout {
-                        spacing: Tokens.spacing.small
-                        Layout.fillWidth: true
-                        Item { Layout.fillWidth: true }
-                        TextButton {
-                            text: Tr.tr("Cancel")
-                            type: TextButton.Text
-                            onClicked: root.showEditor = false
-                        }
-                        TextButton {
-                            objectName: "saveCustomTheme"
-                            text: Tr.tr("Save & apply")
-                            disabled: !root.draftValid || ThemeSchemes.busy
-                            onClicked: {
-                                ThemeSchemes.create(themeName.text.trim(), root.draft, root.mode);
-                                root.showEditor = false;
-                            }
-                        }
+                }
+            }
+            footer: RowLayout {
+                spacing: Tokens.spacing.small
+                anchors.fill: parent
+                Item { Layout.fillWidth: true }
+                TextButton {
+                    text: Tr.tr("Cancel")
+                    type: TextButton.Text
+                    onClicked: root.showEditor = false
+                }
+                TextButton {
+                    objectName: "saveCustomTheme"
+                    type: TextButton.Filled
+                    text: Tr.tr("Save & apply")
+                    disabled: !root.draftValid || ThemeSchemes.busy
+                    onClicked: {
+                        ThemeSchemes.create(themeName.text.trim(), root.draft, root.mode);
+                        root.showEditor = false;
                     }
                 }
             }

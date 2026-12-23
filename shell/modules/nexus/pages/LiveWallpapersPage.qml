@@ -322,7 +322,7 @@ PageBase {
                     clip: true
                     reuseItems: true
                     boundsBehavior: Flickable.StopAtBounds
-                    Controls.ScrollBar.vertical: Controls.ScrollBar { id: bar }
+                    StyledScrollBar.vertical: StyledScrollBar { id: bar; flickable: choices }
                     model: rotationObject.expanded ? rotationObject.available.filter(e => root.matches(e, search.text.trim().toLowerCase())) : []
                     onModelChanged: positionViewAtBeginning()
                     delegate: Item {
@@ -582,7 +582,7 @@ PageBase {
             }
             SettingsCard {
                 title: Tr.tr("Wallpaper properties")
-                icon: "tune"
+                icon: "sliders"
                 visible: root.scene && props.count > 0
 
                 Repeater {
