@@ -1,4 +1,5 @@
 """Run against a temporary private Xwayland. Pass the guard executable as argv[1]."""
+import socket
 import os, subprocess as sp, select, sys, tempfile, secrets
 from pathlib import Path
 with tempfile.TemporaryDirectory() as tmp:
@@ -8,13 +9,23 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def authorize(number):
         sp.run(['xauth', '-f', str(auth)], input='add :' + number + ' . ' + cookie + '\n', text=True, check=True)
-    authorize('77')
-    x = sp.Popen(['/usr/bin/Xwayland', '-displayfd', '1', '-rootless', '-noreset', '-nolisten', 'tcp', '-auth', str(auth)], stdout=sp.PIPE)
+    # Auto-allocation with -displayfd can unlink a live Hyprland filesystem
+    # socket when the matching abstract address is free. Supply our own listener.
+    number = str(10000 + secrets.randbelow(40000))
+    assert not Path('/tmp/.X11-unix/X'+number).exists()
+    assert not Path('/tmp/.X'+number+'-lock').exists()
+    authorize(number)
+    listener = socket.socket(socket.AF_UNIX)
+    listener.bind('\0/tmp/.X11-unix/X'+number)
+    listener.listen()
+    x = sp.Popen(['/usr/bin/Xwayland', ':'+number, '-displayfd', '1',
+                  '-listenfd', str(listener.fileno()), '-rootless', '-noreset',
+                  '-nolisten', 'tcp', '-auth', str(auth)],
+                 pass_fds=(listener.fileno(),), stdout=sp.PIPE)
+    listener.close()
     try:
         assert select.select([x.stdout], [], [], 5)[0]
-        number = x.stdout.readline().decode().strip()
-        assert number.isdecimal()
-        authorize(number)
+        assert x.stdout.readline().decode().strip() == number
         env = dict(os.environ, DISPLAY=':' + number, XAUTHORITY=str(auth))
 
         def groups():
