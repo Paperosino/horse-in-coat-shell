@@ -13,6 +13,7 @@ Singleton {
     property var status: ({})
     property var history: []
     property string pending: ""
+    property bool refreshPending: false
     property bool locked: true
     readonly property bool busy: worker.busy
     readonly property string error: worker.error
@@ -57,12 +58,9 @@ Singleton {
     function request(args: var): void {
         worker.call(args, null, result => {
             if (!result?.rules) return;
-            if (args[0] === "wake" && !root.locked && result.active && result.rules.widgets) {
-                Audio.refreshNodes();
-                Nmcli.refreshOnConnectionChange();
-                Hypr.refreshToplevels();
-                Hypr.refreshMonitors();
-                Hypr.extras.refreshDevices();
+            if (["wake", "auto"].includes(args[0]) && root.refreshPending && !root.locked) {
+                root.refreshPending = false;
+                if (result.active && result.rules.widgets) root.refreshWidgets();
             }
             root.rules = result.rules;
             root.history = result.history;
@@ -80,12 +78,24 @@ Singleton {
     function undo(token: string): void {
         if (!locked) request(["undo", token]);
     }
+    function refreshWidgets(): void {
+        Audio.refreshNodes();
+        Nmcli.refreshOnConnectionChange();
+        Hypr.refreshToplevels();
+        Hypr.refreshMonitors();
+        Hypr.extras.refreshDevices();
+    }
     function schedule(action: string): void {
         if (Quickshell.env("HYPRSTACK_NESTED")) return;
+        if (action === "wake") refreshPending = true;
         if (pending !== "auto") pending = action;
         if (!locked) delay.restart();
     }
-    onLockedChanged: if (!locked && pending) delay.restart()
+    onLockedChanged: {
+        if (locked) delay.stop();
+        else if (pending) delay.restart();
+        else if (refreshPending) schedule("wake");
+    }
     Connections {
         target: SessionManager
         function onResumed(): void { root.schedule("wake"); }
