@@ -15455,3 +15455,6 @@ msgstr "Не удалось проверить пользовательскую 
 
 msgid "Repair failed. Check the user service before retrying."
 msgstr "Не удалось исправить ошибку. Проверьте пользовательскую службу перед повторным запуском."
+
+msgid "Could not switch keyboard layout"
+msgstr "Не удалось переключить раскладку клавиатуры"

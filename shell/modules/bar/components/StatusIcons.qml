@@ -166,7 +166,19 @@ StyledRect {
                     delegate: EntryWrapper {
                         StyledText {
                             animate: true
+                            objectName: "keyboardLayoutIndicator"
                             text: Hypr.kbLayout
+                            Accessible.role: Accessible.Button
+                            Accessible.name: Tr.tr("Keyboard layouts") + " · " + Hypr.kbLayoutFull
+                            Accessible.onPressAction: Hypr.nextLayout()
+                            TapHandler {
+                                acceptedButtons: Qt.LeftButton
+                                margin: 3 * root.Tokens.scale
+                                onTapped: {
+                                    if (Hypr.keyboardCount > 1) Hypr.nextLayout();
+                                    else WindowFactory.openPage("keyboard");
+                                }
+                            }
                             color: root.colour
                             font: Tokens.font.mono.medium
                         }

@@ -7,30 +7,28 @@ import Hyprstack.Config
 import Hyprstack.I18n
 import qs.services
 
-// TODO: handle this better later
 
 Item {
     id: model
 
     property alias visibleModel: visibleModel
-    property string activeLabel: ""
-    property int activeIndex: -1
+    readonly property int activeIndex: Hypr.keyboardIndex
+    readonly property string activeLabel: Hypr.kbLayoutFull
+    readonly property string layouts: Hypr.keyboard?.layout ?? ""
     property var _xkbMap: ({})
-    property bool _notifiedLimit: false
+    onActiveIndexChanged: _rebuildVisible()
+    onLayoutsChanged: refresh()
 
     function start() {
         xkbXmlBase.running = true;
-        getKbLayoutOpt.running = true;
+        refresh();
     }
-
     function refresh() {
-        _notifiedLimit = false;
-        getKbLayoutOpt.running = true;
+        _setLayouts(layouts);
+        _rebuildVisible();
     }
-
     function switchTo(idx) {
-        switchProc.command = ["hyprctl", "switchxkblayout", "all", String(idx)];
-        switchProc.running = true;
+        Hypr.selectLayout(idx);
     }
 
     function _buildXmlMap(xml) {
@@ -52,20 +50,7 @@ Item {
 
         _xkbMap = map;
 
-        if (layoutsModel.count > 0) {
-            const tmp = [];
-            for (let i = 0; i < layoutsModel.count; i++) {
-                const it = layoutsModel.get(i);
-                tmp.push({
-                    layoutIndex: it.layoutIndex,
-                    token: it.token,
-                    label: _pretty(it.token)
-                });
-            }
-            layoutsModel.clear();
-            tmp.forEach(t => layoutsModel.append(t));
-            fetchActiveLayouts.running = true;
-        }
+        refresh();
     }
 
     function _short(desc) {
@@ -83,13 +68,9 @@ Item {
         const parts = raw.split(",").map(s => s.trim()).filter(Boolean);
         layoutsModel.clear();
 
-        const seen = new Set();
         let idx = 0;
 
         for (const p of parts) {
-            if (seen.has(p))
-                continue;
-            seen.add(p);
             layoutsModel.append({
                 layoutIndex: idx,
                 token: p,
@@ -155,71 +136,4 @@ Item {
         }
     }
 
-    Process {
-        id: getKbLayoutOpt
-
-        command: ["hyprctl", "-j", "getoption", "input:kb_layout"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const j = JSON.parse(text);
-                    const raw = (j?.str || j?.value || "").toString().trim();
-                    if (raw.length) {
-                        model._setLayouts(raw);
-                        fetchActiveLayouts.running = true;
-                        return;
-                    }
-                } catch (e) {}
-                fetchLayoutsFromDevices.running = true;
-            }
-        }
-    }
-
-    Process {
-        id: fetchLayoutsFromDevices
-
-        command: ["hyprctl", "-j", "devices"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const dev = JSON.parse(text);
-                    const kb = dev?.keyboards?.find(k => k.main) || dev?.keyboards?.[0];
-                    const raw = (kb?.layout || "").trim();
-                    if (raw.length)
-                        model._setLayouts(raw);
-                } catch (e) {}
-                fetchActiveLayouts.running = true;
-            }
-        }
-    }
-
-    Process {
-        id: fetchActiveLayouts
-
-        command: ["hyprctl", "-j", "devices"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const dev = JSON.parse(text);
-                    const kb = dev?.keyboards?.find(k => k.main) || dev?.keyboards?.[0];
-                    const idx = kb?.active_layout_index ?? -1;
-
-                    model.activeIndex = idx >= 0 ? idx : -1;
-                    model.activeLabel = (idx >= 0 && idx < layoutsModel.count) ? layoutsModel.get(idx).label : "";
-                } catch (e) {
-                    model.activeIndex = -1;
-                    model.activeLabel = "";
-                }
-
-                model._rebuildVisible();
-            }
-        }
-    }
-
-    Process {
-        id: switchProc
-
-        onRunningChanged: if (!running)
-            fetchActiveLayouts.running = true
-    }
 }

@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Hyprstack
 import Hyprstack.I18n
 import Hyprstack.Config
 import Hyprstack.Services
@@ -57,6 +58,28 @@ Singleton {
     readonly property string defaultKbLayout: keyboard?.layout.split(",")[0].trim() || "??"
     readonly property string kbLayoutFull: keyboard?.activeKeymap ?? Tr.trCtx("Unknown", "keyboard layout")
     readonly property string kbLayout: KeyboardLayouts.code(keyboard, kbMap)
+    readonly property int keyboardIndex: keyboard?.lastIpcObject?.active_layout_index ?? -1
+    readonly property int keyboardCount: keyboard?.layout ? Math.min(4, keyboard.layout.split(",").length) : 0
+    property int pendingLayout: -1
+    property int layoutRequest: 0
+
+    function selectLayout(index: int): void {
+        if (index < 0 || index >= keyboardCount) return;
+        const request = ++layoutRequest;
+        pendingLayout = index;
+        // An absolute index keeps USB receivers and the primary keyboard in sync.
+        extras.request("switchxkblayout all " + index, (ok, reply) => {
+            if (request !== layoutRequest) return;
+            pendingLayout = -1;
+            extras.refreshDevices();
+            if (!ok || reply.trim() !== "ok")
+                Toaster.toast(Tr.tr("Keyboard layouts"), Tr.tr("Could not switch keyboard layout"), "keyboard", Toast.Warning);
+        });
+    }
+    function nextLayout(): void {
+        if (keyboardCount > 1)
+            selectLayout(((pendingLayout >= 0 ? pendingLayout : keyboardIndex) + 1) % keyboardCount);
+    }
     readonly property string xkbRulesPath: Quickshell.env("HYPRSTACK_XKB_RULES_PATH") || "/usr/share/X11/xkb/rules/base.lst"
     readonly property string xkbRulesDir: xkbRulesPath.slice(0, xkbRulesPath.lastIndexOf("/"))
     property var kbMap: new Map()
