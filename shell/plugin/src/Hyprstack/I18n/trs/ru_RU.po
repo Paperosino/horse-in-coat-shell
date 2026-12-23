@@ -15236,3 +15236,45 @@ msgstr "Страна не найдена"
 
 msgid "Window manager"
 msgstr "Оконный менеджер"
+
+msgid "Display and behaviour"
+msgstr "Вид и поведение"
+
+msgid "Network discovery"
+msgstr "Поиск в сети"
+
+msgid "Printer details"
+msgstr "Сведения о принтере"
+
+msgid "Quick profiles"
+msgstr "Быстрые профили"
+
+msgid "Windows and borders"
+msgstr "Окна и рамки"
+
+msgid "Network name"
+msgstr "Название сети"
+
+msgid "Maximize"
+msgstr "Развернуть"
+
+msgid "Accounts"
+msgstr "Учётные записи"
+
+msgid "Emoji"
+msgstr "Эмодзи"
+
+msgid "Symbols"
+msgstr "Символы"
+
+msgid "Letters"
+msgstr "Буквы"
+
+msgid "Recent"
+msgstr "Недавние"
+
+msgid "Not connected"
+msgstr "Нет подключения"
+
+msgid "Print queues, default printer and print jobs"
+msgstr "Очереди печати, принтер по умолчанию и задания"
