@@ -62,7 +62,7 @@ def main():
         run("bash", "-n", path)
     run("node", "tests/test_desktop_wave.js")
     run(sys.executable, "-m", "unittest", *["tests.test_" + name for name in (
-        "desktop_contracts", "initcpio", "update_guard", "perf_baseline", "mode_bindings", "keyboard_state_bindings", "crash_environment", "system_installer",
+        "self_healing", "safe_repairs", "issue_repair", "display_profiles", "desktop_contracts", "initcpio", "update_guard", "perf_baseline", "mode_bindings", "keyboard_state_bindings", "crash_environment", "system_installer",
         "arch_installer", "package_payload", "portal_packaging", "hics_hyprland_package",
         "shell_recovery", "hypr_import", "cast_privacy", "palette_bridge", "stage", "lens", "config_materialize", "config_owner", "doctor_cli", "session_activation",
         "session_bootstrap", "desktop_wave2", "recording_space", "sound_themes", "launcher_paths")])
