@@ -116,10 +116,14 @@ def process(op,key='',value=''):
     if op=='fix' and key not in SESSION+FILE_RULES:
         raise ValueError()
     for row in history:
-        if now-row['stamp']>=7*86400 and row['state']!='pending':
+        if now-row['stamp']>=7*86400 and row['state'] not in ('pending','undoing'):
             continue
         undo=op=='undo' and row['id']==key and row['state'] in ('fixed','conflict') and row['files']
-        if undo or (row['state']=='pending' and op in ('auto','wake')):
+        if undo:
+            row['state']='undoing'
+            save()
+        if undo or (row['state'] in ('pending','undoing') and op in ('auto','wake')):
+            undo=row['state']=='undoing'
             try:
                 rollback(row)
             except Exception:
@@ -190,7 +194,10 @@ def process(op,key='',value=''):
                     state='conflict'
             report(row,state)
 
-    history[:]=[r for r in history if now-r['stamp']<7*86400][:40]
+    # A status read or failed probe must not discard an interrupted transaction.
+    pending=[r for r in history if r['state'] in ('pending','undoing')]
+    completed=[r for r in history if r not in pending and now-r['stamp']<7*86400]
+    history[:]=pending+completed[:max(0,40-len(pending))]
     save()
     keep={backup(r,i) for r in history for i in range(len(r['files']))}
     if BACK.is_dir() and not BACK.is_symlink():
@@ -199,7 +206,7 @@ def process(op,key='',value=''):
                 path.unlink()
 
     def public(r):
-        return dict(id=r['id'],stamp=r['stamp'],rule=r['rule'],state=r['state'],reason=r.get('reason',''),
+        return dict(id=r['id'],stamp=r['stamp'],rule=r['rule'],state='checking' if r['state']=='undoing' else r['state'],reason=r.get('reason',''),
                     undoable=bool(r['files']) and r['state'] in ('fixed','conflict'))
     return dict(active=read_json(STATE/'automatic-repairs.json').get('enabled',True) is True, rules=policy.policy(),status=status,history=list(map(public,history)),events=list(map(public,events)))
 

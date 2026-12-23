@@ -105,3 +105,13 @@ assert not h.inspect('environment')
         (folder/'loop').symlink_to(self.apps)
         self.assertEqual(self.worker('fix','mime')['status']['mime'],'failed')
         self.assertIn(b'vendor-probe.desktop',self.cache.read_bytes())
+
+    def test_interrupted_undo_survives_expiry(self):
+        self.worker('fix','mime')
+        path=self.state/'self-healing.json'
+        journal=json.loads(path.read_text())
+        journal['history'][0].update(state='undoing',stamp=1)
+        path.write_text(json.dumps(journal))
+        self.assertTrue(self.worker('status')['history'])
+        self.assertEqual(self.worker('wake')['events'][0]['state'],'undone')
+        self.assertEqual(self.cache.read_bytes(),b'broken-private')
