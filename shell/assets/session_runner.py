@@ -108,6 +108,17 @@ def wait_preflight(child, timeout):
     finally:os.close(descriptor)
 
 
+def report_startup_failure(label, error):
+    # Diagnostics must not prevent recovery even when the state disk is full.
+    try:
+        from launch_issues import save, item, reason
+        key = reason(str(error), 'startup')
+        detail = f'exit = {error}' if isinstance(error, int) else type(error).__name__
+        save([item('hics · '+label, key, detail)])
+    except (ImportError,OSError,ValueError,TypeError,KeyError):
+        pass
+
+
 def prepare_session(cancelled=lambda: False):
     """Independent recovery/accessibility jobs overlap palette preparation.
 
@@ -131,23 +142,27 @@ def prepare_session(cancelled=lambda: False):
                                          stdout=subprocess.DEVNULL, start_new_session=True)
                 pending.append((label, child, time.monotonic() + timeout))
             except OSError as error:
+                report_startup_failure(label, error)
                 print("Unable to initialize " + label + ":", error, file=sys.stderr)
         from gtk_theme import restore as restore_gtk_theme
         if cancelled():return False
         try:
             restore_gtk_theme()
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            report_startup_failure('GTK', error)
             print("Unable to restore GTK dialog colours:", error, file=sys.stderr)
         for label, child, deadline in pending:
             while True:
                 if cancelled():return False
                 remaining=deadline-time.monotonic()
                 if remaining<=0:
+                    report_startup_failure(label, TimeoutError('timeout'))
                     print("Unable to initialize " + label + ": timed out", file=sys.stderr)
                     break
                 try:
                     result = wait_preflight(child,min(.25,remaining))
                     if result:
+                        report_startup_failure(label, result)
                         print("Unable to initialize " + label + ": exit", result, file=sys.stderr)
                     break
                 except subprocess.TimeoutExpired:pass
@@ -217,6 +232,7 @@ def run_session(force_safe=False):
                     begin_extensions()
                     extensions_started = True
                 except OSError as error:
+                    report_startup_failure('extensions', error)
                     print('Unable to record extension startup; using recovery:', error, file=sys.stderr)
                     safe_mode = True
             if safe_mode:
@@ -289,6 +305,7 @@ def run_session(force_safe=False):
                                 if startup_candidate is not None:
                                     shell_recovery.healthy(startup_candidate)
                         except (OSError,ValueError,subprocess.SubprocessError) as error:
+                            report_startup_failure('checkpoint', error)
                             print('Unable to record startup checkpoint:',error,file=sys.stderr)
                     if not capture_loaded and time.monotonic() >= capture_load_at:
                         load_capture_plugin()

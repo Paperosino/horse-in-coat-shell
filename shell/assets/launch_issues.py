@@ -46,6 +46,10 @@ def save(rows=(), seen=0):
         fcntl.flock(lock, fcntl.LOCK_EX)
         data = read_json(FILE)
         old = data.get('rows', [])
+        old = [r for r in old if isinstance(r,dict) and type(r.get('stamp')) is int
+               and all(isinstance(r.get(k),str) for k in ('name','key','detail'))] if isinstance(old,list) else []
+        if type(data.get('seen')) is not int:
+            data['seen']=0
         cutoff = (time.time()-7*86400)*1e6
         unique = {}
         for row in sorted([*rows, *old], key=lambda r:r['stamp'], reverse=True):
@@ -81,13 +85,13 @@ def collect():
     uid = str(os.getuid())
     events = journal(['_UID='+uid,'_COMM=systemd','MESSAGE_ID='+FAILED,'MESSAGE_ID='+EXIT,
                       '+','COREDUMP_UID='+uid,'MESSAGE_ID='+CORE], 180,
-                     'MESSAGE_ID,USER_UNIT,USER_INVOCATION_ID,UNIT_RESULT,EXIT_CODE,EXIT_STATUS,COREDUMP_COMM,COREDUMP_SIGNAL')
+                     'MESSAGE_ID,USER_UNIT,USER_INVOCATION_ID,UNIT_RESULT,EXIT_CODE,EXIT_STATUS,COREDUMP_EXE,COREDUMP_COMM,COREDUMP_SIGNAL')
     rows, probes = [], {}
     for event in reversed(events):
         stamp = int(event['__REALTIME_TIMESTAMP'])
         if event['MESSAGE_ID']==CORE:
             code = str(event.get('COREDUMP_SIGNAL',0))
-            rows.append(item(str(event.get('COREDUMP_COMM','?')),exit_reason(code,True),'signal = '+code,stamp))
+            rows.append(item(Path(str(event.get('COREDUMP_EXE') or event.get('COREDUMP_COMM','?'))).name,exit_reason(code,True),'signal = '+code,stamp))
             continue
         unit = event.get('USER_UNIT','')
         if not isinstance(unit,str) or not (unit.startswith(('app-','hic-','hics-','hyprstack-')) or '@autostart.service' in unit):
@@ -125,7 +129,9 @@ if __name__=='__main__':
     try:
         if sys.argv[1]=='record':
             payload=json.load(sys.stdin)
-            data=save([item(payload['name'],reason(payload['message']),'GIO')])
+            message=payload['message']
+            key=message if message in ('terminal','workspace','launch') else reason(message)
+            data=save([item(payload['name'],key,'hics' if key==message else 'GIO')])
         elif sys.argv[1]=='seen':
             data=save(seen=int(sys.argv[2]))
         else:

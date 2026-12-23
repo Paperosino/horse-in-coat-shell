@@ -17,28 +17,30 @@ Searcher {
 
         if (Overview.active && entry.command?.length) {
             const command = entry.runInTerminal ? [...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command] : [...entry.command];
-            launchHere(command,entry.workingDirectory ?? "");
+            launchForApp(command,entry.workingDirectory ?? "", entry.id);
             return;
         }
-        if (entry.runInTerminal)
-            CUtils.execDetached({
+        if (entry.runInTerminal) {
+            if (!CUtils.execDetached({
                 command: [...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command],
                 workingDirectory: entry.workingDirectory
-            });
-        else
-            entry.execute();
+            })) LaunchIssues.failed(entry.id, "terminal");
+        } else entry.execute();
     }
 
     function launchHere(command: var, directory: string): void {
+        launchForApp(command, directory, "hics");
+    }
+    function launchForApp(command: var, directory: string, appId: string): void {
         if (!Overview.active) {
-            if (!CUtils.execDetached({command,workingDirectory:directory})) Quickshell.execDetached(["notify-send","hics",Tr.tr("Cannot launch application")]);
+            if (!CUtils.execDetached({command,workingDirectory:directory})) LaunchIssues.failed(appId, "launch");
             return;
         }
         // Capture the selection before the next navigation or IPC response.
         const request = JSON.stringify({argv:command,cwd:directory,monitor:Overview.monitorName,workspace:Overview.selectedWorkspace});
         Hypr.extras.request(`j/repl return hyprstack_layouts.overview_launch(${Hypr.luaJsonText(request)})`, (ok,result) => {
             if (!ok || result.trim() !== "true")
-                Quickshell.execDetached(["notify-send","hics", Tr.tr("Cannot launch on the selected workspace")]);
+                LaunchIssues.failed(appId, "workspace");
             else Overview.refresh();
         });
     }
