@@ -57,8 +57,6 @@ SERVICES = {
 
 def desktop_repair(unit, key, action):
     """Only modify the user's matching desktop entry, never a packaged file."""
-    import shlex
-    from gi.repository import GLib, GioUnix
     auto = unit.endswith('@autostart.service') and unit.startswith('app-')
     if unit.endswith('.service') and not auto:
         return {}
@@ -71,6 +69,47 @@ def desktop_repair(unit, key, action):
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536 or path.stat().st_uid != os.getuid():
         return {}
     original = path.read_bytes()
+    from desktop_fixes import propose, validate_target
+    proposal = propose(path.name, key, original)
+    if proposal:
+        candidate, updated = proposal
+        if not validate_target(candidate, updated):
+            return {}
+    else:
+        proposal = launcher_change(path, auto, key)
+        if not proposal:
+            return {}
+        candidate, updated = proposal
+    if action == 'preview':
+        return {'candidate':candidate, 'updated':updated, 'original':original}
+    if action == 'inspect':
+        return {'candidate': candidate}
+    if action != candidate or path.is_symlink() or path.read_bytes() != original:
+        return {'changed': True}
+    backup = Path(tempfile.mkdtemp(prefix='.hics-backup-', dir=base))/(path.name+'.bak')
+    backup.write_bytes(original)
+    if candidate == 'shortcut':
+        path.unlink()
+    else:
+        with tempfile.TemporaryDirectory(dir=base) as tmp:
+            new = Path(tmp)/path.name
+            new.write_bytes(updated)
+            new.chmod(path.stat().st_mode & 0o777)
+            new.replace(path)
+    if auto:
+        try:
+            ctl('daemon-reload')
+        except Exception:
+            if path.read_bytes() == updated:
+                backup.replace(path)
+                ctl('daemon-reload')
+            raise
+    return {'done': True, 'backup': str(backup)}
+
+
+def launcher_change(path, auto, key):
+    import shlex
+    from gi.repository import GLib, GioUnix
     entry = GLib.KeyFile.new()
     section = 'Desktop Entry'
     try:
@@ -126,29 +165,7 @@ def desktop_repair(unit, key, action):
             return {}
     except (GLib.Error, ValueError):
         return {}
-    if action == 'inspect':
-        return {'candidate': candidate}
-    if action != candidate or path.is_symlink() or path.read_bytes() != original:
-        return {'changed': True}
-    backup = Path(tempfile.mkdtemp(prefix='.hics-backup-', dir=base))/(path.name+'.bak')
-    backup.write_bytes(original)
-    if candidate == 'shortcut':
-        path.unlink()
-    else:
-        with tempfile.TemporaryDirectory(dir=base) as tmp:
-            new = Path(tmp)/path.name
-            new.write_text(entry.to_data()[0])
-            new.chmod(path.stat().st_mode & 0o777)
-            new.replace(path)
-    if auto:
-        try:
-            ctl('daemon-reload')
-        except Exception:
-            if path.read_text() == entry.to_data()[0]:
-                backup.replace(path)
-                ctl('daemon-reload')
-            raise
-    return {'done': True, 'backup': str(backup)}
+    return candidate, entry.to_data()[0].encode()
 
 
 DEPENDENCIES = {
@@ -269,11 +286,13 @@ def repair(unit, key, action):
             if result.get('candidate') or action != 'inspect':
                 return result
 
-    if key in ('folder','missing','shortcut','tryexec','exit','launch'):
+    if key in ('folder','missing','shortcut','tryexec','exit','launch','invalid'):
         result = desktop_repair(unit, key, action)
         if result:
             return result
     if unit.endswith('@autostart.service') and key in ('shortcut','tryexec','folder','invalid','skip','desktop','missing','permission'):
+        return {}
+    if action == 'preview':
         return {}
     return service_repair(unit, key, action)
 
