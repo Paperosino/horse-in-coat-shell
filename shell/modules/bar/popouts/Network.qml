@@ -204,6 +204,9 @@ ColumnLayout {
                     anchors.fill: parent
                     keyboardFocusable: true
                     Accessible.name: row.modelData.name + " · " + row.action
+                    Accessible.description: row.connected ? Tr.trCtx("Connected","network connected")
+                        : networkGroup.wireless ? (row.modelData.data.isSecure ? Tr.trCtx("Secured","network filter") : Tr.tr("Open network"))
+                        : Tr.tr("Disconnected")
                     disabled: row.modelData.pending || (networkGroup.tunnel ? root.vpnBackend.busy
                         : networkGroup.wireless ? root.wifiBusy || !!root.networkBackend.pendingConnection : root.wiredBusy)
                     onClicked: root.activateRow(row.modelData)
@@ -217,38 +220,38 @@ ColumnLayout {
                         text: networkGroup.wireless ? Icons.getNetworkIcon(row.modelData.data.strength) : networkGroup.symbol
                         color: row.connected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                     }
-                    ColumnLayout {
+                    StyledText {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        spacing: 0
-                        StyledText {
-                            Layout.fillWidth: true
-                            textFormat: Text.PlainText
-                            text: row.modelData.name
-                            elide: Text.ElideRight
-                            maximumLineCount: 1
-                            font: Tokens.font.body.medium
-                        }
-                        StyledText {
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            maximumLineCount: 1
-                            font: Tokens.font.body.small
-                            color: Colours.palette.m3onSurfaceVariant
-                            text: row.connected ? Tr.trCtx("Connected","network connected") : row.modelData.pending ? row.action
-                                : networkGroup.wireless ? (row.modelData.data.isSecure ? Tr.trCtx("Secured","network filter") : Tr.tr("Open network"))
-                                : Tr.tr("Disconnected")
-                        }
-                    }
-                    StyledText {
-                        visible: !row.modelData.pending
-                        Layout.maximumWidth: row.width * 0.43
-                        text: row.action
+                        textFormat: Text.PlainText
+                        text: row.modelData.name
                         elide: Text.ElideRight
-                        font: Tokens.font.label.large
-                        color: Colours.palette.m3primary
+                        maximumLineCount: 1
+                        font: Tokens.font.body.medium
                     }
-                    MaterialIcon { visible: row.modelData.pending; text: "sync" }
+                    MaterialIcon {
+                        visible: networkGroup.wireless && row.modelData.data.isSecure === true
+                        text: "lock"
+                        fontStyle: Tokens.font.icon.small
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
+                    // Keep the entire row a single pointer and keyboard target.
+                    StyledRect {
+                        implicitWidth: 36 * Tokens.scale
+                        implicitHeight: implicitWidth
+                        radius: height / 2
+                        color: row.connected ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
+                        MaterialIcon {
+                            anchors.centerIn: parent
+                            text: row.modelData.pending ? "sync" : row.connected ? "link_off" : "link"
+                            fontStyle: Tokens.font.icon.medium
+                            color: row.connected ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
+                        }
+                        ShellHint {
+                            showing: press.containsMouse && !press.pressed
+                            message: row.action
+                        }
+                    }
                 }
             }
         }
@@ -293,10 +296,12 @@ ColumnLayout {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 TextButton { text: Tr.tr("Cancel"); onClicked: root.clearPassword() }
-                TextButton {
+                IconButton {
                     id: join
                     objectName: "quickWifiConnect"
-                    text: Tr.tr("Connect")
+                    icon: "link"
+                    Accessible.name: Tr.tr("Connect")
+                    hintText: Accessible.name
                     disabled: !password.text.length || !!root.networkBackend.pendingConnection || !wifi.rows.some(row => row.name === root.passwordSsid)
                     onClicked: root.connectWifi(root.passwordSsid, password.text)
                 }
