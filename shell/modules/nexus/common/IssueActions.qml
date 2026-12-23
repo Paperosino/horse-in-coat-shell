@@ -10,6 +10,7 @@ import qs.modules.nexus
 SettingsColumn {
     id: root
     required property var issue
+    readonly property var correction: LaunchIssues.receipt(issue)
     property string candidate
     readonly property string verb: candidate.split(":")[0]
     readonly property string target: candidate.split(":")[1] ?? ""
@@ -20,6 +21,11 @@ SettingsColumn {
     readonly property var app: issue ? LaunchIssues.application(issue) : null
     readonly property var guide: LaunchIssues.guidance(issue?.key ?? "service")
     readonly property var actions: ({
+        "desktop_bom": [Tr.tr("Remove the UTF-8 marker"), Tr.tr("Back up the shortcut and keep the original launch command."), Tr.tr("Removed the invalid UTF-8 marker from the shortcut.")],
+        "desktop_duplicates": [Tr.tr("Remove identical duplicate fields"), Tr.tr("Back up the shortcut and keep the original launch command."), Tr.tr("Removed identical duplicate shortcut fields.")],
+        "desktop_name": [Tr.tr("Restore the application name"), Tr.tr("Back up the shortcut and keep the original launch command."), Tr.tr("Restored the missing name from the shortcut translation.")],
+        "desktop_path": [Tr.tr("Fix working directory quotes"), Tr.tr("Back up the shortcut and keep the original launch command."), Tr.tr("Removed stray quotes from the existing working directory path.")],
+        "desktop_tryexec": [Tr.tr("Fix TryExec quotes"), Tr.tr("Back up the shortcut and keep the original launch command."), Tr.tr("Removed stray quotes from the executable check.")],
         "socket": [Tr.tr("Restore XWayland connection"),
             Tr.tr("Reconnect the missing socket to the current compositor and check authorization."),
             Tr.tr("XWayland connection verified.")],
@@ -99,7 +105,15 @@ SettingsColumn {
         candidate = feedback = failure = "";
         confirming = copied = false;
         if (issue && (issue.name.endsWith(".service") || issue.name.startsWith("hics") || issue.name === "quickshell"
-                      || ["missing","shortcut","tryexec","folder","launch","display","platform","portal","bus","audio","dns"].includes(issue.key))) request("inspect");
+                      || ["invalid","missing","shortcut","tryexec","folder","launch","display","platform","portal","bus","audio","dns"].includes(issue.key))) request("inspect");
+    }
+    RowButton {
+        visible: !!root.correction
+        icon: "undo"
+        text: Tr.tr("Undo repair")
+        subtext: LaunchIssues.explanations[root.correction?.action] ?? ""
+        disabled: LaunchIssues.busy
+        onClicked: LaunchIssues.undo(root.correction)
     }
     InfoRow {
         label: Tr.tr("Technical details")

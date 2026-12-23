@@ -6,6 +6,7 @@ import Hyprstack.I18n
 import qs.components
 import qs.components.effects
 import qs.services
+import qs.components.controls
 
 StyledRect {
     id: root
@@ -109,6 +110,8 @@ StyledRect {
                     return Colours.palette.m3onSurface;
                 }
                 font: Tokens.font.title.small
+                wrapMode: root.modelData.issue.repairId ? Text.Wrap : Text.NoWrap
+                maximumLineCount: root.modelData.issue.repairId ? 2 : 1
                 elide: Text.ElideRight
             }
 
@@ -116,7 +119,7 @@ StyledRect {
                 Layout.fillWidth: true
                 textFormat: root.modelData.issue.stamp ? Text.PlainText : Text.StyledText
                 wrapMode: root.modelData.issue.stamp ? Text.Wrap : Text.NoWrap
-                maximumLineCount: 3
+                maximumLineCount: root.modelData.issue.repairId ? 5 : 3
                 text: Tr.trMarked(root.modelData.message)
                 color: {
                     if (root.modelData.type === Toast.Success)
@@ -129,6 +132,18 @@ StyledRect {
                 }
                 opacity: 0.8
                 elide: Text.ElideRight
+            }
+            IconTextButton {
+                objectName: "undoRepair"
+                visible: !!root.modelData.issue.repairId
+                Layout.topMargin: Tokens.spacing.small
+                icon: "undo"
+                text: Tr.tr("Undo repair")
+                enabled: !LaunchIssues.busy
+                onClicked: {
+                    LaunchIssues.undo({id: root.modelData.issue.repairId});
+                    root.modelData.close();
+                }
             }
         }
         MaterialIcon {

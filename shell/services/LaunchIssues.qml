@@ -12,6 +12,39 @@ Singleton {
     id: root
     property var rows: []
     property var selected: null
+    property var repairs: []
+    property bool automatic: true
+    property bool repairUnavailable: false
+    property double notified: 0
+    readonly property var explanations: ({
+        "desktop_bom": Tr.tr("Removed the invalid UTF-8 marker from the shortcut."),
+        "desktop_duplicates": Tr.tr("Removed identical duplicate shortcut fields."),
+        "desktop_name": Tr.tr("Restored the missing name from the shortcut translation."),
+        "desktop_path": Tr.tr("Removed stray quotes from the existing working directory path."),
+        "desktop_tryexec": Tr.tr("Removed stray quotes from the executable check."),
+        "tryexec": Tr.tr("Fixed the stale executable check using the installed program."),
+        "mkdir": Tr.tr("Created the missing directory with private access."),
+    })
+    function explanation(record: var): string {
+        const action = explanations[record.action] ?? "";
+        return record.action === "mkdir" ? labels[record.key] + " " + action : action;
+    }
+    function receipt(issue: var): var {
+        return repairs.find(r => r.stamp === issue?.stamp && r.name === issue.name && r.key === issue.key);
+    }
+    function setAutomatic(value: bool): void {
+        backend.call(["automatic", value ? "on" : "off"], null, result => show(result));
+    }
+    function undo(record: var): void {
+        if (!record?.id || locked) return;
+        backend.call(["undo", record.id], null, result => {
+            show(result);
+            if (locked) return;
+            Toaster.toast(result.undone ? Tr.tr("Repair undone") : Tr.tr("Could not undo repair"),
+                result.undone ? Tr.tr("The previous state was restored.") : Tr.tr("Check for later changes or files in the new directory. No files will be overwritten."),
+                "undo", result.undone ? Toast.Success : Toast.Warning, 7000);
+        });
+    }
     readonly property FeatureBackend repair: FeatureBackend { helper: "issue_repair.py" }
     function open(issue: var): void {
         // Detach the snapshot before the toast and its QVariantMap are destroyed.
@@ -52,6 +85,21 @@ Singleton {
         "identity": Tr.tr("The service user or group is unavailable."),
         "namespace": Tr.tr("Could not set up service isolation."),
         "credentials": Tr.tr("Service credentials unavailable."),
+        "unit-io": Tr.tr("The service could not open an input or output stream."),
+        "unit-directory": Tr.tr("The service manager could not prepare a directory."),
+        "unit-policy": Tr.tr("Service security policy setup failed."),
+        "unit-scheduling": Tr.tr("Service scheduling setup failed."),
+        "bus-service": Tr.tr("The requested D-Bus service is unavailable."),
+        "bus-api": Tr.tr("A D-Bus interface or method is unavailable."),
+        "xdg-runtime": Tr.tr("The session runtime directory is missing or unsafe."),
+        "xdg-cache": Tr.tr("The user cache directory was missing."),
+        "xdg-data": Tr.tr("The user data directory was missing."),
+        "xdg-state": Tr.tr("The user state directory was missing."),
+        "xdg-config": Tr.tr("The user configuration directory was missing."),
+        "font-cache": Tr.tr("The Fontconfig cache directory was missing."),
+        "gtk-cache": Tr.tr("The GTK Compose cache directory was missing."),
+        "qml-dir": Tr.tr("The shell QML cache directory was missing."),
+        "pulse-dir": Tr.tr("The audio server directory was missing."),
         "xwayland": Tr.tr("Could not connect to XWayland to authorize local administrative applications."),
         "xkb": Tr.tr("Could not restore the XWayland keyboard layouts."),
         "startup": Tr.tr("A shell component failed during startup. Check the session log."),
@@ -95,6 +143,29 @@ Singleton {
     })
     function guidance(key: string): var {
         switch (key) {
+        case "unit-io":
+            return { page: "services", text: Tr.tr("Check StandardInput, StandardOutput, StandardError and their file paths.") };
+        case "unit-directory":
+            return { page: "services", text: Tr.tr("Check RuntimeDirectory, StateDirectory, CacheDirectory, LogsDirectory and ConfigurationDirectory in the unit.") };
+        case "unit-policy":
+            return { page: "services", text: Tr.tr("Check the unit sandbox and installed security profiles. Keep access restrictions enabled.") };
+        case "unit-scheduling":
+            return { page: "services", text: Tr.tr("Check Nice, CPUAffinity and NUMA settings against available CPUs.") };
+        case "bus-service":
+            return { page: "services", text: Tr.tr("Check that the application providing the service is installed and can start in this session.") };
+        case "bus-api":
+            return { page: "services", text: Tr.tr("Update the client and service together and restart both.") };
+        case "xdg-runtime":
+            return { page: "services", text: Tr.tr("Save work and sign in again. Check XDG_RUNTIME_DIR, its owner and mode 0700.") };
+        case "xdg-cache":
+        case "xdg-data":
+        case "xdg-state":
+        case "xdg-config":
+        case "font-cache":
+        case "gtk-cache":
+        case "qml-dir":
+        case "pulse-dir":
+            return { page: "services", text: Tr.tr("Check free space and ownership of the parent directory. Retry after restoring it.") };
         case "xwayland":
             return { page: "desktop-health", text: Tr.tr("Try opening an X11 application. If it works, the connection is available now. Otherwise save your work and sign in again to recreate the display and session authorization.") };
         case "xkb":
@@ -185,21 +256,33 @@ Singleton {
         }
         if (result.unavailable !== undefined) unavailable = result.unavailable;
         if (JSON.stringify(rows) !== JSON.stringify(result.rows)) rows = result.rows ?? [];
+        repairUnavailable = !!result.repairUnavailable;
+        if (result.automatic !== undefined) automatic = result.automatic;
+        if (result.repairs && JSON.stringify(repairs) !== JSON.stringify(result.repairs)) repairs = result.repairs;
         const latest = rows[0];
-        if (!watching || !latest || latest.stamp <= result.seen || locked) return;
-        Toaster.toast(title(latest.name), labels[latest.key] ?? labels.service, "error", Toast.Warning, 9000, latest);
+        if (!watching || !latest || latest.stamp <= Math.max(result.seen, notified) || locked) return;
+        const cutoff = Math.max(result.seen, notified);
+        notified = latest.stamp;
+        if (!receipt(latest))
+            Toaster.toast(title(latest.name), labels[latest.key] ?? labels.service, "error", Toast.Warning, 9000, latest);
+        for (const record of repairs) {
+            if (record.stamp <= cutoff) continue;
+            const issue = rows.find(row => row.stamp === record.stamp && row.name === record.name && row.key === record.key);
+            if (issue) Toaster.toast(Tr.tr("Repaired · %1").arg(title(issue.name)), explanation(record),
+                "build", Toast.Success, 15000, Object.assign({}, issue, { repairId: record.id }));
+        }
         backend.call(["seen",String(latest.stamp)], null, null);
     }
     function refresh(): void {
         if (backend.busy) { reload.restart(); return; }
-        backend.call(["list"], null, result => {
+        backend.call(watching && !locked ? ["list","--automatic"] : ["list"], null, result => {
             unavailable = !!result.unavailable;
             show(result);
         });
     }
     function failed(name: string, message: string): void {
         if (backend.queue.length < 8)
-            backend.call(["record"], {name:name,message:message.slice(0,16384)}, result => show(result));
+            backend.call(watching && !locked ? ["record","--automatic"] : ["record"], {name:name,message:message.slice(0,16384)}, result => show(result));
     }
     onWatchingChanged: if (watching) reload.restart()
     onLockedChanged: {

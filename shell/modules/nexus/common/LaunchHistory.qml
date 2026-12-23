@@ -12,6 +12,25 @@ SettingsForm {
     description: Tr.tr("Application and shell failures from the last seven days")
     icon: "history"
     onExpandedChanged: if (expanded) LaunchIssues.refresh()
+    FeatureError { error: LaunchIssues.repairUnavailable ? Tr.tr("Repair history unavailable. Check your user state directory.") : "" }
+    ToggleRow {
+        text: Tr.tr("Automatically apply reversible fixes")
+        subtext: Tr.tr("Repair personal shortcuts and create missing private folders. Undo here for seven days.")
+        checked: LaunchIssues.automatic
+        enabled: !LaunchIssues.busy
+        onToggled: LaunchIssues.setAutomatic(checked)
+    }
+    Repeater {
+        model: root.expanded ? LaunchIssues.repairs : []
+        delegate: RowButton {
+            required property var modelData
+            text: Tr.tr("Undo repair") + " · " + LaunchIssues.title(modelData.name)
+            subtext: LaunchIssues.explanation(modelData)
+            icon: "undo"
+            disabled: LaunchIssues.busy
+            onClicked: LaunchIssues.undo(modelData)
+        }
+    }
     FeatureError { error: LaunchIssues.error || (LaunchIssues.unavailable ? Tr.tr("Journal unavailable. Only saved events are shown.") : "") }
     RowButton {
         text: Tr.tr("Refresh")

@@ -15731,3 +15731,138 @@ msgstr "Откройте приложение X11. Если оно запуск�
 
 msgid "Check available fixes"
 msgstr "Проверить доступные исправления"
+
+msgid "The service could not open an input or output stream."
+msgstr "Служба не смогла открыть поток ввода или вывода."
+
+msgid "Check StandardInput, StandardOutput, StandardError and their file paths."
+msgstr "Проверьте StandardInput, StandardOutput, StandardError и пути к файлам."
+
+msgid "The service manager could not prepare a directory."
+msgstr "Диспетчер служб не смог подготовить каталог."
+
+msgid "Check RuntimeDirectory, StateDirectory, CacheDirectory, LogsDirectory and ConfigurationDirectory in the unit."
+msgstr "Проверьте RuntimeDirectory, StateDirectory, CacheDirectory, LogsDirectory и ConfigurationDirectory в описании службы."
+
+msgid "Service security policy setup failed."
+msgstr "Не удалось применить политику безопасности службы."
+
+msgid "Check the unit sandbox and installed security profiles. Keep access restrictions enabled."
+msgstr "Проверьте песочницу службы и установленные профили безопасности. Сохраните ограничения доступа."
+
+msgid "Service scheduling setup failed."
+msgstr "Не удалось применить параметры планирования службы."
+
+msgid "Check Nice, CPUAffinity and NUMA settings against available CPUs."
+msgstr "Сверьте Nice, CPUAffinity и параметры NUMA с доступными процессорами."
+
+msgid "The requested D-Bus service is unavailable."
+msgstr "Запрошенная служба D-Bus недоступна."
+
+msgid "Check that the application providing the service is installed and can start in this session."
+msgstr "Проверьте установку приложения, предоставляющего службу, и его запуск в текущем сеансе."
+
+msgid "A D-Bus interface or method is unavailable."
+msgstr "Интерфейс или метод D-Bus недоступен."
+
+msgid "Update the client and service together and restart both."
+msgstr "Обновите клиент и службу вместе и перезапустите оба компонента."
+
+msgid "The session runtime directory is missing or unsafe."
+msgstr "Временный каталог сеанса отсутствует или небезопасен."
+
+msgid "Save work and sign in again. Check XDG_RUNTIME_DIR, its owner and mode 0700."
+msgstr "Сохраните работу и войдите заново. Проверьте XDG_RUNTIME_DIR, его владельца и права 0700."
+
+msgid "The user cache directory was missing."
+msgstr "Отсутствовал каталог кеша пользователя."
+
+msgid "The user data directory was missing."
+msgstr "Отсутствовал каталог данных пользователя."
+
+msgid "The user state directory was missing."
+msgstr "Отсутствовал каталог состояния пользователя."
+
+msgid "The user configuration directory was missing."
+msgstr "Отсутствовал каталог настроек пользователя."
+
+msgid "The Fontconfig cache directory was missing."
+msgstr "Отсутствовал каталог кеша шрифтов Fontconfig."
+
+msgid "The GTK Compose cache directory was missing."
+msgstr "Отсутствовал каталог кеша Compose в GTK."
+
+msgid "The shell QML cache directory was missing."
+msgstr "Отсутствовал каталог кеша QML оболочки."
+
+msgid "The audio server directory was missing."
+msgstr "Отсутствовал каталог звукового сервера."
+
+msgid "Check free space and ownership of the parent directory. Retry after restoring it."
+msgstr "Проверьте свободное место и владельца родительского каталога. После восстановления повторите запуск."
+
+msgid "Removed the invalid UTF-8 marker from the shortcut."
+msgstr "Убрана лишняя метка UTF-8 в начале ярлыка."
+
+msgid "Remove the UTF-8 marker"
+msgstr "Убрать метку UTF-8"
+
+msgid "Back up the shortcut and keep the original launch command."
+msgstr "Сохранить копию ярлыка и оставить исходную команду запуска."
+
+msgid "Removed identical duplicate shortcut fields."
+msgstr "Из ярлыка убраны одинаковые дубли полей."
+
+msgid "Remove identical duplicate fields"
+msgstr "Убрать дубли полей"
+
+msgid "Restored the missing name from the shortcut translation."
+msgstr "Отсутствующее название восстановлено из перевода ярлыка."
+
+msgid "Restore the application name"
+msgstr "Восстановить название приложения"
+
+msgid "Removed stray quotes from the existing working directory path."
+msgstr "Убраны лишние кавычки в пути к рабочему каталогу."
+
+msgid "Fix working directory quotes"
+msgstr "Исправить кавычки в пути"
+
+msgid "Removed stray quotes from the executable check."
+msgstr "Убраны лишние кавычки в проверке пути программы."
+
+msgid "Fix TryExec quotes"
+msgstr "Исправить кавычки в TryExec"
+
+msgid "Fixed the stale executable check using the installed program."
+msgstr "В TryExec восстановлен путь к установленной программе."
+
+msgid "Created the missing directory with private access."
+msgstr "Создан недостающий каталог с доступом только для вас."
+
+msgid "Repair undone"
+msgstr "Исправление отменено"
+
+msgid "Could not undo repair"
+msgstr "Не удалось отменить исправление"
+
+msgid "The previous state was restored."
+msgstr "Предыдущее состояние восстановлено."
+
+msgid "Check for later changes or files in the new directory. No files will be overwritten."
+msgstr "Проверьте последующие изменения и содержимое нового каталога. Изменённые файлы не перезаписываются."
+
+msgid "Repaired · %1"
+msgstr "Исправлено · %1"
+
+msgid "Undo repair"
+msgstr "Отменить исправление"
+
+msgid "Automatically apply reversible fixes"
+msgstr "Автоматически применять обратимые исправления"
+
+msgid "Repair personal shortcuts and create missing private folders. Undo here for seven days."
+msgstr "Исправлять личные ярлыки и создавать недостающие личные каталоги. Отмена доступна здесь семь дней."
+
+msgid "Repair history unavailable. Check your user state directory."
+msgstr "История исправлений недоступна. Проверьте каталог состояния пользователя."
