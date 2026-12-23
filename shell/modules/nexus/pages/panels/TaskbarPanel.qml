@@ -50,7 +50,7 @@ PageBase {
         SettingsCard {
             objectName: "taskbarBehaviour"
             title: Tr.tr("Behaviour")
-            icon: "tune"
+            icon: "settings"
 
             SchemaGroup {
                 stateModel: root.nState
@@ -81,7 +81,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Components")
-            icon: "tune"
+            icon: "widgets"
 
             NavRow {
                 first: true
@@ -126,7 +126,7 @@ PageBase {
             collapsible: true
             expanded: false
             title: Tr.tr("Scroll actions")
-            icon: "tune"
+            icon: "mouse"
 
             ToggleRow {
                 first: true

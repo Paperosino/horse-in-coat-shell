@@ -46,7 +46,7 @@ PageBase {
 
         SettingsCard {
             title: Tr.tr("General")
-            icon: "tune"
+            icon: "dock_to_right"
 
             ToggleRow {
                 first: true

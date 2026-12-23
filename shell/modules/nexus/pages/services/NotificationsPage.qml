@@ -187,7 +187,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Application rules")
-            icon: "tune"
+            icon: "rule"
 
             Repeater {
                 model: NotificationPolicy.applications
@@ -226,7 +226,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Toasts")
-            icon: "tune"
+            icon: "notifications_active"
 
             SelectRow {
                 first: true
@@ -254,7 +254,7 @@ PageBase {
             collapsible: true
             expanded: false
             title: Tr.tr("Toast events")
-            icon: "tune"
+            icon: "event"
 
             ToggleRow {
                 first: true

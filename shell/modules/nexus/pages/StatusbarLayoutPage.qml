@@ -381,7 +381,7 @@ PageBase {
         // Statusbar 3-column layout section
         SettingsCard {
             title: Tr.tr("Statusbar layout")
-            icon: "tune"
+            icon: "space_dashboard"
 
             StyledText {
                 Layout.fillWidth: true
@@ -450,7 +450,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Widget catalog")
-            icon: "tune"
+            icon: "widgets"
 
             StyledText {
                 Layout.fillWidth: true

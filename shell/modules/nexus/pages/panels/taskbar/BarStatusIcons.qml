@@ -43,7 +43,7 @@ PageBase {
         // Visible icons
         SettingsCard {
             title: Tr.tr("Visible icons")
-            icon: "tune"
+            icon: "visibility"
 
             ListEditor {
                 function labelFor(item: var): string {
@@ -98,7 +98,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Behaviour")
-            icon: "tune"
+            icon: "settings"
 
             ToggleRow {
                 first: true

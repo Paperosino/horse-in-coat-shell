@@ -60,7 +60,7 @@ PageBase {
         // General
         SettingsCard {
             title: Tr.tr("General")
-            icon: "tune"
+            icon: "build"
 
             ToggleRow {
                 first: true
@@ -76,7 +76,7 @@ PageBase {
         SettingsCard {
             visible:!Config.session.enabled
             title: Tr.tr("Cards")
-            icon: "tune"
+            icon: "view_agenda"
 
             ToggleRow {
                 first: true
@@ -106,7 +106,7 @@ PageBase {
         SettingsCard {
             visible:!Config.session.enabled
             title: Tr.tr("Quick toggles")
-            icon: "tune"
+            icon: "toggle_on"
 
             ToggleRow {
                 first: true

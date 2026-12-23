@@ -71,24 +71,25 @@ PageBase {
         }
 
         // General
-        GenericSettingRow {
-            spec: ({label:"Application layout",type:"choice",value:LauncherPrefs.layout,choices:[
-                {value:"minimal",label:"Minimal"}, {value:"grid",label:"Grid"},
-                {value:"tiles",label:"Tiles"}, {value:"list",label:"List"}]})
-            onEdited: value=>LauncherPrefs.set("layout",value)
-        }
-        StepperRow {
-            visible: LauncherPrefs.layout==="grid"
-            label: Tr.tr("Grid columns")
-            from: 2
-            to: 10
-            stepSize: 1
-            value: LauncherPrefs.columns
-            onMoved: value=>LauncherPrefs.set("columns",value)
-        }
         SettingsCard {
             title: Tr.tr("General")
-            icon: "tune"
+            icon: "apps"
+
+            GenericSettingRow {
+                spec: ({label:"Application layout",type:"choice",value:LauncherPrefs.layout,choices:[
+                    {value:"minimal",label:"Minimal"}, {value:"grid",label:"Grid"},
+                    {value:"tiles",label:"Tiles"}, {value:"list",label:"List"}]})
+                onEdited: value=>LauncherPrefs.set("layout",value)
+            }
+            StepperRow {
+                visible: LauncherPrefs.layout==="grid"
+                label: Tr.tr("Grid columns")
+                from: 2
+                to: 10
+                stepSize: 1
+                value: LauncherPrefs.columns
+                onMoved: value=>LauncherPrefs.set("columns",value)
+            }
 
             ToggleRow {
                 first: true
@@ -130,7 +131,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Display")
-            icon: "tune"
+            icon: "visibility"
 
             StepperRow {
                 visible: LauncherPrefs.layout!=="minimal"
@@ -196,7 +197,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Behaviour")
-            icon: "tune"
+            icon: "settings"
 
             ToggleRow {
                 first: true
@@ -220,7 +221,7 @@ PageBase {
             collapsible: true
             expanded: false
             title: Tr.tr("Fuzzy search")
-            icon: "tune"
+            icon: "search"
 
             ToggleRow {
                 first: true

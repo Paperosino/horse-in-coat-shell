@@ -34,7 +34,7 @@ PageBase {
         // General
         SettingsCard {
             title: Tr.tr("General")
-            icon: "tune"
+            icon: "dashboard"
 
             ToggleRow {
                 first: true
@@ -62,7 +62,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Tabs")
-            icon: "tune"
+            icon: "tab"
 
             ToggleRow {
                 first: true
@@ -111,7 +111,7 @@ PageBase {
             collapsible: true
             expanded: false
             title: Tr.tr("Performance widgets")
-            icon: "tune"
+            icon: "monitoring"
 
             ToggleRow {
                 first: true
@@ -155,7 +155,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Behaviour")
-            icon: "tune"
+            icon: "settings"
 
             StepperRow {
                 first: true
