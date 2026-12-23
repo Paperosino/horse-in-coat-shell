@@ -91,7 +91,11 @@ PageBase {
                     }
                 }
             }
-            StyledText {visible:!root.saved.length;text:root.projectsOnly ? Tr.tr("Your saved projects will appear here") : Tr.tr("Your saved workspaces will appear here");color:Colours.palette.m3onSurfaceVariant}
+            SettingsGuide {
+                visible: !root.saved.length
+                icon: "layers"
+                title: root.projectsOnly ? Tr.tr("Your saved projects will appear here") : Tr.tr("Your saved workspaces will appear here")
+            }
         }
         SettingsSheet {
             title: Tr.tr("Session recovery")
@@ -133,7 +137,7 @@ PageBase {
                             ToggleRow {text:Tr.tr("Floating window");checked:entry.modelData.floating??false;onToggled: root.windowChange(entry.index,"floating",checked)}
                             TextFieldRow {label:Tr.tr("Monitor");value:entry.modelData.monitor??"";onValueEdited:v=>root.windowChange(entry.index,"monitor",v)}
                             GridLayout { rowSpacing: Tokens.spacing.small; columnSpacing: Tokens.spacing.small;
-                                visible:entry.modelData.floating??false;columns:2;Layout.fillWidth:true
+                                visible:entry.modelData.floating??false;columns:width>=440*Tokens.scale?2:1;Layout.fillWidth:true
                                 GenericSettingRow {spec:({label:"X position",type:"int",min:-1000000,max:1000000,step:10});value:entry.modelData.at?.[0]??0;onEdited:v=>root.vectorChange(entry.index,"at",0,v)}
                                 GenericSettingRow {spec:({label:"Y position",type:"int",min:-1000000,max:1000000,step:10});value:entry.modelData.at?.[1]??0;onEdited:v=>root.vectorChange(entry.index,"at",1,v)}
                                 GenericSettingRow {spec:({label:"Window width",type:"int",min:100,max:16384,step:10});value:entry.modelData.size?.[0]??800;onEdited:v=>root.vectorChange(entry.index,"size",0,v)}
@@ -144,29 +148,32 @@ PageBase {
                         }
                     }
                 }
-                RowLayout {
-                    spacing: Tokens.spacing.small
+                ActionGrid {
                     Layout.fillWidth:true
                     RowButton {text:Tr.tr("Save snapshot changes");icon:"save";disabled:root.backend.busy||!!root.commandError;onClicked:root.backend.savePreview(root.form)}
                     RowButton {text:Tr.tr("Restore selected");icon:"restore";disabled:root.backend.busy||!root.selected.length||!!root.commandError;onClicked:root.confirmRestore=!root.confirmRestore}
                 }
-                SettingsSheet {
-                    title: Tr.tr("Restore selected")
-                    requested: root.confirmRestore
-                    onDismissed: root.confirmRestore = false
-                    compact: true
-                    RowButton {objectName:"confirmSessionRestore";visible:root.confirmRestore;text:Tr.tr("Start selected applications now");subtext:Tr.tr("Existing applications follow your duplicate-handling settings.");icon:"play_arrow";disabled:root.backend.busy;onClicked:{root.backend.savePreview(root.form);if(!root.backend.error){root.backend.restore(root.form.id,root.selected.map(w=>w.key));root.confirmRestore=false}}}
+                ActionGrid {
+                    Layout.fillWidth:true
+                    RowButton {text:Tr.tr("Export snapshot");icon:"file_save";disabled:root.backend.busy;onClicked:root.exporter.open()}
+                    RowButton {text:Tr.tr("Export .desktop starters");icon:"open_in_new";disabled:root.backend.busy;onClicked:root.portable.open()}
                 }
-                RowLayout { spacing: Tokens.spacing.small;Layout.fillWidth:true;RowButton {text:Tr.tr("Export snapshot");icon:"file_save";disabled:root.backend.busy;onClicked:root.exporter.open()} RowButton {text:Tr.tr("Export .desktop starters");icon:"open_in_new";disabled:root.backend.busy;onClicked:root.portable.open()}}
                 RowButton {text:Tr.tr("Delete snapshot");icon:"delete";disabled:root.backend.busy;onClicked:root.removing=root.removing?"":root.form.id}
-                SettingsSheet {
-                    title: Tr.tr("Delete snapshot")
-                    requested: !!root.removing && root.removing === root.form.id
-                    onDismissed: root.removing = ""
-                    compact: true
-                    RowButton {visible:root.removing===root.form.id&&!!root.removing;text:Tr.tr("Confirm deletion");icon:"delete_forever";disabled:root.backend.busy;onClicked:{root.backend.remove(root.removing);root.removing="";root.form=({})}}
-                }
             }
+        }
+        SettingsSheet {
+            title: Tr.tr("Restore selected")
+            requested: root.confirmRestore
+            onDismissed: root.confirmRestore = false
+            compact: true
+            RowButton {objectName:"confirmSessionRestore";visible:root.confirmRestore;text:Tr.tr("Start selected applications now");subtext:Tr.tr("Existing applications follow your duplicate-handling settings.");icon:"play_arrow";disabled:root.backend.busy;onClicked:{root.backend.savePreview(root.form);if(!root.backend.error){root.backend.restore(root.form.id,root.selected.map(w=>w.key));root.confirmRestore=false}}}
+        }
+        SettingsSheet {
+            title: Tr.tr("Delete snapshot")
+            requested: !!root.removing && root.removing === root.form.id
+            onDismissed: root.removing = ""
+            compact: true
+            RowButton {visible:root.removing===root.form.id&&!!root.removing;text:Tr.tr("Confirm deletion");icon:"delete_forever";disabled:root.backend.busy;onClicked:{root.backend.remove(root.removing);root.removing="";root.form=({})}}
         }
         SettingsCard {
             title:Tr.tr("When signing in");description:Tr.tr("Choose a startup policy and keep an automatic recovery checkpoint.");icon:"login"
@@ -201,7 +208,7 @@ PageBase {
             Repeater {model:root.desktopSessions;RowButton {required property var modelData;text:modelData.label;icon:"restore";disabled:root.backend.busy;onClicked:root.backend.importDesktop(modelData.value)}}
             RowButton {text:Tr.tr("Import hics snapshot");icon:"file_open";disabled:root.backend.busy;onClicked:root.importer.open()}
             ToggleRow {text:Tr.tr("Enable application recovery in other desktops");subtext:Tr.tr("Uses XDG autostart in GNOME and KDE. Avoid enabling another desktop's automatic app recovery at the same time.");checked:root.config.crossDesktop??false;onToggled: root.set("crossDesktop",checked)}
-            StyledText {Layout.fillWidth:true;text:Tr.tr("Imported commands are shown in the preview and run only after you choose to restore. hics does not replace GNOME SessionManager or KDE KSMServer.");wrapMode:Text.WordWrap;color:Colours.palette.m3onSurfaceVariant;font:Tokens.font.body.small}
+            StyledText {Layout.fillWidth:true;text:Tr.tr("Imported commands are shown in the preview and run only after you choose to restore. hics does not replace GNOME SessionManager or KDE KSMServer.");wrapMode: Text.WrapAtWordBoundaryOrAnywhere;color:Colours.palette.m3onSurfaceVariant;font:Tokens.font.body.small}
         }
         SettingsCard {
             visible:root.backend.report.length>0

@@ -85,7 +85,7 @@ PageBase {
       FeatureError { error: DesktopConfiguration.error }
       SettingsCard {
        visible:!!root.selected||root.importing&&!!DesktopConfiguration.preview.files
-       title:Tr.tr("Review what changes");description:DesktopConfiguration.preview.name??"";icon:"preview"
+       title:DesktopConfiguration.preview.name??"";icon:"preview"
        Repeater {model:DesktopConfiguration.preview.sections??[];ToggleRow {required property var modelData;text:modelData.section;subtext:(modelData.keys??[]).join(", ");checked:root.sections.includes(modelData.section);onToggled:root.sections=checked?[...root.sections,modelData.section]:root.sections.filter(s=>s!==modelData.section)}}
        RowButton {text:Tr.tr(root.importing?"Import reviewed profile":"Try selected sections");icon:"play_arrow";disabled:DesktopConfiguration.busy||!!DesktopConfiguration.pending||!root.sections.length;onClicked:DesktopConfiguration.call(root.importing?"import-profile":root.profilesOnly?"preview-profile":"restore-history",{id:root.selected,path:Paths.toLocalFile(root.file.selectedFile),sections:root.sections},d=>{if(d.importedId){root.importing=false;root.inspect(d.importedId);}})}
        RowButton {visible:root.profilesOnly&&!!root.selected;text:Tr.tr("Export desktop profile");icon:"file_save";onClicked:{root.importing=false;root.file.open();}}

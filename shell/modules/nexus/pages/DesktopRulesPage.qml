@@ -179,7 +179,7 @@ PageBase {
       onDismissed: { root.form = ({}); root.selectedWindow = null; }
       FeatureError { error: DesktopRules.error }
       SettingsCard {
-       visible:!root.devicesOnly&&Object.keys(root.form).length>0;title:Tr.tr("Rule details");icon:"tune"
+       visible:!root.devicesOnly&&Object.keys(root.form).length>0;title:"";icon:"rule"
        description:Tr.tr("Dynamic appearance updates existing windows. Placement is applied when a window opens in the selected mode; switching modes does not move existing windows.")
        SettingsCard {
         objectName:"ruleWindowMatcher"
@@ -258,6 +258,9 @@ PageBase {
          Repeater {model:[{key:"x",label:"X position",min:-100000,max:100000,value:0},{key:"y",label:"Y position",min:-100000,max:100000,value:0},{key:"width",label:"Window width",min:100,max:16384,value:800},{key:"height",label:"Window height",min:80,max:16384,value:600}];StepperRow {required property var modelData;label:Tr.tr(modelData.label);from:modelData.min;to:modelData.max;value:root.form[modelData.key]??modelData.value;onMoved:v=>root.change(modelData.key,v)}}
         }
        }
+       }
+      footer: ActionGrid {
+       anchors.fill: parent
        RowButton {text:Tr.tr("Save application rule");icon:"save";disabled:DesktopRules.busy||!root.form.application;onClicked:DesktopRules.call("save-rule",root.form)}
        RowButton {visible:!!root.form.id;text:Tr.tr("Delete application rule");icon:"delete";disabled:DesktopRules.busy;onClicked:{DesktopRules.call("delete-rule",{id:root.form.id});root.form={};}}
       }

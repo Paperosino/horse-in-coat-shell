@@ -89,11 +89,22 @@ PageBase {
   width:root.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
   FeatureError { error:root.failure }
   HyprImportCard { id:importer }
-  RowButton {
-   text:Tr.tr("Settings presets")
-   icon:"tune"
-   subtext:root.presets[root.activePreset]?.name ?? Tr.tr("Custom")
-   onClicked:root.choosingPreset=true
+  SettingsCard {
+   title:Tr.tr("Quick profiles")
+   icon:"bookmark"
+   RowButton {
+    text:Tr.tr("Settings presets")
+    icon:"tune"
+    subtext:root.presets[root.activePreset]?.name ?? Tr.tr("Custom")
+    onClicked:root.choosingPreset=true
+   }
+   RowButton {
+    visible:GlobalConfig.undoDepth>0
+    text:Tr.tr("Restore previous settings")
+    subtext:Tr.tr("Undo steps available: %1").arg(GlobalConfig.undoDepth)
+    icon:"undo"
+    onClicked:root.revert()
+   }
   }
   SettingsSheet {
    title:Tr.tr("Settings presets")
@@ -111,13 +122,6 @@ PageBase {
     }
    }
   }
-  RowButton {
-   visible:GlobalConfig.undoDepth>0
-   text:Tr.tr("Restore previous settings")
-   subtext:Tr.tr("Undo steps available: %1").arg(GlobalConfig.undoDepth)
-   icon:"undo"
-   onClicked:root.revert()
-  }
   SettingsSheet {
    title:Tr.tr("Reset to default")
    requested:!!root.resetPreview
@@ -131,8 +135,11 @@ PageBase {
      InfoRow {required property var modelData;label:modelData.path;value:JSON.stringify(modelData.default??null)}
     }
    }
-   RowButton {text:Tr.tr("Confirm");icon:"check";disabled:!root.resetPreview?.entries.length;onClicked:root.confirmReset()}
-   RowButton {text:Tr.tr("Cancel");icon:"close";onClicked:root.resetPreview=null}
+   footer: ActionGrid {
+    anchors.fill: parent
+    RowButton {text:Tr.tr("Confirm");icon:"check";disabled:!root.resetPreview?.entries.length;onClicked:root.confirmReset()}
+    RowButton {text:Tr.tr("Cancel");icon:"close";onClicked:root.resetPreview=null}
+   }
   }
   SettingsCard {
    title:Tr.tr("Every setting has a way back");description:Tr.tr("Inspect effective values, defaults and explicit overrides. Reset a single setting or its entire section using the same native schema as the shell.");icon:"settings_backup_restore"
@@ -142,10 +149,11 @@ PageBase {
    RowButton {text:Tr.tr("Refresh values");icon:"refresh";onClicked:root.refresh()}
    RowButton {visible:!!root.section;text:Tr.tr("Reset this section");icon:"restart_alt";onClicked:root.previewReset(root.section)}
   }
-  InfoRow {
+  SettingsGuide {
    visible: root.filteredRows.length === 0
-   label: Tr.tr("Find a setting")
-   value: Tr.tr("Nothing matches this filter.")
+   icon: "search_off"
+   title: Tr.tr("Find a setting")
+   description: Tr.tr("Nothing matches this filter.")
   }
   Repeater {
    model: root.filteredRows.slice(0, root.limit)
