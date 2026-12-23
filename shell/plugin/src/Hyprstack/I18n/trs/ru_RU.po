@@ -15461,3 +15461,165 @@ msgstr "Не удалось переключить раскладку клави
 
 msgid "Could not restore the XWayland keyboard layouts."
 msgstr "Не удалось восстановить раскладки клавиатуры в XWayland."
+
+msgid "Host name lookup failed."
+msgstr "Не удалось определить адрес сервера."
+
+msgid "TLS certificate validation failed."
+msgstr "Не удалось проверить сертификат TLS."
+
+msgid "Too many open files."
+msgstr "Превышен лимит открытых файлов."
+
+msgid "Script interpreter unavailable."
+msgstr "Недоступен интерпретатор скрипта."
+
+msgid "Graphics initialization failed."
+msgstr "Не удалось запустить графическую подсистему."
+
+msgid "Desktop portal unavailable."
+msgstr "Недоступен портал рабочего стола."
+
+msgid "Audio server unavailable."
+msgstr "Недоступен звуковой сервер."
+
+msgid "The network address is already in use."
+msgstr "Сетевой адрес уже занят."
+
+msgid "The service could not set resource limits."
+msgstr "Служба не смогла применить ограничения ресурсов."
+
+msgid "The service user or group is unavailable."
+msgstr "Недоступен пользователь или группа службы."
+
+msgid "Could not set up service isolation."
+msgstr "Не удалось настроить изоляцию службы."
+
+msgid "Service credentials unavailable."
+msgstr "Недоступны учётные данные службы."
+
+msgid "Check the layouts and their order. If another input method manages X11, choose one layout manager and sign in again."
+msgstr "Проверьте список и порядок раскладок. Если раскладками X11 управляет ещё один метод ввода, оставьте один способ управления и войдите в сеанс заново."
+
+msgid "Check a second site. If only names fail, check DNS on the active network and VPN."
+msgstr "Откройте другой сайт. Если сбой затрагивает только имена, проверьте DNS активной сети и VPN."
+
+msgid "Check the date, time and time zone. If correct, contact the site owner. Keep verification enabled."
+msgstr "Сверьте дату, время и часовой пояс. Если они верны, сообщите владельцу сайта. Оставьте проверку сертификатов включённой."
+
+msgid "Close unused processes. If the failure returns, check LimitNOFILE and TasksMax for this unit."
+msgstr "Закройте лишние процессы. При повторении проверьте LimitNOFILE и TasksMax в параметрах службы."
+
+msgid "Start the app from the menu. If it works, replace its old startup entry using the application list. Otherwise check the package and Exec path."
+msgstr "Запустите приложение из меню. Если оно работает, замените старую запись автозапуска через список приложений. Иначе проверьте пакет и путь в Exec."
+
+msgid "Try the Wayland version. After a graphics or Qt update, save your work and restart the session."
+msgstr "Попробуйте версию для Wayland. После обновления видеодрайвера или Qt сохраните работу и перезапустите сеанс."
+
+msgid "Check xdg-desktop-portal and its Hyprland backend. Restart the affected app after both services start."
+msgstr "Проверьте xdg-desktop-portal и xdg-desktop-portal-hyprland. После запуска обеих служб перезапустите приложение."
+
+msgid "Check the output device and the PipeWire and WirePlumber user services."
+msgstr "Проверьте устройство вывода и пользовательские службы PipeWire и WirePlumber."
+
+msgid "Check the tray and duplicate startup entries. If two programs need one port, change the port in one of them."
+msgstr "Проверьте трей и дубликаты автозапуска. Если двум программам нужен один порт, смените его в одной из них."
+
+msgid "Check the unit User, Group and LoadCredential settings. Restore missing credentials with the application settings."
+msgstr "Проверьте User, Group и LoadCredential в службе. Восстановите недостающие данные через настройки приложения."
+
+msgid "Check access to the requested file or device and the application sandbox. Grant only the required permission."
+msgstr "Проверьте доступ к нужному файлу или устройству и разрешения песочницы. Выдайте только необходимое разрешение."
+
+msgid "Undo the last configuration change and temporarily disable recently added extensions."
+msgstr "Отмените последнее изменение конфигурации и временно отключите недавно добавленные расширения."
+
+msgid "Try launching from the application menu on the current workspace. If that works, check window rules."
+msgstr "Запустите приложение из меню на текущем рабочем столе. Если оно открылось, проверьте правила окон."
+
+msgid "Select an installed terminal and try opening it directly before retrying."
+msgstr "Выберите установленный терминал и проверьте, открывается ли он отдельно."
+
+msgid "Check Path, OnlyShowIn, NotShowIn and X-systemd-skip. Replace obsolete entries using the application list."
+msgstr "Проверьте Path, OnlyShowIn, NotShowIn и X-systemd-skip. Замените устаревшие записи через список приложений."
+
+msgid "Check flatpak list. If you switched to a system package, remove the old startup entry and select the installed application."
+msgstr "Проверьте вывод flatpak list. Если перешли на системный пакет, удалите старую запись автозапуска и выберите установленное приложение."
+
+msgid "Check available space and drive health. Back up files before attempting filesystem repairs."
+msgstr "Проверьте свободное место и состояние диска. Перед восстановлением файловой системы сделайте резервную копию."
+
+msgid "Close memory-intensive apps and retry once. Check service memory limits if this keeps happening."
+msgstr "Закройте приложения с большим расходом памяти и повторите запуск. При повторении проверьте лимиты памяти службы."
+
+msgid "Save your work and sign in again. Check that the service starts inside the graphical session."
+msgstr "Сохраните работу и войдите заново. Проверьте, что служба запускается внутри графического сеанса."
+
+msgid "Check package architecture and update the app together with the system. Rebuild local packages after library upgrades."
+msgstr "Проверьте архитектуру пакета и обновите приложение вместе с системой. Пересоберите локальные пакеты после обновления библиотек."
+
+msgid "Disable recent add-ons and retry once. If it crashes again, use coredumpctl info to check the latest crash."
+msgstr "Отключите недавно добавленные расширения и повторите запуск. Если сбой повторится, посмотрите последний отчёт через coredumpctl info."
+
+msgid "Find this service and check the first error before the retries in journalctl --user -b. Check its dependencies before starting again."
+msgstr "Найдите службу и первую ошибку до повторных запусков в journalctl --user -b. Перед новым запуском проверьте зависимости службы."
+
+msgid "Start the failed service"
+msgstr "Запустить службу после сбоя"
+
+msgid "Start only this failed user service and verify its state."
+msgstr "Запустить только эту службу и проверить её состояние."
+
+msgid "The service is active."
+msgstr "Служба работает."
+
+msgid "Reload service definitions"
+msgstr "Перечитать описания служб"
+
+msgid "Refresh changed user units without restarting running applications."
+msgstr "Обновить описания пользовательских служб без перезапуска приложений."
+
+msgid "Service definitions reloaded."
+msgstr "Описания служб обновлены."
+
+msgid "Remove unavailable working directory"
+msgstr "Убрать недоступный рабочий каталог"
+
+msgid "Back up the shortcut and remove its missing Path entry."
+msgstr "Сохранить копию ярлыка и убрать ссылку на отсутствующий каталог Path."
+
+msgid "Working directory reset."
+msgstr "Рабочий каталог сброшен."
+
+msgid "Update startup shortcut"
+msgstr "Обновить ярлык автозапуска"
+
+msgid "Back up the entry and link it to the installed application with the same ID."
+msgstr "Сохранить копию записи и указать новый путь к установленному приложению с тем же идентификатором."
+
+msgid "Startup shortcut updated."
+msgstr "Ярлык автозапуска обновлён."
+
+msgid "Use the system shortcut"
+msgstr "Использовать системный ярлык"
+
+msgid "Move the broken local override to a backup. Local customizations will no longer apply."
+msgstr "Убрать неисправный локальный ярлык в резервную копию. Его индивидуальные настройки перестанут действовать."
+
+msgid "Local shortcut backed up."
+msgstr "Локальный ярлык сохранён в резервной копии."
+
+msgid "Packaged service restored."
+msgstr "Служба из пакета восстановлена."
+
+msgid "Confirm repair"
+msgstr "Подтвердить исправление"
+
+msgid "What to do next · Open settings"
+msgstr "Что делать дальше · Открыть настройки"
+
+msgid "Backup saved to %1"
+msgstr "Резервная копия сохранена в %1"
+
+msgid "The original problem has changed. Reopen details to check again."
+msgstr "Состояние изменилось. Откройте подробности снова для повторной проверки."

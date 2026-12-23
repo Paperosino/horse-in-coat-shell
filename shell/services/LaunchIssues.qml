@@ -40,6 +40,18 @@ Singleton {
     readonly property string error: backend.error
     readonly property bool busy: backend.busy
     readonly property var labels: ({
+        "dns": Tr.tr("Host name lookup failed."),
+        "certificate": Tr.tr("TLS certificate validation failed."),
+        "files": Tr.tr("Too many open files."),
+        "interpreter": Tr.tr("Script interpreter unavailable."),
+        "gpu": Tr.tr("Graphics initialization failed."),
+        "portal": Tr.tr("Desktop portal unavailable."),
+        "audio": Tr.tr("Audio server unavailable."),
+        "port": Tr.tr("The network address is already in use."),
+        "limits": Tr.tr("The service could not set resource limits."),
+        "identity": Tr.tr("The service user or group is unavailable."),
+        "namespace": Tr.tr("Could not set up service isolation."),
+        "credentials": Tr.tr("Service credentials unavailable."),
         "xkb": Tr.tr("Could not restore the XWayland keyboard layouts."),
         "startup": Tr.tr("A shell component failed during startup. Check the session log."),
         "workspace": Tr.tr("The compositor could not start the application on the selected workspace."),
@@ -80,6 +92,84 @@ Singleton {
         "protocol": Tr.tr("The service did not complete its startup protocol."),
         "service": Tr.tr("The service failed. Check its user journal.")
     })
+    function guidance(key: string): var {
+        switch (key) {
+        case "xkb":
+            return { page: "keyboard", text: Tr.tr("Check the layouts and their order. If another input method manages X11, choose one layout manager and sign in again.") };
+        case "dns":
+            return { page: "network", text: Tr.tr("Check a second site. If only names fail, check DNS on the active network and VPN.") };
+        case "certificate":
+            return { page: "datetime", text: Tr.tr("Check the date, time and time zone. If correct, contact the site owner. Keep verification enabled.") };
+        case "files":
+        case "limits":
+        case "resources":
+            return { page: "services", text: Tr.tr("Close unused processes. If the failure returns, check LimitNOFILE and TasksMax for this unit.") };
+        case "interpreter":
+        case "missing":
+        case "tryexec":
+        case "invalid":
+        case "shortcut":
+            return { page: "autostart", text: Tr.tr("Start the app from the menu. If it works, replace its old startup entry using the application list. Otherwise check the package and Exec path.") };
+        case "gpu":
+        case "platform":
+            return { page: "display", text: Tr.tr("Try the Wayland version. After a graphics or Qt update, save your work and restart the session.") };
+        case "portal":
+            return { page: "services", text: Tr.tr("Check xdg-desktop-portal and its Hyprland backend. Restart the affected app after both services start.") };
+        case "audio":
+            return { page: "audio", text: Tr.tr("Check the output device and the PipeWire and WirePlumber user services.") };
+        case "port":
+        case "busy":
+            return { page: "autostart", text: Tr.tr("Check the tray and duplicate startup entries. If two programs need one port, change the port in one of them.") };
+        case "identity":
+        case "credentials":
+            return { page: "services", text: Tr.tr("Check the unit User, Group and LoadCredential settings. Restore missing credentials with the application settings.") };
+        case "namespace":
+        case "SIGSYS":
+        case "permission":
+            return { page: "apps", text: Tr.tr("Check access to the requested file or device and the application sandbox. Grant only the required permission.") };
+        case "startup":
+        case "qml":
+            return { page: "configuration-history", text: Tr.tr("Undo the last configuration change and temporarily disable recently added extensions.") };
+        case "workspace":
+        case "launch":
+            return { page: "apps", text: Tr.tr("Try launching from the application menu on the current workspace. If that works, check window rules.") };
+        case "terminal":
+            return { page: "default-apps", text: Tr.tr("Select an installed terminal and try opening it directly before retrying.") };
+        case "skip":
+        case "desktop":
+        case "folder":
+            return { page: "autostart", text: Tr.tr("Check Path, OnlyShowIn, NotShowIn and X-systemd-skip. Replace obsolete entries using the application list.") };
+        case "flatpak":
+            return { page: "autostart", text: Tr.tr("Check flatpak list. If you switched to a system package, remove the old startup entry and select the installed application.") };
+        case "disk":
+        case "readonly":
+        case "SIGBUS":
+            return { page: "storage", text: Tr.tr("Check available space and drive health. Back up files before attempting filesystem repairs.") };
+        case "memory":
+        case "SIGKILL":
+        case "oom-kill":
+            return { page: "performance", text: Tr.tr("Close memory-intensive apps and retry once. Check service memory limits if this keeps happening.") };
+        case "display":
+        case "bus":
+            return { page: "services", text: Tr.tr("Save your work and sign in again. Check that the service starts inside the graphical session.") };
+        case "library":
+        case "SIGILL":
+            return { page: "apps", text: Tr.tr("Check package architecture and update the app together with the system. Rebuild local packages after library upgrades.") };
+        case "SIGSEGV":
+        case "SIGABRT":
+        case "SIGFPE":
+        case "signal":
+            return { page: "desktop-health", text: Tr.tr("Disable recent add-ons and retry once. If it crashes again, use coredumpctl info to check the latest crash.") };
+        case "service":
+        case "exit":
+        case "protocol":
+        case "watchdog":
+        case "start-limit-hit":
+        case "timeout":
+        default:
+            return { page: "services", text: Tr.tr("Find this service and check the first error before the retries in journalctl --user -b. Check its dependencies before starting again.") };
+        }
+    }
     function title(name: string): string {
         const id = name.startsWith("app-") && name.endsWith(".service")
             ? name.slice(4,-8).replace(/@autostart$/, "") : name;
