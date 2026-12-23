@@ -18,6 +18,7 @@ Item {
     property ScreenState screenState
     property bool editing: false
     property bool compactHeight: false
+    property real detailHeightLimit: Screen.height * 0.8
     property string selection: ""
     property string detail: ""
     property string failure: ""
@@ -345,6 +346,7 @@ Item {
                 anchors.margins:sheet.inset
                 spacing:sheet.gap
                 RowLayout {
+                    id: detailHeader
                     IconButton {icon:"arrow_back";onClicked:root.detail=""}
                     StyledText {
                         Layout.fillWidth:true
@@ -360,8 +362,9 @@ Item {
                         onClicked:root.editRequested(root.shownDetail)
                     }
                 }
-                FeatureError {error:root.failure}
+                FeatureError {id: detailError; error:root.failure}
                 RowButton {
+                    id: providerAction
                     visible:!root.networkDetail || (root.shownDetail==="vpn" && !!VPN.selectedProvider)
                     icon:root.symbols[root.shownDetail]??"open_in_new"
                     text:ControlLayout.isApp(root.shownDetail)?Tr.tr("Open application"):root.title(root.shownDetail)
@@ -386,6 +389,10 @@ Item {
                     active: root.networkDetail
                     visible: active
                     sourceComponent: Popouts.Network {
+                        availableHeight: root.detailHeightLimit - 2 * sheet.inset - detailHeader.implicitHeight
+                            - hideAction.implicitHeight - 2 * details.spacing
+                            - (providerAction.visible ? providerAction.implicitHeight + details.spacing : 0)
+                            - (detailError.visible ? detailError.implicitHeight + details.spacing : 0)
                         onCloseRequested: root.screenState.session = false
                     }
                 }
@@ -424,6 +431,7 @@ Item {
                     onClicked:root.settings(root.shownDetail)
                 }
                 RowButton {
+                    id: hideAction
                     text:Tr.tr("Hide from panel")
                     icon:"visibility_off"
                     onClicked:{ControlLayout.flip(root.shownDetail);root.detail="";}

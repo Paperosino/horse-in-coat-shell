@@ -240,6 +240,7 @@ FocusScope {
         id:switchesBlock
         ControlTiles {
             id:tiles
+            detailHeightLimit: root.maxHeight - header.implicitHeight - Tokens.spacing.medium - 2 * Tokens.padding.large
             compactHeight: root.maxHeight < 800 * Tokens.scale && root.screenState.withVitals
             screenState:root.screenState
             onEditRequested:key=>root.edit(key)
