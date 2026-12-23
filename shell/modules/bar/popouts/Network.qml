@@ -14,57 +14,102 @@ import qs.modules.nexus.common
 
 ColumnLayout {
     id:root
-    required property PopoutState popouts
-    property var vpnBackend:NetworkManagerVpn
-    readonly property string issue: vpnBackend.error || Nmcli.lastError || ""
+    objectName: "quickNetworkMenu"
+    property PopoutState popouts
+    property var vpnBackend: NetworkManagerVpn
+    property var networkBackend: Nmcli
+    readonly property bool embedded: !popouts
+    signal closeRequested()
+    readonly property string issue: vpnBackend.error || networkBackend.lastError || ""
     readonly property bool technical: /GDBus|org[.]freedesktop[.]|QDBus/.test(issue)
     property bool detailsOpen: false
     onIssueChanged: detailsOpen = false
-    // Kept for the parent popout and password-dialog hand-off.
-    property string view:"wireless"
-    property string connectingToSsid:""
-    property var passwordNetwork:null
-    property bool showPasswordDialog:false
-    readonly property int maximumVisibleRows:10
-    readonly property real rowHeight:48*Tokens.scale
-    readonly property real maximumListHeight:Math.max(rowHeight,Math.min(maximumVisibleRows*rowHeight,(popouts?.screen?.height??1080)*0.75-150*Tokens.scale))
-    readonly property alias connectionList:connections
-    property var connectionRows: {
-        const rows=[];
-        for(const profile of vpnBackend.profiles)rows.push({kind:"vpn",name:profile.name,active:profile.active,pending:profile.active&&profile.state!==2,data:profile});
-        for(const device of Nmcli.ethernetDevices)rows.push({kind:"ethernet",name:device.connection||device.iface,active:device.connected,pending:false,data:device});
-        if(Nmcli.wifiEnabled)for(const ap of Nmcli.networks)rows.push({kind:"wifi",name:ap.ssid,active:ap.active,pending:Nmcli.connectingSsid()===ap.ssid||root.connectingToSsid===ap.ssid,data:ap});
-        return rows.sort((a,b)=>Number(b.active)-Number(a.active)||Number(b.pending)-Number(a.pending)||(a.kind===b.kind?(a.kind==="wifi"?b.data.strength-a.data.strength:a.name.localeCompare(b.name)):({vpn:0,ethernet:1,wifi:2}[a.kind]-{vpn:0,ethernet:1,wifi:2}[b.kind])));
+    property string passwordSsid: ""
+    property bool wiredBusy: false
+    property bool wifiBusy: false
+    function wifiFinished(result): void {
+        wifiBusy = false;
+        networkBackend.lastError = result.success ? "" : result.error;
     }
-    spacing:Tokens.spacing.small
-    width:Tokens.sizes.bar.networkWidth
-    function activateRow(row):void {
-        if(row.kind==="vpn"){
-            if(vpnBackend.busy)return;
-            if(row.active)vpnBackend.deactivate(row.data.activePath);else vpnBackend.activate(row.data.path);
-        }else if(row.kind==="ethernet"){
-            if(row.active&&row.data.connection)Nmcli.disconnectEthernet(row.data.connection,()=>{});
-            else Nmcli.connectEthernet(row.data.connection||"",row.data.iface||"",()=>{});
-        }else{
-            if(row.pending)return;
-            if(row.active){Nmcli.disconnectFromNetwork();return;}
-            connectingToSsid=row.data.ssid;
-            NetworkConnection.handleConnect(row.data,null,network=>{
-                if (!root.popouts.hasCurrent || root.popouts.currentName !== "network"
-                        || root.connectingToSsid !== network?.ssid) return;
-                root.connectingToSsid = "";
-                root.passwordNetwork = network;
-                root.showPasswordDialog = true;
-                root.popouts.pendingNetwork = network;
-                root.popouts.currentName = "wirelesspassword";
-            });
+    readonly property real rowHeight: 52 * Tokens.scale
+    readonly property int capacity: Math.max(3, Math.min(10,
+        Math.floor(((popouts?.screen?.height ?? Screen.height) * 0.75 - 260 * Tokens.scale) / rowHeight)))
+    readonly property int wiredSlots: Math.min(wired.rows.length, Math.max(1, capacity - wifi.rows.length - vpn.rows.length))
+    readonly property int remaining: capacity - wiredSlots
+    readonly property int wifiSlots: Math.min(wifi.rows.length, Math.max(Math.ceil(remaining / 2), remaining - vpn.rows.length))
+    readonly property alias passwordField: password
+    readonly property alias wirelessList: wifi.list
+    readonly property alias connectionList: vpn.list
+    readonly property alias connectionRows: vpn.rows
+    spacing: Tokens.spacing.small
+    width: Tokens.sizes.bar.networkWidth
+    implicitWidth: Tokens.sizes.bar.networkWidth
+
+    function closeMenu(): void {
+        if (popouts) popouts.hasCurrent = false;
+        else closeRequested();
+    }
+    function openSettings(): void {
+        closeMenu();
+        WindowFactory.openPage("network");
+    }
+    function clearPassword(): void {
+        password.clear();
+        password.echoMode = TextInput.Password;
+        passwordSsid = "";
+    }
+    function connectWifi(ssid, secret): void {
+        const ap = networkBackend.findNetwork(ssid);
+        if (!ap || wifiBusy || !networkBackend.wifiEnabled || networkBackend.pendingConnection) return;
+        const secure = ap.isSecure;
+        clearPassword();
+        networkBackend.connectToNetwork(ssid, secret, ap.bssid, result => {
+            if (!root || !root.visible || result.success || !secure || !result.needsPassword
+                    || root.passwordSsid || !root.networkBackend.wifiEnabled) return;
+            root.passwordSsid = ssid;
+        });
+    }
+    function activateRow(row): void {
+        if (row.kind === "vpn") {
+            if (vpnBackend.busy || row.pending) return;
+            if (row.active) vpnBackend.deactivate(row.data.activePath);
+            else vpnBackend.activate(row.data.path);
+        } else if (row.kind === "ethernet") {
+            if (wiredBusy) return;
+            wiredBusy = true;
+            const done = result => {
+                if (!root) return;
+                root.wiredBusy = false;
+                root.networkBackend.lastError = result.success ? "" : result.error;
+            };
+            if (row.active) networkBackend.run("disconnect", {interface:row.data.iface}, done);
+            else networkBackend.connectEthernet(row.data.connection || "", row.data.iface, done);
+        } else {
+            if (wifiBusy || networkBackend.pendingConnection || row.pending) return;
+            if (row.active) {
+                wifiBusy = true;
+                networkBackend.disconnectFromNetwork(row.name, result => { if (root) root.wifiFinished(result); });
+            } else if (row.data.security === "WPA-EAP" && !networkBackend.hasSavedProfile(row.name)) openSettings();
+            else if (row.data.isSecure && row.data.security !== "OWE" && !networkBackend.hasSavedProfile(row.name)) {
+                clearPassword();
+                passwordSsid = row.name;
+                password.forceActiveFocus();
+            } else connectWifi(row.name, "");
         }
     }
-    function openSettings():void {popouts.hasCurrent=false;WindowFactory.openPage("network")}
-    Component.onCompleted:if(!vpnBackend.busy)vpnBackend.refresh()
+    Component.onCompleted: {
+        if (!vpnBackend.busy) vpnBackend.refresh();
+        if (networkBackend.hasWirelessHardware && networkBackend.wifiEnabled) networkBackend.rescanWifi();
+    }
     Timer {interval:4000;running:root.visible;repeat:true;onTriggered:if(!root.vpnBackend.busy)root.vpnBackend.refresh()}
+    onVisibleChanged: if (!visible && passwordSsid) clearPassword()
+    Connections {
+        target: root.popouts
+        function onHasCurrentChanged(): void { if (!root.popouts.hasCurrent) root.clearPassword(); }
+    }
     RowLayout {
-        Layout.fillWidth:true
+        visible: !root.embedded || root.technical
+        Layout.fillWidth: true
         StyledText {Layout.fillWidth:true;text:Tr.tr("Network");font:Tokens.font.title.small}
         IconButton {
             visible: root.technical
@@ -75,59 +120,211 @@ ColumnLayout {
             onClicked: root.detailsOpen = !root.detailsOpen
         }
     }
-    RowLayout {
-        visible:Nmcli.hasWirelessHardware
-        Layout.fillWidth:true
-        MaterialIcon {text:"wifi"}
-        StyledText {Layout.fillWidth:true;text:Tr.tr("Wi-Fi")}
-        StyledSwitch {checked:Nmcli.wifiEnabled;onToggled:Nmcli.enableWifi(checked)}
-        IconButton {Accessible.name:Tr.tr("Rescan networks");icon:"refresh";type:IconButton.Text;disabled:Nmcli.scanning||!Nmcli.wifiEnabled;onClicked:Nmcli.rescanWifi()}
-    }
-    IconTextButton {Layout.fillWidth:true;visible:CaptivePortal.requiresSignIn;text:Tr.tr("Sign in to network");icon:"login";onClicked:{root.popouts.hasCurrent=false;CaptivePortal.signIn();}}
-    ListView {
-        id:connections
-        objectName:"networkQuickConnections"
-        property real preferredY:0
-        Layout.fillWidth:true
-        Layout.preferredHeight:Math.min(contentHeight,root.maximumListHeight)
-        model:root.connectionRows
-        implicitWidth:root.width
-        clip:true
-        boundsBehavior:Flickable.StopAtBounds
-        reuseItems:true
-        onMovementEnded:preferredY=contentY
-        onContentYChanged:if(moving||verticalScrollBar.pressed)preferredY=contentY
-        onModelChanged:Qt.callLater(()=>{contentY=Math.max(0,Math.min(preferredY,contentHeight-height))})
-        ScrollBar.vertical:ScrollBar {id:verticalScrollBar;policy:ScrollBar.AsNeeded}
-        delegate:Item {
-            id:row
-            required property var modelData
-            width:ListView.view.width;height:root.rowHeight
-            transform: ButtonPress { input: pressArea1; down: pressArea1.motionPressed }
-            StateLayer {
-                id: pressArea1
-                anchors.fill:parent
-                keyboardFocusable:true
-                disabled:row.modelData.kind==="vpn"?root.vpnBackend.busy:row.modelData.pending
-                onClicked:root.activateRow(row.modelData)
+    IconTextButton {Layout.fillWidth:true;visible:CaptivePortal.requiresSignIn;text:Tr.tr("Sign in to network");icon:"login";onClicked:{root.closeMenu();CaptivePortal.signIn();}}
+
+    component Section: ColumnLayout {
+        id: section
+        required property string title
+        required property string symbol
+        required property var rows
+        required property int slotsAvailable
+        property string emptyText
+        property bool wireless: false
+        property bool tunnel: false
+        readonly property alias list: connections
+        Layout.fillWidth: true
+        spacing: 0
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.minimumHeight: 36 * Tokens.scale
+            MaterialIcon { text: section.symbol; color: Colours.palette.m3primary }
+            StyledText { Layout.fillWidth: true; text: section.title; font: Tokens.font.title.small; elide: Text.ElideRight }
+            IconButton {
+                visible: section.wireless
+                Accessible.name: Tr.tr("Rescan networks")
+                hintText: Accessible.name
+                icon: "refresh"
+                type: IconButton.Text
+                disabled: root.networkBackend.scanning || !root.networkBackend.wifiEnabled
+                onClicked: root.networkBackend.rescanWifi()
             }
-            RowLayout {
-                anchors.fill:parent;anchors.leftMargin:Tokens.padding.small;anchors.rightMargin:Tokens.padding.medium
-                spacing:Tokens.spacing.small
-                MaterialIcon {text:row.modelData.kind==="vpn"?"vpn_key":row.modelData.kind==="ethernet"?"cable":Icons.getNetworkIcon(row.modelData.data.strength);color:row.modelData.active?Colours.palette.m3primary:Colours.palette.m3onSurfaceVariant}
-                ColumnLayout {
-                    Layout.fillWidth:true;Layout.minimumWidth:0;spacing:0
-                    StyledText {Layout.fillWidth:true;textFormat:Text.PlainText;text:row.modelData.name;elide:Text.ElideRight;maximumLineCount:1;font:Tokens.font.body.medium}
-                    StyledText {
-                        Layout.fillWidth:true;elide:Text.ElideRight;maximumLineCount:1;font:Tokens.font.body.small;color:Colours.palette.m3onSurfaceVariant
-                        text:row.modelData.pending?Tr.tr("Connecting"):row.modelData.active?Tr.trCtx("Connected","network connected"):row.modelData.kind==="vpn"?Tr.tr("VPN"):row.modelData.kind==="ethernet"?Tr.tr("Ethernet"):row.modelData.data.isSecure?Tr.trCtx("Secured","network filter"):Tr.tr("Open network")
-                    }
+            StyledSwitch {
+                visible: section.wireless
+                Accessible.name: section.title
+                checked: root.networkBackend.wifiEnabled
+                disabled: root.wifiBusy || !!root.networkBackend.pendingConnection
+                onToggled: {
+                    root.wifiBusy = true;
+                    root.networkBackend.enableWifi(checked, result => { if (root) root.wifiFinished(result); });
                 }
-                MaterialIcon {text:row.modelData.pending?"sync":row.modelData.active?"link_off":"link";color:row.modelData.active?Colours.palette.m3primary:Colours.palette.m3onSurfaceVariant}
+            }
+            TextButton {
+                visible: section.tunnel && !!root.vpnBackend.canCancel
+                text: Tr.tr("Cancel")
+                onClicked: root.vpnBackend.cancel()
+            }
+        }
+        StyledText {
+            visible: !section.rows.length && !!text
+            text: section.emptyText
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: Colours.palette.m3onSurfaceVariant
+            font: Tokens.font.body.small
+        }
+        ListView {
+            id: connections
+            objectName: section.wireless ? "quickWifiList" : section.tunnel ? "networkQuickConnections" : "quickEthernetList"
+            visible: !section.wireless || !root.passwordSsid
+            property real preferredY: 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(count, section.slotsAvailable) * root.rowHeight
+            model: section.rows
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            reuseItems: true
+            onMovementEnded: preferredY = contentY
+            onContentYChanged: if (moving || scroll.pressed) preferredY = contentY
+            onModelChanged: Qt.callLater(restorePosition)
+            function restorePosition(): void { contentY = Math.max(0, Math.min(preferredY, contentHeight - height)); }
+            ScrollBar.vertical: ScrollBar { id: scroll; policy: ScrollBar.AsNeeded }
+            delegate: StyledRect {
+                id: row
+                required property var modelData
+                readonly property bool connected: modelData.active && !modelData.pending
+                readonly property string action: modelData.pending ? (modelData.data.state === 3 ? Tr.tr("Disconnecting...") : Tr.tr("Connecting"))
+                    : connected ? Tr.tr("Disconnect") : Tr.tr("Connect")
+                width: ListView.view.width
+                height: root.rowHeight
+                radius: Tokens.rounding.small
+                color: connected ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainer
+                transform: ButtonPress { input: press; down: press.motionPressed }
+                StateLayer {
+                    id: press
+                    anchors.fill: parent
+                    keyboardFocusable: true
+                    Accessible.name: row.modelData.name + " · " + row.action
+                    disabled: row.modelData.pending || (section.tunnel ? root.vpnBackend.busy
+                        : section.wireless ? root.wifiBusy || !!root.networkBackend.pendingConnection : root.wiredBusy)
+                    onClicked: root.activateRow(row.modelData)
+                }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Tokens.padding.small
+                    anchors.rightMargin: Tokens.padding.medium
+                    spacing: Tokens.spacing.small
+                    MaterialIcon {
+                        text: section.wireless ? Icons.getNetworkIcon(row.modelData.data.strength) : section.symbol
+                        color: row.connected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 0
+                        StyledText {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: row.modelData.name
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                            font: Tokens.font.body.medium
+                        }
+                        StyledText {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                            font: Tokens.font.body.small
+                            color: Colours.palette.m3onSurfaceVariant
+                            text: row.connected ? Tr.trCtx("Connected","network connected") : row.modelData.pending ? row.action
+                                : section.wireless ? (row.modelData.data.isSecure ? Tr.trCtx("Secured","network filter") : Tr.tr("Open network"))
+                                : Tr.tr("Disconnected")
+                        }
+                    }
+                    StyledText {
+                        visible: !row.modelData.pending
+                        Layout.maximumWidth: row.width * 0.43
+                        text: row.action
+                        elide: Text.ElideRight
+                        font: Tokens.font.label.large
+                        color: Colours.palette.m3primary
+                    }
+                    MaterialIcon { visible: row.modelData.pending; text: "sync" }
+                }
             }
         }
     }
-    StyledText {visible:root.connectionRows.length===0;Layout.fillWidth:true;text:Tr.tr("No connections available");wrapMode:Text.WordWrap;font:Tokens.font.body.small;color:Colours.palette.m3onSurfaceVariant}
+    Section {
+        id: wifi
+        visible: root.networkBackend.hasWirelessHardware
+        wireless: true
+        title: Tr.tr("Wi-Fi")
+        symbol: "wifi"
+        slotsAvailable: root.wifiSlots
+        rows: root.networkBackend.wifiEnabled ? root.networkBackend.networks.map(ap => ({
+            kind:"wifi", name:ap.ssid, active:ap.active, pending:root.networkBackend.connectingSsid() === ap.ssid,
+            data:{strength:ap.strength, isSecure:ap.isSecure, security:ap.security}
+        })).sort((a,b) => Number(b.active)-Number(a.active) || Number(b.pending)-Number(a.pending) || b.data.strength-a.data.strength) : []
+        emptyText: !root.networkBackend.wifiEnabled ? "" : root.networkBackend.scanning ? Tr.tr("Searching…") : Tr.tr("No networks found")
+        onVisibleChanged: if (!visible && root.passwordSsid) root.clearPassword()
+        ColumnLayout {
+            visible: !!root.passwordSsid && root.networkBackend.wifiEnabled
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.small
+            onVisibleChanged: if (!visible && root.passwordSsid) root.clearPassword()
+            StyledText { Layout.fillWidth:true; text:root.passwordSsid; textFormat:Text.PlainText; elide:Text.ElideRight; maximumLineCount:1 }
+            RowLayout {
+                StyledTextField {
+                    id: password
+                    objectName: "quickWifiPassword"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    placeholderText: Tr.tr("Password")
+                    echoMode: TextInput.Password
+                    onAccepted: if (!join.disabled) root.connectWifi(root.passwordSsid, text)
+                    Keys.onEscapePressed: root.clearPassword()
+                }
+                IconButton {
+                    icon: password.echoMode === TextInput.Password ? "visibility" : "visibility_off"
+                    Accessible.name: password.echoMode === TextInput.Password ? Tr.tr("Show password") : Tr.tr("Hide password")
+                    type: IconButton.Text
+                    onClicked: password.echoMode = password.echoMode === TextInput.Password ? TextInput.Normal : TextInput.Password
+                }
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                TextButton { text: Tr.tr("Cancel"); onClicked: root.clearPassword() }
+                TextButton {
+                    id: join
+                    objectName: "quickWifiConnect"
+                    text: Tr.tr("Connect")
+                    disabled: !password.text.length || !!root.networkBackend.pendingConnection || !wifi.rows.some(row => row.name === root.passwordSsid)
+                    onClicked: root.connectWifi(root.passwordSsid, password.text)
+                }
+            }
+        }
+    }
+    Section {
+        id: vpn
+        tunnel: true
+        title: Tr.tr("VPN")
+        symbol: "vpn_key"
+        slotsAvailable: root.remaining - root.wifiSlots
+        rows: root.vpnBackend.profiles.map(profile => ({
+            kind:"vpn", name:profile.name, active:profile.active, pending:profile.active && profile.state !== 2, data:profile
+        })).sort((a,b) => Number(b.active)-Number(a.active) || a.name.localeCompare(b.name))
+        emptyText: Tr.tr("No VPN connections")
+    }
+    Section {
+        id: wired
+        visible: rows.length > 0
+        title: Tr.tr("Ethernet")
+        symbol: "cable"
+        slotsAvailable: root.wiredSlots
+        rows: root.networkBackend.ethernetDevices.map(device => ({
+            kind:"ethernet", name:device.connection || device.iface, active:device.connected, pending:false,
+            data:{connection:device.connection, iface:device.iface}
+        }))
+    }
     StyledText {
         Layout.fillWidth:true;visible:text.length>0
         text: root.technical ? Tr.tr("NetworkManager could not complete the request.") : Tr.tr(root.issue)
@@ -143,16 +340,4 @@ ColumnLayout {
         wrapMode: Text.WrapAnywhere
     }
     RowButton {first:true;last:true;objectName:"networkSettingsRow";text:Tr.tr("Network settings");icon:"settings";onClicked:root.openSettings()}
-    Connections {
-        target:Nmcli
-        function onActiveChanged():void {
-            if(Nmcli.active?.ssid===root.connectingToSsid)root.connectingToSsid="";
-            if(root.showPasswordDialog&&Nmcli.active?.ssid===root.passwordNetwork?.ssid){root.showPasswordDialog=false;root.passwordNetwork=null;if(root.popouts.currentName==="wirelesspassword")root.popouts.currentName="network";}
-        }
-        function onConnectionFailed(ssid):void {if(root.connectingToSsid===ssid)root.connectingToSsid=""}
-    }
-    Connections {
-        target:root.popouts
-        function onCurrentNameChanged():void {if(root.popouts.currentName!=="wirelesspassword"&&root.showPasswordDialog){root.showPasswordDialog=false;root.passwordNetwork=null;}}
-    }
 }

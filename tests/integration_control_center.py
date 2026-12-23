@@ -31,6 +31,19 @@ ShellRoot {
             onConfirmed:++confirmations
         }
         ScreenState {id:state; modelData:Quickshell.screens[0]}
+        Session.ControlTiles {
+            id: networkTiles
+            width: 300
+            screenState: state
+            function findMenu(item) {
+                if (item.objectName==="quickNetworkMenu") return item;
+                for (const child of item.children) {
+                    const menu=findMenu(child);
+                    if (menu) return menu;
+                }
+                return null;
+            }
+        }
         Session.ControlCenter {
             id:panel
             function card(item) {
@@ -85,8 +98,13 @@ ShellRoot {
                 state.toggleControlCenter(true);
                 if (!state.session || !state.withVitals) throw Error("load upgrade");
                 probe.holding=true;
+                networkTiles.expand("ethernet");
                 phase=1;
             } else if (phase===1) {
+                const menu=networkTiles.findMenu(networkTiles);
+                if (!menu?.embedded || menu.width>networkTiles.width || !menu.connectionList)
+                    throw Error("expanded network menu");
+                networkTiles.detail="";
                 probe.holding=false;
                 phase=2;
             } else if (phase===2) {

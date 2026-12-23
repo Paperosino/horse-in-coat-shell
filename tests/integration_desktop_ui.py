@@ -263,7 +263,27 @@ ShellRoot {
   }
  }
  Popouts.PopoutState {id:quickPopoutState;screen:Quickshell.screens[0]}
- Popouts.Network {id:quickNetwork;parent:host;popouts:quickPopoutState;vpnBackend:root.fakeQuickVpn}
+ property QtObject fakeWireless: QtObject {
+  property bool hasWirelessHardware:true
+  property bool wifiEnabled:true
+  property bool scanning:false
+  property var pendingConnection:null
+  property string lastError:""
+  property var ethernetDevices:[]
+  property var networks:Array.from({length:16},(_,i)=>({ssid:"Wireless "+i,bssid:"ap"+i,strength:90-i,active:i===0,isSecure:i>1,security:i>1?"WPA2":""}))
+  property string connected
+  property string disconnected
+  function connectingSsid(){return ""}
+  function findNetwork(name){return networks.find(ap=>ap.ssid===name)}
+  function rescanWifi(){}
+  function hasSavedProfile(name){return name==="Wireless 3"}
+  function connectToNetwork(name,secret,bssid,done){
+   connected=name+"-"+bssid+"-"+secret.length;
+   done({success:true});
+  }
+  function disconnectFromNetwork(name,done){disconnected=name;done({success:true})}
+ }
+ Popouts.Network {id:quickNetwork;parent:host;popouts:quickPopoutState;vpnBackend:root.fakeQuickVpn;networkBackend:root.fakeWireless}
  Timer {
   property int step:0
   interval:400;repeat:true;running:true
@@ -273,6 +293,22 @@ ShellRoot {
    if(step===0){
     if(!root.check(list.count===25,"all quick VPN profiles remain reachable"))return;
     if(!root.check(list.height<=quickNetwork.rowHeight*10+1&&list.contentHeight>list.height,"network popup is capped at ten scrollable rows"))return;
+    const wifi=quickNetwork.wirelessList;
+    if(!root.check(wifi.count===16 && wifi.height>0 && wifi.height+list.height<=quickNetwork.rowHeight*10+1,"Wi-Fi and VPN share ten visible rows"))return;
+    quickNetwork.activateRow(wifi.model[2]);
+    if(!root.check(quickNetwork.passwordSsid==="Wireless 2" && !root.fakeWireless.disconnected && !root.fakeWireless.connected,"prompt before changing networks"))return;
+    const field=quickNetwork.passwordField;
+    if(!root.check(field.visible && field.echoMode===TextInput.Password,"inline input masks the password"))return;
+    field.text="fixture-only";
+    root.fakeWireless.networks=root.fakeWireless.networks.slice().reverse();
+    field.accepted();
+    if(!root.check(!field.text,"submitted credentials cleared"))return;
+    if(!root.check(!quickNetwork.passwordSsid && root.fakeWireless.connected==="Wireless 2-ap2-12","secure Wi-Fi remains selected after scan"))return;
+    quickNetwork.activateRow(wifi.model[3]);
+    if(!root.check(root.fakeWireless.connected==="Wireless 3-ap3-0","saved network uses the existing profile"))return;
+    quickNetwork.activateRow(wifi.model[1]);
+    quickNetwork.activateRow(wifi.model[0]);
+    if(!root.check(root.fakeWireless.connected==="Wireless 1-ap1-0" && root.fakeWireless.disconnected==="Wireless 0","open Wi-Fi and disconnect"))return;
     quickNetwork.activateRow(quickNetwork.connectionRows[1]);
     quickNetwork.activateRow(quickNetwork.connectionRows[0]);
     if(!root.check(root.fakeQuickVpn.activated==="/profile/1"&&root.fakeQuickVpn.deactivated==="/active/0","quick VPN connect and disconnect"))return;

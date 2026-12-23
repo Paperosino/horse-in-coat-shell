@@ -10,6 +10,7 @@ import qs.components
 import qs.components.controls
 import qs.services
 import qs.modules.nexus
+import qs.modules.bar.popouts as Popouts
 import qs.modules.nexus.common
 
 Item {
@@ -21,6 +22,7 @@ Item {
     property string detail: ""
     property string failure: ""
     signal editRequested(string key)
+    readonly property bool networkDetail: ["wifi", "ethernet", "vpn"].includes(shownDetail)
     property string shownDetail: ""
     onDetailChanged: if (detail) shownDetail = detail
     property Item selectedFace
@@ -84,7 +86,7 @@ Item {
         case "wifi":return Nmcli.active?.ssid || (Nmcli.wifiEnabled ? Tr.trCtx("Not connected","ethernet link state") : Tr.trCtx("Off","VRR"));
         case "ethernet":return Nmcli.ethernetInterfaces.find(e=>e.connected)?.connection || Tr.trCtx("Not connected","ethernet link state");
         case "bluetooth":return devices.find(d=>d.connected)?.name || (Bluetooth.defaultAdapter?.enabled ? Tr.trCtx("Not connected","ethernet link state") : Tr.trCtx("Off","VRR"));
-        case "vpn":return VPN.selectedProvider || Tr.tr("Settings");
+        case "vpn":return VPN.selectedProvider ? VPN.active.displayName : Tr.tr("Network");
         default:return ControlLayout.reports[key]?.text ?? "";
         }
     }
@@ -104,13 +106,13 @@ Item {
         selectedFace = source?.face ?? null;
         tileRect = source ? Qt.rect(source.x, source.y, source.width, source.height) : Qt.rect(0,0,width,grid.row);
         detail=key;
-        if(key==="wifi" && Nmcli.wifiEnabled) Nmcli.rescanWifi();
     }
     function invoke(key) {
         const app=application(key);
         if(app){screenState.session=false;app.execute();return;}
         switch(key) {
         case "wifi":Nmcli.toggleWifi(null);break;
+        case "ethernet":expand(key);break;
         case "bluetooth":{
             const a=Bluetooth.defaultAdapter;
             if(a)a.enabled=!a.enabled;else expand(key);
@@ -130,7 +132,7 @@ Item {
         case "dnd":Notifs.dnd=!Notifs.dnd;break;
         case "presentation":if(Presentation.active)Presentation.end();else Presentation.begin(screenState.modelData.name);break;
         case "vpn":
-            if(!VPN.selectedProvider)settings(key);
+            if(!VPN.selectedProvider)expand(key);
             else if(!VPN.connecting && !VPN.disconnecting)VPN.toggle();
             break;
         case "homeFolder":screenState.session=false;DesktopJobs.request("integration.open",{target:"home"});break;
@@ -188,7 +190,7 @@ Item {
                 required property int index
                 readonly property var box:grid.plan.boxes[index] ?? {x:0,y:0,w:1,h:1}
                 readonly property bool wide:box.w>1
-                readonly property bool network:["wifi","ethernet","bluetooth"].includes(modelData)
+                readonly property bool network:["wifi","ethernet","bluetooth","vpn"].includes(modelData)
                 readonly property bool checked:root.editing?ControlLayout.shown(modelData):root.isOn(modelData)
                 readonly property string caption:root.caption(modelData)
                 readonly property var app:root.application(modelData)
@@ -346,7 +348,7 @@ Item {
                     IconButton {icon:"arrow_back";onClicked:root.detail=""}
                     StyledText {
                         Layout.fillWidth:true
-                        text:root.title(root.shownDetail)
+                        text:root.networkDetail ? Tr.tr("Network") : root.title(root.shownDetail)
                         font:Tokens.font.title.medium
                         textFormat:Text.PlainText
                         elide:Text.ElideRight
@@ -358,9 +360,9 @@ Item {
                         onClicked:root.editRequested(root.shownDetail)
                     }
                 }
-                FeatureError {error:root.failure || (root.shownDetail==="wifi"?Nmcli.lastError:"")}
+                FeatureError {error:root.failure}
                 RowButton {
-                    visible:root.shownDetail!=="ethernet"
+                    visible:!root.networkDetail || (root.shownDetail==="vpn" && !!VPN.selectedProvider)
                     icon:root.symbols[root.shownDetail]??"open_in_new"
                     text:ControlLayout.isApp(root.shownDetail)?Tr.tr("Open application"):root.title(root.shownDetail)
                     subtext:root.caption(root.shownDetail)
@@ -379,22 +381,12 @@ Item {
                         onClicked:modelData.connected=!modelData.connected
                     }
                 }
-                Repeater {
-                    model:root.shownDetail==="wifi" && Nmcli.wifiEnabled?Nmcli.networks.slice(0,10):[]
-                    RowButton {
-                        required property var modelData
-                        text:modelData.ssid
-                        icon:"wifi"
-                        trailingIcon:modelData.active?"check":modelData.isSecure?"lock":""
-                        subtext:modelData.active?Tr.tr("Disconnect"):Tr.tr("Connect")
-                        disabled:!!Nmcli.pendingConnection
-                        onClicked:{
-                            const ssid=modelData.ssid;
-                            const done=r=>{if(root && root.detail==="wifi")root.failure=r?.error??"";};
-                            if(modelData.active)Nmcli.disconnectFromNetwork(ssid,done);
-                            else if(modelData.isSecure && !Nmcli.hasSavedProfile(ssid))root.settings("wifi");
-                            else Nmcli.connectToNetwork(ssid,"",modelData.bssid,done);
-                        }
+                Loader {
+                    Layout.fillWidth: true
+                    active: root.networkDetail
+                    visible: active
+                    sourceComponent: Popouts.Network {
+                        onCloseRequested: root.screenState.session = false
                     }
                 }
                 Repeater {
@@ -425,6 +417,7 @@ Item {
                     }
                 }
                 RowButton {
+                    visible: !root.networkDetail
                     text:Tr.tr("Open settings")
                     icon:"tune"
                     trailingIcon:"chevron_right"
