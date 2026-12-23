@@ -17,7 +17,7 @@ StyledClippingRect {
     required property bool fullscreen
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
-    readonly property bool onSpecial: monitor?.lastIpcObject.specialWorkspace?.name !== ""
+    readonly property bool onSpecial: !!monitor?.lastIpcObject.specialWorkspace?.name
     readonly property int activeWsId: Hypr.workspaceId(monitor?.activeWorkspace)
     readonly property int activeWsIdx: workspaceIndex(activeWsId)
     readonly property var wsIds: {
@@ -33,6 +33,9 @@ StyledClippingRect {
             if (!all && (hidden ? hidden.monitor !== monitor?.name : t.workspace.monitor !== monitor)) continue;
             if (hidden || !t.workspace.name.startsWith("special:")) ids.add(Hypr.homeId(t));
         }
+        // The special list overlays the ordinary strip and needs a slot even
+        // when all mapped windows belong to the special desktop.
+        if (onSpecial && !ids.size) ids.add(activeWsId);
         const rank = id => order.includes(id) ? order.indexOf(id) : Infinity;
         return Array.from(ids).sort((a,b) => {
             const left = parents[a] ?? a, right = parents[b] ?? b;
@@ -61,7 +64,8 @@ StyledClippingRect {
     Item {
         anchors.fill: parent
         scale: root.onSpecial ? 0.8 : 1
-        opacity: root.onSpecial ? 0.5 : 1
+        opacity: root.onSpecial ? 0 : 1
+        enabled: !root.onSpecial
         visible: !root.fullscreen
 
         layer.enabled: root.blur > 0

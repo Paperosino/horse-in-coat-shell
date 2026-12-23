@@ -15,10 +15,12 @@ Item {
 
     required property HyprlandMonitor monitor
 
-    readonly property int activeSpecialId: monitor?.lastIpcObject.specialWorkspace?.id ?? 0
+    readonly property string activeName: monitor?.lastIpcObject.specialWorkspace?.name ?? ""
+    readonly property int activeSpecialId: activeName ? Hypr.workspaceId({name: activeName}) : 0
     readonly property var wsIds: {
         const allMonitors = !Config.bar.workspaces.perMonitor;
-        return Hypr.workspaces.values.filter(w => w.name.startsWith("special:") && (allMonitors || w.monitor === root.monitor)).map(w => w.id);
+        return Hypr.workspaces.values.filter(w => w.name.startsWith("special:") && !w.name.startsWith("special:hyprstack-minimized-")
+            && (allMonitors || w.monitor === root.monitor)).map(w => Hypr.workspaceId(w));
     }
     readonly property int activeIdx: wsIds.indexOf(activeSpecialId)
     readonly property real maxViewY: Math.max(0, view.contentHeight - height)
@@ -187,7 +189,7 @@ Item {
         anchors.left: view.left
         anchors.right: view.right
         z: -1
-        active: Config.bar.workspaces.activeIndicator
+        active: root.activeIdx >= 0 && Config.bar.workspaces.activeIndicator
 
         sourceComponent: ActiveIndicator {
             activeWs: root.activeWs
@@ -223,7 +225,7 @@ Item {
 
             const ws = view.itemAt(event.x, event.y - view.y) as Workspace;
             if (ws) {
-                const match = Hypr.workspaces.values.find(w => w.id === ws.ws);
+                const match = Hypr.workspaces.values.find(w => Hypr.workspaceId(w) === ws.ws);
                 if (match)
                     Hypr.toggleSpecial(Hypr.trimWsName(match.name));
             } else {

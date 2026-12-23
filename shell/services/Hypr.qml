@@ -149,7 +149,7 @@ Singleton {
 
     function workspaceId(ws: var): int {
         if (!ws) return 1;
-        if (!ws.name?.startsWith("hics-fullscreen-")) return ws.id;
+        if (!ws.name?.startsWith("hics-fullscreen-") && !ws.name?.startsWith("special:")) return ws.id;
         let value = 0;
         for (let i = 0; i < ws.name.length; ++i)
             value = (value * 31 + ws.name.charCodeAt(i)) % 2147483647;
