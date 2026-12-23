@@ -91,7 +91,7 @@ PageBase {
 
         SettingsCard {
             title: Tr.tr("Workspace navigation")
-            icon: "tune"
+            icon: "grid_view"
 
             SystemSettingsSection {
                 keys: ["misc.close_special_on_empty", "binds.allow_workspace_cycles", "binds.workspace_back_and_forth"]
@@ -99,7 +99,7 @@ PageBase {
         }
         SettingsCard {
             title: Tr.tr("Window focus")
-            icon: "tune"
+            icon: "center_focus_strong"
 
             ToggleRow {
                 text: Tr.tr("Switch windows on hover in tiling mode")
@@ -115,7 +115,7 @@ PageBase {
             collapsible: true
             expanded: false
             title: Tr.tr("Window resizing")
-            icon: "tune"
+            icon: "aspect_ratio"
 
             SystemSettingsSection {
                 keys: ["general.resize_on_border", "general.extend_border_grab_area", "general.hover_icon_on_border"]
@@ -125,7 +125,7 @@ PageBase {
             collapsible: true
             expanded: false
             title: Tr.tr("Overview motion")
-            icon: "tune"
+            icon: "animation"
 
             GenericSettingRow {
                 spec: ({

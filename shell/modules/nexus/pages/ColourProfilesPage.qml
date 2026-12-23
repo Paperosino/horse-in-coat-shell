@@ -56,7 +56,7 @@ PageBase {
    GenericSettingRow {spec:({label:"ICC profile",type:"choice",choices:[{value:"",label:"No ICC override"},...(root.snapshot.profiles??[]).map(p=>({value:p.path,label:p.name}))],value:root.profile});onEdited:value=>{root.profile=value;}}
    InfoRow {label:Tr.tr("Current hics assignment");value:root.snapshot.assignments?.[root.output]||Tr.tr("No ICC override")}
    RowButton {text:Tr.tr("Import a display ICC profile");icon:"file_open";disabled:root.backend.busy;onClicked:root.picker.open()}
-   ConfirmRow {text:Tr.tr("Apply to this monitor");confirmText:Tr.tr("Confirm colour profile change");detail:root.output+" · "+root.profile;icon:"check";disabled:root.backend.busy||!root.output;onConfirmed:root.assign()}
+   ConfirmRow {text:Tr.tr("Apply to this monitor");confirmText:Tr.tr("Confirm colour profile change");detail:[root.output,root.profile].filter(Boolean).join(" · ");icon:"check";disabled:root.backend.busy||!root.output;onConfirmed:root.assign()}
    ConfirmRow {text:Tr.tr("Remove the ICC override");confirmText:Tr.tr("Confirm colour profile change");detail:root.output;icon:"restart_alt";disabled:root.backend.busy||!root.output;onConfirmed:{root.profile="";root.assign();}}
   }
   SettingsCard {

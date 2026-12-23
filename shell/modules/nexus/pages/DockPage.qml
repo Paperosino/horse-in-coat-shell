@@ -53,7 +53,7 @@ PageBase {
 
         SettingsCard {
             title: Tr.tr("Behaviour")
-            icon: "tune"
+            icon: "dock_to_bottom"
 
             ToggleRow {
                 first: true

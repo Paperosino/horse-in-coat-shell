@@ -101,15 +101,15 @@ PageBase {
                 description:Tr.tr("Save current layout")
                 icon:"devices"
                 FeatureError {error:DisplayProfiles.error}
-                StyledText {Layout.fillWidth:true;visible:!!DisplayProfiles.notice;text:Tr.tr(DisplayProfiles.notice);textFormat:Text.PlainText;wrapMode:Text.WordWrap;color:Colours.palette.m3onSurfaceVariant}
+                StyledText {Layout.fillWidth:true;visible:!!DisplayProfiles.notice;text:Tr.tr(DisplayProfiles.notice);textFormat:Text.PlainText;wrapMode: Text.WrapAtWordBoundaryOrAnywhere;color:Colours.palette.m3onSurfaceVariant}
                 ToggleRow {text:Tr.tr("Recognize connected display setups");subtext:Tr.tr("Automatic changes also require confirmation and revert if the timer expires.");checked:DisplayProfiles.settings.autoApply??true;onToggled:DisplayProfiles.configure({autoApply:checked})}
                 GridLayout {
                     Layout.fillWidth:true;columns:width>520*Tokens.scale?2:1
                     StyledTextField {id:profileName;objectName:"displayProfileName";Layout.fillWidth:true;Layout.minimumWidth:0;placeholderText:Tr.tr("Home, Dock, Laptop…");Accessible.name:Tr.tr("Display profile name");maximumLength:128}
                     IconTextButton {text:Tr.tr("Save current layout");icon:"add";disabled:!profileName.text.trim()||Monitors.hasStaged||!!DisplayProfiles.pending||DisplayProfiles.busy;onClicked:{DisplayProfiles.save(profileName.text.trim());profileName.clear();}}
                 }
-                StyledText {Layout.fillWidth:true;visible:Monitors.hasStaged;text:Tr.tr("Apply and confirm your changes before saving this layout.");wrapMode:Text.WordWrap;color:Colours.palette.m3onSurfaceVariant}
-                StyledText {Layout.fillWidth:true;visible:!DisplayProfiles.profiles.length;text:Tr.tr("Save your current setup as a starting point. Connect another display setup to create its own profile.");wrapMode:Text.WordWrap;color:Colours.palette.m3onSurfaceVariant}
+                StyledText {Layout.fillWidth:true;visible:Monitors.hasStaged;text:Tr.tr("Apply and confirm your changes before saving this layout.");wrapMode: Text.WrapAtWordBoundaryOrAnywhere;color:Colours.palette.m3onSurfaceVariant}
+                StyledText {Layout.fillWidth:true;visible:!DisplayProfiles.profiles.length;text:Tr.tr("Save your current setup as a starting point. Connect another display setup to create its own profile.");wrapMode: Text.WrapAtWordBoundaryOrAnywhere;color:Colours.palette.m3onSurfaceVariant}
                 Repeater {
                     model:DisplayProfiles.profiles
                     SettingsCard {

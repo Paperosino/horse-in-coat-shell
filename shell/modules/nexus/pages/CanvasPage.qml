@@ -103,7 +103,7 @@ PageBase {
             collapsible: true
             expanded: false
             title: Tr.tr("Camera")
-            icon: "tune"
+            icon: "videocam"
 
             GenericSettingRow {
                 spec: ({
@@ -173,7 +173,7 @@ PageBase {
 
         SettingsCard {
             title: Tr.tr("Placement")
-            icon: "tune"
+            icon: "dashboard"
 
             GenericSettingRow {
                 spec: ({
