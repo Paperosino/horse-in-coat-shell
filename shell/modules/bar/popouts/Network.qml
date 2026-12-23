@@ -123,7 +123,7 @@ ColumnLayout {
     IconTextButton {Layout.fillWidth:true;visible:CaptivePortal.requiresSignIn;text:Tr.tr("Sign in to network");icon:"login";onClicked:{root.closeMenu();CaptivePortal.signIn();}}
 
     component Section: ColumnLayout {
-        id: section
+        id: networkGroup
         required property string title
         required property string symbol
         required property var rows
@@ -137,10 +137,10 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             Layout.minimumHeight: 36 * Tokens.scale
-            MaterialIcon { text: section.symbol; color: Colours.palette.m3primary }
-            StyledText { Layout.fillWidth: true; text: section.title; font: Tokens.font.title.small; elide: Text.ElideRight }
+            MaterialIcon { text: networkGroup.symbol; color: Colours.palette.m3primary }
+            StyledText { Layout.fillWidth: true; text: networkGroup.title; font: Tokens.font.title.small; elide: Text.ElideRight }
             IconButton {
-                visible: section.wireless
+                visible: networkGroup.wireless
                 Accessible.name: Tr.tr("Rescan networks")
                 hintText: Accessible.name
                 icon: "refresh"
@@ -149,8 +149,8 @@ ColumnLayout {
                 onClicked: root.networkBackend.rescanWifi()
             }
             StyledSwitch {
-                visible: section.wireless
-                Accessible.name: section.title
+                visible: networkGroup.wireless
+                Accessible.name: networkGroup.title
                 checked: root.networkBackend.wifiEnabled
                 disabled: root.wifiBusy || !!root.networkBackend.pendingConnection
                 onToggled: {
@@ -159,14 +159,14 @@ ColumnLayout {
                 }
             }
             TextButton {
-                visible: section.tunnel && !!root.vpnBackend.canCancel
+                visible: networkGroup.tunnel && !!root.vpnBackend.canCancel
                 text: Tr.tr("Cancel")
                 onClicked: root.vpnBackend.cancel()
             }
         }
         StyledText {
-            visible: !section.rows.length && !!text
-            text: section.emptyText
+            visible: !networkGroup.rows.length && !!text
+            text: networkGroup.emptyText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: Colours.palette.m3onSurfaceVariant
@@ -174,12 +174,12 @@ ColumnLayout {
         }
         ListView {
             id: connections
-            objectName: section.wireless ? "quickWifiList" : section.tunnel ? "networkQuickConnections" : "quickEthernetList"
-            visible: !section.wireless || !root.passwordSsid
+            objectName: networkGroup.wireless ? "quickWifiList" : networkGroup.tunnel ? "networkQuickConnections" : "quickEthernetList"
+            visible: !networkGroup.wireless || !root.passwordSsid
             property real preferredY: 0
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(count, section.slotsAvailable) * root.rowHeight
-            model: section.rows
+            Layout.preferredHeight: Math.min(count, networkGroup.slotsAvailable) * root.rowHeight
+            model: networkGroup.rows
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             reuseItems: true
@@ -204,8 +204,8 @@ ColumnLayout {
                     anchors.fill: parent
                     keyboardFocusable: true
                     Accessible.name: row.modelData.name + " · " + row.action
-                    disabled: row.modelData.pending || (section.tunnel ? root.vpnBackend.busy
-                        : section.wireless ? root.wifiBusy || !!root.networkBackend.pendingConnection : root.wiredBusy)
+                    disabled: row.modelData.pending || (networkGroup.tunnel ? root.vpnBackend.busy
+                        : networkGroup.wireless ? root.wifiBusy || !!root.networkBackend.pendingConnection : root.wiredBusy)
                     onClicked: root.activateRow(row.modelData)
                 }
                 RowLayout {
@@ -214,7 +214,7 @@ ColumnLayout {
                     anchors.rightMargin: Tokens.padding.medium
                     spacing: Tokens.spacing.small
                     MaterialIcon {
-                        text: section.wireless ? Icons.getNetworkIcon(row.modelData.data.strength) : section.symbol
+                        text: networkGroup.wireless ? Icons.getNetworkIcon(row.modelData.data.strength) : networkGroup.symbol
                         color: row.connected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                     }
                     ColumnLayout {
@@ -236,7 +236,7 @@ ColumnLayout {
                             font: Tokens.font.body.small
                             color: Colours.palette.m3onSurfaceVariant
                             text: row.connected ? Tr.trCtx("Connected","network connected") : row.modelData.pending ? row.action
-                                : section.wireless ? (row.modelData.data.isSecure ? Tr.trCtx("Secured","network filter") : Tr.tr("Open network"))
+                                : networkGroup.wireless ? (row.modelData.data.isSecure ? Tr.trCtx("Secured","network filter") : Tr.tr("Open network"))
                                 : Tr.tr("Disconnected")
                         }
                     }
