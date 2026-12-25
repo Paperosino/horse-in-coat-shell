@@ -113,6 +113,10 @@ def apply(rule,context,expected):
         count=0
         for path,address in expected:
             if (path,address) not in bluetooth(context):
+                # BlueZ may finish connecting while we are checking other devices.
+                current=bluez_objects(bus).get(path,{}).get(DEVICE,{})
+                if current.get('Address')==address and current.get('Connected'):
+                    count+=1
                 continue
             try:
                 proxy=bus.get_object(BLUEZ,path,introspect=False)

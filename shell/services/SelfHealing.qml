@@ -17,7 +17,7 @@ Singleton {
     property var beforeSleep: null
     property var lastProfile: null
     property bool sleeping: false
-    property bool dnsPending: false
+    property double dnsPending: 0
     property bool refreshPending: false
     property bool locked: true
     readonly property bool busy: worker.busy
@@ -131,7 +131,7 @@ Singleton {
         function onFreshFailures(failures: var): void {
             if (Quickshell.env("HYPRSTACK_NESTED") || !LaunchIssues.automatic) return;
             if (root.rules.dns && failures.some(row => row.key === "dns")) {
-                root.dnsPending = true;
+                root.dnsPending = Math.max(...failures.filter(row => row.key === "dns").map(row => row.stamp/1000));
                 failuresDelay.restart();
             }
             if (failures.some(row => row.name.endsWith("@autostart.service") ? root.rules.autostart : root.rules[row.name] === true))
@@ -145,8 +145,9 @@ Singleton {
             if (root.locked) { root.schedule("auto"); return; }
             if (root.busy) { restart(); return; }
             if (root.dnsPending) {
-                root.dnsPending = false;
-                root.request(["lookup"]);
+                const age = Date.now() - root.dnsPending;
+                root.dnsPending = 0;
+                if (age >= 0 && age < 120000) root.request(["lookup"]);
             }
             root.request(["failures"]);
         }
