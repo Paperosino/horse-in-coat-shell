@@ -3,10 +3,10 @@ from healing_units import UNITS
 from feature_common import CONFIG, STATE, read_json, atomic_json
 
 PREFS = CONFIG/'self-healing.json'
-RULES = ('network','bluetooth','dns','associations','autostart','shortcuts','directories','gtk','qt','fonts','icons','mime','cursor',
+RULES = ('startup','network','bluetooth','dns','associations','autostart','shortcuts','directories','gtk','qt','fonts','icons','mime','cursor',
          'environment','json','monitors','widgets','bindings') + UNITS
 # Session-wide environment changes and login commands require explicit opt-in.
-OPT_IN = {'network','bluetooth','dns','associations','environment','cursor','autostart','bindings'} | set(UNITS)
+OPT_IN = {'startup','network','bluetooth','dns','associations','environment','cursor','autostart','bindings'} | set(UNITS)
 
 
 def policy():

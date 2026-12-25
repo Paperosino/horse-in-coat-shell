@@ -202,3 +202,38 @@ assert not h.process('lookup')['events']
 assert links.apply.call_count==3
 assert 'private-id' not in h.LOG.read_text() and '00:11' not in h.LOG.read_text()
 """],env=self.env,check=True)
+
+    def test_trial_after_crash_is_scoped_and_rate_limited(self):
+        subprocess.run([sys.executable,'-c',"""import shell_recovery as r, healing_startup as h
+from application_environment import application_environment
+r.begin(10)
+r.finish(-11,11)
+assert not r.begin(12)
+record=r.read(r.RECORD)
+assert not h.prepare(False,record)
+h.healing_policy.set_rule('startup',True)
+trial=h.prepare(False,record)
+assert trial['QML_DISABLE_DISK_CACHE']==trial['QSG_RHI_DISABLE_DISK_CACHE']=='1'
+assert not application_environment(trial)
+h.complete(trial['HICS_CACHE_TRIAL'],'ready')
+h.complete(trial['HICS_CACHE_TRIAL'],'interrupted')
+assert h.receipt()['state']=='ready'
+assert not h.prepare(False,record)
+r.finish(-11,13)
+assert r.begin(14)
+assert not h.prepare(True,r.read(r.RECORD))
+"""],env=self.env,check=True)
+
+    def test_one_shot_trial_and_user_environment(self):
+        subprocess.run([sys.executable,'-c',"""import os, healing_startup as h
+from application_environment import application_environment
+os.environ['QML_DISABLE_DISK_CACHE']='0'
+h.request(True)
+assert not h.prepare(True,{}) and h.REQUEST.exists()
+trial=h.prepare(False,{})
+assert 'QML_DISABLE_DISK_CACHE' not in trial
+assert application_environment(dict(trial,QML_DISABLE_DISK_CACHE='0'))=={'QML_DISABLE_DISK_CACHE':'0'}
+assert not h.REQUEST.exists()
+assert not h.prepare(False,{})
+assert h.receipt()['state']=='interrupted'
+"""],env=self.env,check=True)

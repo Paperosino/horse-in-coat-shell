@@ -7,6 +7,13 @@
 #include <QStandardPaths>
 namespace hics::util {
 inline QProcessEnvironment applicationEnvironment(QProcessEnvironment env = QProcessEnvironment::systemEnvironment()) {
+    if (env.contains(QStringLiteral("HICS_CACHE_TRIAL"))) {
+        const auto keys = env.value(QStringLiteral("HICS_TRIAL_KEYS")).split(u',');
+        for (const auto &key : {QStringLiteral("QML_DISABLE_DISK_CACHE"), QStringLiteral("QSG_RHI_DISABLE_DISK_CACHE")})
+            if (keys.contains(key) && env.value(key) == QStringLiteral("1")) env.remove(key);
+        env.remove(QStringLiteral("HICS_CACHE_TRIAL"));
+        env.remove(QStringLiteral("HICS_TRIAL_KEYS"));
+    }
     QStringList roots{QStringLiteral("/usr/share/hics"), QStringLiteral("/usr/share/hyprstack")};
     const auto configured = env.value(QStringLiteral("HICS_DATA_DIR"), env.value(QStringLiteral("HYPRSTACK_DATA_DIR")));
     if (!configured.isEmpty()) roots << configured;

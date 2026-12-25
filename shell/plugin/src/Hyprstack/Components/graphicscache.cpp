@@ -28,7 +28,7 @@ void GraphicsCache::configure() {
        {"QSG_RHI_PIPELINE_CACHE_LOAD", "QSG_RHI_PIPELINE_CACHE_SAVE"})
     if (qEnvironmentVariableIsSet(name))
       return;
-  for (const auto* name : {"QT_DISABLE_SHADER_DISK_CACHE", "QSG_RHI_DISABLE_SHADER_DISK_CACHE"})
+  for (const auto* name : {"QT_DISABLE_SHADER_DISK_CACHE", "QSG_RHI_DISABLE_SHADER_DISK_CACHE", "QSG_RHI_DISABLE_DISK_CACHE"})
     if (qEnvironmentVariableIntValue(name)!=0) return;
   auto config = target->graphicsConfiguration();
   if (!config.pipelineCacheLoadFile().isEmpty() || !config.pipelineCacheSaveFile().isEmpty() || !config.isAutomaticPipelineCacheEnabled() ||

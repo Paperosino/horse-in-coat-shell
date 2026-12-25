@@ -4,6 +4,11 @@ from pathlib import Path
 
 def application_environment(environment=None):
     env=dict(os.environ if environment is None else environment)
+    if env.pop('HICS_CACHE_TRIAL',None):
+        keys=env.pop('HICS_TRIAL_KEYS','').split(',')
+        for key in ('QML_DISABLE_DISK_CACHE','QSG_RHI_DISABLE_DISK_CACHE'):
+            if key in keys and env.get(key)=='1':
+                env.pop(key)
     data=env.get('XDG_DATA_HOME',str(Path(env.get('HOME',str(Path.home())))/'.local/share'))
     roots=['/usr/share/hics','/usr/share/hyprstack',data+'/hics',data+'/hyprstack']
     configured=env.get('HICS_DATA_DIR',env.get('HYPRSTACK_DATA_DIR'))

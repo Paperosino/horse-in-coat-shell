@@ -63,6 +63,7 @@ def begin(now=None):
     if same and previous.get('active'): failures.append(now)
     safe = bool(previous.get('requested')) or len(failures) >= 2 or os.environ.get('HICS_SAFE_MODE') == '1'
     record = dict(boot=boot(), session=os.environ.get('HYPRLAND_INSTANCE_SIGNATURE',''), active=True,
+                  retry=bool(same and failures and (previous.get('active') or previous.get('abnormal'))),
                   failures=failures[-8:], started=now, safe=safe, requested=bool(previous.get('requested')))
     atomic_json(RECORD, record, private=True)
     return safe
@@ -72,7 +73,8 @@ def finish(code, now=None):
     now = time.monotonic() if now is None else now
     record = read(RECORD)
     record['active'] = False
-    if code and not record.get('safe'):
+    record['abnormal']=bool(code and not record.get('safe'))
+    if record['abnormal']:
         record['failures'] = recent_failures(record,now) + [now]
     atomic_json(RECORD, record, private=True)
 
