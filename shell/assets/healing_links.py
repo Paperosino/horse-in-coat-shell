@@ -35,7 +35,8 @@ def network(context):
         return None
     if device.get_state()!=NM.DeviceState.DISCONNECTED or device.get_state_reason() not in (
             NM.DeviceStateReason.NONE,NM.DeviceStateReason.SLEEPING,NM.DeviceStateReason.IP_CONFIG_EXPIRED,
-            NM.DeviceStateReason.SUPPLICANT_TIMEOUT,NM.DeviceStateReason.IP_CONFIG_UNAVAILABLE):
+            NM.DeviceStateReason.SUPPLICANT_DISCONNECT,NM.DeviceStateReason.SUPPLICANT_TIMEOUT,
+            NM.DeviceStateReason.IP_CONFIG_UNAVAILABLE):
         return None
     profile=next((c for c in device.get_available_connections() if c.get_uuid()==uuid),None)
     if not profile:

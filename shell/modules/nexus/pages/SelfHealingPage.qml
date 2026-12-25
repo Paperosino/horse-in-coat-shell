@@ -83,7 +83,7 @@ PageBase {
                     visible: group.modelData.keys[0] === "network"
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: Tr.tr("Only connections active before sleep are eligible. VPN profiles, disabled radios and DNS servers are left unchanged.")
+                    text: Tr.tr("Only previously active connections are eligible. VPN profiles, disabled radios and DNS servers are left unchanged.")
                 }
                 Repeater {
                     model: group.modelData.keys

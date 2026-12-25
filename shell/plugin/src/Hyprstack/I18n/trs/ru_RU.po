@@ -16023,8 +16023,8 @@ msgstr "Восстанавливать только после сбоя. Раб�
 msgid "Use the next saved application if the default is missing"
 msgstr "Использовать следующее приложение из списка, если основное удалено"
 
-msgid "Reconnect the previous Wi-Fi or Ethernet profile after sleep"
-msgstr "Восстанавливать подключение Wi-Fi или Ethernet после сна"
+msgid "Restore Wi-Fi or Ethernet after connection loss or sleep"
+msgstr "Восстанавливать Wi-Fi или Ethernet после обрыва связи или сна"
 
 msgid "Reconnect trusted Bluetooth devices after sleep"
 msgstr "Подключать доверенные устройства Bluetooth после сна"
@@ -16053,8 +16053,8 @@ msgstr "Кэш пуст или служба systemd-resolved недоступн�
 msgid "Network and Bluetooth"
 msgstr "Сеть и Bluetooth"
 
-msgid "Only connections active before sleep are eligible. VPN profiles, disabled radios and DNS servers are left unchanged."
-msgstr "Восстанавливаются только подключения, активные перед сном. Профили VPN, выключенные адаптеры и серверы DNS остаются без изменений."
+msgid "Only previously active connections are eligible. VPN profiles, disabled radios and DNS servers are left unchanged."
+msgstr "Восстанавливаются только ранее активные подключения. Профили VPN, выключенные адаптеры и серверы DNS остаются без изменений."
 
 msgid "Clear DNS cache now"
 msgstr "Очистить кэш DNS сейчас"

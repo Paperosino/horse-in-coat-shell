@@ -15,6 +15,8 @@ Singleton {
     property var history: []
     property string pending: ""
     property var beforeSleep: null
+    property var lastProfile: null
+    property bool sleeping: false
     property bool dnsPending: false
     property bool refreshPending: false
     property bool locked: true
@@ -30,7 +32,7 @@ Singleton {
     }
     readonly property var labels: ({
         associations: Tr.tr("Use the next saved application if the default is missing"),
-        network: Tr.tr("Reconnect the previous Wi-Fi or Ethernet profile after sleep"),
+        network: Tr.tr("Restore Wi-Fi or Ethernet after connection loss or sleep"),
         bluetooth: Tr.tr("Reconnect trusted Bluetooth devices after sleep"),
         dns: Tr.tr("Clear the DNS cache after a lookup failure"),
         autostart: Tr.tr("Broken autostart entries"),
@@ -149,21 +151,45 @@ Singleton {
             root.request(["failures"]);
         }
     }
+    function activeProfile(): var {
+        if (!rules.network || Nmcli.state.tunnelActive !== false) return null;
+        const connected = Nmcli.deviceStatus.filter(d => d.connected);
+        const device = connected.length === 1 ? connected[0] : null;
+        return device?.connectionUuid ? {uuid:device.connectionUuid, iface:device.interface} : null;
+    }
+    onRulesChanged: lastProfile = activeProfile()
+    Connections {
+        target: NetworkService
+        enabled: root.rules.network === true && LaunchIssues.automatic && !Quickshell.env("HYPRSTACK_NESTED")
+        function onStateChanged(): void {
+            if (root.sleeping) return;
+            const previous = root.lastProfile;
+            root.lastProfile = root.activeProfile();
+            if (root.beforeSleep?.network && (Nmcli.isConnected || Nmcli.state.tunnelActive))
+                root.beforeSleep.network = null;
+            if (!previous || root.lastProfile || root.beforeSleep || Nmcli.state.tunnelActive) return;
+            const lost = Nmcli.deviceStatus.find(d => d.interface === previous.iface && d.linkLost && !d.connected);
+            if (lost) {
+                root.beforeSleep = {network:previous, bluetooth:[], resumed:Date.now()};
+                linksDelay.restart();
+            }
+        }
+    }
     Connections {
         target: SessionManager
         function onAboutToSleep(): void {
+            root.sleeping = true;
             linksDelay.stop();
             root.beforeSleep = null;
             if (Quickshell.env("HYPRSTACK_NESTED") || !LaunchIssues.automatic) return;
-            const connected = Nmcli.deviceStatus.filter(d => d.connected);
-            const device = connected.length === 1 ? connected[0] : null;
-            const profile = root.rules.network && Nmcli.state.tunnelActive === false && device?.connectionUuid
-                ? {uuid:device.connectionUuid, iface:device.interface} : null;
+            const profile = root.activeProfile();
             const addresses = root.rules.bluetooth ? Bluetooth.devices.values
                 .filter(d => d.paired && d.connected && d.trusted).map(d => d.address).slice(0,4) : [];
             if (profile || addresses.length) root.beforeSleep = {network:profile, bluetooth:addresses};
         }
         function onResumed(): void {
+            root.sleeping = false;
+            root.lastProfile = root.activeProfile();
             root.schedule("wake");
             if (root.beforeSleep) {
                 root.beforeSleep.resumed = Date.now();

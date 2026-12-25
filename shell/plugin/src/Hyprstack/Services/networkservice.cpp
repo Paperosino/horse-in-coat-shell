@@ -240,7 +240,11 @@ struct NetworkService::Worker {
         row[u"connectionUuid"_s] = active ? str(nm_active_connection_get_uuid(active)) : QString();
         row[u"connected"_s] = online;
         row[u"failed"_s] = nm_device_get_state(d) == NM_DEVICE_STATE_FAILED;
-        row[u"reason"_s] = int(nm_device_get_state_reason(d));
+        const auto reason = nm_device_get_state_reason(d);
+        row[u"reason"_s] = int(reason);
+        row[u"linkLost"_s] = reason == NM_DEVICE_STATE_REASON_IP_CONFIG_EXPIRED ||
+                              reason == NM_DEVICE_STATE_REASON_SUPPLICANT_DISCONNECT ||
+                              reason == NM_DEVICE_STATE_REASON_SUPPLICANT_TIMEOUT;
         row[u"needsPassword"_s] = nm_device_get_state_reason(d) ==
                                       NM_DEVICE_STATE_REASON_NO_SECRETS ||
                                   nm_device_get_state_reason(d) ==
@@ -306,9 +310,9 @@ struct NetworkService::Worker {
     for (auto it = unique.cbegin(); it != unique.cend(); ++it)
       aps << it.value();
     bool tunnelActive = false;
-    if (const auto *connections = nm_client_get_active_connections(client)) {
-      for (guint i = 0; i < connections->len; ++i) {
-        auto *ac = NM_ACTIVE_CONNECTION(connections->pdata[i]);
+    if (const auto *activeLinks = nm_client_get_active_connections(client)) {
+      for (guint i = 0; i < activeLinks->len; ++i) {
+        auto *ac = NM_ACTIVE_CONNECTION(activeLinks->pdata[i]);
         const auto type = str(nm_active_connection_get_connection_type(ac));
         if (nm_active_connection_get_vpn(ac) || type == u"wireguard"_s || type == u"tun"_s) {
           tunnelActive = true;
