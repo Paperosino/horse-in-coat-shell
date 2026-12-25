@@ -237,3 +237,26 @@ assert not h.REQUEST.exists()
 assert not h.prepare(False,{})
 assert h.receipt()['state']=='interrupted'
 """],env=self.env,check=True)
+
+    def test_schedule_cancel_and_report_once(self):
+        self.assertTrue(self.worker('trial','on')['trialPending'])
+        self.assertFalse(self.worker('trial','off')['trialPending'])
+        self.worker('trial','on')
+        subprocess.run([sys.executable,'-c',"""import healing_startup as h
+token=h.prepare(False,{})['HICS_CACHE_TRIAL']
+h.complete(token,'ready')
+"""],env=self.env,check=True)
+        result=self.worker('trial-status')
+        self.assertFalse(result['trialPending'])
+        self.assertEqual(result['events'][0]['state'],'ready')
+        self.assertFalse(self.worker('trial-status')['events'])
+        self.assertEqual(len(self.worker('status')['history']),1)
+
+    def test_respect_explicit_caches(self):
+        self.worker('trial','on')
+        subprocess.run([sys.executable,'-c',"""import healing_startup as h
+assert h.prepare(False,{})=={}
+"""],env=dict(self.env,QML_FORCE_DISK_CACHE='1',QSG_RHI_PIPELINE_CACHE_LOAD='/user/cache'),check=True)
+        result=self.worker('trial-status')
+        self.assertFalse(result['trialPending'])
+        self.assertEqual(result['status']['startup'],'explicit')

@@ -56,6 +56,30 @@ PageBase {
                 }
             }
         }
+        SettingsForm {
+            title: SelfHealing.labels.startup
+            icon: "restart_alt"
+            description: SelfHealing.trialPending ? Tr.tr("Scheduled for the next desktop session")
+                : (SelfHealing.states[SelfHealing.status.startup] ?? Tr.tr("Diagnose a crash without deleting cached files"))
+            StyledText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: Tr.tr("For one session hics skips QML and graphics caches unless you set their behavior explicitly. Sign out and back in when convenient. Safe mode takes priority.")
+            }
+            ToggleRow {
+                text: Tr.tr("Try automatically after a crash")
+                subtext: Tr.tr("At most once per day")
+                checked: SelfHealing.rules.startup === true
+                enabled: !SelfHealing.busy && LaunchIssues.automatic
+                onToggled: SelfHealing.request(["set","startup",checked ? "on" : "off"])
+            }
+            RowButton {
+                text: SelfHealing.trialPending ? Tr.tr("Cancel scheduled trial") : Tr.tr("Schedule one trial launch")
+                icon: SelfHealing.trialPending ? "close" : "restart_alt"
+                disabled: SelfHealing.busy
+                onClicked: SelfHealing.request(["trial",SelfHealing.trialPending ? "off" : "on"])
+            }
+        }
         Repeater {
             model: [
                 {name:Tr.tr("Application launch"), icon:"apps", keys:["autostart","shortcuts","directories","associations"]},

@@ -46,19 +46,19 @@ def prepare(safe,record):
     if not any(k in os.environ for k in ('QSG_RHI_PIPELINE_CACHE_LOAD','QSG_RHI_PIPELINE_CACHE_SAVE',
                                          'QSG_RHI_DISABLE_DISK_CACHE','QSG_RHI_DISABLE_SHADER_DISK_CACHE','QT_DISABLE_SHADER_DISK_CACHE')):
         overrides['QSG_RHI_DISABLE_DISK_CACHE']='1'
-    if not overrides:
-        return {}
     if once:
         request(False)
     token=os.urandom(16).hex()
-    atomic_json(RESULT,dict(id=token,stamp=int(time.time()),rule='startup',state='trial',files=[],
+    atomic_json(RESULT,dict(id=token,stamp=int(time.time()),rule='startup',state='trial' if overrides else 'explicit',files=[],
                             caches=list(overrides)),private=True)
+    if not overrides:
+        return {}
     return dict(overrides,HICS_CACHE_TRIAL=token,HICS_TRIAL_KEYS=','.join(overrides))
 
 
 def receipt():
     row=read_json(RESULT)
-    if (row.get('rule')=='startup' and row.get('state') in ('trial','ready','unhealthy','interrupted')
+    if (row.get('rule')=='startup' and row.get('state') in ('trial','ready','unhealthy','interrupted','explicit')
             and isinstance(row.get('stamp'),int) and 0<=time.time()-row['stamp']<7*86400
             and isinstance(row.get('id'),str) and len(row['id'])==32):
         return dict(id=row['id'],rule='startup',state=row['state'],stamp=row['stamp'],files=[])

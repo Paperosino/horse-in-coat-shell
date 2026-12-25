@@ -12,6 +12,7 @@ Singleton {
     id: root
     property var rules: ({})
     property var status: ({})
+    property bool trialPending: false
     property var history: []
     property string pending: ""
     property var beforeSleep: null
@@ -31,6 +32,7 @@ Singleton {
         return (states[event.state] ?? event.state) + (event.reason ? " · " + event.reason : "");
     }
     readonly property var labels: ({
+        startup: Tr.tr("Trial launch without disk caches"),
         associations: Tr.tr("Use the next saved application if the default is missing"),
         network: Tr.tr("Restore Wi-Fi or Ethernet after connection loss or sleep"),
         bluetooth: Tr.tr("Reconnect trusted Bluetooth devices after sleep"),
@@ -66,6 +68,11 @@ Singleton {
         cursor: Tr.tr("Reapplied the saved cursor theme and size after a mismatch."),
     })
     readonly property var states: ({
+        explicit: Tr.tr("Trial skipped because both caches are explicitly configured."),
+        trial: Tr.tr("Waiting for the desktop readiness check"),
+        ready: Tr.tr("The desktop responded during the trial. The cause of the crash is still unknown."),
+        unhealthy: Tr.tr("The desktop did not confirm readiness during the trial."),
+        interrupted: Tr.tr("The trial ended before readiness could be confirmed."),
         partial: Tr.tr("Only some devices reconnected. Check Bluetooth settings."),
         empty: Tr.tr("The cache is empty or systemd-resolved is unavailable."),
         blocked: Tr.tr("Check the service settings and journal before restarting."),
@@ -90,18 +97,25 @@ Singleton {
                 root.refreshPending = false;
                 if (result.active && result.rules.widgets) root.refreshWidgets();
             }
+            root.trialPending = !!result.trialPending;
             root.rules = result.rules;
             root.history = result.history;
             root.status = result.status;
             for (const event of result.events) {
                 if (root.locked) break;
-                const success = ["fixed", "undone"].includes(event.state);
+                const success = ["fixed", "undone", "ready"].includes(event.state);
                 Toaster.toast(root.label(event.rule), root.explain(event),
                     "build", success ? Toast.Success : Toast.Warning, 15000,
                     {name:"hics", key:"recovery", detail:event.rule, stamp:Date.now()*1000,
                      healingId:event.id, repairId:event.undoable ? event.id : ""});
             }
         });
+    }
+    Timer {
+        id: trialCheck
+        interval: 50000
+        running: !!Quickshell.env("HICS_CACHE_TRIAL") && !Quickshell.env("HYPRSTACK_NESTED")
+        onTriggered: if (!root.locked) root.request(["trial-status"])
     }
     function undo(token: string): void {
         if (!locked) request(["undo", token]);
@@ -120,6 +134,7 @@ Singleton {
         if (!locked) delay.restart();
     }
     onLockedChanged: {
+        if (!locked && status.startup === "trial" && !trialCheck.running) request(["trial-status"]);
         if (!locked && beforeSleep?.resumed) linksDelay.restart();
         if (!locked && dnsPending) failuresDelay.restart();
         if (locked) delay.stop();

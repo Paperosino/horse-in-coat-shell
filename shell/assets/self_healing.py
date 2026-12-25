@@ -15,6 +15,7 @@ import healing_policy as policy
 import healing_files as files
 import issue_repair
 import healing_units as units
+import healing_startup as startup_trial
 
 LOG = STATE/'self-healing.json'
 BACK = STATE/'healing-backups'
@@ -113,6 +114,10 @@ def process(op,key='',value='',context=None):
         events.append(row)
         save()
 
+    if op=='trial':
+        if key not in ('on','off'):
+            raise ValueError()
+        startup_trial.request(key=='on')
     if op=='set':
         if value not in ('on','off'):
             raise ValueError()
@@ -237,6 +242,22 @@ def process(op,key='',value='',context=None):
                     state='conflict'
             report(row,state)
 
+    trial=startup_trial.receipt()
+    if trial:
+        status['startup']=trial['state']
+        current=next((r for r in history if r['id']==trial['id']),None)
+        if current:
+            current.update(trial)
+        elif not journal.get('lastTrial')==trial['id']:
+            history.append(trial)
+            history.sort(key=lambda r:r['stamp'],reverse=True)
+            journal['lastTrial']=trial['id']
+        if (op in ('auto','trial-status') and trial['state']!='trial'
+                and journal.get('notifiedTrial')!=trial['id']):
+            events.append(trial)
+            journal['notifiedTrial']=trial['id']
+    else:
+        status.pop('startup',None)
     # A status read or failed probe must not discard an interrupted transaction.
     pending=[r for r in history if r['state'] in ('pending','undoing')]
     completed=[r for r in history if r not in pending and now-r['stamp']<7*86400]
@@ -251,7 +272,7 @@ def process(op,key='',value='',context=None):
     def public(r):
         return dict(id=r['id'],stamp=r['stamp'],rule=r['rule'],state='checking' if r['state']=='undoing' else r['state'],reason=r.get('reason',''),
                     undoable=bool(r['files']) and r['state'] in ('fixed','conflict'))
-    return dict(active=read_json(STATE/'automatic-repairs.json').get('enabled',True) is True, rules=policy.policy(),status=status,history=list(map(public,history)),events=list(map(public,events)))
+    return dict(trialPending=read_json(startup_trial.REQUEST).get('once') is True, active=read_json(STATE/'automatic-repairs.json').get('enabled',True) is True, rules=policy.policy(),status=status,history=list(map(public,history)),events=list(map(public,events)))
 
 
 if __name__=='__main__':

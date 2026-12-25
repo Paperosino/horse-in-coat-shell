@@ -16058,3 +16058,42 @@ msgstr "Восстанавливаются только ранее активн�
 
 msgid "Clear DNS cache now"
 msgstr "Очистить кэш DNS сейчас"
+
+msgid "Trial launch without disk caches"
+msgstr "Пробный запуск без дисковых кэшей"
+
+msgid "Waiting for the desktop readiness check"
+msgstr "Ожидание проверки готовности оболочки"
+
+msgid "The desktop responded during the trial. The cause of the crash is still unknown."
+msgstr "Оболочка ответила при пробном запуске. Причина сбоя пока не установлена."
+
+msgid "The desktop did not confirm readiness during the trial."
+msgstr "При пробном запуске оболочка не подтвердила готовность."
+
+msgid "The trial ended before readiness could be confirmed."
+msgstr "Пробный запуск завершился до проверки готовности."
+
+msgid "Scheduled for the next desktop session"
+msgstr "Запланировано на следующий вход в систему"
+
+msgid "Diagnose a crash without deleting cached files"
+msgstr "Проверить запуск после сбоя, сохранив файлы кэша"
+
+msgid "For one session hics skips QML and graphics caches unless you set their behavior explicitly. Sign out and back in when convenient. Safe mode takes priority."
+msgstr "На один сеанс hics отключит кэши QML и графики, если вы не задали их поведение явно. Когда будет удобно, выйдите из сеанса и войдите снова. Безопасный режим имеет приоритет."
+
+msgid "Try automatically after a crash"
+msgstr "Пробовать автоматически после сбоя"
+
+msgid "At most once per day"
+msgstr "Не чаще одного раза в сутки"
+
+msgid "Cancel scheduled trial"
+msgstr "Отменить пробный запуск"
+
+msgid "Schedule one trial launch"
+msgstr "Запланировать один пробный запуск"
+
+msgid "Trial skipped because both caches are explicitly configured."
+msgstr "Пробный запуск пропущен. Для обоих кэшей заданы явные настройки."
