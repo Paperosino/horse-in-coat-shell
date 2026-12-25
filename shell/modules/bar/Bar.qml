@@ -117,17 +117,10 @@ Item {
         } else if (id === "tray" && Config.bar.popouts.tray) {
             const tray = ch.item as Tray;
             if (!Config.bar.tray.compact || (tray.expanded && !tray.expandIcon.contains(mapToItem(tray.expandIcon, x, height / 2)))) {
-                const item = tray.layout.childAt(mapToItem(tray.layout, x, height / 2).x, tray.layout.height / 2);
-                let index = -1;
-                for (let i = 0; i < tray.items.count; i++) {
-                    if (tray.items.itemAt(i) === item) {
-                        index = i;
-                        break;
-                    }
-                }
-                const trayItem = tray.items.itemAt(index);
-                if (trayItem) {
-                    popouts.currentName = `traymenu${index}`;
+                const trayItem = tray.layout.childAt(mapToItem(tray.layout, x, height / 2).x, tray.layout.height / 2) as TrayItem;
+                if (trayItem?.modelData?.hasMenu) {
+                    popouts.trayTarget = trayItem.modelData;
+                    popouts.currentName = "traymenu";
                     popouts.currentCenter = Qt.binding(() => trayItem.mapToItem(root.parent, trayItem.width / 2, 0).x);
                     popouts.hasCurrent = true;
                 } else {

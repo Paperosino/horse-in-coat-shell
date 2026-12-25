@@ -27,6 +27,7 @@ Item {
 
     property alias currentName: popoutState.currentName
     property alias hasCurrent: popoutState.hasCurrent
+    property alias trayTarget: popoutState.trayTarget
     property alias taskButton: popoutState.taskButton
     property real currentCenter
 

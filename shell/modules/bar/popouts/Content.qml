@@ -16,11 +16,6 @@ Item {
     readonly property Popout currentPopout: viewport.contentItem.children.find(c => c.shouldBeActive) ?? null
     readonly property Item current: currentPopout?.item ?? null
 
-    readonly property var trayItemsToIndices: SystemTray.items.values.filter(i => i.status !== Status.Passive && !GlobalConfig.bar.tray.hiddenIcons.includes(i.id)).reduce((acc, item, i) => {
-        acc[item.id] = i;
-        return acc;
-    }, {})
-
     readonly property real inset: Tokens.padding.large
     implicitWidth: currentPopout ? Math.min(currentPopout.implicitWidth + inset * 2, popouts.screen.width - 2 * inset) : 0
     readonly property real heightLimit: popouts.screen.height * 0.8
@@ -122,7 +117,9 @@ Item {
 
                 required property SystemTrayItem modelData
 
-                name: `traymenu${root.trayItemsToIndices[modelData.id]}`
+                // Panel-specific filtering and duplicate application IDs make indices unsafe.
+                name: "traymenu"
+                selected: modelData !== null && modelData === root.popouts.trayTarget
                 sourceComponent: trayMenuComp
 
                 Connections {
@@ -141,7 +138,7 @@ Item {
 
                     TrayMenu {
                         popouts: root.popouts
-                        trayItem: trayMenu.modelData.menu
+                        trayItem: trayMenu.modelData?.menu ?? null
                     }
                 }
             }
@@ -152,7 +149,8 @@ Item {
         id: popout
 
         required property string name
-        readonly property bool shouldBeActive: root.popouts.currentName === name && !(["tasks", "activewindow"].includes(name) && Presentation.privateOn(root.hostWindow?.screen))
+        property bool selected: true
+        readonly property bool shouldBeActive: selected && root.popouts.currentName === name && !(["tasks", "activewindow"].includes(name) && Presentation.privateOn(root.hostWindow?.screen))
         property bool ready: true
 
         anchors.centerIn: parent
