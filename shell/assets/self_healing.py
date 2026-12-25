@@ -1,6 +1,7 @@
 """One-shot recovery worker. The journal never contains file contents."""
 import fcntl
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -18,6 +19,7 @@ import healing_units as units
 LOG = STATE/'self-healing.json'
 BACK = STATE/'healing-backups'
 FILE_RULES = ('associations','autostart','gtk','qt','icons','mime','fonts')
+LINKS = ('network','bluetooth','dns')
 SESSION = ('environment','cursor','bindings')
 
 
@@ -94,7 +96,7 @@ def commit(row,changes,save):
             raise ValueError('Still invalid')
 
 
-def process(op,key='',value=''):
+def process(op,key='',value='',context=None):
     now=int(time.time())
     journal=read_json(LOG)
     history=journal.setdefault('history',[])
@@ -117,7 +119,7 @@ def process(op,key='',value=''):
         policy.set_rule(key,value=='on')
     if op=='resume' and key not in units.UNITS:
         raise ValueError()
-    if op=='fix' and key not in SESSION+FILE_RULES+units.UNITS:
+    if op=='fix' and key not in SESSION+FILE_RULES+units.UNITS+LINKS:
         raise ValueError()
     for row in history:
         if now-row['stamp']>=7*86400 and row['state'] not in ('pending','undoing'):
@@ -140,8 +142,8 @@ def process(op,key='',value=''):
         raise ValueError('Expired')
     startup=units.UNITS+SESSION+FILE_RULES
     rules={'check':startup,'auto':startup,'wake':units.UNITS+SESSION,
-           'failures':units.UNITS+('autostart',),'fix':(key,),'resume':(key,)}.get(op,())
-    auto=op in ('auto','wake','failures')
+           'links':LINKS[:2],'lookup':('dns',),'failures':units.UNITS+('autostart','associations'),'fix':(key,),'resume':(key,)}.get(op,())
+    auto=op in ('auto','wake','failures','links','lookup')
     failed=None
     for rule in rules:
         if auto and not policy.enabled(rule):
@@ -158,7 +160,8 @@ def process(op,key='',value=''):
             if rule not in failed:
                 status[rule]='ok'
                 continue
-        if auto and now-attempts.get(rule,0)<86400:
+        cooldown=90 if rule in LINKS[:2] and status.get(rule)=='fixed' else 86400
+        if auto and now-attempts.get(rule,0)<cooldown:
             if rule in units.UNITS:
                 status[rule]='cooldown'
             continue
@@ -172,7 +175,13 @@ def process(op,key='',value=''):
         row=dict(id=os.urandom(16).hex(),stamp=now,rule=rule,files=[],state='checking')
         try:
             changes=[]
-            if rule in units.UNITS:
+            if rule in LINKS:
+                import healing_links
+                target=healing_links.plan(rule,context or {})
+                if not target:
+                    status[rule]='empty' if rule=='dns' else 'ok'
+                    continue
+            elif rule in units.UNITS:
                 action=units.plan(rule)
                 if action in ('ok','blocked') or (action=='resume' and op!='resume') or (op=='resume' and action!='resume'):
                     status[rule]='found' if action=='start' else action
@@ -199,6 +208,10 @@ def process(op,key='',value=''):
                 continue
             attempts[rule]=now
             history.insert(0,row)
+            if rule in LINKS:
+                save()
+                report(row,healing_links.apply(rule,context or {},target))
+                continue
             if rule in units.UNITS:
                 save()
                 report(row,units.apply(rule,action))
@@ -247,6 +260,7 @@ if __name__=='__main__':
     with (STATE/'self-healing.lock').open('a') as lock:
         try:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            output(process(*sys.argv[1:]))
+            context=json.loads(sys.stdin.buffer.read(8193)) if sys.argv[1]=='links' else {}
+            output(process(*sys.argv[1:],context=context))
         except Exception as exc:
             output({'error':'hics · '+type(exc).__name__})

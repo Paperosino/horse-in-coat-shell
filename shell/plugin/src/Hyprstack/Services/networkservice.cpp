@@ -237,6 +237,7 @@ struct NetworkService::Worker {
         row[u"device"_s] = iface;
         row[u"state"_s] = deviceState(nm_device_get_state(d));
         row[u"connection"_s] = name;
+        row[u"connectionUuid"_s] = active ? str(nm_active_connection_get_uuid(active)) : QString();
         row[u"connected"_s] = online;
         row[u"failed"_s] = nm_device_get_state(d) == NM_DEVICE_STATE_FAILED;
         row[u"reason"_s] = int(nm_device_get_state_reason(d));
@@ -304,7 +305,19 @@ struct NetworkService::Worker {
       }
     for (auto it = unique.cbegin(); it != unique.cend(); ++it)
       aps << it.value();
-    post({{u"connectivity"_s,int(nm_client_get_connectivity(client))},
+    bool tunnelActive = false;
+    if (const auto *connections = nm_client_get_active_connections(client)) {
+      for (guint i = 0; i < connections->len; ++i) {
+        auto *ac = NM_ACTIVE_CONNECTION(connections->pdata[i]);
+        const auto type = str(nm_active_connection_get_connection_type(ac));
+        if (nm_active_connection_get_vpn(ac) || type == u"wireguard"_s || type == u"tun"_s) {
+          tunnelActive = true;
+          break;
+        }
+      }
+    }
+    post({{u"tunnelActive"_s, tunnelActive},
+          {u"connectivity"_s,int(nm_client_get_connectivity(client))},
           {u"connectivityCheckAvailable"_s,bool(nm_client_connectivity_check_get_available(client))},
           {u"connectivityCheckEnabled"_s,bool(nm_client_connectivity_check_get_enabled(client))},
           {u"connectivityCheckUri"_s,str(nm_client_connectivity_check_get_uri(client))},
