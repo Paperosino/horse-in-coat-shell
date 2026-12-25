@@ -183,3 +183,22 @@ esac
         self.assertEqual(path.read_bytes(),before)
         (self.apps/'gone.desktop').write_text('[Desktop Entry]\nHidden=true\n')
         self.assertEqual(self.worker('check')['status']['associations'],'ok')
+
+    def test_links_opt_in_and_no_identifiers_in_journal(self):
+        subprocess.run([sys.executable,'-c',"""import self_healing as h, healing_links as links
+from unittest.mock import Mock
+links.plan=Mock(return_value=True)
+links.apply=Mock(return_value='fixed')
+context={'bluetooth':['00:11:22:33:44:55'],'network':{'uuid':'private-id'}}
+h.process('links',context=context)
+h.process('lookup')
+links.plan.assert_not_called()
+for rule in ('network','bluetooth','dns'):
+    h.process('set',rule,'on')
+assert len(h.process('links',context=context)['events'])==2
+assert len(h.process('lookup')['events'])==1
+assert not h.process('links',context=context)['events']
+assert not h.process('lookup')['events']
+assert links.apply.call_count==3
+assert 'private-id' not in h.LOG.read_text() and '00:11' not in h.LOG.read_text()
+"""],env=self.env,check=True)

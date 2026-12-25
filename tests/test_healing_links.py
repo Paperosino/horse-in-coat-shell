@@ -75,3 +75,29 @@ class LinkRecovery(unittest.TestCase):
         proxy.Get.return_value=(3,5,7)
         self.assertEqual(links.apply('dns',{},True),'fixed')
         proxy.FlushCaches.assert_called_once_with(timeout=4)
+
+    def test_verify_activation_and_reject_wrong_profile(self):
+        self.device.get_state_reason.return_value=NM.DeviceStateReason.SUPPLICANT_DISCONNECT
+        target=links.network(self.context)
+        self.assertEqual(target,(self.uuid,'wlan0'))
+        def activate(*args,**kwargs):
+            self.device.get_state.return_value=NM.DeviceState.ACTIVATED
+        with patch.object(links.subprocess,'run',side_effect=activate) as command:
+            with self.assertRaises(RuntimeError):
+                links.apply('network',self.context,target)
+            self.assertEqual(command.call_args.args[0][-3:],[self.uuid,'ifname','wlan0'])
+            self.device.get_state.return_value=NM.DeviceState.DISCONNECTED
+            self.device.get_active_connection.return_value.get_uuid.return_value=self.uuid
+            self.assertEqual(links.apply('network',self.context,target),'fixed')
+
+    @patch.object(links.dbus,'Interface')
+    @patch.object(links.dbus,'SystemBus')
+    @patch.object(links,'bluez_objects')
+    def test_bluetooth_connect_rechecked(self,objects,bus,interface):
+        device=dict(Adapter='/radio',Address=self.context['bluetooth'][0],Paired=True,Trusted=True)
+        objects.return_value={'/radio':{links.ADAPTER:dict(Powered=True)},'/dev':{links.DEVICE:device}}
+        target=links.bluetooth(self.context)
+        with self.assertRaises(RuntimeError):
+            links.apply('bluetooth',self.context,target)
+        interface.return_value.Connect.side_effect=lambda **kwargs:device.update(Connected=True)
+        self.assertEqual(links.apply('bluetooth',self.context,target),'fixed')
