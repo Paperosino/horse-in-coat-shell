@@ -29,6 +29,8 @@ def allowed(rule, path):
         return False
     if rule in PALETTES:
         return path in [ROOT/name for name in PALETTES[rule]]
+    if rule=='associations':
+        return path.parent==ROOT and bool(re.fullmatch(r'(?:[\w-]+-)?mimeapps\.list',path.name))
     if rule=='mime':
         return path==APPS/'mimeinfo.cache'
     if rule=='icons':
@@ -203,7 +205,50 @@ def generate(rule):
     with tempfile.TemporaryDirectory(prefix='hics-repair-') as tmp:
         if rule in PALETTES:
             yield from palettes(rule,Path(tmp))
+        elif rule=='associations':
+            yield from associations()
         elif rule=='autostart':
             yield from autostart()
         else:
             yield from caches(rule,Path(tmp))
+
+
+def associations():
+    """Promote only an existing explicit fallback. Keep missing entries for undo."""
+    from default_apps_helper import mime_paths, app_dirs
+    from gi.repository import GioUnix
+    def lookup(name):
+        try:
+            return GioUnix.DesktopAppInfo.new(name)
+        except TypeError:  # PyGObject maps NULL from this constructor to TypeError.
+            return None
+    for path in dict.fromkeys(mime_paths()):
+        if path.parent!=ROOT or not path.is_file() or not allowed('associations',path):
+            continue
+        old=original('associations',path)
+        if not old or len(old)>524288:
+            continue
+        parser=configparser.ConfigParser(interpolation=None,delimiters=('=',))
+        parser.optionxform=str
+        parser.read_string(old.decode())
+        in_defaults=False
+        result=[]
+        for line in old.decode().splitlines(keepends=True):
+            if line.strip().startswith('['):
+                in_defaults=line.strip()=='[Default Applications]'
+            if in_defaults and '=' in line:
+                key,values=line.split('=',1)
+                mime=key.strip()
+                ids=values.strip().rstrip(';').split(';')
+                if (re.fullmatch(r'[\w.+-]+/[\w.+-]+',mime) and 2<=len(ids)<=32
+                        and all(re.fullmatch(r'[\w.+-]+\.desktop',item) for item in ids)
+                        and not any(os.path.lexists(base/ids[0]) for base in app_dirs())
+                        and not lookup(ids[0])):
+                    app=lookup(ids[1])
+                    removed=parser.get('Removed Associations',mime,fallback='').split(';')
+                    if app and not app.get_is_hidden() and mime in (app.get_supported_types() or []) and ids[1] not in removed:
+                        line=key+'='+values.replace(ids[0]+';'+ids[1],ids[1]+';'+ids[0],1)
+            result.append(line)
+        new=''.join(result).encode()
+        if new!=old:
+            yield path,old,new

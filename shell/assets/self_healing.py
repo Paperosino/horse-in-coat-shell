@@ -17,7 +17,7 @@ import healing_units as units
 
 LOG = STATE/'self-healing.json'
 BACK = STATE/'healing-backups'
-FILE_RULES = ('autostart','gtk','qt','icons','mime','fonts')
+FILE_RULES = ('associations','autostart','gtk','qt','icons','mime','fonts')
 SESSION = ('environment','cursor','bindings')
 
 

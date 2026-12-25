@@ -169,3 +169,17 @@ esac
         (self.root/'up').touch()
         self.assertEqual(self.worker('fix',self.unit)['status'][self.unit],'ok')
         self.assertNotIn('--user start ',self.trace.read_text())
+
+    def test_explicit_mime_fallback_and_undo(self):
+        self.config.mkdir()
+        path=self.config/'mimeapps.list'
+        before=b'# personal\n[Default Applications]\ntext/plain=gone.desktop;probe.desktop;\nimage/png=gone.desktop;probe.desktop;\n'
+        path.write_bytes(before)
+        self.assertEqual(self.worker('check')['status']['associations'],'found')
+        self.assertEqual(path.read_bytes(),before)
+        result=self.worker('fix','associations')
+        self.assertEqual(path.read_bytes(),before.replace(b'gone.desktop;probe.desktop',b'probe.desktop;gone.desktop',1))
+        self.worker('undo',result['events'][0]['id'])
+        self.assertEqual(path.read_bytes(),before)
+        (self.apps/'gone.desktop').write_text('[Desktop Entry]\nHidden=true\n')
+        self.assertEqual(self.worker('check')['status']['associations'],'ok')
