@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import Quickshell.Bluetooth
 import Hyprstack
 import Hyprstack.I18n
 import Hyprstack.Services
@@ -13,6 +14,8 @@ Singleton {
     property var status: ({})
     property var history: []
     property string pending: ""
+    property var beforeSleep: null
+    property bool dnsPending: false
     property bool refreshPending: false
     property bool locked: true
     readonly property bool busy: worker.busy
@@ -26,6 +29,10 @@ Singleton {
         return (states[event.state] ?? event.state) + (event.reason ? " · " + event.reason : "");
     }
     readonly property var labels: ({
+        associations: Tr.tr("Use the next saved application if the default is missing"),
+        network: Tr.tr("Reconnect the previous Wi-Fi or Ethernet profile after sleep"),
+        bluetooth: Tr.tr("Reconnect trusted Bluetooth devices after sleep"),
+        dns: Tr.tr("Clear the DNS cache after a lookup failure"),
         autostart: Tr.tr("Broken autostart entries"),
         shortcuts: Tr.tr("Application shortcuts"),
         directories: Tr.tr("Missing private folders"),
@@ -42,6 +49,10 @@ Singleton {
         bindings: Tr.tr("Restore missing shortcuts on unoccupied keys")
     })
     readonly property var details: ({
+        associations: Tr.tr("The missing default was replaced with the next compatible application in your list."),
+        network: Tr.tr("The original network profile is active again on the same interface."),
+        bluetooth: Tr.tr("Trusted devices disconnected during sleep were reconnected."),
+        dns: Tr.tr("The local DNS cache was cleared. Try the original address again."),
         autostart: Tr.tr("Repaired an invalid path in an autostart entry. The application was not launched."),
         gtk: Tr.tr("Restored missing or damaged GTK styles from the current palette."),
         qt: Tr.tr("Restored missing or damaged Qt colors from the current palette."),
@@ -53,6 +64,8 @@ Singleton {
         cursor: Tr.tr("Reapplied the saved cursor theme and size after a mismatch."),
     })
     readonly property var states: ({
+        partial: Tr.tr("Only some devices reconnected. Check Bluetooth settings."),
+        empty: Tr.tr("The cache is empty or systemd-resolved is unavailable."),
         blocked: Tr.tr("Check the service settings and journal before restarting."),
         resume: Tr.tr("Start limit reached. Check the first failure before resetting the limit."),
         unavailable: Tr.tr("Cannot reach the user service manager."),
@@ -68,8 +81,8 @@ Singleton {
         checking: Tr.tr("Verification interrupted")
     })
     FeatureBackend { id: worker; helper: "self_healing.py" }
-    function request(args: var): void {
-        worker.call(args, null, result => {
+    function request(args: var, payload = null): void {
+        worker.call(args, payload, result => {
             if (!result?.rules) return;
             if (["wake", "auto"].includes(args[0]) && root.refreshPending && !root.locked) {
                 root.refreshPending = false;
@@ -105,6 +118,8 @@ Singleton {
         if (!locked) delay.restart();
     }
     onLockedChanged: {
+        if (!locked && beforeSleep?.resumed) linksDelay.restart();
+        if (!locked && dnsPending) failuresDelay.restart();
         if (locked) delay.stop();
         else if (pending) delay.restart();
         else if (refreshPending) schedule("wake");
@@ -113,6 +128,10 @@ Singleton {
         target: LaunchIssues
         function onFreshFailures(failures: var): void {
             if (Quickshell.env("HYPRSTACK_NESTED") || !LaunchIssues.automatic) return;
+            if (root.rules.dns && failures.some(row => row.key === "dns")) {
+                root.dnsPending = true;
+                failuresDelay.restart();
+            }
             if (failures.some(row => row.name.endsWith("@autostart.service") ? root.rules.autostart : root.rules[row.name] === true))
                 failuresDelay.restart();
         }
@@ -123,12 +142,46 @@ Singleton {
         onTriggered: {
             if (root.locked) { root.schedule("auto"); return; }
             if (root.busy) { restart(); return; }
+            if (root.dnsPending) {
+                root.dnsPending = false;
+                root.request(["lookup"]);
+            }
             root.request(["failures"]);
         }
     }
     Connections {
         target: SessionManager
-        function onResumed(): void { root.schedule("wake"); }
+        function onAboutToSleep(): void {
+            linksDelay.stop();
+            root.beforeSleep = null;
+            if (Quickshell.env("HYPRSTACK_NESTED") || !LaunchIssues.automatic) return;
+            const connected = Nmcli.deviceStatus.filter(d => d.connected);
+            const device = connected.length === 1 ? connected[0] : null;
+            const profile = root.rules.network && Nmcli.state.tunnelActive === false && device?.connectionUuid
+                ? {uuid:device.connectionUuid, iface:device.interface} : null;
+            const addresses = root.rules.bluetooth ? Bluetooth.devices.values
+                .filter(d => d.paired && d.connected && d.trusted).map(d => d.address).slice(0,4) : [];
+            if (profile || addresses.length) root.beforeSleep = {network:profile, bluetooth:addresses};
+        }
+        function onResumed(): void {
+            root.schedule("wake");
+            if (root.beforeSleep) {
+                root.beforeSleep.resumed = Date.now();
+                linksDelay.restart();
+            }
+        }
+    }
+    Timer {
+        id: linksDelay
+        interval: 6000
+        onTriggered: {
+            if (!root.beforeSleep) return;
+            if (Date.now() - root.beforeSleep.resumed > 90000) { root.beforeSleep = null; return; }
+            if (root.locked || root.busy) { restart(); return; }
+            const context = root.beforeSleep;
+            root.beforeSleep = null;
+            if (LaunchIssues.automatic) root.request(["links"], context);
+        }
     }
     Timer {
         id: delay

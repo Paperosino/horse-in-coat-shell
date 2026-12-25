@@ -264,7 +264,7 @@ Singleton {
         if (!watching || !latest || latest.stamp <= Math.max(result.seen, notified) || locked) return;
         const cutoff = Math.max(result.seen, notified);
         notified = latest.stamp;
-        freshFailures(rows.filter(row => row.stamp > cutoff && row.name.endsWith(".service")));
+        freshFailures(rows.filter(row => row.stamp > cutoff && Date.now()*1000-row.stamp < 120000000 && (row.key === "dns" || row.name.endsWith(".service"))));
         if (!receipt(latest))
             Toaster.toast(title(latest.name), labels[latest.key] ?? labels.service, "error", Toast.Warning, 9000, latest);
         for (const record of repairs) {

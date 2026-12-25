@@ -16019,3 +16019,42 @@ msgstr "Фоновые службы hics"
 
 msgid "Start failed services only. Running and stopped services are left alone."
 msgstr "Восстанавливать только после сбоя. Работающие и остановленные службы сохранят своё состояние."
+
+msgid "Use the next saved application if the default is missing"
+msgstr "Использовать следующее приложение из списка, если основное удалено"
+
+msgid "Reconnect the previous Wi-Fi or Ethernet profile after sleep"
+msgstr "Восстанавливать подключение Wi-Fi или Ethernet после сна"
+
+msgid "Reconnect trusted Bluetooth devices after sleep"
+msgstr "Подключать доверенные устройства Bluetooth после сна"
+
+msgid "Clear the DNS cache after a lookup failure"
+msgstr "Очищать кэш DNS при ошибке поиска адреса"
+
+msgid "The missing default was replaced with the next compatible application in your list."
+msgstr "Вместо удалённого приложения назначено следующее совместимое из вашего списка."
+
+msgid "The original network profile is active again on the same interface."
+msgstr "Прежний сетевой профиль снова активен на том же интерфейсе."
+
+msgid "Trusted devices disconnected during sleep were reconnected."
+msgstr "Связь с доверенными устройствами Bluetooth после сна восстановлена."
+
+msgid "The local DNS cache was cleared. Try the original address again."
+msgstr "Локальный кэш DNS очищен. Попробуйте снова открыть адрес."
+
+msgid "Only some devices reconnected. Check Bluetooth settings."
+msgstr "Подключились не все устройства. Проверьте настройки Bluetooth."
+
+msgid "The cache is empty or systemd-resolved is unavailable."
+msgstr "Кэш пуст или служба systemd-resolved недоступна."
+
+msgid "Network and Bluetooth"
+msgstr "Сеть и Bluetooth"
+
+msgid "Only connections active before sleep are eligible. VPN profiles, disabled radios and DNS servers are left unchanged."
+msgstr "Восстанавливаются только подключения, активные перед сном. Профили VPN, выключенные адаптеры и серверы DNS остаются без изменений."
+
+msgid "Clear DNS cache now"
+msgstr "Очистить кэш DNS сейчас"

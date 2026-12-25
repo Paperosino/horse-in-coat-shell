@@ -37,18 +37,20 @@ PageBase {
                 onClicked: SelfHealing.request(["check"])
             }
             Repeater {
-                model: Object.keys(SelfHealing.status).filter(k => ["found","failed","conflict","reverted","resume","blocked","cooldown","changed"].includes(SelfHealing.status[k]))
+                model: Object.keys(SelfHealing.status).filter(k => ["found","failed","conflict","reverted","resume","blocked","cooldown","changed","partial"].includes(SelfHealing.status[k]))
                 delegate: RowButton {
                     required property string modelData
                     readonly property string outcome: SelfHealing.status[modelData] ?? ""
-                    readonly property string actionText: outcome === "blocked" ? Tr.tr("User services and timers")
+                    readonly property bool link: ["network","bluetooth"].includes(modelData)
+                    readonly property string actionText: link ? Tr.tr("Settings") : outcome === "blocked" ? Tr.tr("User services and timers")
                         : outcome === "resume" ? Tr.tr("Reset limit and start") : Tr.tr("Repair")
                     text: actionText + " · " + SelfHealing.label(modelData)
                     subtext: SelfHealing.states[SelfHealing.status[modelData]]
                     icon: "build"
                     disabled: SelfHealing.busy || SelfHealing.status[modelData] === "conflict"
                     onClicked: {
-                        if (outcome === "blocked") root.nState.openPage("services");
+                        if (link) root.nState.openPage(modelData);
+                        else if (outcome === "blocked") root.nState.openPage("services");
                         else SelfHealing.request([outcome === "resume" ? "resume" : "fix",modelData]);
                     }
                 }
@@ -56,8 +58,9 @@ PageBase {
         }
         Repeater {
             model: [
-                {name:Tr.tr("Application launch"), icon:"apps", keys:["autostart","shortcuts","directories"]},
+                {name:Tr.tr("Application launch"), icon:"apps", keys:["autostart","shortcuts","directories","associations"]},
                 {name:Tr.tr("Themes and caches"), icon:"palette", keys:["gtk","qt","icons","fonts","mime"]},
+                {name:Tr.tr("Network and Bluetooth"), icon:"wifi", keys:["network","dns","bluetooth"]},
                 {name:Tr.tr("Audio services"), icon:"volume_up", keys:SelfHealing.audioUnits},
                 {name:Tr.tr("Desktop portals"), icon:"screen_share", keys:SelfHealing.portalUnits},
                 {name:Tr.tr("hics background services"), icon:"settings", keys:SelfHealing.desktopUnits},
@@ -76,6 +79,12 @@ PageBase {
                     wrapMode: Text.Wrap
                     text: Tr.tr("Start failed services only. Running and stopped services are left alone.")
                 }
+                StyledText {
+                    visible: group.modelData.keys[0] === "network"
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: Tr.tr("Only connections active before sleep are eligible. VPN profiles, disabled radios and DNS servers are left unchanged.")
+                }
                 Repeater {
                     model: group.modelData.keys
                     delegate: ToggleRow {
@@ -86,6 +95,14 @@ PageBase {
                         enabled: !SelfHealing.busy && LaunchIssues.automatic
                         onToggled: SelfHealing.request(["set",modelData,checked ? "on" : "off"])
                     }
+                }
+                RowButton {
+                    visible: group.modelData.keys[0] === "network"
+                    text: Tr.tr("Clear DNS cache now")
+                    subtext: SelfHealing.states[SelfHealing.status.dns] ?? ""
+                    icon: "refresh"
+                    disabled: SelfHealing.busy
+                    onClicked: SelfHealing.request(["fix","dns"])
                 }
             }
         }
