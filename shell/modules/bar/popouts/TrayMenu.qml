@@ -141,7 +141,7 @@ StackView {
                                 asynchronous: true
                                 implicitSize: label.implicitHeight
 
-                                source: itemObject.modelData?.icon ?? ""
+                                source: itemObject.modelData ? itemObject.modelData.icon : ""
                             }
                         }
 
