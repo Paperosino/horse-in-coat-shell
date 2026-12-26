@@ -14,8 +14,10 @@ Item {
     objectName:"windowMenu"
     required property ShellScreen screen
     property var request: null
-    readonly property var window: Hypr.toplevels.values.find(w => w.lastIpcObject.address === request?.address && w.lastIpcObject.stableId === request?.stableId) ?? null
-    visible: request !== null
+    readonly property var window: request && Hypr.stacking
+        ? Hypr.toplevels.values.find(w => w.lastIpcObject.address === request.address && w.lastIpcObject.stableId === request.stableId) ?? null
+        : null
+    visible: !!window
     focus: visible
     onWindowChanged: if (!window) request = null
     Keys.onEscapePressed: request = null
@@ -29,9 +31,12 @@ Item {
     Connections {
         target: Hypr
         function onTitlebarMenuRequested(data): void {
-            if (data.monitor !== Hypr.monitorFor(root.screen)?.name || !Hypr.stacking) { root.request=null; return; }
-            ShellState.closeDrawers();
+            if (!data?.address || !data.stableId || data.monitor !== Hypr.monitorFor(root.screen)?.name || !Hypr.stacking) { root.request=null; return; }
             root.request=data;
+            // A late event can arrive when the client has already disappeared.
+            // null -> null does not emit windowChanged.
+            if (!root.window) { root.request = null; return; }
+            ShellState.closeDrawers();
             viewport.contentY = 0;
             firstAction.focusAction();
         }

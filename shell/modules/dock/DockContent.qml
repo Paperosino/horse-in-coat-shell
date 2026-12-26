@@ -325,6 +325,7 @@ Item {
         && Math.abs(openSurface.width - width) < 1 && Math.abs(openSurface.x) < 1
     property var menuTask: null
     property bool menuOpen: false
+    onMenuTaskChanged: if (menuOpen && !menuTask) closeMenu()
     function closeMenu(): void { menuOpen = false; previewDelay.stop(); previewReset.stop(); hoveredWindow = previewWindow = null; previewWarm = false; }
     function closePopups(): void { listOpen = false; closeMenu(); }
     function dismissOutside(item: Item, x: real, y: real): void {
@@ -587,6 +588,7 @@ Item {
 
                         function showMenu(): void {
                             root.closePopups();
+                            menuScroll.contentY = 0;
                             root.menuTask = task;
                             root.menuOpen = true;
                             taskMenu.forceActiveFocus();
@@ -863,6 +865,7 @@ Item {
         Keys.onEscapePressed: root.closeMenu()
         Behavior on progress { Anim { type: Anim.Emphasized } }
         Flickable {
+            id: menuScroll
             anchors.fill: parent
             contentHeight: menuColumn.implicitHeight + 24 * Tokens.scale
             contentWidth: width

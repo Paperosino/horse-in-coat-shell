@@ -288,6 +288,7 @@ ShellRoot {
    if(value==="launcher")ShellState.setLauncher(win.screenState,true);
    if(value==="grid")find(panels.dock,"dockAppsButton").activate(Qt.LeftButton);
    if(value==="close"){root.checkAudio=false;ShellState.closeDrawers();}
+   if(value==="staleTitle")Hypr.titlebarMenuRequested({address:"0x0",stableId:"dead",monitor:Hypr.focusedMonitor.name});
    if(value==="openOverview")Overview.toggle();
    if(value==="dashboard")win.screenState.dashboard=true;
    if(value==="logout")logout.visible=true;
@@ -697,6 +698,8 @@ ShellRoot {
     def settled(process):
         w=window(process)
         return json.loads(ctl('repl','return hl.plugin.hyprbars.animate_window('+json.dumps(w['address'])+','+json.dumps(w['stableId'])+',"geometry-state")'))['settled']
+    command('staleTitle')
+    assert not state()['menu'], 'Stale titlebar request captured keyboard or pointer'
     def menu():
         command('close');wait(lambda:settled(a),'Geometry did not settle');w=window(a);click(w['at'][0]+100,w['at'][1]-16,273);return wait(lambda:(s:=state()) and s['menu'] and s,'Native right click did not open menu')
     time.sleep(.55)
