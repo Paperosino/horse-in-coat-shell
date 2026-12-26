@@ -227,8 +227,8 @@ class Scene {
                 case 28: case 96: action = "overviewAccept"; break;
                 case 15: action = mods & static_cast<uint32_t>(Input::HL_MODIFIER_SHIFT) ? "overviewBackcycle" : "overviewCycle"; break;
                 case 35: case 105: action = "overviewH"; break;
-                case 36: case 108: action = "overviewJ"; break;
-                case 37: case 103: action = "overviewK"; break;
+                case 36: case 108: action = m_stacking ? "overviewRowDown" : "overviewJ"; break;
+                case 37: case 103: action = m_stacking ? "overviewRowUp" : "overviewK"; break;
                 case 38: case 106: action = "overviewL"; break;
                 case 24: if (mods & static_cast<uint32_t>(Input::HL_MODIFIER_META)) action = "overview"; break;
                 case 16: if (mods & static_cast<uint32_t>(Input::HL_MODIFIER_META)) action = "overviewClose"; break;

@@ -38,7 +38,7 @@ function grid(windows, width, height) {
         var row = Math.floor(index / best.columns), col = index % best.columns;
         var rowCount = Math.min(best.columns, windows.length - row * best.columns);
         var rowWidth = rowCount * best.cellW + (rowCount - 1) * gap;
-        return {address: win.address,
+        return {address: win.address, gridRow: row,
             x: (width - rowWidth) / 2 + col * (best.cellW + gap) + (best.cellW - outerW * scale) / 2 + (ext.left || 0) * scale,
             y: top + row * (best.cellH + gap) + (best.cellH - outerH * scale) / 2 + (ext.top || 0) * scale,
             width: w, height: h};
@@ -152,6 +152,9 @@ function neighbor(frames, index, dx, dy) {
     var best = index, score = Infinity;
     frames.forEach(function(frame, i) {
         if (i === index) return;
+        // A centred short row can be closer horizontally than the next card
+        // in this row. Only consider the requested row in the stacking grid.
+        if (from.gridRow !== undefined && frame.gridRow !== from.gridRow + dy) return;
         var x = frame.x + frame.width / 2 - fx, y = frame.y + frame.height / 2 - fy;
         var forward = x * dx + y * dy, sideways = Math.abs(x * dy - y * dx);
         if (forward <= 1) return;
@@ -195,7 +198,7 @@ function navigate(snapshot, selected, workspace, direction, frames) {
         const edge = group[direction === "HOME" ? 0 : group.length - 1];
         return {address: edge?.address ?? "", workspace: workspace};
     }
-    if (!["H", "J", "K", "L"].includes(direction))
+    if (!["H", "J", "K", "L"].includes(direction) && !(snapshot.mode === "stacking" && ["UP", "DOWN"].includes(direction)))
         return {address: selected, workspace: workspace};
     if (snapshot.mode === "stacking") {
         if (direction === "J" || direction === "K") {
@@ -206,7 +209,7 @@ function navigate(snapshot, selected, workspace, direction, frames) {
         }
         const addresses = new Set(windows.filter(w => w.workspace === workspace).map(w => w.address));
         frames = frames.filter(f => addresses.has(f.address));
-        var vectors = {H: [-1, 0], L: [1, 0], K: [0, -1], J: [0, 1]};
+        var vectors = {H: [-1, 0], L: [1, 0], UP: [0, -1], DOWN: [0, 1]};
         var vector = vectors[direction];
         if (!vector) return {address: selected, workspace: workspace};
         var index = neighbor(frames, frames.findIndex(function(f) { return f.address === selected; }), vector[0], vector[1]);

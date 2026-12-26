@@ -291,6 +291,8 @@ Singleton {
     CustomShortcut { name: "overviewJ"; description: "Overview down"; onPressed: root.navigate("J") }
     CustomShortcut { name: "overviewK"; description: "Overview up"; onPressed: root.navigate("K") }
     CustomShortcut { name: "overviewL"; description: "Overview right"; onPressed: root.navigate("L") }
+    CustomShortcut { name: "overviewRowUp"; description: "Previous window row in overview"; onPressed: root.navigate("UP") }
+    CustomShortcut { name: "overviewRowDown"; description: "Next window row in overview"; onPressed: root.navigate("DOWN") }
     CustomShortcut { name: "overviewFirst"; description: "First window on desktop"; onPressed: root.navigate("HOME") }
     CustomShortcut { name: "overviewLast"; description: "Last window on desktop"; onPressed: root.navigate("END") }
     CustomShortcut { name: "overviewPreviousDesktop"; description: "Previous desktop in overview"; onPressed: root.navigate("K") }
