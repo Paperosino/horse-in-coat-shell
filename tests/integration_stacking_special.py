@@ -126,6 +126,17 @@ with tempfile.TemporaryDirectory(prefix='hics-special-stacking-') as directory:
         action('maximize-unset')
         wait(lambda:window(apps[0].pid)['size']==target['size'],'Cross-desktop drop lost restore geometry')
         print('PASS: cross-desktop drop keeps maximized placement and restore size',flush=True)
+        assert drop(desktop,wid)=='true'
+        snap_args=','.join(json.dumps(arg) for arg in (target['address'],target['stableId'],'bottom-right','WAYLAND-1'))
+        assert ctl('repl','return hyprstack_layouts.snap('+snap_args+')')=='true'
+        corner=window(apps[0].pid)
+        assert corner['at'][0]==640 and corner['size'][0]==640
+        assert drop(wid,desktop,other)=='true'
+        moved=window(apps[0].pid)
+        assert moved['at']==corner['at'] and moved['size']==corner['size'] and not special_open()
+        action('drag-restore')
+        wait(lambda:window(apps[0].pid)['size']==target['size'],'Cross-desktop drop lost pre-snap size')
+        print('PASS: cross-desktop drop preserves the corner and pre-snap size',flush=True)
         action('minimize')
         def minimized_on(workspace):
             return any(w['address']==target['address'] and w['minimized'] and w['workspace']==workspace
