@@ -97,7 +97,10 @@ StyledWindow {
     // A compositor grab would compete with the exclusive layer on first map.
     readonly property bool launcherFocus: panelsObject.launcher.shouldBeActive || (inOverview && screenState.launcher)
     // Only an explicitly opened menu or confirmation acquires keyboard input.
-    readonly property bool popupFocus: interactions.menuVisible || interactions.utilityDialog
+    // A client finishing startup can take OnDemand focus during menu navigation.
+    // Use the popup layer alone until dismissal, leaving overview input untouched.
+    readonly property bool dockMenuFocus: panelsObject.dock.menuOpen && !inOverview
+    readonly property bool popupFocus: interactions.menuVisible || interactions.utilityDialog || dockMenuFocus
     WlrLayershell.keyboardFocus: launcherFocus || popupFocus ? WlrKeyboardFocus.Exclusive : titlebarMenu.visible || screenState.sidebar || screenState.dashboard || screenState.launcher || screenState.session || screenState.clipboard || panelsObject.dock.listOpen || panelsObject.dock.menuOpen
         ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 

@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import select
 import shlex
 import shutil
 import subprocess
@@ -88,7 +89,7 @@ ShellRoot {
   let buttons=[],appsButtons=[],titles=[],clocks=[],captures=[];root.find(dock,"dockAppsButton",appsButtons);root.find(dock.previewSurface,"dockWindowCapture",captures);root.find(win.contentItem,"taskbarClock",clocks);root.find(dock,"dockTaskButton",buttons);root.find(dock,"dockWindowTitle",titles);
   const browsers=[];root.find(dock,"browserFixture",browsers);
   const choice=browsers[0]?.currentItem;
-  status.setText(JSON.stringify({ownsMenu:!!dock.menuTask,scans:dock.targetScans,shown:dock.visible,hidden:dock.hiddenFraction,edge:root.box(dock.parent.dockEdge),choice:choice ? root.box(choice) : null,query:browsers[0]?.search.text,overview:Overview.active,started:Overview.nativeStarted,selected:Overview.selectedWorkspace,screenSize:{w:win.width,h:win.height},key:dock.testKey,clicks:dock.testClicks,presses:dock.testPresses,cancels:dock.testCancels,dockWidth:dock.width,wavePosition:dock.wavePosition,hoverAmount:dock.hoverAmount,dockBox:root.box(dock),membraneShapes:dock.membraneShapes,membraneBounds:dock.membraneBounds,clipboard:win.screenState.clipboard,clipboardBox:root.box(ShellState.componentsFor(win.screen).panels.clipboard),listOpen:dock.listOpen,open:dock.menuOpen,warm:dock.previewWarm,hover:!!dock.hoveredWindow,preview:dock.previewSurface.visible,
+  status.setText(JSON.stringify({menuFocus:dock.menuSurface.activeFocus,dockFocus:win.dockMenuFocus,ownsMenu:!!dock.menuTask,scans:dock.targetScans,shown:dock.visible,hidden:dock.hiddenFraction,edge:root.box(dock.parent.dockEdge),choice:choice ? root.box(choice) : null,query:browsers[0]?.search.text,overview:Overview.active,started:Overview.nativeStarted,selected:Overview.selectedWorkspace,screenSize:{w:win.width,h:win.height},key:dock.testKey,clicks:dock.testClicks,presses:dock.testPresses,cancels:dock.testCancels,dockWidth:dock.width,wavePosition:dock.wavePosition,hoverAmount:dock.hoverAmount,dockBox:root.box(dock),membraneShapes:dock.membraneShapes,membraneBounds:dock.membraneBounds,clipboard:win.screenState.clipboard,clipboardBox:root.box(ShellState.componentsFor(win.screen).panels.clipboard),listOpen:dock.listOpen,open:dock.menuOpen,warm:dock.previewWarm,hover:!!dock.hoveredWindow,preview:dock.previewSurface.visible,
    captureGeometry:captures[0]?root.box(captures[0]):null,hasContent:captures[0]?.hasContent??false,sourceSize:captures[0]?.sourceSize??null,source:!!dock.previewWindow?.wayland,previewReveal:dock.previewSurface.reveal,previewTitle:dock.previewWindow?.title??"",clocks:clocks.map(c=>root.box(c)),previewBox:root.box(dock.previewSurface),menu:root.box(dock.menuSurface),
    appsButtons:appsButtons.map(b=>Object.assign(root.box(b),{wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),
    buttons:buttons.map(b=>Object.assign(root.box(b),{visualInfo:root.visualInfo(b),badgeCount:b.badgeCount,key:b.modelData,identity:b.testIdentity,windowCount:b.windows.length,wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),focusedTitle:titles.findIndex(t=>t.keyFocused),titleNames:titles.map(t=>t.text),titles:titles.map(t=>root.box(t))}));
@@ -157,9 +158,18 @@ ShellRoot {
             for flag,filename in [('client-header','virtual-keyboard.h'),('private-code','virtual-keyboard.c')]:
                 subprocess.run(['wayland-scanner',flag,fixtures/'virtual-keyboard.xml',base/filename],check=True)
             subprocess.run(['cc',fixtures/'virtual-keyboard-stream.c',base/'virtual-keyboard.c','-I',base,'-lwayland-client','-lxkbcommon','-o',base/'keyboard'],check=True)
+            keyboard=subprocess.Popen([base/'keyboard'],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+            processes.append(keyboard)
+            def response(expected):
+                assert select.select([keyboard.stdout],[],[],3)[0], 'Virtual keyboard timeout'
+                assert keyboard.stdout.readline().strip()==expected
+            response('ready')
             def keys(codes):
-                events="".join(f"key {k} 1\nkey {k} 0\n" for k in codes)
-                subprocess.run([base/'keyboard'],env=env,input=events,text=True,capture_output=True,timeout=3,check=True)
+                for code in codes:
+                    for pressed in (1,0):
+                        keyboard.stdin.write(f"key {code} {pressed}\n")
+                        keyboard.stdin.flush()
+                        response('ok')
             return keys
         if check_overview:
             def ctl(lua):
@@ -336,6 +346,10 @@ ShellRoot {
         if os.environ.get('HICS_DOCK_MENU_KEYS'):
             keys=keyboard_sender()
             open_menu()
+            wait_for(lambda s:s.get('dockFocus') and s.get('menuFocus'))
+            click(50,350)
+            wait_for(lambda s:not s.get('open') and s.get('dockFocus') is False)
+            open_menu()
             for code,index in ((108,0),(108,1),(108,0),(103,1),(102,0),(107,1),(15,-1)):
                 keys([code])
                 wait_for(lambda s:s.get('open') and s.get('focusedTitle')==index,3)
@@ -378,10 +392,14 @@ ShellRoot {
             wait_for(lambda s:1<s.get('focusedTitle',-1)<11)
             keys([104])
             wait_for(lambda s:s.get('focusedTitle')==0)
-            keys([107,109])
-            wait_for(lambda s:s.get('focusedTitle')==11)
+            for _ in range(5):
+                keys([107,109])
+                wait_for(lambda s:s.get('focusedTitle')==11)
+                keys([102,104])
+                wait_for(lambda s:s.get('focusedTitle')==0)
             keys([1])
             wait_for(lambda s:not s.get('ownsMenu') and not s.get('titles'))
+            wait_for(lambda s:s.get('dockFocus') is False and not s.get('menuFocus'))
             print('PASS: dock menu paging, boundary clamp and delegate cleanup',flush=True)
             print('PASS: dock window arrows, wrap, Home, End, Tab and Escape')
             raise SystemExit(0)
