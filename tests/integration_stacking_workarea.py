@@ -123,6 +123,16 @@ ShellRoot {
    resize_nested_compositor(compositor.pid)
    wait(lambda:monitor()['width']==1280,'Output did not grow')
    wait(snapped,'Corner snap did not grow with output')
+   for mode,edge,depth in (('tiling','left',75),('scrolling','right',61)):
+    ctl('eval',f'hyprstack_layouts.set_mode("{mode}")')
+    wait(lambda:not window(app.pid)['floating'],'Window stayed floating in '+mode)
+    if mode=='scrolling':
+     wait(lambda:ctl('repl','local w=hl.get_window("address:'+w['address']+'");return w.layout and w.layout.column~=nil')=='true','No scrolling column')
+    reserve(edge,depth,True)
+    wait(lambda:monitor()['reserved'][0 if edge=='left' else 2]>=depth,'Side dock not moved')
+    ctl('eval','hyprstack_layouts.set_mode("stacking")')
+    wait(snapped,'Corner not recovered after '+mode)
+   print('PASS:',klass,'corner survives tiling, stacking and scrolling round trips',flush=True)
    action(w,'drag-restore')
    wait(lambda:window(app.pid)['size']==[500,280],'Lost original size after snap changes')
    print('PASS:',klass,'corner follows panel edges, minimize/restore and output resize',flush=True)

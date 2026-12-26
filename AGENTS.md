@@ -296,6 +296,11 @@
   maximized окна. Проверять реальные resize/move, scale1.25 и перенос output,
   а высоту SSD брать из decoration policy, не угадывать по имени класса теста.
 
+- Hyprland применяет general.layout после текущего вызова Lua. При переходе
+  из dwindle в стакинг готовить scrolling заранее. Перед colresize проверять
+  активное окно и наличие колонки. В integration_stacking_workarea.py проверять
+  цепочку тайлинг → стакинг → скроллинг и возврат привязки после смены панели.
+
 - FloatingWindow implicitWidth/Height действуют до map. Для SettingsWindow
   live minimum/maximum должны учитывать реальные layer reservations и QScreen
   geometry. Изменение exclusive zone не гарантирует стандартного monitor IPC:

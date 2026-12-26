@@ -1009,6 +1009,15 @@ local function stack(workspace, prepared)
     end
 end
 
+local function restore_column_width(window, width)
+    -- A workspace override or two mode changes in one dispatch can leave
+    -- dwindle active until the compositor commits the new layout.
+    local layout = window.layout
+    if layout and layout.column and hl.get_active_window() == window then
+        hl.dispatch(hl.dsp.layout("colresize " .. tostring(width or default_column_width(window))))
+    end
+end
+
 local function tile(workspace, prepared)
     local entries = {}
     for _, window in ipairs(workspace:get_windows()) do
@@ -1048,7 +1057,7 @@ local function tile(workspace, prepared)
         -- A scrolling column always has exactly one full-height window, even
         -- for windows created in stacking mode or previously consumed rows.
         hl.dispatch(hl.dsp.focus({ window = window }))
-        hl.dispatch(hl.dsp.layout("colresize " .. tostring(scroll.width or default_column_width(window))))
+        restore_column_width(window, scroll.width)
         entry.record.stacked = false
         previous = window
     end
@@ -1325,7 +1334,7 @@ function layouts.toggle_floating(window)
             record.floating_geometry = geometry(window)
             float(window, false)
             hl.dispatch(hl.dsp.focus({ window = window }))
-            hl.dispatch(hl.dsp.layout("colresize " .. tostring((record.scroll or {}).width or default_column_width(window))))
+            restore_column_width(window, (record.scroll or {}).width)
         else
             record.scroll = scroll_position(window)
             float(window, true)
@@ -1560,7 +1569,7 @@ function layouts.move_monitor(direction)
         end
         hl.dispatch(hl.dsp.focus({ window = window }))
         if layouts.mode() == "scrolling" and column_width then
-            hl.dispatch(hl.dsp.layout("colresize " .. tostring(column_width)))
+            restore_column_width(window, column_width)
             if record then record.scroll = scroll_position(window) end
         end
         save()
@@ -2180,7 +2189,13 @@ function layouts.set_mode(mode, reopen)
             plugin_action("overview", "open all")
             changing = false
         elseif mode == "stacking" then
-            if preferences.mode ~= "stacking" then preferences.mode = "scrolling"; layouts.toggle() end
+            if preferences.mode ~= "stacking" then
+                preferences.mode = "scrolling"
+                layouts.toggle()
+                -- Hyprland applies general.layout on the next event-loop turn.
+                -- Prepare columns while the windows are still floating.
+                hl.config({general = {layout = "scrolling"}})
+            end
         else
             if preferences.mode == "stacking" then
                 hl.config({general = {layout = "scrolling"}})
