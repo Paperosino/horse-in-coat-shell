@@ -56,3 +56,10 @@ function closeAction(windows, active) {
     if (!windows?.length) return null;
     return captureAction("close", active && windows.includes(active) ? active : windows[0]);
 }
+
+function middleAction(mode, windows, active, entry, overview) {
+    if (mode === "none") return null;
+    if (mode === "launch" || !windows?.length)
+        return entry ? { operation: "launch", middle: true, entry, overview } : null;
+    return closeAction(windows, active);
+}

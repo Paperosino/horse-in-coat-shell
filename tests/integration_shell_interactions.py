@@ -388,6 +388,8 @@ ShellRoot {
    if(value==="compactTasks")GlobalConfig.bar.height=32;
    if(value==="largeTasks")GlobalConfig.bar.height=96;
    if(value==="testTerminal")GlobalConfig.general.apps.terminal=["hics-test-terminal","--fixture"];
+   if(value==="middleLaunch")DockConf.setMiddleClick("launch");
+   if(value==="middleOff")DockConf.setMiddleClick("none");
    if(value==="panelTasks"){
     const list=GlobalConfig.bar.entries;
     list.clear();
@@ -473,7 +475,7 @@ ShellRoot {
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
     taskTargets:tasks?.lastTargets ? JSON.parse(tasks.lastTargets) : [],
     panelScale:win.bar.panelScale,taskHeight:tasks?.buttonHeight,
-    taskFocus:group?.focusedIndex ? group.focusedIndex() : -1,
+    taskFocus:group?.focusedIndex ? group.focusedIndex() : -1, middleClick:DockConf.middleClick,
     taskPids:group?.windows.map(w=>w.lastIpcObject.pid),
     taskBounds:viewport?[viewport.mapToItem(win.contentItem,0,0).x,viewport.mapToItem(win.contentItem,viewport.width,0).x]:[],
     titleBox:box(title),titleText:title?.windowTitle,titleElided:title?.current?.truncated,dockEnabled:DockConf.enabled,offset:viewport?.contentX,viewportWidth:viewport?.width,taskLeft:tasks?.selectionButton?.x,taskWidth:tasks?.selectionButton?.width,menuRows:group?.menuRows,menuLabel:group?.firstLabel ? group.firstLabel() : "",taskBox:box(group),groupActive:group?.windows.indexOf(Hypr.activeToplevel),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
@@ -675,7 +677,16 @@ ShellRoot {
             marker.unlink()
         verify_launch()
         wait(lambda:not state()['taskOpen'],'Menu stayed open')
-        print('PASS: panel menu uses configured terminal, working directory and desktop arguments')
+        command('middleOff')
+        wait(lambda:state()['middleClick']=='none','Middle button not disabled')
+        click(x,y,274)
+        command('middleLaunch')
+        wait(lambda:state()['middleClick']=='launch','Middle button not enabled')
+        assert window(a) and not marker.exists()
+        click(x,y,274)
+        verify_launch()
+        assert window(a)
+        print('PASS: panel menu and configured middle click use terminal, working directory and desktop arguments')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_PANEL_FOCUS"):
         group=[a]+[launch(['kitty','--class','org.hics.Context','--title','Panel '+str(i),'sleep','100']) for i in range(4)]

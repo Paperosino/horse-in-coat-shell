@@ -16230,6 +16230,18 @@ msgstr "Анимировать переходы камеры"
 msgid "Disabled while reduced motion is on"
 msgstr "Отключено, пока действует режим уменьшенного движения"
 
+msgid "Cycle through windows"
+msgstr "Перебирать окна по кругу"
+
+msgid "Click an app icon again to switch to its next window"
+msgstr "Повторный щелчок по значку открывает следующее окно приложения"
+
+msgid "Middle button"
+msgstr "Средняя кнопка мыши"
+
+msgid "On app icons in the dock and taskbar"
+msgstr "На значках приложений в доке и на панели задач"
+
 msgid "Window previews in the dock menu"
 msgstr "Предпросмотр окон в меню дока"
 

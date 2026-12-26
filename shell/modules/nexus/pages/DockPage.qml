@@ -42,6 +42,11 @@ PageBase {
             value: "end"
         }
     ]
+    readonly property list<MenuItem> middleClickItems: [
+        MenuItem { text: Tr.tr("Close window"); value: "close" },
+        MenuItem { text: Tr.tr("Open new window"); value: "launch" },
+        MenuItem { text: Tr.tr("Do nothing"); value: "none" }
+    ]
 
     pageIcon: "dock_to_bottom"
     title: Tr.tr("Dock")
@@ -70,6 +75,22 @@ PageBase {
                 checked: DockConf.autoHide
                 enabled: DockConf.enabled
                 onToggled: DockConf.setAutoHide(checked)
+            }
+            ToggleRow {
+                objectName: "dockCycleWindows"
+                text: Tr.tr("Cycle through windows")
+                subtext: Tr.tr("Click an app icon again to switch to its next window")
+                checked: DockConf.cycleWindows
+                enabled: DockConf.enabled
+                onToggled: DockConf.setCycleWindows(checked)
+            }
+            SelectRow {
+                objectName: "dockMiddleClick"
+                label: Tr.tr("Middle button")
+                subtext: Tr.tr("On app icons in the dock and taskbar")
+                menuItems: root.middleClickItems
+                active: root.middleClickItems.find(item => item.value === DockConf.middleClick)
+                onSelected: item => DockConf.setMiddleClick(item.value)
             }
             ToggleRow {
                 text: Tr.tr("Window previews in the dock menu")

@@ -212,7 +212,8 @@ Item {
             root.raisedPressTask=root.raisedTaskAt(pressPoint);
             const task = root.raisedPressTask;
             pressedAction = event.button === Qt.LeftButton && task?.group ? task.clickAction()
-                : event.button === Qt.MiddleButton ? WheelSteps.closeAction(task?.windows, Hypr.activeToplevel) : null;
+                : event.button === Qt.MiddleButton && task?.group
+                    ? WheelSteps.middleAction(DockConf.middleClick, task.windows, Hypr.activeToplevel, task.entry, Overview.active) : null;
             dragged=false;
             if(!root.raisedPressTask)event.accepted=false;
         }
@@ -687,8 +688,9 @@ Item {
                         function clickAction(): var {
                             if (!windows.length || (Overview.active && entry))
                                 return { operation: "launch", entry, overview: Overview.active };
-                            return WheelSteps.captureAction(Hypr.stacking ? "task-click" : "dock-activate",
-                                WheelSteps.groupTarget(windows, Hypr.activeToplevel, false));
+                            const cycle = DockConf.cycleWindows && windows.length > 1;
+                            return WheelSteps.captureAction(Hypr.stacking && !cycle ? "task-click" : "dock-activate",
+                                WheelSteps.groupTarget(windows, Hypr.activeToplevel, cycle));
                         }
 
                         function launch(): void {
@@ -837,12 +839,11 @@ Item {
                             if (button === Qt.RightButton) {
                                 task.showMenu();
                             } else if (action?.operation === "launch") {
-                                if (button === Qt.LeftButton && action.entry && action.entry === entry && action.overview === Overview.active)
+                                if (button === (action.middle ? Qt.MiddleButton : Qt.LeftButton) && action.entry
+                                        && action.entry === entry && action.overview === Overview.active)
                                     task.launch();
                             } else if (WheelSteps.matchesAction(action) && (action.operation === "close") === (button === Qt.MiddleButton)) {
                                 task.act(action.operation, action.window);
-                            } else if (!action && button === Qt.MiddleButton && !windows.length) {
-                                task.launch();
                             }
                         }
                         QtObject {

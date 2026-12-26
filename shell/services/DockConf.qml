@@ -9,6 +9,19 @@ Singleton {
     id: root
 
     property bool enabled: false
+    property bool cycleWindows: false
+    property string middleClick: "close"
+    function setCycleWindows(value: bool): void {
+        cycleWindows = value;
+        persist();
+    }
+    function validMiddleClick(value: var): string {
+        return ["close", "launch", "none"].includes(value) ? value : "close";
+    }
+    function setMiddleClick(value: string): void {
+        middleClick = validMiddleClick(value);
+        persist();
+    }
     property bool windowPreviews: true
     function setWindowPreviews(value: bool): void {
         windowPreviews = value;
@@ -89,7 +102,9 @@ Singleton {
 
     function persist(): void {
         if (loaded)
-            storage.setText(JSON.stringify({ windowPreviews: windowPreviews, notificationBadges: notificationBadges, badgeSource: badgeSource, enabled: enabled, autoHide: autoHide, position: position, iconSize: iconSize, menuButtonPosition: menuButtonPosition, animations: animations, windowAnimations: windowAnimations, lift: lift, magnification: magnification, spread: spread, damping: damping, animationDuration: animationDuration }));
+            storage.setText(JSON.stringify({ cycleWindows, middleClick, windowPreviews, notificationBadges, badgeSource,
+                enabled, autoHide, position, iconSize, menuButtonPosition, animations, windowAnimations,
+                lift, magnification, spread, damping, animationDuration }));
     }
 
     FileView {
@@ -104,6 +119,8 @@ Singleton {
                 const data = JSON.parse(text());
                 if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Expected dock settings object");
                 root.windowPreviews = data.windowPreviews !== false;
+                root.cycleWindows = data.cycleWindows === true;
+                root.middleClick = root.validMiddleClick(data.middleClick);
                 root.notificationBadges = data.notificationBadges !== false;
                 root.badgeSource = ["both", "applications", "notifications"].includes(data.badgeSource) ? data.badgeSource : "both";
                 root.enabled = data.enabled === true;

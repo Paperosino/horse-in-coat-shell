@@ -405,7 +405,8 @@ StyledClippingRect {
                             dragged = false;
                             hoverTimer.stop();
                             pressedAction = event.button === Qt.LeftButton && task.windows.length ? task.clickAction()
-                                : event.button === Qt.MiddleButton ? WheelSteps.closeAction(task.windows, Hypr.activeToplevel) : null;
+                                : event.button === Qt.MiddleButton
+                                    ? WheelSteps.middleAction(DockConf.middleClick, task.windows, Hypr.activeToplevel, task.entry, Overview.active) : null;
                         }
                         onPositionChanged: event => {
                             if (!(pressedButtons & Qt.LeftButton)) return;
@@ -426,9 +427,12 @@ StyledClippingRect {
                             if (dragged) return;
                             if (event.button === Qt.RightButton) {
                                 task.showPopup(true);
+                            } else if (event.button === Qt.MiddleButton && pressedAction?.operation === "launch") {
+                                if (pressedAction.entry && pressedAction.entry === task.entry && pressedAction.overview === Overview.active)
+                                    task.launch();
                             } else if (WheelSteps.matchesAction(pressedAction) && (pressedAction.operation === "close") === (event.button === Qt.MiddleButton)) {
                                 task.act(pressedAction.operation, pressedAction.window);
-                            } else if (!task.windows.length && !pressedAction) {
+                            } else if (event.button === Qt.LeftButton && !task.windows.length && !pressedAction) {
                                 task.launch();
                             }
                             pressedAction = null;

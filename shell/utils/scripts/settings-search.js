@@ -4388,6 +4388,8 @@ catalogue.push(
     {page:0, subpages:[], path:["Customisation"], label:"Desktop widget layout", context:"", target:"desktopWidgets", match:"", keywords:"виджеты рабочего стола часы дата ресурсы cpu ram desktop widgets"},
     {page:6, subpages:[], path:["Keyboard"], label:"Show shortcut hints", context:"", target:"shortcutHints", match:"", keywords:"нажатые сочетания клавиш Super F2 показ клавиш keycast"},
     {page:8, subpages:[], path:["Dock"], label:"Automatically hide the dock", context:"", target:"dockAutoHide", match:"", keywords:"автоскрытие дока скрывать док auto hide"},
+    {page:8, subpages:[], path:["Dock"], label:"Cycle through windows", context:"", target:"dockCycleWindows", match:"", keywords:"окна приложения по кругу переключать группы щелчок док dock switch group"},
+    {page:8, subpages:[], path:["Dock"], label:"Middle button", context:"", target:"dockMiddleClick", match:"", keywords:"СКМ средняя кнопка колёсико мыши закрыть открыть новое окно панель задач док middle click mouse wheel taskbar"},
     {page:1, subpages:[], path:["Display"], label:"Display profiles", context:"", target:"displayProfileName", match:"", keywords:"профили мониторов профили экранов сохранить расположение мониторов save monitor layout"},
     {page:1, subpages:[], path:["Display"], label:"Display protection", context:"", target:"displayTimeout", match:"", keywords:"подтверждение изменений экрана таймер отката confirmation timeout"},
     {page:6, subpages:[], path:["Keyboard"], label:"Keyboard layouts", context:"", target:"keyboardLayouts", match:"", keywords:"раскладки клавиатуры язык ввода keyboard layouts input language"},

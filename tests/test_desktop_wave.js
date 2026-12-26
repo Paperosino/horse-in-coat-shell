@@ -160,6 +160,12 @@ console.log("PASS weather providers, country search, coordinates and fallback or
     client.lastIpcObject = {stableId:"b"};
     assert.ok(!wheel.matchesAction(request));
     assert.ok(!wheel.matchesAction(null));
+    const app = {id: "test"};
+    assert.equal(wheel.middleAction("none", clients, a, app, false), null);
+    assert.equal(wheel.middleAction("launch", clients, a, null, false), null);
+    assert.equal(wheel.middleAction("launch", clients, a, app, true).entry, app);
+    assert.equal(wheel.middleAction("close", clients, a, app, false).window, a);
+    assert.equal(wheel.middleAction("close", [], null, app, false).operation, "launch");
     assert.equal(wheel.closeAction(clients, b).window, a);
     console.log("PASS: stable group rotation and middle-click identity");
     console.log("PASS: fractional wheel input and task group cycling");
