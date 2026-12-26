@@ -48,9 +48,10 @@ function stacking(snapshot, width, height, workspace, inset) {
     var ids = snapshot.workspaces || [workspace];
     var selected = Math.max(0, ids.indexOf(workspace));
     var stride = height * 0.72, frames = [], rows = [];
+    const groups = groupWindows(snapshot);
     ids.forEach(function(id, index) {
         var y = inset + (height - stride) / 2 + (index - selected) * stride;
-        var local = grid((snapshot.windows || []).filter(w => w.workspace === id), width, stride);
+        var local = grid(groups.get(id) || [], width, stride);
         local.forEach(function(frame) { frames.push(Object.assign({}, frame, {y: frame.y + y})); });
         rows.push({workspace:id, x:16, y:y+8, width:width-32, height:stride-16, originX:0, originY:y});
     });
@@ -62,7 +63,8 @@ function stacking(snapshot, width, height, workspace, inset) {
 function workspaceIds(snapshot) {
     if (snapshot.dynamicDesktops) return snapshot.workspaces || [];
     var ids = snapshot.workspaces || [], windows = snapshot.windows || [];
-    var occupied = ids.filter(function(id) { return windows.some(function(w) { return w.workspace === id; }); });
+    const used = new Set(windows.map(w => w.workspace));
+    var occupied = ids.filter(id => used.has(id));
     if (!occupied.length) return ids.slice(0, Math.min(2, ids.length));
     var firstIdx = ids.indexOf(occupied[0]);
     var lastIdx = ids.indexOf(occupied[occupied.length - 1]);
@@ -93,8 +95,9 @@ function scrolling(snapshot, width, height, selected, workspace, inset) {
         x: width / 2 - (portrait ? current * stride + snapshot.width / 2 : centerX) * zoom,
         y: (height + (inset || 0)) / 2 - (portrait ? centerY : current * stride + snapshot.height / 2) * zoom};
     var worldFrames = [], worldRows = [];
+    const groups = groupWindows(snapshot);
     ids.forEach(function(id, index) {
-        var windows = (snapshot.windows || []).filter(function(w) { return w.workspace === id; });
+        var windows = groups.get(id) || [];
         // Preserve the native positions of offscreen columns, shared rows and
         // floats. Every workspace belongs to the same continuous camera space.
         var left = 0, right = snapshot.width, top = 0, bottom = snapshot.height;
@@ -182,7 +185,8 @@ function navigate(snapshot, selected, workspace, direction, frames) {
             if (destination === undefined) return {address:selected, workspace:workspace};
             return {address:windows.find(w => w.workspace === destination)?.address ?? "", workspace:destination};
         }
-        frames = frames.filter(f => windows.some(w => w.address === f.address && w.workspace === workspace));
+        const addresses = new Set(windows.filter(w => w.workspace === workspace).map(w => w.address));
+        frames = frames.filter(f => addresses.has(f.address));
         var vectors = {H: [-1, 0], L: [1, 0], K: [0, -1], J: [0, 1]};
         var vector = vectors[direction];
         if (!vector) return {address: selected, workspace: workspace};

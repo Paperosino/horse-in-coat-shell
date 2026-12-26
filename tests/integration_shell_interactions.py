@@ -317,7 +317,7 @@ ShellRoot {
     resourcesTab:box(find(p.dashboard,"dashboardTab_2")),tab:win.screenState.dashboardTab,sidebar:win.screenState.sidebar,notices:inbox?.matches.length,clear:find(p.sidebar,"clearAllNotifications")?.visible,
     columns:search?.browser?.columns,appIndex:search?.browser?.view?.currentIndex,
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
-    bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,overviewAddress:Overview.selectedAddress,overviewWorkspace:Overview.selectedWorkspace,overviewWindows:Overview.snapshot.windows,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
+    bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,overviewAddress:Overview.selectedAddress,overviewWorkspace:Overview.selectedWorkspace,overviewWindows:Overview.snapshot.windows,overviewFrames:Overview.frames,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
     popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
@@ -525,7 +525,19 @@ ShellRoot {
             wait(lambda:(state()['overviewWorkspace']==origin)==(code==104),'Desktop navigation failed',3)
         escape()
         wait(lambda:not state()['overview'],'Overview failed to close')
+        assert not state()['overviewWindows'], 'Closed overview retained its window list'
         print('PASS: native overview End, Home, Tab, Page Down, Page Up and Escape')
+        command('openOverview')
+        wait(lambda:state()['nativeOverview'] and len(state()['overviewWindows'])==2,'Reopen failed')
+        selected=state()['overviewAddress']
+        victim=next(p for p in (a,b) if window(p)['address']==selected)
+        victim.terminate()
+        wait(lambda:len(state()['overviewWindows'])==1 and state()['overviewAddress'] not in ('',selected),'Lost selection on close')
+        time.sleep(.55)
+        frame=state()['overviewFrames'][0]
+        click(frame['x']+frame['width']/2,frame['y']+frame['height']/2)
+        wait(lambda:not state()['overview'],'Click did not activate surviving client')
+        print('PASS: reopen, selected client exit and click on the remaining window')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_SWITCH_GRID"):
         for i in range(4):

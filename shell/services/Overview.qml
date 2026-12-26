@@ -89,7 +89,8 @@ Singleton {
     function applyScene(): void {
         if (!active || !snapshot.monitor)
             return;
-        const world = stacking ? frames : layout.worldFrames;
+        const byAddress = new Map(frames.map(f => [f.address, f]));
+        const world = stacking ? byAddress : new Map(layout.worldFrames.map(f => [f.address, f]));
         const palette = Colours.palette;
         const rgb = c => [c.r, c.g, c.b];
         const scene = {dragMs: LayoutModes.config.overviewDragMs ?? 35, motionMs: LayoutModes.config.overviewMotionMs ?? 320, monitor: monitorName, mode: snapshot.mode, selected: selectedAddress,
@@ -103,8 +104,8 @@ Singleton {
             danger: rgb(palette.m3error), wallpaper: Wallpapers.current,
             windows: snapshot.windows.map(w => Object.assign({}, w, {
                 preview: strip.previews[w.address],
-                frame: frames.find(f => f.address === w.address),
-                world: world.find(f => f.address === w.address)
+                frame: byAddress.get(w.address),
+                world: world.get(w.address)
             }))};
         const payload = JSON.stringify(scene);
         if (nativeStarted && payload === lastScenePayload) return;
@@ -198,10 +199,13 @@ Singleton {
                     const ids = root.stacking ? state.workspaces : Layout.workspaceIds(state);
                     if (ids.length && !ids.includes(root.selectedWorkspace))
                         root.selectedWorkspace = ids.reduce((best, id) => Math.abs(id - root.selectedWorkspace) < Math.abs(best - root.selectedWorkspace) ? id : best, ids[0]);
-                    if (!state.windows.some(w => w.address === root.selectedAddress && w.workspace === root.selectedWorkspace)) {
+                    const local = state.windows.filter(w => w.workspace === root.selectedWorkspace);
+                    const live = new Map(local.map(w => [w.address, w.identity]));
+                    if (!live.has(root.selectedAddress) || (previousIndex >= 0 &&
+                            live.get(root.selectedAddress) !== previous[previousIndex].identity)) {
                         const neighbours = previous.slice(previousIndex + 1).concat(previous.slice(0, Math.max(0, previousIndex)).reverse());
-                        const next = neighbours.find(w => w.workspace === root.selectedWorkspace && state.windows.some(live => live.address === w.address && live.workspace === root.selectedWorkspace && live.identity === w.identity));
-                        root.selectedAddress = next?.address ?? state.windows.find(w => w.workspace === root.selectedWorkspace)?.address ?? "";
+                        const next = neighbours.find(w => w.workspace === root.selectedWorkspace && live.has(w.address) && live.get(w.address) === w.identity);
+                        root.selectedAddress = next?.address ?? local[0]?.address ?? "";
                     }
                     root.error = "";
                     if (state.input?.action) {
@@ -253,7 +257,8 @@ Singleton {
     Connections {
         target: Hyprland
         function onRawEvent(event: HyprlandEvent): void {
-            if (root.active && ["activespecial","activespecialv2","openwindow","closewindow","movewindow","movewindowv2","changefloatingmode","fullscreen","windowtitle","windowtitlev2","workspace","workspacev2","monitoradded","monitorremoved"].includes(event.name))
+            // A stream of title events must not postpone updates indefinitely.
+            if (root.active && !refreshDelay.running && ["activespecial","activespecialv2","openwindow","closewindow","movewindow","movewindowv2","changefloatingmode","fullscreen","windowtitle","windowtitlev2","workspace","workspacev2","monitoradded","monitorremoved"].includes(event.name))
                 refreshDelay.restart();
         }
     }
