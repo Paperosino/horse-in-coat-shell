@@ -68,6 +68,16 @@ class RecoveryTests(unittest.TestCase):
   f.unlink();f.symlink_to(self.base/'external')
   (self.base/'external').write_text('{}')
   with self.assertRaises(ValueError):r.candidate()
+ def test_rollback_preserves_nested_edits_and_deleted_nulls(self):
+  m=self.configuration_manager
+  before={'layout':{'enabled':False},'deleted':5,'list':[2]}
+  trial={'layout':{'enabled':True},'deleted':None,'list':[True],'dock':{'size':70,'extra':{'a':1}}}
+  current={'layout':{'enabled':1},'list':[1],'dock':{'size':70,'extra':{'a':1,'b':2}}}
+  result=m.merge_revert(before,trial,current)
+  self.assertEqual(result,{'layout':{'enabled':1},'list':[1],'dock':{'extra':{'b':2}}})
+  self.assertIs(type(result['layout']['enabled']),int)
+  self.assertIs(type(result['list'][0]),int)
+  self.assertEqual(m.merge_revert(before,trial,result),result)
  def test_restore_uses_existing_timed_guard_and_never_rewrites_displays(self):
   r=self.r;m=self.configuration_manager;r.begin(10);r.CONFIG.mkdir(parents=True,exist_ok=True)
   f=r.CONFIG/'shell.json';f.write_text('{"appearance":{"scale":1}}');self.assertTrue(r.healthy(r.candidate()))

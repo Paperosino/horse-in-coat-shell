@@ -255,15 +255,22 @@ def apply_files(files,runtime_apply=True,persist=True):
   save_current(json.loads(files['state/scheme.json']))
 
 def merge_revert(before,applied,current):
- # Retain unrelated edits made while a preview was open.
- result=copy.deepcopy(current)
- for key in set(before)|set(applied):
+ # Revert only values still owned by the preview. Missing keys differ from
+ # JSON null, and Python's True == 1 is not JSON equality.
+ result=dict(current)
+ for key in before.keys()|applied.keys():
   if key not in applied:
-   if key not in current and key in before:result[key]=before[key]
-  elif isinstance(applied[key],dict) and isinstance(before.get(key),dict) and isinstance(current.get(key),dict):result[key]=merge_revert(before[key],applied[key],current[key])
-  elif current.get(key)==applied.get(key):
+   if key not in current:result[key]=before[key]
+  elif key not in current:
+   continue
+  elif isinstance(applied[key],dict) and isinstance(current[key],dict) and isinstance(before.get(key,{}),dict):
+   nested=merge_revert(before.get(key,{}),applied[key],current[key])
+   if key in before or nested:result[key]=nested
+   else:result.pop(key)
+  elif type(current[key]) is type(applied[key]) and current[key]==applied[key]:
+   if isinstance(current[key],list) and digest(current[key])!=digest(applied[key]):continue
    if key in before:result[key]=before[key]
-   else:result.pop(key,None)
+   else:result.pop(key)
  return result
 
 PREVIEW_WARNING='Invalid configuration-preview.json. Original journal preserved; automatic rollback is paused.'
