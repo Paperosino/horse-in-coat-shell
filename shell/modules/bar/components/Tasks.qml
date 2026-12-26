@@ -296,8 +296,8 @@ StyledClippingRect {
 
                     function clickAction(): var {
                         const multiple = windows.length > 1;
-                        return { operation: multiple ? "activate" : "task-click",
-                            window: WheelSteps.groupTarget(windows, Hypr.activeToplevel, multiple) };
+                        return WheelSteps.captureAction(multiple ? "activate" : "task-click",
+                            WheelSteps.groupTarget(windows, Hypr.activeToplevel, multiple));
                     }
 
                     function launch(): void {
@@ -425,7 +425,7 @@ StyledClippingRect {
                             if (dragged) return;
                             if (event.button === Qt.RightButton) {
                                 task.showPopup(true);
-                            } else if (pressedAction?.window && (pressedAction.operation === "close") === (event.button === Qt.MiddleButton)) {
+                            } else if (WheelSteps.matchesAction(pressedAction) && (pressedAction.operation === "close") === (event.button === Qt.MiddleButton)) {
                                 task.act(pressedAction.operation, pressedAction.window);
                             } else if (!task.windows.length && !pressedAction) {
                                 task.launch();

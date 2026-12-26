@@ -154,6 +154,12 @@ console.log("PASS weather providers, country search, coordinates and fallback or
     const pressed = wheel.closeAction(clients, b);
     clients.splice(1,1);
     assert.equal(pressed.window, b);
+    const client = {lastIpcObject:{stableId:"a"}};
+    const request = wheel.captureAction("activate",client);
+    assert.ok(wheel.matchesAction(request));
+    client.lastIpcObject = {stableId:"b"};
+    assert.ok(!wheel.matchesAction(request));
+    assert.ok(!wheel.matchesAction(null));
     assert.equal(wheel.closeAction(clients, b).window, a);
     console.log("PASS: stable group rotation and middle-click identity");
     console.log("PASS: fractional wheel input and task group cycling");

@@ -203,15 +203,16 @@ Item {
         acceptedButtons:Qt.LeftButton|Qt.RightButton|Qt.MiddleButton
         cursorShape:Qt.PointingHandCursor
         preventStealing:true
-        property var closeTarget: null
+        property var pressedAction: null
         property point pressPoint
         property bool dragged:false
         onPressed:event=>{
             pressBounds=root.restingInputBounds;holdingBounds=true;
             pressPoint=mapToItem(root,event.x,event.y);
             root.raisedPressTask=root.raisedTaskAt(pressPoint);
-            closeTarget = event.button === Qt.MiddleButton
-                ? WheelSteps.closeAction(root.raisedPressTask?.windows, Hypr.activeToplevel) : null;
+            const task = root.raisedPressTask;
+            pressedAction = event.button === Qt.LeftButton && task?.group ? task.clickAction()
+                : event.button === Qt.MiddleButton ? WheelSteps.closeAction(task?.windows, Hypr.activeToplevel) : null;
             dragged=false;
             if(!root.raisedPressTask)event.accepted=false;
         }
@@ -228,17 +229,14 @@ Item {
             if(dragged)root.updateDrag(p);
         }
         onReleased:{if(dragged)root.finishDrag();Qt.callLater(()=>holdingBounds=false);}
-        onCanceled:{closeTarget=null;holdingBounds=false;root.raisedPressTask=null;root.cancelDrag();}
+        onCanceled:{pressedAction=null;holdingBounds=false;root.raisedPressTask=null;root.cancelDrag();}
         onClicked:event=>{
             const task=root.raisedPressTask;root.raisedPressTask=null;
-            const closing = closeTarget;
-            closeTarget = null;
+            const action = pressedAction;
+            pressedAction = null;
             if (!task || dragged) return;
-            if (event.button === Qt.MiddleButton && closing) {
-                if (closing.window) task.act("close", closing.window);
-            } else if (event.button !== Qt.MiddleButton || !task.windows.length) {
-                task.activate(event.button);
-            }
+            if (task.group) task.activate(event.button, action);
+            else task.activate(event.button);
         }
         onWheel:event=>{
             const task=root.raisedTaskAt(mapToItem(root,event.x,event.y));
@@ -561,9 +559,9 @@ Item {
                         onActiveFocusChanged: if (activeFocus) taskScroll.reveal(task)
                         Accessible.role: Accessible.Button
                         Accessible.name: task.entry?.name ?? task.group?.app ?? ""
-                        Accessible.onPressAction: task.activate(Qt.LeftButton)
-                        Keys.onReturnPressed: task.activate(Qt.LeftButton)
-                        Keys.onSpacePressed: task.activate(Qt.LeftButton)
+                        Accessible.onPressAction: task.activate(Qt.LeftButton, task.clickAction())
+                        Keys.onReturnPressed: task.activate(Qt.LeftButton, task.clickAction())
+                        Keys.onSpacePressed: task.activate(Qt.LeftButton, task.clickAction())
 
                         required property string modelData
 
@@ -687,8 +685,10 @@ Item {
                         }
 
                         function clickAction(): var {
-                            return { operation: Hypr.stacking ? "task-click" : "dock-activate",
-                                window: WheelSteps.groupTarget(windows, Hypr.activeToplevel, false) };
+                            if (!windows.length || (Overview.active && entry))
+                                return { operation: "launch", entry, overview: Overview.active };
+                            return WheelSteps.captureAction(Hypr.stacking ? "task-click" : "dock-activate",
+                                WheelSteps.groupTarget(windows, Hypr.activeToplevel, false));
                         }
 
                         function launch(): void {
@@ -833,18 +833,18 @@ Item {
                         }
 
                         }
-                        function activate(button: int): void {
-                                if (button === Qt.RightButton) {
-                                    task.showMenu();
-                                } else if (task.windows.length === 0 || (Overview.active && button === Qt.LeftButton && task.entry)) {
+                        function activate(button: int, action: var): void {
+                            if (button === Qt.RightButton) {
+                                task.showMenu();
+                            } else if (action?.operation === "launch") {
+                                if (button === Qt.LeftButton && action.entry && action.entry === entry && action.overview === Overview.active)
                                     task.launch();
-                                } else {
-                                    const action = task.clickAction();
-                                    if (action.window) {
-                                        task.act(action.operation, action.window);
-                                    }
-                                }
+                            } else if (WheelSteps.matchesAction(action) && (action.operation === "close") === (button === Qt.MiddleButton)) {
+                                task.act(action.operation, action.window);
+                            } else if (!action && button === Qt.MiddleButton && !windows.length) {
+                                task.launch();
                             }
+                        }
                         QtObject {
                             id: taskMouse
                             readonly property bool containsMouse: root.pointerTask === task

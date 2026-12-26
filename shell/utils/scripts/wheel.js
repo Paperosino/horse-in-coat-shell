@@ -44,7 +44,15 @@ function groupTarget(windows, active, cycle) {
 
 // Capture the exact client on press. The caller must still check membership
 // on release, even when the pinned delegate has survived a client restart.
+function captureAction(operation, window) {
+    return { operation, window, stableId: window?.lastIpcObject?.stableId };
+}
+
+function matchesAction(action) {
+    return !!action?.window && action.stableId === action.window.lastIpcObject?.stableId;
+}
+
 function closeAction(windows, active) {
     if (!windows?.length) return null;
-    return { operation: "close", window: active && windows.includes(active) ? active : windows[0] };
+    return captureAction("close", active && windows.includes(active) ? active : windows[0]);
 }
