@@ -567,6 +567,42 @@ ShellRoot {
         wait(lambda:probe()==[False,'tiling',10,42,32,'ab','ab'],lambda:probe())
         print('PASS: stale window ID, malformed config and subsequent live updates')
         raise SystemExit(0)
+    def settled(process):
+        w=window(process)
+        return json.loads(ctl('repl','return hl.plugin.hyprbars.animate_window('+json.dumps(w['address'])+','+json.dumps(w['stableId'])+',"geometry-state")'))['settled']
+    if os.environ.get("HICS_TEST_MENU_KEYS"):
+        wait(lambda:state()["snapReady"]==2 and settled(a),"No settled clients")
+        def open_title_menu():
+            x,y=window(a)["at"]
+            click(x+100,y-16,273)
+            wait(lambda:state()["menu"],"Title menu did not open")
+        open_title_menu()
+        origin=window(a)["workspace"]["id"]
+        ctl("repl",'hl.dispatch(hl.dsp.focus({workspace="2"}))')
+        wait(lambda:json.loads(ctl("-j","activeworkspace"))["id"]==2,"Desktop did not change")
+        wait(lambda:not state()["menu"],"Title menu survived desktop change",3)
+        ctl("repl",f'hl.dispatch(hl.dsp.focus({{workspace="{origin}"}}))')
+        wait(lambda:json.loads(ctl("-j","activeworkspace"))["id"]==origin and settled(a),"Return failed")
+        open_title_menu()
+        for code,action in [(107,"close"),(15,"keep-above"),(109,"close"),(104,"keep-above")]:
+            send(keyboard,f"key {code} 1")
+            send(keyboard,f"key {code} 0")
+            wait(lambda:state()["focusedAction"]=="windowAction_"+action,lambda:(code,state()["focusedAction"]),3)
+        send(keyboard,"modifiers 1")
+        send(keyboard,"key 15 1")
+        send(keyboard,"key 15 0")
+        send(keyboard,"modifiers 0")
+        wait(lambda:state()["focusedAction"]=="windowAction_close","Shift+Tab escaped the menu")
+        escape()
+        wait(lambda:not state()["menu"],"Escape failed")
+        open_title_menu()
+        ref=json.dumps("address:"+window(a)["address"])
+        ctl("repl",'hl.dispatch(hl.dsp.window.move({window=hl.get_window('+ref+'),workspace="2",follow=false}))')
+        wait(lambda:window(a)["workspace"]["id"]==2,"Window did not move")
+        wait(lambda:not state()["menu"],"Menu still controls a window on another desktop")
+        assert json.loads(ctl("-j","activeworkspace"))["id"]==origin
+        print("PASS: title menu workspace change, window move, Tab wrap, Page Down, Page Up and Escape")
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_OVERVIEW_KEYS"):
         wait(lambda:state()["snapReady"]==2,"No clients")
         ctl('repl','hyprstack_layouts.desktop_state(hl.get_active_monitor(), {action="add"})')
@@ -774,9 +810,6 @@ ShellRoot {
     assert not(o['x']<p['x']+p['w'] and p['x']<o['x']+o['w'] and o['y']<p['y']+p['h'] and p['y']<o['y']+o['h']),(o,p)
     subprocess.run(['grim',str(base/'audio.png')],env=env,check=True,capture_output=True)
     command('close');print('PASS: audio popout and external OSD remain separate adjacent surfaces',flush=True)
-    def settled(process):
-        w=window(process)
-        return json.loads(ctl('repl','return hl.plugin.hyprbars.animate_window('+json.dumps(w['address'])+','+json.dumps(w['stableId'])+',"geometry-state")'))['settled']
     command('staleTitle')
     assert not state()['menu'], 'Stale titlebar request captured keyboard or pointer'
     def menu():

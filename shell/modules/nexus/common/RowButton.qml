@@ -21,18 +21,35 @@ ConnectedRect {
     }
     function revealAction(): void {
         if (!menuView || !stateLayer.activeFocus) return;
+        menuView.cancelFlick();
         const top = mapToItem(menuView.contentItem, 0, 0).y;
         if (top < menuView.contentY) menuView.contentY = top;
         else if (top + height > menuView.contentY + menuView.height)
             menuView.contentY = top + height - menuView.height;
     }
-    Keys.onPressed: event => {
-        if (!menuView || ![Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End].includes(event.key)) return;
-        const rows = Array.from(parent.children).filter(row => row.visible && row.menuView === menuView && !row.disabled);
+    Keys.onPressed: event => navigateMenu(event)
+    function navigateMenu(event: KeyEvent): void {
+        event.accepted = false;
+        const key = event.key;
+        if (!menuView || ![Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End,
+                          Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_PageUp, Qt.Key_PageDown].includes(key)) return;
+        const rows = Array.from(parent.children).filter(row => row.visible && row.enabled && row.menuView === menuView && !row.disabled);
         if (!rows.length) return;
-        const next = rows.indexOf(root) + (event.key === Qt.Key_Up ? -1 : 1);
-        const index = event.key === Qt.Key_Home ? 0 : event.key === Qt.Key_End ? rows.length - 1
-            : (next + rows.length) % rows.length;
+        const current = rows.indexOf(root);
+        let index = current;
+        if (key === Qt.Key_Home) index = 0;
+        else if (key === Qt.Key_End) index = rows.length - 1;
+        else if (key === Qt.Key_PageUp || key === Qt.Key_PageDown) {
+            const step = key === Qt.Key_PageUp ? -1 : 1;
+            const distance = Math.max(0, menuView.height - height);
+            while (rows[index + step]) {
+                if (index !== current && Math.abs(rows[index + step].y - y) > distance) break;
+                index += step;
+            }
+        } else {
+            const backwards = key === Qt.Key_Up || key === Qt.Key_Backtab || (key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier));
+            index = (current + (backwards ? -1 : 1) + rows.length) % rows.length;
+        }
         rows[index].focusAction();
         event.accepted = true;
     }
@@ -59,6 +76,8 @@ ConnectedRect {
     StateLayer {
         id: stateLayer
         keyboardFocusable: true
+        Keys.onTabPressed: event => root.navigateMenu(event)
+        Keys.onBacktabPressed: event => root.navigateMenu(event)
         onActiveFocusChanged: if (activeFocus && root.menuView) Qt.callLater(root.revealAction)
         Accessible.name: root.text
         Accessible.description: root.subtext || root.hint
