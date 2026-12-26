@@ -46,6 +46,23 @@ try:
         identity=str(i+1).zfill(64)
         (history/identity).write_text(text)
         entries.append(dict(id=identity,timestamp=int(time.time()),mime="text/plain",text=text,isBinary=False,application="Editor",pinned=i==2))
+    if any(os.environ.get(key) for key in ('HICS_TEST_SWITCH_GRID','HICS_TEST_SNAP_CLOSE','HICS_TEST_SNAP_SCREEN')):
+        for name,loader in [('WindowSwitcher','previewLoader'),('SnapAssist','preview')]:
+            path=shell/f'modules/switcher/{name}.qml'
+            source=path.read_text().replace('id: card\n',f"""id: card
+                readonly property int capturing: !{loader}.item ? 0 : {loader}.item.hasContent ? 2 : 1
+                readonly property string caption: testCaption.text
+""",1)
+            label=next(line for line in source.splitlines() if 'Tr.tr("Window %1")' in line)
+            source=source.replace(label,label.replace('text:', 'id: testCaption; text:'),1)
+            if name=='WindowSwitcher':
+                source=source.replace('Scope {','Scope {\nreadonly property alias testCards: cards',1)
+            if os.environ.get('HICS_TEST_EMPTY_CAPTURE'):
+                # Only the second loader instance gets a valid source on the first card.
+                source=source.replace('captureSource: card.modelData?.wayland ?? null',
+                    f'captureSource: card.index === 0 && !firstRetry ? null : card.modelData?.wayland ?? null\n'
+                    f'property bool firstRetry: false\nComponent.onCompleted: firstRetry = {loader}.retried')
+            path.write_text(source)
     if os.environ.get('HICS_TEST_SNAP_CLOSE'):
         picker=shell/'modules/switcher/SnapAssist.qml'
         picker.write_text(picker.read_text().replace('id: card\n','id: card\n                    Component.onCompleted: console.log("snap-card-created")\n',1))
@@ -212,7 +229,7 @@ ShellRoot {
    if(item.objectName==="panelTaskCapture") return item.active && (!ready || item.item?.hasContent) ? 1 : 0;
    let n=0;for(const child of item.children??[])n+=captureCount(child,ready);return n;
  }
- Switcher.WindowSwitcher {}
+ Switcher.WindowSwitcher {id: switchPicker}
  Switcher.SnapAssist { id: snapPicker; blocked: false }
  Drawers.ContentWindow {id:win;targetScreen:Quickshell.screens[0]}
  Drawers.Exclusions {screen:Quickshell.screens[0];bar:win.bar}
@@ -361,6 +378,7 @@ ShellRoot {
    }
    if(value==="inspectWindow")panels.popouts.detach("winfo");
    if(value==="privateScreen"){Presentation.hidePrivateContent=true;Presentation.begin(win.screen.name);}
+   if(value==="privateOther"){Presentation.hidePrivateContent=true;Presentation.begin("HICS-SNAP");}
    if(value==="publicScreen")Presentation.end();
    if(value==="emptyGroup")fixtureGroup.windows=[];
    if(value.startsWith("popout/")){
@@ -393,7 +411,13 @@ ShellRoot {
    const taskScroll=group?.menuViewport;
    const historyList=find(p.clipboard,"historyEntries");
    const snapGrid=find(snapPicker.contentItem,"snapCandidates");
-   return JSON.stringify({snapIndex:snapGrid?.currentIndex,snapPid:snapGrid?.currentItem?.modelData?.lastIpcObject?.pid,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
+   const grid=("testCards" in switchPicker) ? (WindowSwitcher.opened ? switchPicker.testCards : snapGrid) : null;
+   const cards=[];
+   for(let i=0;i<(grid?.count??0);i++){
+    const c=WindowSwitcher.opened ? grid.itemAt(i) : grid.itemAtIndex(i);
+    if(c)cards.push([c.caption,c.capturing]);
+   }
+   return JSON.stringify({cards,privateOther:Presentation.active && Presentation.screenName==="HICS-SNAP",snapIndex:snapGrid?.currentIndex,snapPid:snapGrid?.currentItem?.modelData?.lastIpcObject?.pid,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
     draftLength:find(p.clipboard,"historyEditor")?.text.length,historyBusy:Clipboard.busy,historyError:Clipboard.lastError,historyIndex:historyList?.currentIndex,historyId:historyList?.currentItem?.modelData?.id,confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,switchCount:WindowSwitcher.windows.length,switchPid:WindowSwitcher.selected?.lastIpcObject?.pid,
     focusedAction:menuActions.find(row=>row.focused)?.name??"",authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
     canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
@@ -976,9 +1000,22 @@ ShellRoot {
         wait(lambda:not state()['overview'],'Click did not activate surviving client')
         print('PASS: reopen, selected client exit and click on the remaining window')
         raise SystemExit(0)
+    def check_private_cards(count,pid):
+        wait(lambda:len((s:=state())['cards'])==count and all(c[1]==2 for c in s['cards']),lambda:state()['cards'],5)
+        before=state()
+        command('privateScreen')
+        wait(lambda:state()['privateScreen'],'Presentation did not start')
+        hidden=state()
+        assert len(hidden['cards'])==count and hidden[pid]==before[pid]
+        for i,(label,capture) in enumerate(hidden['cards'],1):
+            assert not capture and label in (f'Окно {i}',f'Window {i}'),(label,capture)
+        command('publicScreen')
+        wait(lambda:state()['cards']==before['cards'],'Card titles or previews not restored',4)
+        assert state()[pid]==before[pid]
+        print('PASS: private labels, released captures and preserved selection',flush=True)
     if os.environ.get("HICS_TEST_SWITCH_GRID"):
         grid_clients=[a,b]+[launch(["kitty","--class","org.hics.Grid"+str(i),"sleep","60"]) for i in range(4)]
-        wait(lambda:state()["snapReady"]==6,'Missing grid clients')
+        wait(lambda:state()["snapReady"]==6 and settled(grid_clients[-1]),'Missing grid clients')
         send(keyboard,'key 56 1')
         ctl('repl','hyprstack_layouts.window_cycle(1)')
         wait(lambda:state()['switching'],'Alt+Tab was not opened')
@@ -992,6 +1029,7 @@ ShellRoot {
         def creations():return (base/'shell.log').read_text().count('switch-card-created')
         wait(lambda:creations()>=6,'Missing switcher cards')
         before=creations()
+        check_private_cards(6,'switchPid')
         victim=state()['switchPid']
         client=next(proc for proc in grid_clients if proc.pid==victim)
         client.terminate()
@@ -1055,6 +1093,9 @@ ShellRoot {
             ctl("repl",'hl.dispatch(hl.dsp.focus({monitor="WAYLAND-1"}))')
             wait(lambda:json.loads(ctl("-j","activeworkspace"))["id"]==window(a)["workspace"]["id"],"Source monitor inactive")
             snap(a,'left')
+            command('privateOther')
+            wait(lambda:state()['privateOther'],'Second screen presentation not active')
+            wait(lambda:len((s:=state())['cards'])==1 and s['cards'][0]==['Context B',2],'Private mode leaked to the first display',4)
             ctl("output","remove","HICS-SNAP")
             wait(lambda:len(json.loads(ctl("-j","monitors")))==1,"Output removal failed")
             send(keyboard,'key 28 1');send(keyboard,'key 28 0')
@@ -1079,6 +1120,7 @@ ShellRoot {
             def creations():return (base/'shell.log').read_text().count('snap-card-created')
             wait(lambda:creations()>=4,'Missing cards')
             before=creations()
+            check_private_cards(4,"snapPid")
             next(p for p in candidates if p.pid==victim).terminate()
             wait(lambda:state()['snapGrid'][0]==3 and state()['snapIndex']==2,'Stale selection')
             key(103)
