@@ -1017,16 +1017,43 @@ ShellRoot {
         command('date:[2027,1,1]');check(2027,4,0)
         command('today');check(2027,1,1)
         raise SystemExit(0)
-    if os.environ.get("HICS_TEST_WINDOW_ROLES") or os.environ.get("HICS_TEST_PIP_SWITCH"):
+    if any(os.environ.get(key) for key in ("HICS_TEST_WINDOW_ROLES","HICS_TEST_PIP_SWITCH","HICS_TEST_PIP_GEOMETRY")):
         wait(lambda:state()["snapReady"]==2,"No shell clients")
         def pip():
             p=launch(['kitty','--class','org.hics.PiP','--title','Picture-in-Picture','sleep','60'])
             wait(lambda:window(p)['pinned'],'Not pinned')
             return p
         p=pip()
-        def move_pip(p):
-            ctl('repl','local w=hl.get_window('+json.dumps('address:'+window(p)['address'])+');hl.dispatch(hl.dsp.window.resize({window=w,x=420,y=280,relative=false}));hl.dispatch(hl.dsp.window.move({window=w,x=710,y=430,relative=false}))')
+        def move_pip(p,x=710,y=430,width=420,height=280):
+            ctl('repl','local w=hl.get_window('+json.dumps('address:'+window(p)['address'])+');hl.dispatch(hl.dsp.window.resize({window=w,x=%d,y=%d,relative=false}));hl.dispatch(hl.dsp.window.move({window=w,x=%d,y=%d,relative=false}))'%(width,height,x,y))
         move_pip(p)
+        if os.environ.get("HICS_TEST_PIP_GEOMETRY"):
+            path=base/'config/hics/pip-geometry.json'
+            def saved():
+                return json.loads(path.read_text()) if path.exists() else {}
+            def rect(process):
+                client=window(process)
+                return client['at'],client['size']
+            first=([710,430],[420,280])
+            second=([65,120],[360,240])
+            wait(lambda:saved().get("x")==710,"First PiP wasn't saved")
+            other=pip()
+            wait(lambda:rect(other)==first,"New PiP didn't inherit last geometry")
+            move_pip(other,65,120,360,240)
+            wait(lambda:saved().get("x")==65,"Second PiP wasn't saved")
+            stamp=path.stat().st_mtime_ns
+            time.sleep(2.2)  # Observe two full sampling periods with both clients stationary.
+            assert stamp==path.stat().st_mtime_ns,("Idle PiPs rewrote geometry",saved())
+            assert ctl('reload')=='ok'
+            wait(lambda:ctl('repl','return type(hyprstack_layouts)')=='table','No layouts after reload')
+            time.sleep(1.2)
+            assert rect(p)==first and rect(other)==second,(rect(p),rect(other))
+            assert stamp==path.stat().st_mtime_ns
+            p.terminate();p.wait(timeout=4)
+            wait(lambda:not window(p),'First PiP still mapped')
+            assert saved()['x']==65,"Closing unchanged PiP overwrote newer position"
+            print("PASS: stationary PiPs keep independent positions across reload without idle writes")
+            raise SystemExit(0)
         if os.environ.get("HICS_TEST_PIP_SWITCH"):
             def special():
                 return json.loads(ctl('-j','monitors'))[0]['specialWorkspace']['name']

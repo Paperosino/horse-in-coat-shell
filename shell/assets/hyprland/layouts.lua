@@ -3315,19 +3315,29 @@ local picture_in_picture_windows = {}
 local pip_path = config_dir .. "/pip-geometry.json"
 local pip_saved = read(pip_path)
 local pip_timer
-local function remember_pip(window)
+local function pip_geometry(window)
     local mon = window.monitor
     if not mon or window.fullscreen ~= 0 or window.hidden or not window.floating then return end
     local box = geometry(window)
     if box.width < 2 or box.height < 2 then return end
     box.x, box.y, box.monitor = box.x - mon.x, box.y - mon.y, mon.name
-    for field, value in pairs(box) do
-        if pip_saved[field] ~= value then
-            local ok, err = pcall(write, pip_path, box)
-            if ok then pip_saved = box else print("hics: PiP save failed", err) end
-            return
-        end
+    return box
+end
+local function same_pip(a, b)
+    return b and a.monitor == b.monitor and a.x == b.x and a.y == b.y
+        and a.width == b.width and a.height == b.height
+end
+local function remember_pip(entry)
+    local box = pip_geometry(entry.window)
+    -- The file supplies a default for new PiPs. Only a change to this
+    -- particular window should replace it, even on a final close sample.
+    if not box or same_pip(box, entry.last) then return end
+    if not same_pip(box, pip_saved) then
+        local ok, err = pcall(write, pip_path, box)
+        if not ok then print("hics: PiP save failed", err); return end
+        pip_saved = box
     end
+    entry.last = box
 end
 
 -- Some clients move PiP directly without starting a compositor drag.
@@ -3336,8 +3346,8 @@ local function watch_pip()
     if pip_timer or not next(picture_in_picture_windows) then return end
     pip_timer = hl.timer(function()
         pip_timer = nil
-        for address, w in pairs(picture_in_picture_windows) do
-            if w.mapped and w.pinned then remember_pip(w)
+        for address, entry in pairs(picture_in_picture_windows) do
+            if entry.window.mapped and entry.window.pinned then remember_pip(entry)
             else picture_in_picture_windows[address] = nil end
         end
         watch_pip()
@@ -3355,33 +3365,37 @@ local function restore_pip(window)
         width=pip_saved.width, height=pip_saved.height}, 0)
     set_geometry(window, target)
 end
-local function place_picture_in_picture(window)
+local function place_picture_in_picture(window, existing)
     if not window or not window.mapped then return false end
     local title = (window.title or ""):lower():gsub("-", " ")
     if title ~= "picture in picture" and window.title ~= "Картинка в картинке" then return false end
     if not window.floating then float(window, true) end
     if not window.pinned then hl.dispatch(hl.dsp.window.pin({window = window, action = "enable"})) end
-    if picture_in_picture_windows[window.address] ~= window then
-        picture_in_picture_windows[window.address] = window
-        restore_pip(window)
+    local entry = picture_in_picture_windows[window.address]
+    if not entry or entry.window ~= window then
+        entry = {window = window}
+        picture_in_picture_windows[window.address] = entry
+        if existing then entry.last = pip_geometry(window) else restore_pip(window) end
         watch_pip()
     end
     raise(window)
     return true
 end
 hl.on("window.close", function(window)
-    if picture_in_picture_windows[window.address] == window then
+    local entry = picture_in_picture_windows[window.address]
+    if entry and entry.window == window then
         picture_in_picture_windows[window.address] = nil
-        remember_pip(window)
+        remember_pip(entry)
     end
 end)
 for _, window in ipairs(hl.get_windows()) do
-    if window.pinned then place_picture_in_picture(window) else classify_auxiliary(window) end
+    if window.pinned then place_picture_in_picture(window, true) else classify_auxiliary(window) end
 end
-hl.on("window.title", place_picture_in_picture)
+hl.on("window.title", function(window) place_picture_in_picture(window) end)
 -- Pinning alone spans workspaces; keep PiP above newly focused floating windows.
 hl.on("window.active", function()
-    for _, candidate in pairs(picture_in_picture_windows) do
+    for _, entry in pairs(picture_in_picture_windows) do
+        local candidate = entry.window
         if candidate.mapped and candidate.pinned then
             local title = (candidate.title or ""):lower():gsub("-", " ")
             if title == "picture in picture" or candidate.title == "Картинка в картинке" then raise(candidate) end
