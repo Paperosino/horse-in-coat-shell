@@ -25,6 +25,7 @@ with tempfile.TemporaryDirectory(prefix='hics-dock-pointer-') as directory:
     probe=probe.replace('Component.onCompleted: Qt.callLater(()=>{previousMinimized=', 'Component.onCompleted: {root.testCreated++;testIdentity=root.testCreated;Qt.callLater(()=>{previousMinimized=',1)
     probe=probe.replace('motionReady=true;})','motionReady=true;});}',1)
     probe=probe.replace('id: apps\n                search: search', 'id: apps\n                objectName:"browserFixture"\n                search: search')
+    probe=probe.replace('function reportTargets(): void {','property int targetScans: 0\n    function reportTargets(): void { targetScans++;')
     dock_source.write_text(probe)
     (base/'config/hics').mkdir(parents=True)
     (base/'config/hics/dock.json').write_text(json.dumps(dict(enabled=True, position='bottom', iconSize=44)))
@@ -33,6 +34,7 @@ with tempfile.TemporaryDirectory(prefix='hics-dock-pointer-') as directory:
     entries=base/'data/applications';entries.mkdir(parents=True)
     (entries/'fixture-dock.desktop').write_text('[Desktop Entry]\nType=Application\nName=Fixture dock application\nExec=kitty\nIcon=utilities-terminal\nStartupWMClass=org.hics.DockPointerFixture\n')
     check_overview=bool(os.environ.get("HICS_DOCK_OVERVIEW"))
+    (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
     if check_overview:
         (base/'config/hics/launcher-view.json').write_text(json.dumps(dict(layout=os.environ.get('HICS_LAUNCH_LAYOUT','minimal'))))
         path=entries/'fixture-dock.desktop'
@@ -84,7 +86,7 @@ ShellRoot {
   let buttons=[],appsButtons=[],titles=[],clocks=[],captures=[];root.find(dock,"dockAppsButton",appsButtons);root.find(dock.previewSurface,"dockWindowCapture",captures);root.find(win.contentItem,"taskbarClock",clocks);root.find(dock,"dockTaskButton",buttons);root.find(dock,"dockWindowTitle",titles);
   const browsers=[];root.find(dock,"browserFixture",browsers);
   const choice=browsers[0]?.currentItem;
-  status.setText(JSON.stringify({shown:dock.visible,hidden:dock.hiddenFraction,edge:root.box(dock.parent.dockEdge),choice:choice ? root.box(choice) : null,query:browsers[0]?.search.text,overview:Overview.active,started:Overview.nativeStarted,selected:Overview.selectedWorkspace,screenSize:{w:win.width,h:win.height},key:dock.testKey,clicks:dock.testClicks,presses:dock.testPresses,cancels:dock.testCancels,dockWidth:dock.width,wavePosition:dock.wavePosition,hoverAmount:dock.hoverAmount,dockBox:root.box(dock),membraneShapes:dock.membraneShapes,membraneBounds:dock.membraneBounds,clipboard:win.screenState.clipboard,clipboardBox:root.box(ShellState.componentsFor(win.screen).panels.clipboard),listOpen:dock.listOpen,open:dock.menuOpen,warm:dock.previewWarm,hover:!!dock.hoveredWindow,preview:dock.previewSurface.visible,
+  status.setText(JSON.stringify({scans:dock.targetScans,shown:dock.visible,hidden:dock.hiddenFraction,edge:root.box(dock.parent.dockEdge),choice:choice ? root.box(choice) : null,query:browsers[0]?.search.text,overview:Overview.active,started:Overview.nativeStarted,selected:Overview.selectedWorkspace,screenSize:{w:win.width,h:win.height},key:dock.testKey,clicks:dock.testClicks,presses:dock.testPresses,cancels:dock.testCancels,dockWidth:dock.width,wavePosition:dock.wavePosition,hoverAmount:dock.hoverAmount,dockBox:root.box(dock),membraneShapes:dock.membraneShapes,membraneBounds:dock.membraneBounds,clipboard:win.screenState.clipboard,clipboardBox:root.box(ShellState.componentsFor(win.screen).panels.clipboard),listOpen:dock.listOpen,open:dock.menuOpen,warm:dock.previewWarm,hover:!!dock.hoveredWindow,preview:dock.previewSurface.visible,
    captureGeometry:captures[0]?root.box(captures[0]):null,hasContent:captures[0]?.hasContent??false,sourceSize:captures[0]?.sourceSize??null,source:!!dock.previewWindow?.wayland,previewReveal:dock.previewSurface.reveal,previewTitle:dock.previewWindow?.title??"",clocks:clocks.map(c=>root.box(c)),previewBox:root.box(dock.previewSurface),menu:root.box(dock.menuSurface),
    appsButtons:appsButtons.map(b=>Object.assign(root.box(b),{wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),
    buttons:buttons.map(b=>Object.assign(root.box(b),{visualInfo:root.visualInfo(b),badgeCount:b.badgeCount,key:b.modelData,identity:b.testIdentity,windowCount:b.windows.length,wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),titles:titles.map(t=>root.box(t))}));
@@ -104,7 +106,6 @@ ShellRoot {
         native.mkdir()
         for f in ['hics-bars.so','libhics-render-dispatch.so']: shutil.copy(ROOT/'build'/f,native/f)
         env['HYPRSTACK_DATA_DIR']=str(base/'data')
-        (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
         config.write_text(config.read_text()+'package.path='+json.dumps(str(ROOT/'shell/assets/hyprland/config/?.lua')+';')+'..package.path\npackage.preload["scheme.current"]=function()return require("scheme.default")end\ndofile('+json.dumps(str(ROOT/'shell/assets/hyprland/layouts.lua'))+')\n')
     processes=[];pointer=None
     try:
@@ -278,6 +279,12 @@ ShellRoot {
         assert raised['buttons'][0]['visual']['y'] < raised['buttons'][0]['y']-15,('Icon did not lift',raised)
         assert raised['buttons'][0]['visualInfo']['rasterExtent']==button['visualInfo']['rasterExtent'],'Hover reloaded the icon texture'
         assert abs(raised['dockWidth']-base_width)<1,'Hover changed dock width'
+        time.sleep(.65)
+        before=read()['scans']
+        time.sleep(.55)
+        after=read()['scans']
+        assert before>initial['scans'] and after-before<=1,(initial['scans'],before,after)
+        print('PASS: settled hover target scans in 550 ms:',after-before,flush=True)
         def assert_membrane(snapshot):
             for button in snapshot['buttons']+snapshot.get('appsButtons',[]):
                 if button['wave']<.03:continue

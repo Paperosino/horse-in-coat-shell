@@ -112,8 +112,9 @@ StyledClippingRect {
     onGroupsChanged: Qt.callLater(reportTargets)
     onWidthChanged: Qt.callLater(reportTargets)
     readonly property var groups: {
+        if (!visible || !screen) return [];
         const groups = new Map();
-        const windows = (screen ? Hypr.taskWindows(screen) : []).slice().sort((a, b) =>
+        const windows = Hypr.taskWindows(screen).slice().sort((a, b) =>
             a.lastIpcObject.stableId.localeCompare(b.lastIpcObject.stableId));
         for (const window of windows) {
             const app = window.lastIpcObject.class;

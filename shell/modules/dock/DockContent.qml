@@ -111,7 +111,7 @@ Item {
         const serialized=JSON.stringify(targets);
         if(serialized!==lastTargets){lastTargets=serialized;Hypr.setTaskTargets(screen.name,serialized,"dock");}
     }
-    function scheduleTargets(): void { if (!targetRefresh.running) targetRefresh.start(); }
+    function scheduleTargets(): void { if (visible && Hypr.stacking && !targetRefresh.running) targetRefresh.start(); }
     Connections {target:ExtraPanels;function onLiveHeightsChanged():void {root.scheduleTargets();}function onPanelsChanged():void {root.scheduleTargets();}}
     onXChanged:scheduleTargets()
     onYChanged:scheduleTargets()
@@ -119,8 +119,12 @@ Item {
     onHeightChanged:scheduleTargets()
     onGroupsChanged:scheduleTargets()
     Timer {id:targetRefresh;interval:80;onTriggered:root.reportTargets()}
-    Timer {interval:80;repeat:true;running:Hypr.stacking && root.visible && (pointerField.hovered || root.hoverAmount>0.002);onTriggered:root.reportTargets()}
-    Connections {target:Hypr;function onStackingChanged(){root.scheduleTargets();}function onConfigReloaded(){root.lastTargets="";root.scheduleTargets();}}
+    onMotionEnabledChanged: scheduleTargets()
+    Connections {
+        target: GlobalConfig.appearance
+        function onReducedMotionChanged(): void { root.scheduleTargets(); }
+    }
+    Connections {target:Hypr;function onStackingChanged(){root.lastTargets="";root.scheduleTargets();}function onConfigReloaded(){root.lastTargets="";root.scheduleTargets();}}
     Connections {target:ApplicationCatalogue;function onIconsChanged(){root.scheduleTargets();}}
     Connections {target:Hypr.monitorFor(root.screen);function onLastIpcObjectChanged(){root.scheduleTargets();}}
     Item {
@@ -399,14 +403,23 @@ Item {
         listOpen = false;
     }
 
+    readonly property var startupEntries: {
+        const entries = new Map();
+        for (const entry of appEntries) {
+            const key = entry.startupClass?.toLowerCase();
+            if (key && !entries.has(key)) entries.set(key, entry);
+        }
+        return entries;
+    }
     function lookup(app: string): var {
-        return appEntries.find(e => !!e.startupClass && e.startupClass.toLowerCase() === app.toLowerCase())
+        return startupEntries.get(app.toLowerCase())
             ?? ApplicationCatalogue.heuristicLookup(app)
             ?? ApplicationCatalogue.heuristicLookup(app.replace(/-browser$/, ""))
             ?? ApplicationCatalogue.heuristicLookup(app.replace(/\.desktop$/, "").split(".").pop());
     }
 
     readonly property var groups: {
+        if (!DockConf.enabled || !screen) return [];
         const groups = new Map();
         const windows = Hypr.taskWindows(screen).slice().sort((a, b) =>
             a.lastIpcObject.stableId.localeCompare(b.lastIpcObject.stableId));
@@ -437,7 +450,10 @@ Item {
     onVerticalChanged: listOpen = false
     Connections {
         target: DockConf
-        function onPositionChanged() { root.closePopups(); }
+        function onPositionChanged() { root.closePopups(); root.scheduleTargets(); }
+        function onLiftChanged(): void { root.scheduleTargets(); }
+        function onMagnificationChanged(): void { root.scheduleTargets(); }
+        function onWindowAnimationsChanged(): void { root.scheduleTargets(); }
     }
     onListOpenChanged: {
         if (screenState.launcher !== listOpen) ShellState.setLauncher(screenState, listOpen);
@@ -560,6 +576,11 @@ Item {
                         height: root.iconSize
                         readonly property alias visual: taskVisual
                         readonly property real wave: waveSpring.value
+                        // A single trailing update captures the final spring position.
+                        onWaveChanged: root.scheduleTargets()
+                        onXChanged: root.scheduleTargets()
+                        onYChanged: root.scheduleTargets()
+                        onVisualScaleChanged: root.scheduleTargets()
                         MotionSpring {id:waveSpring;target:root.motionEnabled ? root.waveWeight(task) : 0;enabled:root.motionEnabled;stiffness:360;damping:DockConf.damping}
                         readonly property int minimizedCount: windows.filter(w=>Hypr.isMinimized(w)).length
                         property bool motionReady: false
