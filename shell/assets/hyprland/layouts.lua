@@ -449,7 +449,9 @@ function layouts.focus_column(direction)
     end
 end
 
+local batch_dirty
 save = function()
+    if batch_dirty ~= nil then batch_dirty = true; return end
     save_preferences()
     write(runtime_path, { windows = records, desktopOrders = desktop_orders, desktopSlots = desktop_slots, manualDesktops = manual, tiled_views = tiled_views, canvas_snapshot = canvas_snapshot, tiled_no_warps = tiled_no_warps,
         tiled_resize_on_border = tiled_resize_on_border, tiled_border_grab = tiled_border_grab, tiled_focus = tiled_focus })
@@ -1948,6 +1950,7 @@ function layouts.merge_desktop(monitor, source, destination)
             local window, record = entry.window, entry.record
             if entry.hidden then
                 entry.hidden.workspace = target
+                entry.hidden.showDesktop = nil
             elseif window.mapped then
                 move_to_workspace(window, target)
             end
@@ -2163,6 +2166,7 @@ function layouts.overview_drag_drop(source_address, target_address, target_works
     if target and (not target.workspace or layouts.workspace_id(target.workspace) ~= ws_id) then return false end
     if hidden then
         -- Move the return address only. The compositor keeps the private surface hidden.
+        if origin ~= ws_id then source_record.minimized.showDesktop = nil end
         source_record.minimized.workspace = special and key(special) or destination
         source_record.workspace = source_record.minimized.workspace
         source_record.origin = {workspace = source_record.workspace, monitor = name}
@@ -2686,6 +2690,7 @@ function layouts.action(operation, address, stable_id)
         end
         await_animation()
         save()
+        return hidden
     elseif operation == "maximize" or operation == "maximize-set" or operation == "maximize-unset" or operation == "maximize-snap" then
         if record.minimized then layouts.restore_window(window) end
         if operation == "maximize-snap" and record.drag_origin then
@@ -3900,6 +3905,17 @@ do
     local function shortcut(key,label,callback)
         hl.bind(key,callback,{profileAction=true,description=label})
     end
+    -- Serialize the window list once per shortcut, even when dispatching a
+    -- move or focus synchronously calls another handler that requests a save.
+    local function batch(callback)
+        if batch_dirty ~= nil then return callback() end
+        batch_dirty = false
+        local ok, err = pcall(callback)
+        local dirty = batch_dirty
+        batch_dirty = nil
+        if dirty then save() end
+        if not ok then error(err) end
+    end
     local function group(action)
         local active=hl.get_active_window()
         if not active or protected_shell_window(active) then return end
@@ -3923,28 +3939,44 @@ do
         shortcut("SUPER + I","Shell: Open settings",hl.dsp.global("hyprstack:nexus"))
         shortcut("SUPER + R","Shell: Open launcher",hl.dsp.global("hyprstack:launcher"))
         shortcut("SUPER + M","Windows: Minimize window",function() layouts.action("minimize") end)
-        local hidden={}
-        shortcut("SUPER + D","Windows: Show desktop",function()
-            local monitor=hl.get_active_monitor()
-            if not monitor or layouts.mode()~="stacking" then return end
-            local ws=monitor.active_workspace
-            local id=key(ws)
-            if hidden[id] then
-                for address,identity in pairs(hidden[id]) do
-                    local w=hl.get_window("address:"..address)
-                    if w and w.stable_id==identity and record_for(w) and record_for(w).minimized then layouts.restore_window(w,false) end
-                end
-                hidden[id]=nil
-            else
-                hidden[id]={}
-                for _,w in ipairs(hl.get_windows()) do
-                    if w.workspace==ws and eligible(w) and not protected_shell_window(w) then
-                        hidden[id][w.address]=w.stable_id
-                        layouts.action("minimize",w.address)
+        local function show_desktop()
+            local monitor = hl.get_active_monitor()
+            if not monitor or not monitor.active_workspace or layouts.mode() ~= "stacking" then return end
+            local ws = monitor.active_special_workspace or monitor.active_workspace
+            if not layout_workspace(ws) then return end
+            local id, active = key(ws), hl.get_active_window()
+            local restore, visible = {}, {}
+            local previous
+            for _, w in ipairs(hl.get_windows()) do
+                local record = w.mapped and record_for(w)
+                local hidden = record and record.minimized
+                if hidden then
+                    local group = hidden.showDesktop
+                    if group and hidden.monitor == monitor.name and hidden.workspace == id then
+                        if group.focused and not previous then previous = w else table.insert(restore, w) end
                     end
+                elseif w.mapped and w.workspace == ws and not w.pinned and not w.hidden then
+                    table.insert(visible, w)
                 end
             end
-        end)
+            if previous or #restore > 0 then
+                -- A window opened or selected in the meantime keeps focus.
+                local last = previous or table.remove(restore)
+                for _, w in ipairs(restore) do layouts.restore_window(w, false) end
+                layouts.restore_window(last, not active)
+                if active and active.mapped and active.workspace == ws then raise(active) end
+                return
+            end
+            for _, w in ipairs(visible) do
+                if not protected_shell_window(w) then
+                    local hidden = layouts.action("minimize", w.address, w.stable_id)
+                    -- The marker expires with this exact minimize operation,
+                    -- including individual restores, closing and address reuse.
+                    if hidden then hidden.showDesktop = {focused = w == active} end
+                end
+            end
+        end
+        shortcut("SUPER + D","Windows: Show desktop",function() batch(show_desktop) end)
     elseif profile=="macos" then
         shortcut("SUPER + Q","Windows: Close application windows",function() group("close") end)
         shortcut("SUPER + H","Windows: Hide application",function() group("minimize") end)

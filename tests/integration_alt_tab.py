@@ -52,6 +52,9 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         lua.write_text(lua.read_text()+'\nhl.device({name="wl_pointer",enabled=false})\n')
         settings = base/'config/hics/workspace.json'
         settings.write_text(json.dumps({'shortcuts':{'overrides':{'Shell: Open launcher\n':{'keys':['SUPER + Space'],'defaultKeys':['SUPER + SUPER_L','SUPER + D'],'modified':False}}}}))
+        desktop_keys = bool(os.environ.get("HICS_TEST_DESKTOP_KEYS"))
+        if desktop_keys:
+            settings.write_text(json.dumps({'shortcuts':{'profile':'windows'}}))
         custom_cycle = bool(os.environ.get("HICS_TEST_SWITCHER_CUSTOM"))
         if custom_cycle:
             settings.write_text(json.dumps({'shortcuts':{'overrides':{
@@ -76,7 +79,7 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         resize_nested_compositor(compositor.pid); env.update(WAYLAND_DISPLAY=instance['wl_socket'], HYPRLAND_INSTANCE_SIGNATURE=instance['instance'])
         def ctl(*args): return subprocess.check_output(['hyprctl','-i',instance['instance'],*args],text=True,timeout=8).strip()
         assert not ctl('configerrors'),ctl('configerrors')
-        keys_only = custom_cycle or bool(os.environ.get("HICS_TEST_SWITCHER_KEYS"))
+        keys_only = desktop_keys or custom_cycle or bool(os.environ.get("HICS_TEST_SWITCHER_KEYS"))
         def spawn_client(i):
             app=subprocess.Popen(['kitty','--class','org.hics.Switcher'+str(i),'--title','Switcher '+str(i),'-o','confirm_os_window_close=0','sleep','180'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); processes.append(app)
         for i in range(2):spawn_client(i)
@@ -142,6 +145,92 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             ctl('eval',f'hyprstack_layouts.action("minimize","{address}",{json.dumps(identity) if identity else "nil"})')
             assert active() == original_focus, 'Stale request minimized the active window'
         print('PASS: stale addresses and mismatched identities leave focus intact',flush=True)
+        if desktop_keys:
+            def meta(key=32):
+                send(125,1); send(key,1); send(key,0); send(125,0)
+            def locations():
+                return {w['address']:w['workspace']['name'] for w in json.loads(ctl('-j','clients'))}
+            def expect_hidden(*targets):
+                wait(lambda:{a for a,ws in locations().items() if ws.startswith('special:hyprstack-minimized-')} == set(targets),
+                     lambda:f'Expected hidden {targets}, got {locations()}',5)
+            def activate(address):
+                ctl('eval',f'hyprstack_layouts.action("dock-activate","{address}")')
+                wait(lambda:active()==address, 'Dock did not activate '+address)
+            first, second = addresses
+            meta()
+            expect_hidden(first, second)
+            meta()
+            expect_hidden()
+            wait(lambda:active()==second, 'Show desktop lost keyboard focus',3)
+            print('PASS: Super+D restores the previous foreground client',flush=True)
+            meta(50) # Super+M
+            expect_hidden(second)
+            activate(first)
+            meta()
+            expect_hidden(first,second)
+            activate(first)
+            meta(50)
+            expect_hidden(first,second)
+            # Nothing visible. Neither manually minimized window belongs to Super+D.
+            meta()
+            activate(second)
+            meta()
+            expect_hidden(first,second)
+            assert ctl('reload')=='ok'
+            wait(lambda:any(b['description']=='Windows: Show desktop' for b in json.loads(ctl('-j','binds'))),'Bindings lost on reload')
+            meta()
+            expect_hidden(first)
+            wait(lambda:active()==second,'No focus after reload',3)
+            print('PASS: empty desktop, manual minimize and reload preserve the restore set',flush=True)
+            activate(first)
+            meta()
+            expect_hidden(first,second)
+            activate(second)
+            meta()
+            expect_hidden()
+            assert active()==second,'Group restore stole focus from a newly selected client'
+            meta(); meta()
+            wait(lambda:active()==second,'Quick Super+D pair lost focus',3)
+            expect_hidden()
+            print('PASS: individual restore and rapid Super+D reversal',flush=True)
+            ctl('eval','hl.dispatch(hl.dsp.window.move({workspace="2",follow=true}))')
+            wait(lambda:locations().get(second)=='2','Missing second workspace')
+            meta()
+            expect_hidden(second)
+            ctl('eval','hl.dispatch(hl.dsp.focus({workspace="1"}))')
+            wait(lambda:active()==first,'Wrong client on the first desktop')
+            meta()
+            expect_hidden(first,second)
+            meta()
+            expect_hidden(second)
+            ctl('eval','hl.dispatch(hl.dsp.focus({workspace="2"}))')
+            meta()
+            expect_hidden()
+            wait(lambda:active()==second,'Second desktop lost focus')
+            ctl('eval','hl.dispatch(hl.dsp.window.move({workspace="1",follow=true}))')
+            wait(lambda:locations().get(second)=='1','Could not return from second workspace')
+            print('PASS: independent Super+D groups on two numbered desktops',flush=True)
+            toggle='hl.dispatch(hl.dsp.window.fullscreen_state({internal=2,client=2,action="toggle"}))'
+            ctl('eval',toggle)
+            wait(lambda:locations()[second].startswith('hics-fullscreen-'),'No fullscreen desktop')
+            meta()
+            expect_hidden(second)
+            meta()
+            expect_hidden()
+            wait(lambda:locations()[second].startswith('hics-fullscreen-') and active()==second,'Fullscreen did not return',4)
+            ctl('eval',toggle)
+            wait(lambda:locations()[second]=='1','Fullscreen did not exit')
+            print('PASS: Super+D from a dedicated fullscreen desktop',flush=True)
+            ctl('eval','hl.dispatch(hl.dsp.window.move({workspace="special:test",follow=true}))')
+            wait(lambda:locations().get(second)=='special:test','Missing scratchpad')
+            meta()
+            expect_hidden(second)
+            meta()
+            expect_hidden()
+            assert locations()=={first:'1',second:'special:test'},locations()
+            assert active()==second,'Scratchpad lost keyboard focus'
+            print('PASS: Super+D isolates a special desktop from the underlying workspace',flush=True)
+            raise SystemExit(0)
         def check_switcher_keys():
             for alt in (56,100):
                 previous=active();send(alt,1);send(15,1);send(alt,0)
