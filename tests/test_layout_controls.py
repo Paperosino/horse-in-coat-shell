@@ -21,6 +21,14 @@ class LayoutSettings(unittest.TestCase):
    self.assertEqual(layouts.validate({'stackFocusMotion':profile})['stackFocusMotion'],profile)
   for invalid in ('unknown',True,None):
    with self.assertRaises(ValueError):layouts.validate({'stackFocusMotion':invalid})
+ def test_save_sends_only_the_validated_patch(self):
+  with patch.object(sys,'argv',['layout_controls.py','save']),patch.object(sys,'stdin',io.StringIO('{"canvasSnap":false}')),patch.object(layouts,'execute') as call,contextlib.redirect_stdout(io.StringIO()):
+   self.assertEqual(layouts.main(),0)
+   call.assert_called_once_with('hyprstack_layouts.configure({["canvasSnap"]=false})')
+ def test_mode_needs_confirmation(self):
+  for reply in ('','false','true'):
+   with patch.object(sys,'argv',['layout_controls.py','mode','tiling']),patch.object(layouts,'execute',return_value=reply),contextlib.redirect_stdout(io.StringIO()):
+    self.assertEqual(layouts.main(),0 if reply=='true' else 1)
  def test_unknown_mode_never_reaches_compositor(self):
   with patch.object(sys,'argv',['layout_controls.py','mode','canvas;exit']),patch.object(layouts,'run') as run,contextlib.redirect_stdout(io.StringIO()):self.assertEqual(layouts.main(),1);run.assert_not_called()
  def test_sticky_setting_is_typed_and_preserves_spacing(self):

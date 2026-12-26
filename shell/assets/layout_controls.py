@@ -42,9 +42,16 @@ def main():
   elif command=='mode':
    mode=sys.argv[2]
    if mode not in MODES:raise ValueError('Unknown layout mode')
-   execute('return hyprstack_layouts.set_mode('+lua(mode)+')');result=config()
+   if execute('return hyprstack_layouts.set_mode('+lua(mode)+')')!='true':
+    raise ValueError('The compositor did not confirm the layout change')
+   result=config()
   elif command=='save':
-   value=validate(json.load(sys.stdin));execute('hyprstack_layouts.configure('+lua(value)+')');result=config()
+   patch=json.load(sys.stdin)
+   validate(patch)
+   # The compositor owns the live preferences. Replaying a full disk snapshot
+   # here overwrites concurrent changes and needlessly sends unrelated keys.
+   execute('hyprstack_layouts.configure('+lua(patch)+')')
+   result=config()
   elif command=='action':
    action=' '.join(sys.argv[2:])
    if action not in ['fit','frame','arrange','undo','redo','zoom in','zoom out','zoom reset','pan left','pan right','pan up','pan down']:raise ValueError('Unknown canvas action')
