@@ -87,7 +87,9 @@ Singleton {
         windows = kept;
         if (!windows.length) { close(); return; }
         const next = windows.indexOf(current);
-        select(next >= 0 ? next : Math.min(index, windows.length - 1));
+        // Removing a client is not a horizontal navigation command.
+        index = next >= 0 ? next : Math.min(index, windows.length - 1);
+        reselected();
     }
 
     Connections {
