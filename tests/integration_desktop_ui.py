@@ -9,7 +9,8 @@ import time
 from integration_support import snapshot_qml_runtime, run_snapshot_qml
 
 ROOT = Path(__file__).resolve().parents[1]
-with tempfile.TemporaryDirectory(prefix='hics-desktop-ui-') as directory:
+# Leave room for Hyprland's instance signature and event socket in sun_path.
+with tempfile.TemporaryDirectory(prefix='u-') as directory:
     base = Path(directory)
     shell = base / 'shell'
     shutil.copytree(ROOT / 'shell', shell, ignore=shutil.ignore_patterns('plugin', 'extras', '__pycache__'))
