@@ -435,6 +435,11 @@ ShellRoot {
        shared:groups===dock.groups,active:Hypr.activeToplevel?.lastIpcObject.pid});
   }
   function snapSerial():int {return snapPicker.offer?.serial ?? 0;}
+  function switchScope():string {return JSON.stringify({
+    current:Hypr.switcherCurrentWorkspace,
+    pids:WindowSwitcher.windows.map(w=>w.lastIpcObject.pid),
+    ready:WindowSwitcher.taskList().map(w=>w.lastIpcObject.pid)
+  });}
   function desktopIds():string {
    const strip=find(win.bar,"taskbarWorkspaces");
    const homes={};
@@ -529,6 +534,53 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_SWITCH_SCOPE"):
+        wait(lambda:state()["snapReady"]==2,"Missing initial switcher clients")
+        def scope():return json.loads(ipc('switchScope'))
+        def configure(enabled):
+            settings=subprocess.run(['python3',str(shell/'assets/layout_controls.py'),'save'],
+                input=json.dumps({'switcherCurrentWorkspace':enabled}),env=env,capture_output=True,text=True,timeout=10)
+            assert settings.returncode==0 and json.loads(settings.stdout)['switcherCurrentWorkspace']==enabled,settings.stdout
+            wait(lambda:scope()['current']==enabled,'Live Alt+Tab filter setting not applied',4)
+        def expect(*items):
+            expected=sorted(p.pid for p in items)
+            wait(lambda:sorted(scope()['ready'])==expected,lambda:('Candidates',expected,scope()),4)
+            command('switch')
+            wait(lambda:sorted(scope()['pids'])==expected,lambda:('Switch grid',expected,scope()),3)
+            command('cancelSwitch')
+            wait(lambda:not scope()['pids'],'Switcher stayed open')
+        def act(client,op):
+            w=window(client)
+            ctl('repl','hyprstack_layouts.action('+','.join(json.dumps(v) for v in (op,w['address'],w['stableId']))+')')
+        def minimize(client):
+            act(client,'minimize')
+            wait(lambda:window(client)['workspace']['name'].startswith('special:hyprstack-minimized-'),'Minimization failed')
+        expect(a,b)
+        assert not scope()['current']
+        ctl('repl','hl.dispatch(hl.dsp.focus({workspace="2"}))')
+        c=launch(['kitty','--class','org.hics.OtherDesktop','sleep','90'])
+        expect(a,b,c)
+        configure(True)
+        expect(c)
+        minimize(c)
+        ctl('repl','hl.dispatch(hl.dsp.focus({workspace="1"}))')
+        minimize(b)
+        act(a,'activate')
+        expect(a,b)
+        command('switch')
+        wait(lambda:state().get('switchPid')==b.pid,'Missing local minimized client')
+        command('acceptSwitch')
+        wait(lambda:json.loads(ctl('-j','activewindow')).get('pid')==b.pid,'Minimized window did not restore')
+        print('PASS: Alt+Tab filters by home workspace and restores minimized clients',flush=True)
+        ctl('repl','hl.dispatch(hl.dsp.window.pin({action="enable"}))')
+        wait(lambda:window(b)['pinned'],'Could not pin fixture window')
+        ctl('repl','hl.dispatch(hl.dsp.focus({workspace="special:music"}))')
+        d=launch(['kitty','--class','org.hics.SpecialDesktop','sleep','90'])
+        expect(b,d)
+        configure(False)
+        expect(a,b,c,d)
+        print('PASS: pinned and special windows, global Alt+Tab restored without shell restart')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_MOVE_KEYS"):
         wait(lambda:state()["snapReady"]==2,"Missing test windows")
         def shifted(code):

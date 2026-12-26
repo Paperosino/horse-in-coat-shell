@@ -24,7 +24,22 @@ Singleton {
     readonly property var selected: windows[index] ?? null
     readonly property var candidates: opened ? taskList() : []
     function taskList(): var {
-        return Hypr.toplevels.values.filter(w => Hypr.taskCandidate(w));
+        if (!Hypr.switcherCurrentWorkspace)
+            return Hypr.toplevels.values.filter(w => Hypr.taskCandidate(w));
+
+        const monitor = Hypr.focusedMonitor;
+        const special = monitor?.lastIpcObject?.specialWorkspace;
+        const current = special?.name ? special : monitor?.activeWorkspace;
+        if (!current) return [];
+        const desktop = Hypr.workspaceId(current);
+        return Hypr.toplevels.values.filter(w => {
+            if (!Hypr.taskCandidate(w)) return false;
+            const hidden = Hypr.windowState(w).minimized;
+            const ipc = w.lastIpcObject;
+            if (hidden ? hidden.monitor !== monitor.name : ipc.monitor !== monitor.id) return false;
+            // Pinned windows also belong to a special desktop over their output.
+            return !!(hidden?.pinned || ipc.pinned) || Hypr.homeId(w) === desktop;
+        });
     }
 
     // A newly focused client can receive its IPC identity after activation.

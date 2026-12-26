@@ -6676,6 +6676,12 @@ msgstr "Переключение рабочих столов"
 msgid "Follow windows moved to an adjacent workspace"
 msgstr "Переходить за окном на соседний рабочий стол"
 
+msgid "Limit Alt+Tab to the current workspace"
+msgstr "Показывать в Alt+Tab только окна текущего рабочего стола"
+
+msgid "In stacking mode, include minimized windows here and pinned windows on this display."
+msgstr "В стакинге в список также попадут свёрнутые окна этого стола и закреплённые окна на этом мониторе."
+
 msgid "Turn off to send a window with a shortcut and keep working here."
 msgstr "Выключите, чтобы переносить окна с клавиатуры и оставаться на текущем столе."
 

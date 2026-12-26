@@ -101,6 +101,14 @@ PageBase {
                 onToggled: LayoutModes.save("followWorkspaceMove", checked)
             }
 
+            ToggleRow {
+                objectName: "switcherCurrentWorkspace"
+                text: Tr.tr("Limit Alt+Tab to the current workspace")
+                subtext: Tr.tr("In stacking mode, include minimized windows here and pinned windows on this display.")
+                checked: LayoutModes.config.switcherCurrentWorkspace === true
+                onToggled: LayoutModes.save("switcherCurrentWorkspace", checked)
+            }
+
             SystemSettingsSection {
                 keys: ["misc.close_special_on_empty", "binds.allow_workspace_cycles", "binds.workspace_back_and_forth"]
             }

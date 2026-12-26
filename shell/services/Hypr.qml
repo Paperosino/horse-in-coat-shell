@@ -93,6 +93,7 @@ Singleton {
 
     property string lastSpecialWorkspace: ""
     property string layoutMode: "scrolling"
+    property bool switcherCurrentWorkspace: false
     readonly property bool stacking: layoutMode === "stacking"
     property real stackingProgress: stacking ? 1 : 0
     property var desktopOrders: ({})
@@ -434,6 +435,7 @@ Singleton {
             const state = root.stateObject(text());
             if (!state) return;
             root.layoutMode = ["tiling","scrolling","stacking","canvas"].includes(state.mode ?? state.default_mode) ? (state.mode ?? state.default_mode) : "scrolling";
+            root.switcherCurrentWorkspace = state.switcherCurrentWorkspace === true;
         }
     }
 

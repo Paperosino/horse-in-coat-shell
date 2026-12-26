@@ -2292,7 +2292,7 @@ end
 local sync_pip_memory
 function layouts.configure(value)
     local updated, canvas
-    for _, key in ipairs({"canvasSticky", "canvasZoom", "canvasMinZoom", "canvasMaxZoom", "canvasZoomStep", "canvasPanSpeed", "canvasGap", "canvasGrid", "canvasSnap", "canvasSnapSize", "canvasMinimap", "canvasRemember", "canvasHoverFocus", "overviewDragMs", "overviewMotionMs", "stackFocusMotion", "stackSnapAssist", "pipRemember", "followWorkspaceMove", "canvasAnimate"}) do
+    for _, key in ipairs({"canvasSticky", "canvasZoom", "canvasMinZoom", "canvasMaxZoom", "canvasZoomStep", "canvasPanSpeed", "canvasGap", "canvasGrid", "canvasSnap", "canvasSnapSize", "canvasMinimap", "canvasRemember", "canvasHoverFocus", "overviewDragMs", "overviewMotionMs", "stackFocusMotion", "stackSnapAssist", "pipRemember", "followWorkspaceMove", "switcherCurrentWorkspace", "canvasAnimate"}) do
         if value[key] ~= nil and value[key] ~= preferences[key] then
             if not updated then
                 updated = {}

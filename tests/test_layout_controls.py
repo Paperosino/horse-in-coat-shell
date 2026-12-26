@@ -20,6 +20,10 @@ class LayoutSettings(unittest.TestCase):
   self.assertTrue(layouts.config()['followWorkspaceMove'])
   self.assertFalse(layouts.validate({'followWorkspaceMove':False})['followWorkspaceMove'])
   with self.assertRaises(ValueError):layouts.validate({'followWorkspaceMove':0})
+ def test_switcher_scope_is_opt_in(self):
+  self.assertFalse(layouts.config()['switcherCurrentWorkspace'])
+  self.assertTrue(layouts.validate({'switcherCurrentWorkspace':True})['switcherCurrentWorkspace'])
+  with self.assertRaises(ValueError):layouts.validate({'switcherCurrentWorkspace':1})
  def test_focus_motion_profiles_are_validated(self):
   for profile in ('off','expressive','standard','heavy','jelly'):
    self.assertEqual(layouts.validate({'stackFocusMotion':profile})['stackFocusMotion'],profile)

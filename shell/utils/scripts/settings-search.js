@@ -2973,6 +2973,16 @@ var catalogue = [
   {
     "page": 2,
     "subpages": [],
+    "path": ["Windows & workspaces", "Workspace navigation"],
+    "label": "Limit Alt+Tab to the current workspace",
+    "context": "",
+    "target": "switcherCurrentWorkspace",
+    "match": "",
+    "keywords": "alt tab alt+tab window switcher stacking current desktop переключение окон текущий рабочий стол альт таб стакинг"
+  },
+  {
+    "page": 2,
+    "subpages": [],
     "path": ["Windows & workspaces", "Window resizing"],
     "label": "Remember Picture-in-Picture size and position",
     "context": "",
