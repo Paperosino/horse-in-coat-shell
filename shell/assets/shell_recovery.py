@@ -111,7 +111,10 @@ def candidate():
     return files
 
 
-def healthy(files):
+def healthy(files, *, diagnostic=False):
+    # A healthy cache-bypass session cannot establish a normal startup baseline.
+    if diagnostic:
+        return False
     # A checkpoint belongs to the configuration that actually started, not to
     # edits made while waiting for the startup acknowledgement.
     preview=STATE/'configuration-preview.json'

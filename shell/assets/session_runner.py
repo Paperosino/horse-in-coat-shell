@@ -326,7 +326,7 @@ def run_session(force_safe=False):
                                 if release:
                                     print("hics-health", release, "ready", flush=True)
                                 if startup_candidate is not None:
-                                    shell_recovery.healthy(startup_candidate)
+                                    shell_recovery.healthy(startup_candidate,diagnostic=bool(trial))
                         except (OSError,ValueError,subprocess.SubprocessError) as error:
                             report_startup_failure('checkpoint', error)
                             print('Unable to record startup checkpoint:',error,file=sys.stderr)

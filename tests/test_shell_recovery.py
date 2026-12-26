@@ -19,6 +19,16 @@ class RecoveryTests(unittest.TestCase):
   self.assertTrue(r.begin(14));r.finish(0,15)
   self.assertFalse(r.begin(200));r.finish(0,201)
   self.assertFalse(r.begin(202))
+ def test_trial_does_not_replace_normal_checkpoint(self):
+  r=self.r
+  r.CONFIG.mkdir(parents=True,exist_ok=True)
+  self.assertTrue(r.healthy(r.candidate()))
+  baseline=r.GOOD.read_bytes()
+  (r.CONFIG/'shell.json').write_text('{"scale":2}')
+  self.assertFalse(r.healthy(r.candidate(),diagnostic=True))
+  self.assertEqual(r.GOOD.read_bytes(),baseline)
+  self.assertTrue(r.healthy(r.candidate()))
+  self.assertNotEqual(r.GOOD.read_bytes(),baseline)
  def test_killed_runner_and_session_change(self):
   r=self.r;r.begin(10);self.assertFalse(r.begin(11));self.assertTrue(r.begin(12))
   with patch.dict(os.environ,HYPRLAND_INSTANCE_SIGNATURE='different'):
