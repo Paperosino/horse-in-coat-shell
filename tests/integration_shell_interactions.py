@@ -46,6 +46,9 @@ try:
         identity=str(i+1).zfill(64)
         (history/identity).write_text(text)
         entries.append(dict(id=identity,timestamp=int(time.time()),mime="text/plain",text=text,isBinary=False,application="Editor",pinned=i==2))
+    if os.environ.get('HICS_TEST_SNAP_CLOSE'):
+        picker=shell/'modules/switcher/SnapAssist.qml'
+        picker.write_text(picker.read_text().replace('id: card\n','id: card\n                    Component.onCompleted: console.log("snap-card-created")\n',1))
     if os.environ.get('HICS_TEST_SWITCH_GRID'):
         switcher=shell/'modules/switcher/WindowSwitcher.qml'
         switcher.write_text(switcher.read_text().replace('id: card\n', 'id: card\n                                Component.onCompleted: console.log("switch-card-created")\n', 1))
@@ -381,7 +384,7 @@ ShellRoot {
    const taskScroll=group?.menuViewport;
    const historyList=find(p.clipboard,"historyEntries");
    const snapGrid=find(snapPicker.contentItem,"snapCandidates");
-   return JSON.stringify({snapIndex:snapGrid?.currentIndex,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
+   return JSON.stringify({snapIndex:snapGrid?.currentIndex,snapPid:snapGrid?.currentItem?.modelData?.lastIpcObject?.pid,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
     draftLength:find(p.clipboard,"historyEditor")?.text.length,historyBusy:Clipboard.busy,historyError:Clipboard.lastError,historyIndex:historyList?.currentIndex,historyId:historyList?.currentItem?.modelData?.id,confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,switchCount:WindowSwitcher.windows.length,switchPid:WindowSwitcher.selected?.lastIpcObject?.pid,
     focusedAction:menuActions.find(row=>row.focused)?.name??"",authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
     canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
@@ -975,6 +978,34 @@ ShellRoot {
             send(keyboard,'key 28 1');send(keyboard,'key 28 0')
             wait(lambda:window(b)['at'][0]==640,"Removing another monitor broke snap selection")
             print("PASS: snap selection survives removal of an unrelated output")
+            raise SystemExit(0)
+        if os.environ.get("HICS_TEST_SNAP_CLOSE"):
+            candidates=[b]+[launch(['kitty','--class','org.hics.SnapClose'+str(i),'sleep','90']) for i in range(3)]
+            wait(lambda:state()['snapReady']==5,'Missing clients')
+            snap(a,'left')
+            wait(lambda:state()['snapGrid'][:2]==[4,2],'Missing snap rows')
+            def key(code):
+                send(keyboard,f'key {code} 1')
+                send(keyboard,f'key {code} 0')
+            key(102)
+            key(15)
+            wait(lambda:state()['snapIndex']==1,'Missing second column')
+            target=state()['snapPid']
+            key(108)
+            wait(lambda:state()['snapIndex']==3,'Missing last candidate')
+            victim=state()['snapPid']
+            def creations():return (base/'shell.log').read_text().count('snap-card-created')
+            wait(lambda:creations()>=4,'Missing cards')
+            before=creations()
+            next(p for p in candidates if p.pid==victim).terminate()
+            wait(lambda:state()['snapGrid'][0]==3 and state()['snapIndex']==2,'Stale selection')
+            key(103)
+            wait(lambda:state()['snapPid']==target,lambda:(state()['snapIndex'],before,creations()),3)
+            assert creations()==before,(before,creations())
+            key(28)
+            chosen=next(p for p in candidates if p.pid==target)
+            wait(lambda:window(chosen)['at'][0]==640 and 'snap-assist' not in ctl('layers'),'Wrong snap target')
+            print('PASS: snap card reuse, column recovery and Enter after client exit')
             raise SystemExit(0)
         if os.environ.get("HICS_TEST_SNAP_MOVE"):
             origin=window(a)["workspace"]["id"]
