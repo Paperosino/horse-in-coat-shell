@@ -12,6 +12,26 @@ import hics_cli as cli
 
 
 class RecorderSpace(unittest.TestCase):
+    def test_status_ignores_invalid_records_and_checks_pending_owner(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(cli, "STATE", Path(tmp)):
+            folder = Path(tmp) / "record"
+            folder.mkdir()
+            status = folder / "status.json"
+            pending = folder / "start.json"
+            owner = dict(pid=os.getpid(), identity=cli.proc_identity(os.getpid()))
+            pending.write_text(json.dumps(dict(owner, state="selecting")))
+            for bad in ("[]", "{" * 3000, " " * 65537, '{"pid":null}'):
+                status.write_text(bad)
+                self.assertEqual(cli.recording_status()["state"], "selecting")
+            status.unlink()
+            os.mkfifo(status)
+            pending.write_text(json.dumps(dict(owner, identity="stale", state="starting")))
+            self.assertEqual(cli.recording_status()["state"], "idle")
+            status.unlink()
+            status.write_text(json.dumps(dict(owner, running=True, paused=True, started=10,
+                                              paused_at=20, pause_duration=3)))
+            self.assertEqual(cli.recording_status()["elapsed"], 7)
+
     def test_full_screen_and_region_use_selected_output_buffer_budget(self):
         monitors = [dict(name='A', width=1920, height=1080, focused=True),
                     dict(name='B', width=3840, height=2160, x=1920)]

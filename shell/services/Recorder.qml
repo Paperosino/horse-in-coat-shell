@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import Hyprstack.Services
 import Quickshell
 import Quickshell.Io
 
@@ -20,8 +21,16 @@ Singleton {
     property string commandError: ""
     property var queriedState: ({running: false, paused: false, elapsed: 0, state: "idle"})
 
+    property bool refreshPending: false
+
+    Connections {
+        target: SessionManager
+        function onResumed(): void { root.refresh(); }
+    }
+
     function refresh(): void {
-        if (!checkProc.running)
+        refreshPending = checkProc.running;
+        if (!refreshPending)
             checkProc.running = true;
     }
 
@@ -104,6 +113,10 @@ Singleton {
             }
         }
         onExited: code => {
+            if (root.refreshPending) {
+                Qt.callLater(root.refresh);
+                return;
+            }
             if (code !== 0)
                 root.queriedState = {running: false, paused: false, elapsed: 0, state: "idle"};
             root.reconcile();
@@ -160,7 +173,7 @@ Singleton {
     }
 
     Timer {
-        interval: 500
+        interval: root.busy && !root.running ? 500 : 5000
         running: root.refCount > 0 || root.busy
         repeat: true
         triggeredOnStart: true

@@ -302,18 +302,32 @@ def proc_identity(pid):
 
 
 def recording_status():
+    from shell_recovery import read_text, strict_object
+
+    def live_record(name):
+        record = strict_object(read_text(STATE / "record" / name, 65536))
+        pid = record.get("pid")
+        identity = record.get("identity")
+        if type(pid) is not int or pid <= 0 or not isinstance(identity, str) or proc_identity(pid) != identity:
+            raise ValueError("Invalid recorder identity")
+        return record
+
     try:
-        data = json.loads((STATE / "record/status.json").read_text())
-        alive = data.get("running") and proc_identity(data.get("pid")) == data.get("identity") and data.get("identity") is not None
-        if alive:
-            data["elapsed"] = max(0, (data.get("paused_at") or time.time()) - data["started"] - data.get("pause_duration", 0))
+        data = live_record("status.json")
+        if data.get("running") is True and type(data.get("paused", False)) is bool:
+            end = data["paused_at"] if data.get("paused") else time.time()
+            start = data["started"]
+            duration = data.get("pause_duration", 0)
+            if not all(type(t) in (float, int) and 0 <= t < 1e12 for t in (start, end, duration)):
+                raise ValueError("Invalid recorder clock")
+            data["elapsed"] = max(0, end - start - duration)
             data["state"] = "paused" if data.get("paused") else "recording"
             return data
     except (OSError, ValueError, KeyError, TypeError):
         pass
     try:
-        pending = json.loads((STATE / "record/start.json").read_text())
-        if pending.get("identity") is not None and proc_identity(pending.get("pid")) == pending["identity"]:
+        pending = live_record("start.json")
+        if pending.get("state") in ("starting", "selecting"):
             return {**pending, "running": False, "paused": False, "elapsed": 0}
     except (OSError, ValueError, KeyError, TypeError):
         pass
