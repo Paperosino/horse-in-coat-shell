@@ -162,7 +162,7 @@ Item {
         wheelRemainder += delta;
         if (Math.abs(wheelRemainder) < 120) return;
         wheelRemainder %= 120;
-        const special = mon.lastIpcObject?.specialWorkspace?.name;
+        const special = mon.lastIpcObject.specialWorkspace?.name;
         if (special)
             Hypr.toggleSpecial(Hypr.trimWsName(special));
         else
