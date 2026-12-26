@@ -1,7 +1,7 @@
 pkgbase = hics-hyprland
 	pkgdesc = Pinned Hyprland compositor for hics
 	pkgver = 0.57.2
-	pkgrel = 5
+	pkgrel = 6
 	url = https://github.com/hyprwm/Hyprland
 	arch = x86_64
 	arch = aarch64
@@ -69,8 +69,10 @@ pkgbase = hics-hyprland
 	replaces = hyprland
 	source = Hyprland-0.57.2.tar.gz::https://github.com/hyprwm/Hyprland/releases/download/v0.57.2/source-v0.57.2.tar.gz
 	source = xdg-size-hints.patch
+	source = closed-toplevel-export.patch
 	sha256sums = 34dbec0738ab88c8228caf89385662688ab1601ea58fbe5c60a6b6ab383db46d
 	sha256sums = 6b6bb7bbf2fe91e059f9364912a10c263ae9a582c4d3ef8b5f3a719992b11121
+	sha256sums = 27702e97a7cc119abdd0511b7b7a8a0732432d5d36aebcde0eb5b7e2928009d6
 
 pkgname = hics-hyprland
 	depends = cairo
