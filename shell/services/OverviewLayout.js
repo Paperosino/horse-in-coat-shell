@@ -60,6 +60,20 @@ function stacking(snapshot, width, height, workspace, inset) {
 
 // Trim only the empty ends. Empty workspaces inside the occupied range remain
 // part of the ribbon, including when more than one separates two occupied ones.
+// IDs survive drag reordering. Prefer the previous visual neighbour on ties.
+function survivingDesktop(previous, ids, selected, active) {
+    if (!ids.length || ids.includes(selected)) return selected;
+    const index = previous.indexOf(selected);
+    if (index >= 0) {
+        const live = new Set(ids);
+        for (let distance = 1; distance < previous.length; ++distance) {
+            if (live.has(previous[index - distance])) return previous[index - distance];
+            if (live.has(previous[index + distance])) return previous[index + distance];
+        }
+    }
+    return ids.includes(active) ? active : ids[0];
+}
+
 function workspaceIds(snapshot) {
     if (snapshot.dynamicDesktops) return snapshot.workspaces || [];
     var ids = snapshot.workspaces || [], windows = snapshot.windows || [];

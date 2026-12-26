@@ -206,6 +206,7 @@ Singleton {
                     state.workspaces = Array.isArray(state.workspaces) ? state.workspaces : [];
                     if (!root.nativeStarted)
                         root.selectedWorkspace = root.originalWorkspace = state.workspace;
+                    const previousDesktops = root.snapshot.workspaces ?? [];
                     const previous = root.snapshot.windows ?? [];
                     const previousIndex = previous.findIndex(w => w.address === root.selectedAddress);
                     if (root.rememberedWindows.size) {
@@ -218,12 +219,12 @@ Singleton {
                     }
                     root.snapshot = state;
                     const ids = root.stacking ? state.workspaces : Layout.workspaceIds(state);
-                    if (ids.length && !ids.includes(root.selectedWorkspace))
-                        root.selectedWorkspace = ids.reduce((best, id) => Math.abs(id - root.selectedWorkspace) < Math.abs(best - root.selectedWorkspace) ? id : best, ids[0]);
-                    const local = state.windows.filter(w => w.workspace === root.selectedWorkspace);
-                    const live = new Map(local.map(w => [w.address, w.identity]));
-                    if (!live.has(root.selectedAddress) || (previousIndex >= 0 &&
-                            live.get(root.selectedAddress) !== previous[previousIndex].identity)) {
+                    root.selectedWorkspace = Layout.survivingDesktop(previousDesktops, ids, root.selectedWorkspace, state.workspace);
+                    const current = root.selected;
+                    if (!current || current.workspace !== root.selectedWorkspace || (previousIndex >= 0 &&
+                            current.identity !== previous[previousIndex].identity)) {
+                        const local = state.windows.filter(w => w.workspace === root.selectedWorkspace);
+                        const live = new Map(local.map(w => [w.address, w.identity]));
                         const neighbours = previous.slice(previousIndex + 1).concat(previous.slice(0, Math.max(0, previousIndex)).reverse());
                         const next = neighbours.find(w => w.workspace === root.selectedWorkspace && live.has(w.address) && live.get(w.address) === w.identity);
                         root.selectedAddress = next?.address ?? local[0]?.address ?? "";

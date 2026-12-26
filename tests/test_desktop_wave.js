@@ -146,6 +146,12 @@ console.log("PASS weather providers, country search, coordinates and fallback or
 
 {
     const layout = load("services/OverviewLayout.js");
+    const oldOrder = [8, 41, 2, 1, 3];
+    assert.equal(layout.survivingDesktop(oldOrder,[8,41,1,3],2,1),41);
+    assert.equal(layout.survivingDesktop(oldOrder,[8,1,3],2,8),1);
+    assert.equal(layout.survivingDesktop(oldOrder,[41,3],8,3),41);
+    assert.equal(layout.survivingDesktop(oldOrder,[9,10],2,10),10);
+    assert.equal(layout.survivingDesktop(oldOrder,[1,2],2,1),2);
     const s = {workspaces:[3,2,1,4],dynamicDesktops:true,windows:[
         {workspace:1,address:"a"},{workspace:1,address:"b",minimized:true},
         {workspace:3,address:"c"},{workspace:4,address:"d"}]};
