@@ -30,7 +30,6 @@ Item {
     readonly property int hPadding: Tokens.padding.large
     readonly property real spacing: Tokens.spacing.medium
     readonly property var rowEntries: layout.children.filter(c => c.entryId && c.visible)
-    readonly property var entryItems: centeredTitle.visible ? [...rowEntries, centeredTitle] : rowEntries
     readonly property real titleWidth: {
         let left = hPadding, right = hPadding;
         const firstSpacer = rowEntries.findIndex(c => c.entryId === "spacer");
@@ -56,7 +55,7 @@ Item {
         return PanelLayout.centeredWidth(width, left, right, spacing);
     }
     function entryAt(x: real): var {
-        for (const item of entryItems) {
+        for (const item of rowEntries) {
             if (item.entryId === "spacer") continue;
             const position = item.mapToItem(root, 0, 0);
             if (x >= position.x && x < position.x + item.width)
@@ -131,7 +130,7 @@ Item {
             popouts.currentName = "layouts";
             popouts.currentCenter = Qt.binding(() => ch.mapToItem(root.parent, ch.width / 2, 0).x);
             popouts.hasCurrent = true;
-        } else if (id === "activeWindow" && Config.bar.popouts.activeWindow && Config.bar.activeWindow.showOnHover) {
+        } else if (id === "activeWindow" && Config.bar.activeWindow.showOnHover && (ch.item as ActiveWindow)?.canPreview) {
             popouts.currentName = id.toLowerCase();
             popouts.currentCenter = (ch.item as Item).mapToItem(root.parent, (ch.item as Item).width / 2, 0).x ?? 0;
             popouts.hasCurrent = true;
@@ -246,10 +245,11 @@ Item {
                 DelegateChoice {
                     roleValue: "activeWindow"
                     delegate: EntryWrapper {
-                        visible: !DockConf.enabled
+                        Layout.minimumWidth: 0
                         Layout.maximumWidth: root.titleWidth
                         ActiveWindow {
                             objectName: "taskbarActiveWindow"
+                            anchors.fill: parent
                             bar: root
                             monitor: Brightness.getMonitorForScreen(root.screen)
                         }
@@ -346,22 +346,6 @@ Item {
                     }
                 }
             }
-        }
-    }
-
-    EntryWrapper {
-        id: centeredTitle
-        objectName: "taskbarCenteredTitle"
-        modelData: ({id: "activeWindow"})
-        index: -1
-        x: (root.width - width) / 2
-        y: (root.height - height) / 2
-        visible: false
-
-        ActiveWindow {
-            objectName: "taskbarActiveWindow"
-            bar: root
-            monitor: Brightness.getMonitorForScreen(root.screen)
         }
     }
 

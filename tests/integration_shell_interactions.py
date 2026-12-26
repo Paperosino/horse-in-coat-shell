@@ -342,6 +342,11 @@ ShellRoot {
     const buttons=find(win.bar,"taskbarTasks").buttons;
     Hypr.windowAction("activate",buttons.itemAt(value==="lastTask"?buttons.count-1:0).windows[0]);
    }
+   if(value==="panelTitle" || value==="hideTitle"){
+    const list=GlobalConfig.bar.entries;
+    list.clear();
+    for(const id of ["logo","spacer","activeWindow","tasks","spacer","clock"]) list.insert({id,enabled:id!=="activeWindow"||value==="panelTitle"});
+   }
    if(value==="panelTasks"){
     const list=GlobalConfig.bar.entries;
     list.clear();
@@ -378,6 +383,7 @@ ShellRoot {
    const picker=find(p.utilities,"recordingModePicker");
    const inbox=find(p.sidebar,"sidebarNotifications"),search=find(p.dock,"dockLauncherSearch");
    const strip=p.popouts.currentName==="tasks" ? find(p.popouts.current??p.popouts,"panelTaskStrip") : null;
+   const title=find(win.bar,"taskbarActiveWindow");
    const tasks=find(win.bar,"taskbarTasks");
    const group=tasks?.buttons?.itemAt(0);
    const viewport=group?.parent?.parent?.parent;
@@ -394,7 +400,7 @@ ShellRoot {
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
     bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:!!picker?.expanded,confirmingDelete:!!p.utilities.pendingDeletion,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,overviewAddress:Overview.selectedAddress,overviewWorkspace:Overview.selectedWorkspace,overviewWindows:Overview.snapshot.windows,overviewFrames:Overview.frames,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
-    offset:viewport?.contentX,viewportWidth:viewport?.width,taskLeft:tasks?.selectionButton?.x,taskWidth:tasks?.selectionButton?.width,menuRows:group?.menuRows,taskBox:box(group),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
+    titleBox:box(title),titleText:title?.windowTitle,titleElided:title?.current?.truncated,dockEnabled:DockConf.enabled,offset:viewport?.contentX,viewportWidth:viewport?.width,taskLeft:tasks?.selectionButton?.x,taskWidth:tasks?.selectionButton?.width,menuRows:group?.menuRows,taskBox:box(group),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
     previewClose:strip?box(find(strip,"previewClose")):null,strip:box(strip),stripX:strip?.contentX,captures:root.captureCount(strip),framesReady:root.captureCount(strip,true),panelOpen:p.popouts.hasCurrent,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
     popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
@@ -427,6 +433,27 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_PANEL_TITLE"):
+        wait(lambda:state()["snapReady"]==2,"Missing clients")
+        command('panelTitle')
+        wait(lambda:state().get('taskBox'),'Missing tasks')
+        wait(lambda:(state().get('titleBox') or {}).get('visible'),lambda:(state()['titleBox'],state()['dockEnabled']),3)
+        for proc,title in ((a,'Context A'),(b,'Context B')):
+            ctl('repl','hl.dispatch(hl.dsp.focus({window=hl.get_window('+json.dumps('address:'+window(proc)['address'])+')}))')
+            wait(lambda:state().get('titleText')==title,lambda:state().get('titleText'),4)
+        s=state()
+        assert s['dockEnabled']
+        assert s['titleBox']['x']+s['titleBox']['w']<=s['taskBox']['x']
+        long_title='LongTitle'*32
+        extra=launch(['kitty','--class','org.hics.LongTitle','--title',long_title,'sleep','60'])
+        wait(lambda:window(extra),'Missing long title client')
+        ctl('repl','hl.dispatch(hl.dsp.focus({window=hl.get_window('+json.dumps('address:'+window(extra)['address'])+')}))')
+        wait(lambda:(s:=state())['titleText']==long_title and s['titleElided'] and s['taskBox']['x']>s['titleBox']['x']+s['titleBox']['w'],'Long title not elided')
+        assert 'Binding loop' not in (base/'shell.log').read_text()
+        command('hideTitle')
+        wait(lambda:not state()['titleBox'],'Disabled title still loaded',3)
+        print('PASS: active window title with dock, adjacent tasks and removal')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_TASK_OVERFLOW"):
         for i in range(9):
             launch(['kitty','--class','org.hics.Overflow'+str(i),'sleep','90'])

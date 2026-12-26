@@ -16,6 +16,8 @@ Item {
 
     readonly property var client: Hypr.activeToplevelFor(bar.screen)
 
+    readonly property bool canPreview: !!client && Config.bar.popouts.activeWindow && !Presentation.privateOn(bar.screen)
+
     readonly property string windowTitle: {
         if (Presentation.privateOn(bar.screen)) return Tr.tr("Presentation mode");
         const title = client?.title;
@@ -34,13 +36,13 @@ Item {
     property Title current: text1
 
     clip: true
-    implicitWidth: Math.min(maxWidth, icon.implicitWidth + current.implicitWidth + Tokens.spacing.small)
+    implicitWidth: Math.min(maxWidth, icon.implicitWidth + Math.ceil(metrics.advanceWidth) + Tokens.spacing.small)
     implicitHeight: Math.max(icon.implicitHeight, current.implicitHeight)
 
     Loader {
         asynchronous: true
         anchors.fill: parent
-        active: !Config.bar.activeWindow.showOnHover
+        active: root.canPreview && !Config.bar.activeWindow.showOnHover
 
         sourceComponent: MouseArea {
             cursorShape: Qt.PointingHandCursor
@@ -87,15 +89,12 @@ Item {
 
         text: root.windowTitle
         font: root.Tokens.font.body.builders.small.letterSpacing(1.4).build()
-        elide: Qt.ElideRight
-        elideWidth: Math.max(0, root.maxWidth - icon.width - root.Tokens.spacing.small)
 
         onTextChanged: {
             const next = root.current === text1 ? text2 : text1;
-            next.text = elidedText;
+            next.text = text;
             root.current = next;
         }
-        onElideWidthChanged: root.current.text = elidedText
     }
 
     Behavior on implicitWidth {
@@ -109,6 +108,8 @@ Item {
         anchors.left: icon.right
         anchors.leftMargin: Tokens.spacing.small
 
+        width: Math.max(0, root.width - icon.width - Tokens.spacing.small)
+        elide: Text.ElideRight
         font: metrics.font
         color: root.colour
         opacity: root.current === this ? 1 : 0
