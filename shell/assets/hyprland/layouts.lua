@@ -18,10 +18,17 @@ local function read(path)
 end
 
 local function write(path, value)
-    local file = assert(io.open(path .. ".tmp", "w"))
-    file:write(json.encode(value), "\n")
-    file:close()
-    assert(os.rename(path .. ".tmp", path))
+    local encoded = json.encode(value)
+    local staging = path .. ".tmp"
+    local file = assert(io.open(staging, "w"))
+    local written, write_error = file:write(encoded, "\n")
+    local closed, close_error = file:close()
+    -- Buffered writes can first fail on close. Never publish a partial file.
+    if not written or not closed then
+        os.remove(staging)
+        error(write_error or close_error or "Could not write " .. path)
+    end
+    assert(os.rename(staging, path))
 end
 
 local function file_exists(path)
@@ -83,6 +90,16 @@ do
 end
 
 local preferences = read(config_dir .. "/layouts.json")
+-- Only mode transitions and explicit settings changes own layouts.json.
+-- Atomic replacement on every window event would wake the QML settings
+-- helper and native preferences watcher even for a geometry-only change.
+local saved_mode, saved_return = preferences.mode, preferences.canvasReturnMode
+local function save_preferences(updated)
+    if not updated and preferences.mode == saved_mode and preferences.canvasReturnMode == saved_return then return end
+    write(config_dir .. "/layouts.json", updated or preferences)
+    preferences = updated or preferences
+    saved_mode, saved_return = preferences.mode, preferences.canvasReturnMode
+end
 local requested_mode = preferences.mode or preferences.default_mode or "scrolling"
 if requested_mode ~= "tiling" and requested_mode ~= "scrolling" and requested_mode ~= "stacking" and requested_mode ~= "canvas" then requested_mode = "scrolling" end
 preferences.mode = requested_mode
@@ -429,7 +446,7 @@ function layouts.focus_column(direction)
 end
 
 save = function()
-    write(config_dir .. "/layouts.json", preferences)
+    save_preferences()
     write(runtime_path, { windows = records, desktopOrders = desktop_orders, desktopSlots = desktop_slots, manualDesktops = manual, tiled_views = tiled_views, canvas_snapshot = canvas_snapshot, tiled_no_warps = tiled_no_warps,
         tiled_resize_on_border = tiled_resize_on_border, tiled_border_grab = tiled_border_grab, tiled_focus = tiled_focus })
 end
@@ -2210,11 +2227,20 @@ local function configure_canvas()
 end
 
 function layouts.configure(value)
+    local updated, canvas
     for _, key in ipairs({"canvasSticky", "canvasZoom", "canvasMinZoom", "canvasMaxZoom", "canvasZoomStep", "canvasPanSpeed", "canvasGap", "canvasGrid", "canvasSnap", "canvasSnapSize", "canvasMinimap", "canvasRemember", "canvasHoverFocus", "overviewDragMs", "overviewMotionMs", "stackFocusMotion", "stackSnapAssist", "canvasAnimate"}) do
-        if value[key] ~= nil then preferences[key] = value[key] end
+        if value[key] ~= nil and value[key] ~= preferences[key] then
+            if not updated then
+                updated = {}
+                for k, v in pairs(preferences) do updated[k] = v end
+            end
+            updated[key] = value[key]
+            if key:match("^canvas") then canvas = true end
+        end
     end
-    configure_canvas()
-    save()
+    if not updated then return end
+    save_preferences(updated)
+    if canvas and layouts.mode() == "canvas" then configure_canvas() end
 end
 
 local function restore_canvas_workspaces()

@@ -63,6 +63,30 @@ with tempfile.TemporaryDirectory(prefix='hics-special-stacking-') as directory:
         print('PASS: separate active overview card for the special desktop',flush=True)
         target=window(apps[0].pid)
         def action(op):ctl('eval','hyprstack_layouts.action('+json.dumps(op)+','+json.dumps(target['address'])+','+json.dumps(target['stableId'])+')')
+        preferences=base/'config/hics/layouts.json'
+        # Holding the old inode open prevents reuse across several atomic saves.
+        with preferences.open() as initial:
+            for _ in range(3):action('remember-stacking')
+            assert os.path.samestat(os.fstat(initial.fileno()),preferences.stat()),'Window geometry rewrote layout settings'
+        before=preferences.read_bytes()
+        staging=preferences.with_suffix('.json.tmp')
+        staging.symlink_to('/dev/full')
+        try:
+            assert ctl('repl','return (pcall(hyprstack_layouts.configure,{stackSnapAssist=false}))')=='false'
+            assert preferences.read_bytes()==before,'Failed write replaced good preferences'
+        finally:
+            staging.unlink(missing_ok=True)
+        print('PASS: buffered write failure leaves the settings file intact',flush=True)
+        runtime=Path(env['XDG_RUNTIME_DIR'])/('hics-layouts-'+nested['instance']+'.json')
+        with runtime.open() as initial:
+            ctl('eval','hyprstack_layouts.configure({stackSnapAssist=false})')
+            assert os.path.samestat(os.fstat(initial.fileno()),runtime.stat()),'Settings rewrote window records'
+        assert json.loads(preferences.read_text())['stackSnapAssist'] is False
+        with preferences.open() as initial:
+            ctl('eval','hyprstack_layouts.configure({stackSnapAssist=false})')
+            assert os.path.samestat(os.fstat(initial.fileno()),preferences.stat()),'Unchanged preference rewritten'
+        ctl('eval','hyprstack_layouts.configure({stackSnapAssist=true})')
+        print('PASS: geometry and unchanged options leave layout settings untouched',flush=True)
         action('minimize')
         wait(lambda:(w:=window(apps[0].pid)) and w['workspace']['name'].startswith('special:hyprstack-minimized-'),'special window did not minimize')
         assert sum(w["minimized"] for w in special_scene()[1])==1
@@ -75,6 +99,7 @@ with tempfile.TemporaryDirectory(prefix='hics-special-stacking-') as directory:
         wait(lambda:all((w:=window(p.pid)) and not w['floating'] and w['workspace']['name']=='special:music' for p in apps),'special windows did not return to scrolling')
         ctl('eval','hyprstack_layouts.set_mode("stacking")')
         wait(floating,'special windows did not return to stacking')
+        assert json.loads(preferences.read_text())['mode']=='stacking'
         wait(lambda:window(apps[0].pid)['fullscreenClient']==1,'Special window lost its maximized state')
         action('maximize-unset')
         wait(lambda:window(apps[0].pid)['size']==target['size'],'Lost original special window size')
