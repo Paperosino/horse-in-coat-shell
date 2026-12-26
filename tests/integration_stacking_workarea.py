@@ -131,6 +131,21 @@ ShellRoot {
     expected=[m['x']+left,m['y']+top+bar,width-left-right,height-top-bottom-bar]
     actual=win['at']+win['size']
     return max(abs(a-b) for a,b in zip(actual,expected))<=1 and win['fullscreenClient']==1
+   action(w,'maximize-set');wait(fits,'Cannot maximize before relocating dock')
+   reserve('top',164,True)
+   wait(lambda:monitor()['reserved'][1]>=200,'Top reservation missing')
+   wait(fits,'Maximized window overlaps top panels')
+   action(w,'maximize-unset')
+   wait(lambda:window(app.pid)['fullscreenClient']==0 and window(app.pid)['size']==[500,280],'Lost original floating size')
+   wait(lambda:abs(window(app.pid)['at'][1]-200-bar)<=1,'Restored window misplaced under top panels')
+   ctl('eval','hyprstack_layouts.move_monitor("down")')
+   floor=round(monitor()['height']/monitor()['scale'])
+   wait(lambda:abs(window(app.pid)['at'][1]+280-floor)<=1,'Move down reserved a phantom bottom panel')
+   print('PASS:',klass,'restore and move down respect combined top reservations',flush=True)
+   reserve('bottom',72,True)
+   wait(lambda:monitor()['reserved'][3]>=72,'Bottom dock not reset')
+   command(w,'hl.dispatch(hl.dsp.window.move({window=w,x=180,y=180,relative=false}))')
+   wait(lambda:window(app.pid)['at']==[180,180],'Failed to reset window position')
    for edge,depth in (('bottom',72),('left',88),('right',64),('top',80)):
     reserve(edge,depth,True);time.sleep(.3)
     action(w,'maximize-set');wait(fits,'Initial maximize does not fit '+edge)

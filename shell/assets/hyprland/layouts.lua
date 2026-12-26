@@ -741,21 +741,26 @@ function layouts.toggle_width()
     if record then record.scroll = scroll_position(window); save() end
 end
 
-local function fit_geometry(window, value, index)
-    local monitor = window.monitor
+-- Reservations are per edge, independent of the current window mode.
+-- A later layer-shell commit triggers its own work area refresh.
+local function work_area(monitor)
     local width, height = monitor_size(monitor)
-    local reserved = monitor.reserved
-    local top, bottom = reserved.top, reserved.bottom
-    -- The shell receives the new edge after this dispatch finishes. Anticipate
-    -- its reservation so restored floating windows do not overlap the bar.
-    if (layouts.mode() == "stacking" and top > bottom) or (layouts.mode() == "scrolling" and bottom > top) then
-        top, bottom = bottom, top
-    end
-    width = width - reserved.left - reserved.right
-    height = height - top - bottom
-    local x, y = monitor.x + reserved.left, monitor.y + top
-    local header = header_height(window)
-    y, height = y + header, height - header
+    local r = monitor.reserved
+    return { x = monitor.x + r.left, y = monitor.y + r.top,
+        width = width - r.left - r.right, height = height - r.top - r.bottom }
+end
+
+local function maximized_geometry(window)
+    local bounds = work_area(window.monitor)
+    local bar = header_height(window)
+    bounds.y, bounds.height = bounds.y + bar, bounds.height - bar
+    return bounds
+end
+
+local function fit_geometry(window, value, index)
+    local bounds = maximized_geometry(window)
+    local x, y = bounds.x, bounds.y
+    local width, height = math.max(1, bounds.width), math.max(1, bounds.height)
     -- Hidden scrolling windows can briefly report an uninitialised size after
     -- output or workspace changes; never replay that as floating geometry.
     if value and (not value.width or not value.height or value.width <= 0 or value.height <= 0) then
@@ -769,8 +774,8 @@ local function fit_geometry(window, value, index)
     return {
         x = math.floor(math.max(x, math.min(value.x, x + width - math.min(value.width, width)))),
         y = math.floor(math.max(y, math.min(value.y, y + height - math.min(value.height, height)))),
-        width = math.floor(math.min(value.width, width)),
-        height = math.floor(math.min(value.height, height)),
+        width = math.max(1, math.floor(math.min(value.width, width))),
+        height = math.max(1, math.floor(math.min(value.height, height))),
     }
 end
 
@@ -866,18 +871,6 @@ local function visual_animation(window, operation, box)
         box and box.bar_top, duration, box and box.icon or "", theme_palette.surfaceContainerLow or "211f26", theme_palette.primary or "d0bcff", tonumber(motion.damping) or 0.8)
 end
 
-local function maximized_geometry(window)
-    local monitor = window.monitor
-    local width, height = monitor_size(monitor)
-    local reserved = monitor.reserved
-    local top = changing and 40 or reserved.top
-    local bottom = changing and 0 or reserved.bottom
-    local bar = header_height(window)
-    return { x = monitor.x + reserved.left, y = monitor.y + top + bar,
-        width = width - reserved.left - reserved.right,
-        height = height - top - bottom - bar }
-end
-
 local snap_zones = {
     full={0,0,1,1}, left={0,0,0.5,1}, right={0.5,0,1,1}, top={0,0,1,0.5}, bottom={0,0.5,1,1},
     ["top-left"]={0,0,0.5,0.5}, ["top-right"]={0.5,0,1,0.5},
@@ -889,13 +882,13 @@ local snap_zones = {
 local function snapped_geometry(window, zone)
     local f = snap_zones[zone]
     if not f then return nil end
-    local bounds = maximized_geometry(window)
+    local bounds = work_area(window.monitor)
     local bar = header_height(window)
-    local height = bounds.height + bar
+    local height = bounds.height
     local x1,x2 = math.floor(bounds.width*f[1]+0.5), math.floor(bounds.width*f[3]+0.5)
     local y1,y2 = math.floor(height*f[2]+0.5), math.floor(height*f[4]+0.5)
     if x2 <= x1 or y2-y1 <= bar then return nil end
-    return {x=bounds.x+x1, y=bounds.y+y1, width=x2-x1, height=y2-y1-bar}
+    return {x=bounds.x+x1, y=bounds.y+y1+bar, width=x2-x1, height=y2-y1-bar}
 end
 
 local function set_maximized(window, enabled)
@@ -907,7 +900,8 @@ local function set_maximized(window, enabled)
         record.maximized = record.maximized or { geometry = (record.snapped and record.snapped.geometry) or geometry(window) }
         record.snapped = nil
         hl.dispatch(hl.dsp.window.fullscreen_state({ window = window, internal = 0, client = 1, action = "set" }))
-        set_geometry(window, maximized_geometry(window))
+        local bounds = maximized_geometry(window)
+        if bounds.width > 0 and bounds.height > 0 then set_geometry(window, bounds) end
     else
         local normal = record.maximized and record.maximized.geometry
         record.maximized = nil
@@ -1001,7 +995,8 @@ local function stack(workspace, prepared)
         -- A tiled fullscreen exit can leave a pending synthetic maximize echo.
         -- The stacking controller owns maximize requests after this migration.
         visual_animation(window, "clear-maximize-echo")
-        set_geometry(window, fit_geometry(window, normal, index - 1))
+        local snapped = not maximize and record.snapped and snapped_geometry(window, record.snapped.zone)
+        set_geometry(window, snapped or fit_geometry(window, normal, index - 1))
         if maximize then
             set_maximized(window, true)
         end
@@ -1605,8 +1600,8 @@ local function offer_snap(window, zone, zones)
     if not next(candidates) then return end
     for _, slot in ipairs(slots) do
         if not occupied[slot] then
-            local bounds, f = maximized_geometry(window), zones[slot]
-            local h = bounds.height + header_height(window)
+            local bounds, f = work_area(mon), zones[slot]
+            local h = bounds.height
             local r = mon.reserved
             -- A live focus transformer exports monitor-space pixels into the
             -- standalone thumbnail. Finish the handoff before the first capture.
