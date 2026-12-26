@@ -691,7 +691,16 @@ ShellRoot {
     wait(lambda:not state()['session'],'Keyboard sleep did not dismiss menu')
     print('PASS: sleep button calls fake logind Suspend and dismisses menu without sleeping host',flush=True)
 
-    icon=state()['audioIcon'];assert icon,'No audio status icon';move(icon['x']+icon['w']/2,icon['y']+icon['h']/2);wait(lambda:state()['popout']['h']>20,'Audio hover did not open popout');command('audio');time.sleep(.7);s=state();o,p=s['osd'],s['popout'];assert o['w']>10 and o['h']>10 and p['h']>20,(o,p)
+    icon=state()['audioIcon']
+    assert icon,'No audio status icon'
+    move(icon['x']+icon['w']/2,icon['y']+icon['h']/2)
+    wait(lambda:state()['popout']['h']>20,'Audio hover did not open popout')
+    command('audio')
+    def audio_surfaces():
+        s=state()
+        o,p=s['osd'],s['popout']
+        return (o,p) if o['w']>40 and o['h']>10 and p['h']>20 else None
+    o,p=wait(audio_surfaces,'Audio OSD did not open next to popout',3)
     assert not(o['x']<p['x']+p['w'] and p['x']<o['x']+o['w'] and o['y']<p['y']+p['h'] and p['y']<o['y']+o['h']),(o,p)
     subprocess.run(['grim',str(base/'audio.png')],env=env,check=True,capture_output=True)
     command('close');print('PASS: audio popout and external OSD remain separate adjacent surfaces',flush=True)
