@@ -35,6 +35,7 @@ Item {
 
         // Speaker volume
         CustomMouseArea {
+            enabled: !!Audio.sink?.ready && !!Audio.sink?.audio
             function onWheel(event: WheelEvent) {
                 if (event.angleDelta.y > 0)
                     Audio.incrementVolume();
@@ -64,6 +65,7 @@ Item {
             shouldBeActive: Config.osd.enableMicrophone && (!Config.osd.enableBrightness || !root.screenState.session)
 
             sourceComponent: CustomMouseArea {
+                enabled: !!Audio.source?.ready && !!Audio.source?.audio && !Audio.privacyMuted
                 function onWheel(event: WheelEvent) {
                     if (event.angleDelta.y > 0)
                         Audio.incrementSourceVolume();

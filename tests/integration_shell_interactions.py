@@ -314,6 +314,11 @@ ShellRoot {
     state.pendingNetwork={ssid:"<Test network>"};
     state.currentName="wirelesspassword";
    }
+   if(value==="osdOff")GlobalConfig.osd.enabled=false;
+   if(value==="osdTest"){GlobalConfig.osd.enabled=true;GlobalConfig.osd.enableBrightness=false;GlobalConfig.osd.enableMicrophone=false;GlobalConfig.osd.hideDelay=500;}
+   if(value==="osdMic")GlobalConfig.osd.enableMicrophone=true;
+   if(value==="micVolume")panels.osd.show("sourceVolume");
+   if(value==="micMute")panels.osd.show("sourceMuted");
    if(value==="brightness")panels.osd.show("brightness");
    if(value==="audio"){root.checkAudio=true;panels.popouts.currentName="audio";panels.popouts.currentCenter=win.width-100;panels.popouts.hasCurrent=true;panels.osd.show();}
   }
@@ -321,7 +326,7 @@ ShellRoot {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
    const picker=find(p.utilities,"recordingModePicker");
    const inbox=find(p.sidebar,"sidebarNotifications"),search=find(p.dock,"dockLauncherSearch");
-   return JSON.stringify({snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
+   return JSON.stringify({indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
     confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,
     focusedAction:menuActions.find(row=>row.focused)?.name??"",authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
     canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
@@ -521,6 +526,31 @@ ShellRoot {
         for app,title,expected_float in (('steam','Friends List',True),('PortProton','Загрузка',True),('steam','Steam',False)):
             probe=launch(['kitty','--class',app,'--title',title,'sleep','60'])
             wait(lambda:window(probe)['floating']==expected_float,lambda:(app,title,window(probe)))
+        raise SystemExit(0)
+    if os.environ.get("HICS_TEST_OSD"):
+        # Wait for the startup suppression timer even on a slow first frame.
+        def ready_for_osd():
+            command("osdTest")
+            command("osdMic")
+            command("micVolume")
+            return state()["indicator"][0]
+        wait(ready_for_osd, "OSD did not finish starting")
+        command("osdOff")
+        command("osdTest")
+        for event in ("brightness", "micVolume", "micMute"):
+            command(event)
+            assert state()["indicator"] == [False, ""], event
+        command("osdMic")
+        command("micVolume")
+        assert state()["indicator"] == [True, "sourceVolume"]
+        command("osdOff")
+        assert state()["indicator"] == [False, ""]
+        command("osdTest")
+        command("osdMic")
+        command("micMute")
+        assert state()["indicator"][0]
+        wait(lambda: not state()["indicator"][0], "OSD did not close")
+        print("PASS OSD filtering, disable and timeout")
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_INVALID_SETTINGS"):
         wait(lambda:state()["snapReady"]==2,"No clients")

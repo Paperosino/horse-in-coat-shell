@@ -19,32 +19,41 @@ Item {
     property real offsetScale: shouldBeActive ? 0 : 1
     property real sidebarOffset: sidebarOrSessionVisible ? 12 : 0
 
-    property real volume
-    property bool muted
-    property real sourceVolume
-    property bool sourceMuted
+    readonly property real volume: Audio.volume
+    readonly property bool muted: Audio.muted
+    readonly property real sourceVolume: Audio.sourceVolume
+    readonly property bool sourceMuted: Audio.sourceMuted
     readonly property real brightness: monitor?.brightness ?? 1
 
     Timer { id: startup; interval: 700; running: true }
-    onHoveredChanged: if (!hovered && screenState.osd && !timer.running) timer.restart()
+    onHoveredChanged: {
+        if (hovered) timer.stop();
+        else if (screenState.osd) timer.restart();
+    }
+
+    readonly property bool indicatorsEnabled: Config.osd.enabled
+    onIndicatorsEnabledChanged: {
+        if (indicatorsEnabled || !screenState) return;
+        screenState.osd = false;
+        hovered = false;
+        timer.stop();
+        numeric.stop();
+        adjustedControl = "";
+    }
 
     property string adjustedControl: ""
     Timer { id: numeric; interval: 500; onTriggered: root.adjustedControl = "" }
 
     function show(control = ""): void {
         if (startup.running || !Config.osd.enabled) return;
+        if (control === "brightness" && !Config.osd.enableBrightness) return;
+        if ((control === "sourceVolume" || control === "sourceMuted")
+                && (!Config.osd.enableMicrophone || (Config.osd.enableBrightness && screenState.session))) return;
         adjustedControl = control;
         if (control) numeric.restart();
         else numeric.stop();
         screenState.osd = true;
-        timer.restart();
-    }
-
-    Component.onCompleted: {
-        volume = Audio.volume;
-        muted = Audio.muted;
-        sourceVolume = Audio.sourceVolume;
-        sourceMuted = Audio.sourceMuted;
+        if (!hovered) timer.restart();
     }
 
     visible: offsetScale < 1
@@ -59,22 +68,18 @@ Item {
 
     Connections {
         function onMutedChanged(): void {
-            root.muted = Audio.muted;
             root.show();
         }
 
         function onVolumeChanged(): void {
-            root.volume = Audio.volume;
             root.show("volume");
         }
 
         function onSourceMutedChanged(): void {
-            root.sourceMuted = Audio.sourceMuted;
-            root.show();
+            root.show("sourceMuted");
         }
 
         function onSourceVolumeChanged(): void {
-            root.sourceVolume = Audio.sourceVolume;
             root.show("sourceVolume");
         }
 
@@ -92,7 +97,7 @@ Item {
     Timer {
         id: timer
 
-        interval: root.Config.osd.hideDelay
+        interval: Math.max(250, Math.min(10000, root.Config.osd.hideDelay))
         onTriggered: {
             if (!root.hovered)
                 root.screenState.osd = false;
