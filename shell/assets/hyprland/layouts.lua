@@ -1469,7 +1469,7 @@ end
 
 local function remember_window(window)
     local record = record_for(window)
-    if not eligible(window) and not (record and record.minimized) then return end
+    if not (eligible(window) or stack_eligible(window) or (record and record.minimized)) then return end
     record = record or { id = window.stable_id }
     records[window.address] = record
     local hidden = record.minimized
@@ -1491,7 +1491,7 @@ function layouts.move_monitor(direction)
     if layouts.mode() == "canvas" then return layouts.canvas_action("nudge " .. direction) end
     local window = hl.get_active_window()
     local source = window and window.monitor
-    if not source or not eligible(window) then return end
+    if not source or not (eligible(window) or (layouts.mode() == "stacking" and stack_eligible(window))) then return end
     local horizontal = direction == "left" or direction == "right"
     local sign = (direction == "left" or direction == "up") and -1 or 1
     local target, score
