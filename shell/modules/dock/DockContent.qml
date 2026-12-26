@@ -926,7 +926,16 @@ Item {
     FocusScope {
         id: taskMenu
         // Never reopen with a previously focused destructive action selected.
-        Item { id: menuStart; focus: true }
+        Item {
+            id: menuStart
+            focus: true
+            onActiveFocusChanged: if (activeFocus) taskMenu.focusedRow = null
+        }
+        property Item focusedRow: null
+        function restoreTitle(task: Item, index: int): void {
+            if (!root.menuOpen || root.menuTask !== task || !menuStart.activeFocus || !windowRows.count) return;
+            windowRows.itemAt(Math.min(index, windowRows.count - 1))?.focusTitle();
+        }
         readonly property var selectedTask: root.menuTask ?? ({ entry: null, windows: [], group: {key: ""}, pinned: false })
         readonly property point buttonPoint: root.menuTask ? root.menuTask.mapToItem(root, 0, 0) : Qt.point(0, 0)
         readonly property real naturalWidth: Math.min(root.screen.width - 32 * Tokens.scale, 300 * Tokens.scale)
@@ -939,7 +948,7 @@ Item {
             : root.width <= naturalWidth ? 0 : Math.max(-root.x, Math.min(root.maxWidth - root.x - width, buttonPoint.x + root.iconSize / 2 - width / 2))
         y: root.vertical ? Math.max(-root.y, Math.min(root.viewportHeight - root.y - height, buttonPoint.y + root.iconSize / 2 - height / 2))
             : root.atBottom ? -height : root.height
-        visible: progress > 0
+        visible: root.keepMenu
         enabled: root.menuOpen
         clip: true
         focus: root.menuOpen
@@ -1045,8 +1054,16 @@ Item {
             }
 
             Repeater {
+                id: windowRows
                 model: ScriptModel {
                     values: taskMenu.selectedTask.windows
+                }
+                onItemRemoved: (index, item) => {
+                    if (!root.menuOpen || !taskMenu.activeFocus || item !== taskMenu.focusedRow) return;
+                    menuStart.forceActiveFocus();
+                    // Resolve the new index after reindexing. A destructive
+                    // action must never remain selected for a different client.
+                    Qt.callLater(taskMenu.restoreTitle, root.menuTask, index);
                 }
 
                 delegate: Column {
@@ -1055,7 +1072,10 @@ Item {
                     required property HyprlandToplevel modelData
                     width: menuColumn.width
                     spacing: 2 * Tokens.scale
+                    function focusTitle(): void { titleButton.focusButton(); }
                     TaskMenuButton {
+                        id: titleButton
+                        windowRow: menuWindow
                         width: parent.width
                         objectName: "dockWindowTitle"
                         text: root.privateScreen ? Tr.tr("Window %1").arg(menuWindow.index + 1)
@@ -1077,6 +1097,7 @@ Item {
                         readonly property real actionHeight: Math.max(closeButton.implicitHeight, shellWindow ? 0 : quitButton.implicitHeight)
                         TaskMenuButton {
                             id: closeButton
+                            windowRow: menuWindow
                             height: parent.actionHeight
                             wrapAction: true
                             width: parent.shellWindow ? menuColumn.width : (menuColumn.width - 6 * Tokens.scale) * 0.3
@@ -1086,6 +1107,7 @@ Item {
                         TaskMenuButton {
                             width: (menuColumn.width - 6 * Tokens.scale) * 0.7
                             id: quitButton
+                            windowRow: menuWindow
                             height: parent.actionHeight
                             wrapAction: true
                             objectName: "dockForceQuit"
@@ -1271,6 +1293,8 @@ Item {
         signal clicked
         readonly property bool hovered: click.containsMouse
         readonly property bool keyFocused: click.activeFocus
+        property Item windowRow: null
+        onKeyFocusedChanged: if (keyFocused) taskMenu.focusedRow = windowRow
         function focusButton(): void {
             click.forceActiveFocus(Qt.TabFocusReason);
             menuScroll.cancelFlick();

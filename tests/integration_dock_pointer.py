@@ -437,11 +437,12 @@ ShellRoot {
             wait_for(lambda s:s.get('previewTitle')==selected['titleNames'][0],.9)
             print('PASS: private dock labels, capture release and restored previews',flush=True)
             victim=terminal2 if selected['titleNames'][0].endswith(' B') else terminal
+            keys([15]) # Close, adjacent to the first title.
+            wait_for(lambda s:s.get('focusedTitle')==-1 and s.get('menuFocus'))
             victim.terminate()
             wait_for(lambda s:s.get('open') and len(s.get('titles',[]))==1)
-            wait_for(lambda s:not s.get('captureGeometry') and not s.get('preview'))
-            keys([108])
-            wait_for(lambda s:s.get('focusedTitle')==0 and s.get('hasContent'))
+            wait_for(lambda s:s.get('focusedTitle')==0 and s.get('hasContent') and s.get('previewTitle')==selected['titleNames'][1],4)
+            print('PASS: disappearing selected window focuses and previews its neighbour without carrying over Close',flush=True)
             keys([1])
             wait_for(lambda s:not s.get('open'))
             wait_for(lambda s:not s.get('ownsMenu') and not s.get('titles'),3)
@@ -451,7 +452,7 @@ ShellRoot {
             wait_for(lambda s:len(json.loads(subprocess.check_output(['hyprctl','-i',instance['instance'],'clients','-j'])))==12,15)
             button=read()['buttons'][0]
             click(button['x']+button['w']/2,button['y']+button['h']/2,273)
-            wait_for(lambda s:s.get('open') and len(s.get('titles',[]))==12)
+            wait_for(lambda s:s.get('open') and len(s.get('titles',[]))==12 and s.get('menuFocus') and s.get('dockFocus'))
             keys([102])
             wait_for(lambda s:s.get('focusedTitle')==0)
             keys([109])
