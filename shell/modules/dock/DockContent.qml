@@ -642,6 +642,7 @@ Item {
                         }
 
                         function act(operation: string, window: HyprlandToplevel): void {
+                            if (!window || !windows.includes(window)) return;
                             root.reportTargets();
                             root.closeMenu();
                             Hypr.windowAction(operation, window);
@@ -808,9 +809,7 @@ Item {
                                 } else {
                                     const action = task.clickAction();
                                     if (action.window) {
-                                        root.reportTargets();
-                                        root.closeMenu();
-                                        Hypr.windowAction(action.operation, action.window);
+                                        task.act(action.operation, action.window);
                                     }
                                 }
                             }
