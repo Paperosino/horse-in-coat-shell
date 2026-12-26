@@ -47,6 +47,8 @@ StyledWindow {
         if (kept.length === windows.length) return;
         const index = grid.currentIndex;
         const selected = kept.indexOf(windows[index]);
+        if (grid.preferredColumn < 0 && index >= 0)
+            grid.preferredColumn = index % grid.columns;
         windows = kept;
         if (kept.length) grid.currentIndex = selected >= 0 ? selected : Math.max(0, Math.min(index, kept.length - 1));
     }
@@ -68,7 +70,8 @@ StyledWindow {
         windows = [];
     }
     function choose(index: int): void {
-        const id = windows[index]?.lastIpcObject?.stableId;
+        if (!visible || !windows[index] || !eligible.includes(windows[index])) return;
+        const id = windows[index].lastIpcObject?.stableId;
         if (!offer || !id || !/^[0-9a-f]+$/i.test(id)) return;
         const serial = offer.serial;
         dismiss();
@@ -91,6 +94,7 @@ StyledWindow {
                     const rank = w => w.lastIpcObject.focusHistoryID >= 0 ? w.lastIpcObject.focusHistoryID : Infinity;
                     root.windows = root.eligible.slice().sort((a,b) => rank(a) - rank(b));
                     if (!root.visible) { root.dismiss(); return; }
+                    grid.preferredColumn = -1;
                     grid.currentIndex = 0;
                     grid.forceActiveFocus();
                     grid.positionViewAtBeginning();
@@ -143,12 +147,11 @@ StyledWindow {
                 Layout.fillHeight: true
                 clip: true
                 focus: true
-                model: root.windows
+                model: ScriptModel { values: root.windows }
                 readonly property int columns: Math.max(1,Math.min(count,4,Math.floor(width/(210*root.unit))))
                 cellWidth: Math.max(1,Math.floor(width/columns))
                 cellHeight: Math.max(96*root.unit,Math.min(count === 1 ? height : 300*root.unit,height/Math.max(1,Math.min(Math.ceil(count/columns),Math.floor(height/(160*root.unit))))))
                 property int preferredColumn: -1
-                onModelChanged: preferredColumn = -1
                 onColumnsChanged: preferredColumn = -1
                 Keys.onPressed: event => {
                     if (!count) return;
@@ -238,7 +241,8 @@ StyledWindow {
                             grid.preferredColumn = -1;
                             grid.currentIndex = card.index;
                         }
-                        onClicked: root.choose(card.index)
+                        onClicked: if (card.modelData && root.windows[card.index] === card.modelData)
+                            root.choose(card.index)
                     }
                 }
             }
