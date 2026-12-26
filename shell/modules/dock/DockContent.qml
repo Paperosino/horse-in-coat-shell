@@ -85,6 +85,11 @@ Item {
     }
     property point absorptionCenter: Qt.point(0,0)
     property real absorptionAmount: 0
+    readonly property bool taskMotion: visible && Hypr.stacking && DockConf.windowAnimations && !GlobalConfig.appearance.reducedMotion
+    onTaskMotionChanged: if (!taskMotion) {
+        membraneImpulse.stop();
+        absorptionAmount = 0;
+    }
     property string lastTargets: ""
     function waveWeight(item: Item): real {
         const p = item.mapToItem(root, item.width/2,item.height/2);
@@ -653,14 +658,22 @@ Item {
                         property real impulseScale: 1
                         readonly property real visualScale: (1+(DockConf.magnification-1)*wave)*(GlobalConfig.appearance.reducedMotion?1:impulseScale)*((taskMouse.pressed&&!taskMouse.dragged)||(raisedInput.pressed && root.raisedPressTask===task && !raisedInput.dragged)?0.9:1)
                         property real accentPulse: 0
+                        readonly property bool canAbsorb: root.taskMotion && windows.length > 0
+                        onCanAbsorbChanged: if (!canAbsorb) {
+                            absorbDelay.stop();
+                            absorption.stop();
+                            impulseScale = 1;
+                            accentPulse = 0;
+                        }
                         Component.onCompleted: Qt.callLater(()=>{previousMinimized=minimizedCount;motionReady=true;})
                         onMinimizedCountChanged: {
-                            if(motionReady && DockConf.windowAnimations && !GlobalConfig.appearance.reducedMotion && Hypr.stacking) {
+                            absorbDelay.stop();
+                            if (motionReady && canAbsorb) {
                                 if(minimizedCount>previousMinimized) absorbDelay.restart(); else absorption.restart();
                             }
                             previousMinimized=minimizedCount;
                         }
-                        Timer {id:absorbDelay;interval:DockConf.animationDuration*0.72;onTriggered:absorption.restart()}
+                        Timer {id:absorbDelay;interval:DockConf.animationDuration*0.72;onTriggered:if (task.canAbsorb) absorption.restart()}
                         ParallelAnimation {
                             id:absorption
                             NumberAnimation {target:task;property:"accentPulse";from:1;to:0;duration:360;easing.type:Easing.OutQuad}

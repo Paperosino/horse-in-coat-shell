@@ -131,6 +131,9 @@ with tempfile.TemporaryDirectory(prefix='hics-dock-motion-') as directory:
         entries=base/'user-data/applications';entries.mkdir(parents=True)
         (entries/'org.hics.MotionFixture.desktop').write_text('[Desktop Entry]\nType=Application\nName=Motion fixture\nExec=kitty\nIcon=/usr/share/pixmaps/kitty.png\nStartupWMClass=org.hics.MotionFixture\n')
         ui=base/'ui';shutil.copytree(ROOT/'shell',ui,ignore=shutil.ignore_patterns('plugin','extras','__pycache__'))
+        content=ui/'modules/dock/DockContent.qml'
+        content.write_text(content.read_text().replace('id: root','id: root; property int impulses: 0',1)
+            .replace('membraneImpulse.restart();','root.impulses++;membraneImpulse.restart();'))
         status=base/'dock.json'
         (ui/'shell.qml').write_text('''import QtQuick
 import Quickshell
@@ -148,7 +151,7 @@ ShellRoot {
   Dock.DockContent {id:dock;screen:win.screen;screenState:state;panelVisible:true;width:implicitWidth;height:implicitHeight;anchors.bottom:parent.bottom;anchors.bottomMargin:20;anchors.horizontalCenter:parent.horizontalCenter}
  }
  FileView{id:output;path:STATUS;printErrors:false}
- Timer{interval:20;repeat:true;running:true;onTriggered:{const t=task(dock);if(t){const p=t.mapToItem(win.contentItem,t.width/2,t.height/2);const v=t.visual.mapToItem(win.contentItem,t.width/2,t.height/2);output.setText(JSON.stringify({x:p.x,y:p.y,vx:v.x,vy:v.y,scale:t.impulseScale,minimized:t.minimizedCount,icon:t.entry?.animationIcon()??""}));}}}
+ Timer{interval:20;repeat:true;running:true;onTriggered:{const t=task(dock);if(t){const p=t.mapToItem(win.contentItem,t.width/2,t.height/2);const v=t.visual.mapToItem(win.contentItem,t.width/2,t.height/2);output.setText(JSON.stringify({x:p.x,y:p.y,vx:v.x,vy:v.y,impulses:dock.impulses,motion:dock.taskMotion,scale:t.impulseScale,minimized:t.minimizedCount,icon:t.entry?.animationIcon()??""}));}}}
 }'''.replace('STATUS',json.dumps(str(status))))
         qmlpath='/usr/share/hics/qml' if os.environ.get('HICS_TEST_INSTALLED_RUNTIME')=='1' else str(ROOT/'build/qml')
         qmlenv=dict(appenv,QML_IMPORT_PATH=qmlpath,QML2_IMPORT_PATH=qmlpath)
@@ -195,6 +198,17 @@ ShellRoot {
         assert json.loads(ctl('-j','activewindow')).get('address')==address,('Restored window lost focus',ui_state())
         print('PASS: left click on a raised icon minimizes/restores the real window' +
               (' (icon impulse not measured)' if os.environ.get('HICS_TEST_SKIP_IMPULSE')=='1' else ' and triggers icon absorption'),flush=True)
+        # A restore while the minimize pulse is pending must cancel that timer.
+        initial=ui_state()['impulses']
+        action('minimize')
+        for _ in range(20):
+            if ui_state().get('minimized')==1:break
+            time.sleep(.01)
+        assert ui_state().get('minimized')==1 and ui_state()['impulses']==initial,ui_state()
+        action('restore')
+        time.sleep(.85)
+        assert ui_state()['impulses']==initial+1,('Stale minimize impulse after restore',initial,ui_state())
+        print('PASS: quick restore cancels the queued minimize pulse',flush=True)
         # Repeat through the actual dock with an unpinned application on a
         # user-facing special workspace, as used by Spotify's Flatpak entry.
         ctl('repl','hl.dispatch(hl.dsp.focus({workspace="special:music"}));local w=hl.get_window("address:'+address+'");hl.dispatch(hl.dsp.window.move({window=w,workspace="special:music",follow=false}));hl.dispatch(hl.dsp.focus({window=w}))')
@@ -214,7 +228,7 @@ ShellRoot {
         time.sleep(.8)
         assert windows()[0]['workspace']['name'].startswith('special:hyprstack-minimized-'),windows()
         send('button',272,1);send('button',272,0);time.sleep(.8)
-        assert windows()[0]['workspace']['name']=='special:music',windows()
+        assert windows()[0]['workspace']['name']=='special:music',(target,ui_state(),ctl('-j','cursorpos'),windows())
         print('PASS: special-workspace window minimizes to real dock and restores on click',flush=True)
         ctl('repl','local w=hl.get_window("address:'+address+'");hl.dispatch(hl.dsp.window.move({window=w,workspace="1",follow=false}));hl.dispatch(hl.dsp.focus({window=w}))')
         output=(base/'ui.log').read_text();assert not any(e in output for e in ('TypeError:','ReferenceError:','Binding loop')),output[-3000:]
@@ -225,6 +239,19 @@ ShellRoot {
         assert abs(reloaded['x']+reloaded['width']/2-target['x'])<80 and abs(reloaded['y']+reloaded['height']/2-target['y'])<80,('Dock target was lost on reload',target,reloaded)
         action('restore');time.sleep(.6)
         print('PASS: dock targets are republished after compositor config reload',flush=True)
+        initial=ui_state()['impulses']
+        action('minimize')
+        for _ in range(25):
+            if ui_state().get('minimized')==1:break
+            time.sleep(.01)
+        assert ui_state()['minimized']==1 and ui_state()['impulses']==initial,ui_state()
+        dock.write_text('{"enabled":true,"windowAnimations":false}')
+        time.sleep(.65)
+        assert not ui_state()['motion'] and ui_state()['impulses']==initial,ui_state()
+        action('restore')
+        time.sleep(.25)
+        dock.write_text('{"enabled":true,"windowAnimations":true}')
+        print('PASS: disabling motion cancels pending dock impulse',flush=True)
         action('minimize');time.sleep(.05);app.terminate();app.wait(timeout=5);time.sleep(.7)
         assert not ctl('configerrors')
         print('PASS: closing an animating window cleans up its transformer and callbacks',flush=True)
