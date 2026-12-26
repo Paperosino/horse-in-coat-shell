@@ -2285,9 +2285,10 @@ local function configure_canvas()
 
 end
 
+local sync_pip_memory
 function layouts.configure(value)
     local updated, canvas
-    for _, key in ipairs({"canvasSticky", "canvasZoom", "canvasMinZoom", "canvasMaxZoom", "canvasZoomStep", "canvasPanSpeed", "canvasGap", "canvasGrid", "canvasSnap", "canvasSnapSize", "canvasMinimap", "canvasRemember", "canvasHoverFocus", "overviewDragMs", "overviewMotionMs", "stackFocusMotion", "stackSnapAssist", "canvasAnimate"}) do
+    for _, key in ipairs({"canvasSticky", "canvasZoom", "canvasMinZoom", "canvasMaxZoom", "canvasZoomStep", "canvasPanSpeed", "canvasGap", "canvasGrid", "canvasSnap", "canvasSnapSize", "canvasMinimap", "canvasRemember", "canvasHoverFocus", "overviewDragMs", "overviewMotionMs", "stackFocusMotion", "stackSnapAssist", "pipRemember", "canvasAnimate"}) do
         if value[key] ~= nil and value[key] ~= preferences[key] then
             if not updated then
                 updated = {}
@@ -2298,7 +2299,9 @@ function layouts.configure(value)
         end
     end
     if not updated then return end
+    local memory_changed = (updated.pipRemember == false) ~= (preferences.pipRemember == false)
     save_preferences(updated)
+    if memory_changed then sync_pip_memory() end
     if preferences.stackSnapAssist == false then cancel_snap() end
     if canvas and layouts.mode() == "canvas" then configure_canvas() end
 end
@@ -3329,6 +3332,7 @@ local function same_pip(a, b)
         and a.width == b.width and a.height == b.height
 end
 local function remember_pip(entry)
+    if preferences.pipRemember == false then return end
     local box = pip_geometry(entry.window)
     -- The file supplies a default for new PiPs. Only a change to this
     -- particular window should replace it, even on a final close sample.
@@ -3344,7 +3348,7 @@ end
 -- Some clients move PiP directly without starting a compositor drag.
 -- Sample only while PiP exists. A stationary window causes no writes.
 local function watch_pip()
-    if pip_timer or not next(picture_in_picture_windows) then return end
+    if preferences.pipRemember == false or pip_timer or not next(picture_in_picture_windows) then return end
     pip_timer = hl.timer(function()
         pip_timer = nil
         for address, entry in pairs(picture_in_picture_windows) do
@@ -3353,6 +3357,16 @@ local function watch_pip()
         end
         watch_pip()
     end, {timeout = 1000, type = "oneshot"})
+end
+
+sync_pip_memory = function()
+    if pip_timer then pip_timer:set_enabled(false); pip_timer = nil end
+    -- Toggling memory is not itself a move. Keep current clients where the
+    -- user left them, and resume sampling only from their current positions.
+    for _, entry in pairs(picture_in_picture_windows) do
+        entry.last, entry.preferred = pip_geometry(entry.window), nil
+    end
+    watch_pip()
 end
 
 -- Keep the margins to the nearer edges in logical pixels. Old files only
@@ -3418,8 +3432,8 @@ local function place_picture_in_picture(window, existing)
     if not entry or entry.window ~= window then
         entry = {window = window}
         picture_in_picture_windows[window.address] = entry
-        if existing then entry.last = pip_geometry(window) end
-        restore_pip(entry, pip_saved, existing)
+        if existing or preferences.pipRemember == false then entry.last = pip_geometry(window) end
+        if preferences.pipRemember ~= false then restore_pip(entry, pip_saved, existing) end
         watch_pip()
     end
     raise(window)

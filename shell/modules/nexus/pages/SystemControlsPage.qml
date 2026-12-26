@@ -118,9 +118,18 @@ PageBase {
             icon: "aspect_ratio"
 
             ToggleRow {
+                objectName: "stackSnapAssist"
                 text: Tr.tr("Suggest other windows after snapping in stacking mode")
                 checked: LayoutModes.config.stackSnapAssist !== false
                 onToggled: LayoutModes.save("stackSnapAssist", checked)
+            }
+
+            ToggleRow {
+                objectName: "pipRemember"
+                text: Tr.tr("Remember Picture-in-Picture size and position")
+                subtext: Tr.tr("Turn off to let the app place new video windows.")
+                checked: LayoutModes.config.pipRemember !== false
+                onToggled: LayoutModes.save("pipRemember", checked)
             }
 
             SystemSettingsSection {

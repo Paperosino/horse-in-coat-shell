@@ -38,6 +38,9 @@ assert.equal(snippet.text,"2026-12-13 08:05 {date}");
 assert.equal(snippet.cursor,16);
 
 const search = load("utils/scripts/settings-search.js");
+for (const term of ["PiP","картинка в картинке"])
+    assert.ok(search.find(term,x=>x).some(row=>row.page===2 && row.target==="pipRemember"),term);
+assert.ok(search.find("snap assist",x=>x).some(row=>row.target==="stackSnapAssist"));
 for (const typo of ["wallpaer","walplaper","wallpapper","wallpapar"])
     assert.ok(search.find(typo,x=>x).some(x=>x.label==="Display wallpaper"),typo);
 assert.ok(!search.find("скринсейвер",x=>x).some(row=>row.label==="Clock"));

@@ -2963,6 +2963,26 @@ var catalogue = [
   {
     "page": 2,
     "subpages": [],
+    "path": ["Windows & workspaces", "Window resizing"],
+    "label": "Remember Picture-in-Picture size and position",
+    "context": "",
+    "target": "pipRemember",
+    "match": "",
+    "keywords": "pip picture in picture video floating position картинка в картинке видео поверх окон размер положение"
+  },
+  {
+    "page": 2,
+    "subpages": [],
+    "path": ["Windows & workspaces", "Window resizing"],
+    "label": "Suggest other windows after snapping in stacking mode",
+    "context": "",
+    "target": "stackSnapAssist",
+    "match": "",
+    "keywords": "snap assist stacking стакинг привязка подсказки края углы подбор окон"
+  },
+  {
+    "page": 2,
+    "subpages": [],
     "path": [
       "Windows & workspaces"
     ],

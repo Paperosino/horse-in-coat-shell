@@ -1087,6 +1087,25 @@ ShellRoot {
             resize_output(1280,900)
             wait(lambda:rect(other)==([80,100],[1120,700]),lambda:("Lost large PiP size",rect(other)),3)
             print("PASS: oversized PiP scales proportionally and restores in tiling mode")
+            def memory(enabled):
+                result=subprocess.run(['python3',str(shell/'assets/layout_controls.py'),'save'],
+                    input=json.dumps({'pipRemember':enabled}),env=env,capture_output=True,text=True,timeout=10)
+                assert result.returncode==0 and json.loads(result.stdout)['pipRemember']==enabled,(result.stdout,result.stderr)
+            memory(False)
+            stamp=path.stat().st_mtime_ns
+            move_pip(other)
+            wait(lambda:rect(other)==first,"Cannot move PiP with memory disabled")
+            time.sleep(1.2)
+            other.terminate();other.wait(timeout=4)
+            wait(lambda:not window(other),'Disabled-memory PiP still mapped')
+            other=pip()
+            time.sleep(.5)
+            assert rect(other)!=([80,100],[1120,700]),"Disabled memory overrode application placement"
+            assert path.stat().st_mtime_ns==stamp,"Disabling memory still wrote to disk"
+            memory(True)
+            move_pip(other,65,120,360,240)
+            wait(lambda:saved().get("x")==65,"PiP memory did not resume")
+            print("PASS: changing PiP memory through the settings helper takes effect live")
             raise SystemExit(0)
         if os.environ.get("HICS_TEST_PIP_SWITCH"):
             def special():
