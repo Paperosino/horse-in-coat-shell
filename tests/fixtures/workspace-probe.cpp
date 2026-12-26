@@ -9,8 +9,20 @@
 #include <QElapsedTimer>
 #include <QThread>
 #include <cstdio>
+#include <stdexcept>
 using namespace hyprstack::services;
 namespace W=hics::workspace;
+// These fixtures always supply a nonempty catalogue. Its initial load is
+// asynchronous, so exercise actions only after the editor publishes it.
+static void loadCatalogue(ShortcutEditor &editor) {
+ QEventLoop loop;
+ QObject::connect(&editor, &ShortcutEditor::changed, &loop, &QEventLoop::quit);
+ QTimer::singleShot(5000, &loop, [&loop] { loop.exit(1); });
+ editor.refresh();
+ if (loop.exec() != 0) throw std::runtime_error("Shortcut catalogue timed out");
+ if (!editor.error().isEmpty()) throw std::runtime_error(editor.error().toStdString());
+}
+
 int main(int argc,char **argv){
  QCoreApplication app(argc,argv);auto args=app.arguments();const auto mode=args.value(1);QVariantMap result;
  try{
@@ -30,10 +42,10 @@ int main(int argc,char **argv){
    result["destroyMs"]=started.elapsed();
   }
   else if(mode=="clipboard-list")result["entries"]=W::clipboardEntries();
-  else if(mode=="record-key"){ShortcutEditor editor;editor.refresh();result["chord"]=editor.recordKey(args.value(2).toInt(),args.value(3).toInt(),args.value(4).toInt());}
+  else if(mode=="record-key"){ShortcutEditor editor;loadCatalogue(editor);result["chord"]=editor.recordKey(args.value(2).toInt(),args.value(3).toInt(),args.value(4).toInt());}
   else if(mode=="chord")result["chord"]=W::normalizedChord(args.value(2));
   else if(mode.startsWith("shortcut")){
-   ShortcutEditor editor;editor.refresh();
+   ShortcutEditor editor;loadCatalogue(editor);
    if(mode=="shortcut-save")editor.save(json(2));
    if(mode=="shortcut-reset")editor.reset(args.value(2));
    if(mode=="shortcut-import")editor.importFile(QUrl::fromLocalFile(args.value(2)));

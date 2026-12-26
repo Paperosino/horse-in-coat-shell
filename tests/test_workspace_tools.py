@@ -78,6 +78,16 @@ else:print('ok')
   actions=self.catalogue();self.assertIn('already assigned',self.probe('shortcut-save',json.dumps(dict(actions[0],keys=['SUPER + Y'])))['error'])
   result=self.probe('shortcut-save',json.dumps(dict(actions[0],keys=['SUPER + SHIFT + T'],flags={'release':True})));self.assertEqual(result['error'],'');saved=result['settings']['overrides'][actions[0]['id']];self.assertEqual(saved['keys'],['SUPER + SHIFT + T']);self.assertTrue(saved['flags']['release'])
   self.assertEqual(self.probe('shortcut-reset',actions[0]['id'])['settings']['overrides'],{})
+ def test_alternative_shortcuts_survive_reload_and_reserve_their_chords(self):
+  first,second=self.catalogue()
+  keys=['CTRL + F9','SUPER + SHIFT + T']
+  saved=self.probe('shortcut-save',json.dumps(dict(first,keys=keys)))
+  self.assertEqual(saved['error'],'')
+  loaded=self.probe('shortcut-list')
+  self.assertEqual(next(a for a in loaded['actions'] if a['id']==first['id'])['keys'],keys)
+  refused=self.probe('shortcut-save',json.dumps(dict(second,keys=[keys[1]])))
+  self.assertIn('already assigned',refused['error'])
+  self.assertEqual(refused['settings'],saved['settings'])
  def test_snapshot_capture_uses_desktop_entries_and_window_state(self):
   result=self.probe('capture','Work');self.assertEqual(result['error'],'');snapshot=result['preview'];self.assertEqual(snapshot['mode'],'canvas');entry=snapshot['windows'][0];self.assertEqual(entry['command'],['/bin/true','argument with spaces']);self.assertEqual(entry['workspace'],2);self.assertTrue(entry['floating']);path=self.dir/'state/hics/workspace/sessions'/(snapshot['id']+'.json');self.assertEqual(path.stat().st_mode&0o777,0o600)
  def test_projects_keep_theme_selection_and_survive_snapshot_rotation(self):
