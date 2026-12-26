@@ -279,7 +279,7 @@ StyledClippingRect {
                         hoverTimer.stop();
                         closeTimer.stop();
                         if (!menu) {
-                            if (root.popupTask?.menuMode) return;
+                            if (root.popupTask?.menuMode || Presentation.privateOn(root.screen)) return;
                             menuMode = false;
                             root.popouts.taskButton = task;
                             root.popouts.currentName = "tasks";
@@ -554,12 +554,15 @@ StyledClippingRect {
                                         model: ScriptModel { values: task.popupOpen && task.menuMode ? task.windows : [] }
                                         delegate: Column {
                                             id: menuWindow
+                                            required property int index
                                             required property HyprlandToplevel modelData
                                             width: menuColumn.width
                                             spacing: 4 * Tokens.scale
                                             StyledText {
                                                 width: parent.width
-                                                text: menuWindow.modelData?.title ?? ""
+                                                text: Presentation.privateOn(root.screen)
+                                                    ? Tr.tr("Window %1").arg(menuWindow.index + 1)
+                                                    : menuWindow.modelData?.title ?? ""
                                                 elide: Text.ElideRight
                                                 font: Tokens.font.body.small
                                                 color: Colours.palette.m3onSurfaceVariant

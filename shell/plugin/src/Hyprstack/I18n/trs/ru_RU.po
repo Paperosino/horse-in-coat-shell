@@ -16256,3 +16256,6 @@ msgstr "Список окон"
 
 msgid "Grouped applications and window previews in stacking mode"
 msgstr "Группы приложений и предпросмотр окон в стакинге"
+
+msgid "Window %1"
+msgstr "Окно %1"
