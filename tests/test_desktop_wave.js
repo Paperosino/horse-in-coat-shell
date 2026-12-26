@@ -217,3 +217,21 @@ console.log("PASS weather providers, country search, coordinates and fallback or
     assert.equal(layout.navigate(s,"c",1,"J",frames).workspace,2);
     console.log("PASS: overview grid edges and centred partial rows");
 }
+
+{
+    const layout = load("services/OverviewLayout.js");
+    for (const mode of ["tiling", "scrolling"]) {
+        const s = {mode, dynamicDesktops:true, workspaces:[7,3,8], windows:[
+            {workspace:7,address:"origin",column:3},
+            {workspace:3,address:"far"},
+            {workspace:3,address:"first",column:4},
+            {workspace:3,address:"tie",column:2}]};
+        assert.equal(layout.navigate(s,"origin",7,"J",[]).address,"first");
+        s.windows.push({workspace:3,address:"exact",column:3});
+        assert.equal(layout.navigate(s,"origin",7,"J",[]).address,"exact");
+        assert.equal(layout.navigate(s,"exact",3,"K",[]).address,"origin");
+        assert.equal(layout.navigate(s,"exact",3,"J",[]).address,"");
+        assert.equal(layout.navigate(s,"",8,"K",[]).address,"far");
+    }
+    console.log("PASS: nearest overview column, stable ties and empty desktops");
+}

@@ -218,7 +218,6 @@ function navigate(snapshot, selected, workspace, direction, frames, preferredX) 
         var index = neighbor(frames, frames.findIndex(function(f) { return f.address === selected; }), vector[0], vector[1], preferredX);
         return {address: index < 0 ? "" : frames[index].address, workspace: workspace};
     }
-    var local = windows.filter(function(w) { return w.workspace === workspace; });
     var chosen = windows.find(function(w) { return w.address === selected; });
     if (direction === "J" || direction === "K") {
         var ids = workspaceIds(snapshot);
@@ -226,11 +225,20 @@ function navigate(snapshot, selected, workspace, direction, frames, preferredX) 
         var next = at + (direction === "J" ? 1 : -1);
         if (next < 0 || next >= ids.length) return {address: selected, workspace: workspace};
         var target = ids[next];
-        var candidates = windows.filter(function(w) { return w.workspace === target; });
-        var column = chosen ? chosen.column : 0;
-        candidates.sort(function(a, b) { return Math.abs((a.column || 0) - (column || 0)) - Math.abs((b.column || 0) - (column || 0)); });
-        return {address: candidates.length ? candidates[0].address : "", workspace: target};
+        const column = chosen?.column ?? 0;
+        let address = "", distance = Infinity;
+        for (const candidate of windows) {
+            if (candidate.workspace !== target) continue;
+            const delta = Math.abs((candidate.column ?? 0) - column);
+            if (delta < distance) {
+                address = candidate.address;
+                distance = delta;
+                if (!delta) break;
+            }
+        }
+        return {address: address, workspace: target};
     }
+    var local = windows.filter(function(w) { return w.workspace === workspace; });
     var atWindow = local.findIndex(function(w) { return w.address === selected; });
     var step = direction === "H" ? -1 : 1;
     var nextWindow = atWindow < 0 ? 0 : atWindow + step;
