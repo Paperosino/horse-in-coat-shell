@@ -89,14 +89,21 @@ Singleton {
         Hypr.extras.request(`j/repl return hyprstack_layouts.overview_snapshot(${Hypr.luaJsonText(monitorName)})`, (success,text) => {
             queryRunning = false;
             if (!active || requestedGeneration !== generation) { if (active) refresh(); return; }
-            if (!success || !text.trim()) {
-                error = text;
+            // The IPC peer can disconnect after writing only part of its JSON.
+            // Keep the last complete scene during the bounded transport retry.
+            let state = null;
+            if (success && text) {
+                try { state = JSON.parse(text); }
+                catch (e) { state = null; }
+            }
+            if (!state || typeof state !== "object" || Array.isArray(state)) {
+                error = success ? "Invalid overview snapshot" : "Overview request failed";
                 if (++failedQueries < 3) refreshDelay.restart();
                 else close(false);
                 return;
             }
             failedQueries = 0;
-            acceptSnapshot(text);
+            acceptSnapshot(state);
         });
     }
 
@@ -221,9 +228,8 @@ Singleton {
     Component.onCompleted: Hypr.extras.message('eval hyprstack_layouts.overview_scene("reset"); hyprstack_layouts.set_overview(false)')
     onScreenChanged: if (active && !screen) close(false)
 
-    function acceptSnapshot(text:string):void {
+    function acceptSnapshot(state: var): void {
                 try {
-                    const state = JSON.parse(text.trim());
                     if (!state.monitor || (root.nativeStarted && !state.renderer?.active)) {
                         root.close(false);
                         return;

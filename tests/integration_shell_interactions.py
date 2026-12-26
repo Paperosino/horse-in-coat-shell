@@ -975,6 +975,30 @@ ShellRoot {
         assert json.loads(ctl("-j","activeworkspace"))["id"]==origin
         print("PASS: title menu workspace change, window move, Tab wrap, Page Down, Page Up and Escape")
         raise SystemExit(0)
+    if os.environ.get("HICS_TEST_OVERVIEW_RETRY"):
+        wait(lambda:state()["snapReady"]==2,"No clients")
+        command('openOverview')
+        wait(lambda:state()['nativeOverview'] and len(state()['overviewWindows'])==2,'Overview not ready')
+        selected=state()['overviewAddress']
+        ctl('repl',"""local l=hyprstack_layouts
+            local original=l.overview_snapshot
+            l.testFailures=0
+            l.overview_snapshot=function(name)
+                l.testFailures=l.testFailures+1
+                if l.testFailures<=2 then return '{' end
+                return original(name)
+            end""")
+        command('refreshOverview')
+        wait(lambda:int(ctl('repl','return hyprstack_layouts.testFailures'))>=3,'Transient invalid snapshots were not retried',3)
+        assert state()['nativeOverview'] and state()['overviewAddress']==selected
+        ctl('repl',"""local l=hyprstack_layouts
+            l.testFailures=0
+            l.overview_snapshot=function() l.testFailures=l.testFailures+1;return '{' end""")
+        command('refreshOverview')
+        wait(lambda:not state()['overview'],'Persistent errors left overview open',3)
+        assert ctl('repl','return hyprstack_layouts.testFailures')=='3'
+        print('PASS: two incomplete snapshots preserve selection, three close overview')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_OVERVIEW_RESIZE"):
         wait(lambda:state()["snapReady"]==2,"No clients")
         command('openOverview')
