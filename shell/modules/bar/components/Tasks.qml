@@ -13,6 +13,7 @@ import qs.components
 import qs.services
 import qs.utils
 import qs.modules.bar.popouts as BarPopouts
+import qs.modules.launcher.services as Launcher
 
 StyledClippingRect {
     id: root
@@ -302,7 +303,7 @@ StyledClippingRect {
 
                     function launch(): void {
                         root.closePopup();
-                        entry?.execute();
+                        if (entry) Launcher.Apps.launch(entry);
                     }
 
                     ScalableIcon {

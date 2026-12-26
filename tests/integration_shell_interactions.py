@@ -7,7 +7,7 @@ from integration_support import require_wayland_session, resize_nested_composito
 require_wayland_session()
 ROOT=Path(__file__).resolve().parents[1]
 QS='/usr/share/hics/qs/bin/hics-qs'
-base=Path(tempfile.mkdtemp(prefix='hics-shell-interactions-'))
+base=Path(tempfile.mkdtemp(prefix='h-' if os.environ.get('HICS_TEST_PANEL_LAUNCH') else 'hics-shell-interactions-'))
 print('Test profile:',base,flush=True)
 processes=[]
 def wait(check,description,timeout=12):
@@ -387,6 +387,7 @@ ShellRoot {
    }
    if(value==="compactTasks")GlobalConfig.bar.height=32;
    if(value==="largeTasks")GlobalConfig.bar.height=96;
+   if(value==="testTerminal")GlobalConfig.general.apps.terminal=["hics-test-terminal","--fixture"];
    if(value==="panelTasks"){
     const list=GlobalConfig.bar.entries;
     list.clear();
@@ -485,6 +486,23 @@ ShellRoot {
  }
 }''')
     qsenv=dict(env,QT_QPA_PLATFORM='wayland',**snapshot_qml_runtime(ROOT,base))
+    if os.environ.get('HICS_TEST_PANEL_LAUNCH'):
+        # Don't involve the host's systemd manager or a real terminal.
+        runtime=base/'run';runtime.mkdir(mode=0o700)
+        (runtime/'hypr').mkdir()
+        (runtime/'hypr'/instance['instance']).symlink_to(Path(env['XDG_RUNTIME_DIR'])/'hypr'/instance['instance'])
+        qsenv.update(XDG_RUNTIME_DIR=str(runtime),WAYLAND_DISPLAY=str(Path(env['XDG_RUNTIME_DIR'])/env['WAYLAND_DISPLAY']))
+        bindir=base/'bin';bindir.mkdir()
+        qsenv['PATH']=str(bindir)+os.pathsep+env['PATH']
+        work=base/'working directory';work.mkdir()
+        shortcut=base/'user-data/applications/org.hics.Context.desktop'
+        shortcut.write_text('[Desktop Entry]\nType=Application\nName=Context fixture\nTerminal=true\nPath='+str(work)+'\nExec=/bin/true "two words" %c %U\n')
+        marker=base/'home'/'launched'
+        for launcher in ('hics-test-terminal','gio'):
+            probe=bindir/launcher
+            probe.write_text('#!/usr/bin/python3\nimport sys,os,json,pathlib\n'
+                             'pathlib.Path.home().joinpath("launched").write_text(json.dumps([os.getcwd(),*sys.argv]))\n')
+            probe.chmod(0o700)
     qsenv.setdefault("QS_DISABLE_DMABUF", "1")  # nested hics-shell launcher policy
     with (base/'shell.log').open('w') as log:qs=subprocess.Popen([QS,'-p',str(shell)],env=qsenv,stdout=log,stderr=subprocess.STDOUT)
     processes.append(qs)
@@ -634,6 +652,30 @@ ShellRoot {
         shortcut.unlink()
         wait(lambda:groups()['bar'][0]==expected[1] and groups()['shared'],'Removing the shortcut left a stale entry')
         print('PASS: shared groups, stable first-client exit, focus changes, disabled dock, reordering and catalogue reload')
+        raise SystemExit(0)
+    if os.environ.get('HICS_TEST_PANEL_LAUNCH'):
+        wait(lambda:state()['snapReady']==2,'Missing launch clients')
+        command('testTerminal')
+        command('panelTasks')
+        wait(lambda:state().get('taskBox') and state()['taskBox']['visible'],'Missing task')
+        box=state()['taskBox']
+        x,y=box['x']+box['w']/2,box['y']+box['h']/2
+        move(x,y)
+        wait(lambda:state()['captures']>0,'Missing hover on panel task',5)
+        click(x,y,273)
+        wait(lambda:state()['taskOpen'],'Menu not open')
+        for code in (102,108,28):
+            send(keyboard,f'key {code} 1')
+            send(keyboard,f'key {code} 0')
+        def verify_launch():
+            wait(lambda:marker.exists() and marker.stat().st_size,'Did not launch terminal')
+            actual=json.loads(marker.read_text())
+            assert actual==[str(work),str(bindir/'hics-test-terminal'),'--fixture',str(shell/'assets/wrap_term_launch.sh'),
+                            '/bin/true','two words','Context fixture'],actual
+            marker.unlink()
+        verify_launch()
+        wait(lambda:not state()['taskOpen'],'Menu stayed open')
+        print('PASS: panel menu uses configured terminal, working directory and desktop arguments')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_PANEL_FOCUS"):
         group=[a]+[launch(['kitty','--class','org.hics.Context','--title','Panel '+str(i),'sleep','100']) for i in range(4)]
