@@ -7,6 +7,9 @@ Item {
     id: root
     property string helper
     property var coalescePatches: []
+    // Long-running helpers (downloads, interactive prompts) opt in separately.
+    property int timeoutMs: 0
+    property bool timedOut: false
     property string executable
     property string error: ""
     readonly property bool busy: current !== null || proc.running || queue.length > 0
@@ -36,17 +39,32 @@ Item {
         current = queue[0]; queue = queue.slice(1); error = "";
         proc.command = executable ? [executable, ...current.args] : ["python3", Paths.toLocalFile(Qt.resolvedUrl("../assets/" + helper)), ...current.args];
         proc.stdinEnabled = current.payload !== null;
+        timedOut = false;
         proc.running = true;
+        if (timeoutMs > 0) deadline.restart();
     }
     function complete(result: var): void {
         const completed = current;
         if (!completed) return;
-        current = null;
+        deadline.stop();
         error = result?.error || "";
         try {
-            for (const callback of completed.callbacks) callback(result);
+            for (const callback of completed.callbacks) {
+                try { callback(result); }
+                catch (exception) { console.warn("Feature callback failed", helper, exception.name); }
+            }
         } finally {
+            current = null;
             Qt.callLater(next);
+        }
+    }
+    Timer {
+        id: deadline
+        interval: Math.max(1, root.timeoutMs)
+        onTriggered: {
+            if (!root.current || !proc.running) return;
+            root.timedOut = true;
+            proc.signal(9);
         }
     }
     // FailedToStart has no finished signal in QProcess. Defer until after
@@ -68,12 +86,16 @@ Item {
         }
         onExited: (code, status) => {
             startupFailure.stop();
+            if (root.timedOut) {
+                root.complete({error: "Feature helper timed out"});
+                return;
+            }
             let result;
-            try { result = JSON.parse(out.text || "{}"); }
+            try { result = JSON.parse(out.text); }
             catch (e) { result = {error: err.text.trim() || "Unable to read feature response"}; }
             if (code !== 0 || status !== 0)
                 result = {error: result?.error || err.text.trim() || "Operation failed"};
-            root.complete(result ?? {});
+            root.complete(result ?? {error: "Empty feature response"});
         }
     }
 }

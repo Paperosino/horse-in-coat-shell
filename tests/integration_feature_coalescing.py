@@ -16,15 +16,22 @@ import qs.components
 ShellRoot {
  id:root
  property int replies:0
+ property int checks:0
+ FeatureBackend{id:probe;executable:"/usr/bin/python3";timeoutMs:1000}
  FeatureBackend{id:backend;executable:HELPER;coalescePatches:["save"]}
  function require(value,message){if(!value){console.error(message);Qt.exit(1);throw new Error(message)}}
  Component.onCompleted:{
+  probe.call(["-c","pass"],null,d=>{if(d.error && probe.busy)root.checks++});
+  probe.call(["-c","print('null')"],null,d=>{if(d.error)root.checks++});
+  probe.call(["-c","import time;time.sleep(30)"],null,d=>{if(d.error.includes("timed out"))root.checks++});
+  probe.call(["-c","print(42)"],null,d=>{if(d===42)root.checks++});
+  backend.call(["save"],{value:-1},()=>{throw new Error("fixture")});
   for(let i=0;i<100;i++)backend.call(["save"],{value:i},d=>{require(d.value===99,"patch lost");root.replies++;});
   for(let i=0;i<100;i++)backend.call(["list"],null,d=>root.replies++);
   backend.call(["save"],{after:true},d=>{require(d.after,"write barrier lost");root.replies++;});
   backend.call(["list"],null,d=>root.replies++);
  }
- Timer{interval:20;repeat:true;running:true;onTriggered:if(root.replies===202&&!backend.busy){console.log("COALESCING_OK");Qt.exit(0)}}
+ Timer{interval:20;repeat:true;running:true;onTriggered:if(root.replies===202&&root.checks===4&&!probe.busy&&!backend.busy){console.log("COALESCING_OK");Qt.exit(0)}}
  Timer{interval:8000;running:true;onTriggered:Qt.exit(1)}
 }'''.replace('HELPER',json.dumps(str(helper))))
  env=dict(os.environ,QT_QPA_PLATFORM='offscreen',XDG_CONFIG_HOME=str(base/'config'),XDG_STATE_HOME=str(base/'state'),XDG_DATA_HOME=str(base/'data'),QML_IMPORT_PATH=str(ROOT/'build/qml'))
