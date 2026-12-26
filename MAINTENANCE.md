@@ -645,11 +645,15 @@ could consequently retain the fullscreen-sized rectangle behind the dock.
 
 The existing native RENDER_PRE callback now compares reserved-area snapshots.
 Only a change queues one coalesced event-loop callback, outside the rendering
-transaction, to resize eligible maximized floats. The steady path performs no
+transaction, to resize eligible maximized and snapped floats. The steady path performs no
 allocations, Lua/IPC calls, window traversal or geometry updates; no recurring
 timer or synthetic frames are added. Minimized, pinned, fullscreen and normal
 windows are excluded. The saved normal rectangle remains untouched. Monitor
 layout changes reuse the same Lua function and unchanged rectangles are skipped.
+Snapped windows store their zone separately from their pre-snap rectangle.
+Split the monitor's actual work area at shared rounded boundaries before
+subtracting each window's header. The picker receives the same zone fractions,
+so a late dock reservation can resize it without a new focus or selection event.
 
 Fullscreen callbacks can see an old client state while the controller updates
 its internal/client flags sequentially. The listener records fullscreen entry
