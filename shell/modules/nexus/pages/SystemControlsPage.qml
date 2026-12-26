@@ -117,6 +117,12 @@ PageBase {
             title: Tr.tr("Window resizing")
             icon: "aspect_ratio"
 
+            ToggleRow {
+                text: Tr.tr("Suggest other windows after snapping in stacking mode")
+                checked: LayoutModes.config.stackSnapAssist !== false
+                onToggled: LayoutModes.save("stackSnapAssist", checked)
+            }
+
             SystemSettingsSection {
                 keys: ["general.resize_on_border", "general.extend_border_grab_area", "general.hover_icon_on_border"]
             }

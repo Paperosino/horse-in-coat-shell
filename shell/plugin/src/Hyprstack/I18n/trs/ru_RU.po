@@ -16208,3 +16208,6 @@ msgstr "Ничего не делать"
 
 msgid "Clicking the active workspace"
 msgstr "Щелчок по активному рабочему столу"
+
+msgid "Suggest other windows after snapping in stacking mode"
+msgstr "Предлагать соседние окна после привязки в стакинге"

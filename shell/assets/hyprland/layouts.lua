@@ -1555,7 +1555,7 @@ end
 local assist, assistSerial = nil, 0
 local function offer_snap(window, zone, zones)
     assist = nil
-    if zone == "full" then return end
+    if preferences.stackSnapAssist == false or zone == "full" then return end
     local mon, ws = window.monitor, window.workspace
     local opposite = {left="right",right="left",top="bottom",bottom="top"}
     local slots = {opposite[zone]}
@@ -2069,7 +2069,7 @@ local function configure_canvas()
 end
 
 function layouts.configure(value)
-    for _, key in ipairs({"canvasSticky", "canvasZoom", "canvasMinZoom", "canvasMaxZoom", "canvasZoomStep", "canvasPanSpeed", "canvasGap", "canvasGrid", "canvasSnap", "canvasSnapSize", "canvasMinimap", "canvasRemember", "canvasHoverFocus", "overviewDragMs", "overviewMotionMs", "stackFocusMotion"}) do
+    for _, key in ipairs({"canvasSticky", "canvasZoom", "canvasMinZoom", "canvasMaxZoom", "canvasZoomStep", "canvasPanSpeed", "canvasGap", "canvasGrid", "canvasSnap", "canvasSnapSize", "canvasMinimap", "canvasRemember", "canvasHoverFocus", "overviewDragMs", "overviewMotionMs", "stackFocusMotion", "stackSnapAssist"}) do
         if value[key] ~= nil then preferences[key] = value[key] end
     end
     configure_canvas()

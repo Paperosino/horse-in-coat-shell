@@ -12,6 +12,10 @@ class LayoutSettings(unittest.TestCase):
  def test_invalid_ranges_types_and_camera_bounds(self):
   for value in [{'canvasZoom':float('nan')},{'canvasZoom':2.1},{'canvasSnapSize':1},{'overviewDragMs':True},{'canvasGap':1.5},{'canvasGrid':'false'},{'canvasMinZoom':.9,'canvasZoom':.5},{'mode':'canvas'},{'command':'rm'}]:
    with self.assertRaises(ValueError,msg=str(value)):layouts.validate(value)
+ def test_snap_assist_defaults_on_and_requires_boolean(self):
+  self.assertTrue(layouts.config()['stackSnapAssist'])
+  self.assertFalse(layouts.validate({'stackSnapAssist':False})['stackSnapAssist'])
+  with self.assertRaises(ValueError):layouts.validate({'stackSnapAssist':'false'})
  def test_focus_motion_profiles_are_validated(self):
   for profile in ('off','expressive','standard','heavy','jelly'):
    self.assertEqual(layouts.validate({'stackFocusMotion':profile})['stackFocusMotion'],profile)

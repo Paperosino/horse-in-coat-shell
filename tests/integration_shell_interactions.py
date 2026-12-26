@@ -515,11 +515,11 @@ ShellRoot {
         print('PASS: six-window Alt+Tab row navigation, Home, End and Escape')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_SNAP_ASSIST"):
-        def snap(source,zone):
+        def snap(source,zone,assist=True):
             w=window(source)
             reply=ctl("repl","return hyprstack_layouts.snap("+",".join(json.dumps(v) for v in (w["address"],w["stableId"],zone,"WAYLAND-1"))+")")
             assert reply=="true",reply
-            wait(lambda:'snap-assist' in ctl('layers'),'No picker')
+            if assist: wait(lambda:'snap-assist' in ctl('layers'),'No picker')
         wait(lambda:state()["snapReady"]==2,"No shell clients")
         if os.environ.get("HICS_TEST_SNAP_SPECIAL"):
             assert all(window(p)["workspace"]["name"]=="special:music" for p in (a,b))
@@ -561,6 +561,12 @@ ShellRoot {
         escape()
         wait(lambda:'snap-assist' not in ctl('layers'),'Escape did not dismiss picker')
         assert window(b)['size']==original
+        ctl("repl","hyprstack_layouts.configure({stackSnapAssist=false})")
+        snap(a,'left',False)
+        wait(lambda:window(a)['size'][1]>450,'Edge snap disabled with suggestions')
+        assert not json.loads((base/'config/hics/layouts.json').read_text())['stackSnapAssist']
+        assert 'snap-assist' not in ctl('layers')
+        ctl("repl","hyprstack_layouts.configure({stackSnapAssist=true})")
         snap(a,'top-left')
         time.sleep(.3)
         click(945,220)
