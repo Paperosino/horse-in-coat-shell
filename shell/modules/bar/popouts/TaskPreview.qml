@@ -92,11 +92,11 @@ Item {
                         color: Colours.palette.m3surfaceContainerLowest
                         clip: true
 
-                        Loader {
+                        PreviewLoader {
                             id: capture
                             objectName: "panelTaskCapture"
                             anchors.fill: parent
-                            active: root.showing && !!card.modelData?.wayland && strip.width > 0
+                            requested: root.showing && !!card.modelData?.wayland && strip.width > 0
                                 && card.x + card.width > strip.contentX && card.x < strip.contentX + strip.width
                             sourceComponent: ScreencopyView {
                                 captureSource: card.modelData?.wayland ?? null
@@ -107,7 +107,7 @@ Item {
 
                         IconImage {
                             anchors.centerIn: parent
-                            visible: !(capture.item as ScreencopyView)?.hasContent
+                            visible: !capture.readyFrame
                             implicitSize: 44 * Tokens.scale
                             source: Icons.getAppIcon(card.modelData?.lastIpcObject.class ?? "", "application-x-executable")
                         }

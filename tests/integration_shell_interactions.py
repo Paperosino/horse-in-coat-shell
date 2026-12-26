@@ -74,6 +74,14 @@ try:
         marker='                    property bool popupOpen'
         tasks.write_text(tasks.read_text().replace(marker, '                    readonly property alias menuViewport: menuView\n                    readonly property alias menuRows: menuRows.count\n                    function firstLabel() { return menuRows.itemAt(0)?.children[0]?.text ?? ""; }\n' + marker, 1))
     if os.environ.get('HICS_TEST_PANEL_PREVIEW'):
+        if os.environ.get('HICS_TEST_EMPTY_CAPTURE'):
+            preview=shell/'modules/bar/popouts/TaskPreview.qml'
+            source=preview.read_text().replace('id: card\n','id: card\n                    property int attempts: 0\n',1)
+            marker='captureSource: card.modelData?.wayland ?? null'
+            assert source.count(marker)==1
+            preview.write_text(source.replace(marker, """captureSource: attempt > 1 ? card.modelData?.wayland ?? null : null
+                                property int attempt: 0
+                                Component.onCompleted: attempt = ++card.attempts"""))
         action=shell/'modules/bar/popouts/WindowActions.qml'
         action.write_text(action.read_text().replace('icon: "close"', 'objectName: "previewClose"; icon: "close"'))
     if os.environ.get('HICS_TEST_HISTORY_EDIT'):
