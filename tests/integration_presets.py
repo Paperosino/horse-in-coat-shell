@@ -40,6 +40,11 @@ ShellRoot {
             }
             const data=Layouts.normalize({regions:{left:["clock","clock","unknown"],right:["clock"]},visibility:{clock:false}});
             if (data.regions.left.join(",")!=="clock,logo,workspaces" || data.visibility.clock || data.regions.right.includes("clock")) throw Error("migration");
+            if (data.regions.center.includes("tasks")) throw Error("unexpected task list");
+            const optional=Layouts.normalize({regions:{right:["tasks"]}});
+            if (!optional.visibility.tasks || !optional.regions.right.includes("tasks")) throw Error("task list placement");
+            optional.visibility.tasks=false;
+            if (Layouts.normalize(optional).visibility.tasks) throw Error("hidden task list");
             if (BarPresets.choose("bad")) throw Error("invalid");
             console.log("PANEL_OK"); Qt.quit();
         }

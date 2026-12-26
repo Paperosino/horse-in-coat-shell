@@ -46,6 +46,10 @@ try:
         identity=str(i+1).zfill(64)
         (history/identity).write_text(text)
         entries.append(dict(id=identity,timestamp=int(time.time()),mime="text/plain",text=text,isBinary=False,application="Editor",pinned=i==2))
+    if os.environ.get('HICS_TEST_PANEL_TASKS'):
+        tasks=shell/'modules/bar/components/Tasks.qml'
+        marker='                    property bool popupOpen'
+        tasks.write_text(tasks.read_text().replace(marker, '                    readonly property alias menuViewport: menuView\n                    readonly property alias menuRows: menuRows.count\n' + marker, 1))
     if os.environ.get('HICS_TEST_PANEL_PREVIEW'):
         action=shell/'modules/bar/popouts/WindowActions.qml'
         action.write_text(action.read_text().replace('icon: "close"', 'objectName: "previewClose"; icon: "close"'))
@@ -328,6 +332,11 @@ ShellRoot {
    if(value==="dashboard")win.screenState.dashboard=true;
    if(value==="logout")logout.visible=true;
    if(value==="session")win.screenState.session=true;
+   if(value==="panelTasks"){
+    const list=GlobalConfig.bar.entries;
+    list.clear();
+    for(const id of ["logo","spacer","tasks","spacer","clock"]) list.insert({id,enabled:true});
+   }
    if(value==="showGroup"){
     fixtureGroup.windows=Hypr.toplevels.values.slice();
     panels.popouts.taskButton=fixtureGroup;
@@ -359,6 +368,9 @@ ShellRoot {
    const picker=find(p.utilities,"recordingModePicker");
    const inbox=find(p.sidebar,"sidebarNotifications"),search=find(p.dock,"dockLauncherSearch");
    const strip=p.popouts.currentName==="tasks" ? find(p.popouts.current??p.popouts,"panelTaskStrip") : null;
+   const tasks=find(win.bar,"taskbarTasks");
+   const group=tasks?.buttons?.itemAt(0);
+   const taskScroll=group?.menuViewport;
    const historyList=find(p.clipboard,"historyEntries");
    const snapGrid=find(snapPicker.contentItem,"snapCandidates");
    return JSON.stringify({snapIndex:snapGrid?.currentIndex,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
@@ -371,6 +383,7 @@ ShellRoot {
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
     bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:!!picker?.expanded,confirmingDelete:!!p.utilities.pendingDeletion,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,overviewAddress:Overview.selectedAddress,overviewWorkspace:Overview.selectedWorkspace,overviewWindows:Overview.snapshot.windows,overviewFrames:Overview.frames,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
+    menuRows:group?.menuRows,taskBox:box(group),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
     previewClose:strip?box(find(strip,"previewClose")):null,strip:box(strip),stripX:strip?.contentX,captures:root.captureCount(strip),framesReady:root.captureCount(strip,true),panelOpen:p.popouts.hasCurrent,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
     popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
@@ -403,6 +416,34 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_PANEL_TASKS"):
+        for i in range(11):
+            launch(['kitty','--class','org.hics.Context','--title','Panel '+str(i),'sleep','120'])
+        wait(lambda:state()["snapReady"]==13,"Missing clients")
+        command('panelTasks')
+        wait(lambda:state().get('taskBox') and state()['taskBox']['visible'],lambda:str(state().get('taskBox')),5)
+        s=state()
+        print('Task box',s['taskBox'],s['groupSize'],flush=True)
+        assert s['groupSize']==12 and not s['menuRows']
+        box=s['taskBox']
+        x,y=box['x']+box['w']/2,box['y']+box['h']/2
+        move(x,y)
+        wait(lambda:state()['captures']>0,'Hover failed',4)
+        click(x,y,273)
+        wait(lambda:state()['taskOpen'],'Right click did not open window list',4)
+        print('Menu',state()['taskScroll'],flush=True)
+        wait(lambda:(g:=state()['taskScroll']) and 0<g[0]<g[1],'Menu not scrollable',3)
+        move(x,300)
+        send(pointer,'wheel 0 1')
+        wait(lambda:state()['taskScroll'][2]>0,'Menu did not scroll',4)
+        escape()
+        wait(lambda:not state()['taskOpen'] and not state()['menuRows'],lambda:(state()['taskOpen'],state()['menuRows'],state()['taskScroll']),4)
+        click(x,y,273)
+        wait(lambda:state()['taskOpen'] and state()['taskScroll'][2]==0,'Reopen did not reset the list')
+        escape()
+        wait(lambda:not state()['taskOpen'],'Escape failed')
+        print('PASS: real panel hover, right click, bounded window list and Escape')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_PANEL_PREVIEW"):
         for i in range(6):
             launch(['kitty','--class','org.hics.Preview'+str(i),'sleep','90'])
