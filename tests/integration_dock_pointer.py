@@ -28,6 +28,7 @@ with tempfile.TemporaryDirectory(prefix='hics-dock-pointer-') as directory:
     probe=probe.replace('id: apps\n                search: search', 'id: apps\n                objectName:"browserFixture"\n                search: search')
     probe=probe.replace('function reportTargets(): void {','property int targetScans: 0\n    function reportTargets(): void { targetScans++;')
     probe=probe.replace('id: root','id: root; readonly property alias testScroll: taskScroll',1)
+    probe=probe.replace('id: root','id: root; readonly property int closePid: raisedInput.closeTarget?.window?.lastIpcObject?.pid ?? (raisedInput.pressed ? -1 : 0)',1)
     dock_source.write_text(probe)
     (base/'config/hics').mkdir(parents=True)
     (base/'config/hics/dock.json').write_text(json.dumps(dict(enabled=True, position='bottom', iconSize=44)))
@@ -93,7 +94,7 @@ ShellRoot {
   let buttons=[],appsButtons=[],titles=[],clocks=[],captures=[];root.find(dock,"dockAppsButton",appsButtons);root.find(dock.previewSurface,"dockWindowCapture",captures);root.find(win.contentItem,"taskbarClock",clocks);root.find(dock,"dockTaskButton",buttons);root.find(dock,"dockWindowTitle",titles);
   const browsers=[];root.find(dock,"browserFixture",browsers);
   const choice=browsers[0]?.currentItem;
-  status.setText(JSON.stringify({hoverSlot:dock.motionButtons.indexOf(dock.pointerTask),offset:dock.testScroll.offset,limit:dock.testScroll.limit,menuFocus:dock.menuSurface.activeFocus,dockFocus:win.dockMenuFocus,ownsMenu:!!dock.menuTask,scans:dock.targetScans,shown:dock.visible,hidden:dock.hiddenFraction,edge:root.box(dock.parent.dockEdge),choice:choice ? root.box(choice) : null,query:browsers[0]?.search.text,overview:Overview.active,started:Overview.nativeStarted,selected:Overview.selectedWorkspace,screenSize:{w:win.width,h:win.height},key:dock.testKey,clicks:dock.testClicks,presses:dock.testPresses,cancels:dock.testCancels,dockWidth:dock.width,wavePosition:dock.wavePosition,hoverAmount:dock.hoverAmount,dockBox:root.box(dock),membraneShapes:dock.membraneShapes,membraneBounds:dock.membraneBounds,clipboard:win.screenState.clipboard,clipboardBox:root.box(ShellState.componentsFor(win.screen).panels.clipboard),listOpen:dock.listOpen,open:dock.menuOpen,warm:dock.previewWarm,hover:!!dock.hoveredWindow,preview:dock.previewSurface.visible,
+  status.setText(JSON.stringify({closePid:dock.closePid,hoverSlot:dock.motionButtons.indexOf(dock.pointerTask),offset:dock.testScroll.offset,limit:dock.testScroll.limit,menuFocus:dock.menuSurface.activeFocus,dockFocus:win.dockMenuFocus,ownsMenu:!!dock.menuTask,scans:dock.targetScans,shown:dock.visible,hidden:dock.hiddenFraction,edge:root.box(dock.parent.dockEdge),choice:choice ? root.box(choice) : null,query:browsers[0]?.search.text,overview:Overview.active,started:Overview.nativeStarted,selected:Overview.selectedWorkspace,screenSize:{w:win.width,h:win.height},key:dock.testKey,clicks:dock.testClicks,presses:dock.testPresses,cancels:dock.testCancels,dockWidth:dock.width,wavePosition:dock.wavePosition,hoverAmount:dock.hoverAmount,dockBox:root.box(dock),membraneShapes:dock.membraneShapes,membraneBounds:dock.membraneBounds,clipboard:win.screenState.clipboard,clipboardBox:root.box(ShellState.componentsFor(win.screen).panels.clipboard),listOpen:dock.listOpen,open:dock.menuOpen,warm:dock.previewWarm,hover:!!dock.hoveredWindow,preview:dock.previewSurface.visible,
    captureGeometry:captures[0]?root.box(captures[0]):null,hasContent:captures[0]?.hasContent??false,sourceSize:captures[0]?.sourceSize??null,source:!!dock.previewWindow?.wayland,previewReveal:dock.previewSurface.reveal,previewTitle:dock.previewWindow?.title??"",clocks:clocks.map(c=>root.box(c)),previewBox:root.box(dock.previewSurface),menu:root.box(dock.menuSurface),
    appsButtons:appsButtons.map(b=>Object.assign(root.box(b),{wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),
    buttons:buttons.map(b=>Object.assign(root.box(b),{visualInfo:root.visualInfo(b),badgeCount:b.badgeCount,key:b.modelData,identity:b.testIdentity,windowCount:b.windows.length,wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),focusedTitle:titles.findIndex(t=>t.keyFocused),titleNames:titles.map(t=>t.text),titles:titles.map(t=>root.box(t))}));
@@ -108,7 +109,7 @@ ShellRoot {
     config.write_text('hl.monitor({output="WAYLAND-1",mode="1280x900@60",position="0x0",scale=1})\n')
     env=dict(os.environ,AQ_BACKEND='wayland',XDG_CONFIG_HOME=str(base/'config'),XDG_STATE_HOME=str(base/'state'),XDG_DATA_HOME=str(base/'data'),XDG_CACHE_HOME=str(base/'cache'))
     env.pop('HYPRLAND_INSTANCE_SIGNATURE',None)
-    if check_overview:
+    if check_overview or os.environ.get('HICS_DOCK_CLOSE_RACE'):
         native=base/'data/native'
         native.mkdir()
         for f in ['hics-bars.so','libhics-render-dispatch.so']: shutil.copy(ROOT/'build'/f,native/f)
@@ -282,6 +283,26 @@ ShellRoot {
                 y*=snapshot_extent["h"]/current["h"]
             pointer.stdin.write(f'{op} {round(x)} {round(y)}\n');pointer.stdin.flush();assert pointer.stdout.readline().strip()=='ok';time.sleep(.1)
         def click(x,y,button=272):send('move',x,y);send('button',button,1);send('button',button,0)
+        if os.environ.get('HICS_DOCK_CLOSE_RACE'):
+            button=next(b for b in read()['buttons'] if b['key']=='fixture-dock')
+            send('move',button['x']+button['w']/2,button['y']+button['h']/2)
+            time.sleep(.65)
+            center=read()['buttons'][0]['center']
+            send('move',center['x'],center['y'])
+            send('button',274,1)
+            pid=wait_for(lambda s:s.get('closePid') in (terminal.pid,terminal2.pid))['closePid']
+            victim,other=(terminal,terminal2) if terminal.pid==pid else (terminal2,terminal)
+            victim.terminate()
+            victim.wait(timeout=4)
+            wait_for(lambda s:any(b['key']=='fixture-dock' and b['windowCount']==1 for b in s['buttons']))
+            send('button',274,0)
+            time.sleep(.5)
+            assert other.poll() is None,'Middle release closed the surviving client'
+            center=read()['buttons'][0]['center']
+            click(center['x'],center['y'],274)
+            other.wait(timeout=4)
+            print('PASS: stale middle release ignored, fresh middle click closes the remaining client',flush=True)
+            raise SystemExit(0)
         if os.environ.get('HICS_DOCK_SCROLL'):
             control.write_text('compact')
             for side,axis in [('bottom','x'),('left','y')]:

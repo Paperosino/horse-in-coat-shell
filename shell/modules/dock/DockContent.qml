@@ -198,12 +198,15 @@ Item {
         acceptedButtons:Qt.LeftButton|Qt.RightButton|Qt.MiddleButton
         cursorShape:Qt.PointingHandCursor
         preventStealing:true
+        property var closeTarget: null
         property point pressPoint
         property bool dragged:false
         onPressed:event=>{
             pressBounds=root.restingInputBounds;holdingBounds=true;
             pressPoint=mapToItem(root,event.x,event.y);
             root.raisedPressTask=root.raisedTaskAt(pressPoint);
+            closeTarget = event.button === Qt.MiddleButton
+                ? WheelSteps.closeAction(root.raisedPressTask?.windows, Hypr.activeToplevel) : null;
             dragged=false;
             if(!root.raisedPressTask)event.accepted=false;
         }
@@ -220,10 +223,17 @@ Item {
             if(dragged)root.updateDrag(p);
         }
         onReleased:{if(dragged)root.finishDrag();Qt.callLater(()=>holdingBounds=false);}
-        onCanceled:{holdingBounds=false;root.raisedPressTask=null;root.cancelDrag();}
+        onCanceled:{closeTarget=null;holdingBounds=false;root.raisedPressTask=null;root.cancelDrag();}
         onClicked:event=>{
             const task=root.raisedPressTask;root.raisedPressTask=null;
-            if(task && !dragged)task.activate(event.button);
+            const closing = closeTarget;
+            closeTarget = null;
+            if (!task || dragged) return;
+            if (event.button === Qt.MiddleButton && closing) {
+                if (closing.window) task.act("close", closing.window);
+            } else if (event.button !== Qt.MiddleButton || !task.windows.length) {
+                task.activate(event.button);
+            }
         }
         onWheel:event=>{
             const task=root.raisedTaskAt(mapToItem(root,event.x,event.y));
@@ -311,8 +321,7 @@ Item {
                 if (!fileDrag.enabled || !fileDrag.containsDrag || !task?.windows?.length ||
                         root.raisedTaskAt(fileDrag.dwellOrigin) !== task) return;
                 fileDrag.revealed = true;
-                const windows=task.windows.slice().sort((a,b)=>(a.lastIpcObject.focusHistoryID<0?100000:a.lastIpcObject.focusHistoryID)-(b.lastIpcObject.focusHistoryID<0?100000:b.lastIpcObject.focusHistoryID));
-                Hypr.windowAction("dock-activate",windows[0]);
+                Hypr.windowAction("dock-activate", WheelSteps.groupTarget(task.windows, Hypr.activeToplevel, false));
                 task.accentPulse=1;dragFeedback.restart();
             }
         }
@@ -689,11 +698,8 @@ Item {
                         }
 
                         function clickAction(): var {
-                            const ordered = windows.slice().sort((a, b) =>
-                                (a.lastIpcObject.focusHistoryID < 0 ? 100000 : a.lastIpcObject.focusHistoryID)
-                                - (b.lastIpcObject.focusHistoryID < 0 ? 100000 : b.lastIpcObject.focusHistoryID));
-                            const current = ordered.find(w => w === Hypr.activeToplevel && !Hypr.isMinimized(w));
-                            return { operation: Hypr.stacking ? "task-click" : "dock-activate", window: current ?? ordered[0] };
+                            return { operation: Hypr.stacking ? "task-click" : "dock-activate",
+                                window: WheelSteps.groupTarget(windows, Hypr.activeToplevel, false) };
                         }
 
                         function launch(): void {
@@ -843,9 +849,6 @@ Item {
                                     task.showMenu();
                                 } else if (task.windows.length === 0 || (Overview.active && button === Qt.LeftButton && task.entry)) {
                                     task.launch();
-                                } else if (button === Qt.MiddleButton) {
-                                    const window = task.windows.find(w => w === Hypr.activeToplevel) ?? task.windows[0];
-                                    task.act("close", window);
                                 } else {
                                     const action = task.clickAction();
                                     if (action.window) {
