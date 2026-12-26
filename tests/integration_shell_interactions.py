@@ -413,6 +413,7 @@ ShellRoot {
    if(value==="brightness")panels.osd.show("brightness");
    if(value==="audio"){root.checkAudio=true;panels.popouts.currentName="audio";panels.popouts.currentCenter=win.width-100;panels.popouts.hasCurrent=true;panels.osd.show();}
   }
+  function snapSerial():int {return snapPicker.offer?.serial ?? 0;}
   function desktopIds():string {
    const strip=find(win.bar,"taskbarWorkspaces");
    const homes={};
@@ -1278,6 +1279,38 @@ ShellRoot {
             assert reply=="true",reply
             if assist: wait(lambda:'snap-assist' in ctl('layers'),'No picker')
         wait(lambda:state()["snapReady"]==2,"No shell clients")
+        if os.environ.get("HICS_TEST_SNAP_CANCEL"):
+            def open_offer():
+                snap(a,"left")
+                wait(lambda:state().get('snapPid')==b.pid,'Missing candidate')
+                return int(ipc('snapSerial'))
+            def closed():
+                wait(lambda:ipc('snapSerial')=='0' and 'snap-assist' not in ctl('layers'),'Picker still owns input',3)
+            def replay(serial):
+                reply=ctl('repl',f'return hyprstack_layouts.choose_snap({serial},"{window(b)["stableId"]}")')
+                assert reply=='false',('Stale selection moved a window',serial,reply)
+            first=open_offer()
+            escape()
+            closed()
+            replay(first)
+            second=open_offer()
+            ctl('eval','hyprstack_layouts.configure({stackSnapAssist=false})')
+            closed()
+            replay(second)
+            ctl('eval','hyprstack_layouts.configure({stackSnapAssist=true})')
+            third=open_offer()
+            snap(a,'full',False)
+            closed()
+            replay(third)
+            fourth=open_offer()
+            ctl('eval',f'hyprstack_layouts.dismiss_snap({third})')
+            assert int(ipc('snapSerial'))==fourth
+            w=window(a)
+            ctl('eval','hyprstack_layouts.action('+','.join(json.dumps(v) for v in ('drag-restore',w['address'],w['stableId']))+')')
+            closed()
+            replay(fourth)
+            print('PASS: Escape, disable, full snap and detaching release the offer and reject delayed selection')
+            raise SystemExit(0)
         if os.environ.get("HICS_TEST_SNAP_MIXED"):
             c=launch(['kitty','--class','org.hics.Mixed','sleep','90'])
             wait(lambda:state()['snapReady']==3 and settled(c),'Missing third client')

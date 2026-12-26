@@ -908,10 +908,25 @@ local function snapped_geometry(window, zone)
     return {x=bounds.x+x1, y=bounds.y+y1+bar, width=x2-x1, height=y2-y1-bar}
 end
 
+local assist, assistSerial = nil, 0
+
+-- A dismissal from the UI can arrive after a new offer was published.
+function layouts.dismiss_snap(serial)
+    if assist and assist.serial == serial then assist = nil end
+end
+
+local function cancel_snap(window)
+    if not assist or (window and (assist.source ~= window.address or not windowIdentity.same(window.stable_id, assist.id))) then return end
+    local serial = assist.serial
+    assist = nil
+    hl.dispatch(hl.dsp.event("hics-snap-cancel:"..serial))
+end
+
 local function set_maximized(window, enabled)
     local record = record_for(window) or { id = window.stable_id, workspace = key(window.workspace) }
     records[window.address] = record
     if enabled then
+        cancel_snap(window)
         -- Client-side maximize state is independent of the compositor's exclusive
         -- fullscreen layer. All stacking windows share one visual/input Z order.
         record.maximized = record.maximized or { geometry = (record.snapped and record.snapped.geometry) or geometry(window) }
@@ -1630,11 +1645,17 @@ function layouts.move_monitor(direction)
     if not ok then error(err) end
 end
 
+local function snap_eligible(window)
+    if not stack_eligible(window) or window.fullscreen == 2 then return false end
+    -- A minimizing client stays on the source workspace until its animation ends.
+    local record = record_for(window)
+    return not (record and record.minimized)
+end
+
 -- Keep placement authority in the compositor. The picker only sends an
 -- opaque generation and the stable ID of a candidate on this workspace.
-local assist, assistSerial = nil, 0
 local function offer_snap(window, zone, zones)
-    assist = nil
+    cancel_snap()
     if preferences.stackSnapAssist == false or zone == "full" then return end
     local mon, ws = window.monitor, window.workspace
     local opposite = {left="right",right="left",top="bottom",bottom="top"}
@@ -1652,7 +1673,7 @@ local function offer_snap(window, zone, zones)
     end
     local candidates, occupied = {}, {}
     for _, other in ipairs(hl.get_windows()) do
-        if other ~= window and stack_eligible(other) and other.workspace == ws and other.monitor == mon and other.fullscreen ~= 2 then
+        if other ~= window and other.workspace == ws and other.monitor == mon and snap_eligible(other) then
             local record = record_for(other)
             local fixed = record and record.snapped and zones[record.snapped.zone]
             if fixed and not record.maximized then
@@ -1694,9 +1715,9 @@ function layouts.choose_snap(serial, id)
     if not s or s.serial ~= serial then return false end
     assist = nil
     local address = s.candidates[id]
-    if not address or layouts.mode() ~= "stacking" then return false end
+    if not address or preferences.stackSnapAssist == false or layouts.mode() ~= "stacking" then return false end
     local source, target = hl.get_window("address:"..s.source), hl.get_window("address:"..address)
-    if not stack_eligible(source) or not stack_eligible(target) or target.fullscreen == 2 or not windowIdentity.same(source.stable_id,s.id)
+    if not snap_eligible(source) or not snap_eligible(target) or not windowIdentity.same(source.stable_id,s.id)
         or not windowIdentity.same(target.stable_id,id) or target.workspace ~= source.workspace
         or key(source.workspace) ~= s.workspace or source.monitor.name ~= s.monitor
         or target.monitor ~= source.monitor or (source.monitor.active_special_workspace or source.monitor.active_workspace) ~= source.workspace then return false end
@@ -1737,7 +1758,7 @@ end
 function layouts.snap(address, stable_id, zone, monitor_name)
     if layouts.mode() ~= "stacking" then return false end
     local window = hl.get_window("address:" .. address)
-    if not stack_eligible(window) or not windowIdentity.same(window.stable_id, stable_id) or window.fullscreen == 2 then return false end
+    if not snap_eligible(window) or not windowIdentity.same(window.stable_id, stable_id) then return false end
     local monitor = hl.get_monitor(monitor_name)
     if not snap_zones[zone] or not monitor or not monitor.active_workspace then return false end
     local record = record_for(window) or { id=window.stable_id, workspace=key(window.workspace) }
@@ -2158,6 +2179,7 @@ function layouts.toggle()
     if preferences.mode == "canvas" then return layouts.set_mode("scrolling") end
     if preferences.mode == "tiling" then return layouts.set_mode("stacking") end
     layouts.end_switcher("Cancel")
+    cancel_snap()
     local monitor = hl.get_active_monitor()
     local workspace = monitor and monitor.active_workspace
     if not workspace then return end
@@ -2240,6 +2262,7 @@ function layouts.configure(value)
     end
     if not updated then return end
     save_preferences(updated)
+    if preferences.stackSnapAssist == false then cancel_snap() end
     if canvas and layouts.mode() == "canvas" then configure_canvas() end
 end
 
@@ -2274,6 +2297,7 @@ function layouts.set_mode(mode, reopen)
         error("Canvas plugin is not loaded; install the matching native modules and reload Hyprland")
     end
     layouts.end_switcher("Cancel")
+    cancel_snap()
     reset_overview()
     local previous = preferences.mode
     local ok, err = pcall(function()
@@ -2595,6 +2619,7 @@ function layouts.action(operation, address, stable_id)
         remember_window(window)
         save()
     end
+    if not record.snapped or record.minimized or window.fullscreen == 2 then cancel_snap(window) end
 end
 
 -- Numeric workspace IDs are global in Hyprland. Give each output a stable,

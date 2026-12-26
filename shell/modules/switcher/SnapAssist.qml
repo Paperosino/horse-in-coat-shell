@@ -29,7 +29,7 @@ StyledWindow {
         const matches = [];
         for (const w of Hypr.toplevels.values) {
             const ipc = w?.lastIpcObject;
-            if (!ipc?.mapped || ipc.pinned || ipc.fullscreen === 2 || ipc.monitor !== monitor.id) continue;
+            if (!ipc?.mapped || ipc.pinned || ipc.fullscreen === 2 || ipc.monitor !== monitor.id || Hypr.isMinimized(w)) continue;
             if (offer.workspaceName !== undefined ? ipc.workspace?.name !== offer.workspaceName
                                                  : ipc.workspace?.id !== offer.workspace) continue;
             if (ipc.stableId === offer.source && ipc.address === offer.origin) sourcePresent = true;
@@ -65,17 +65,22 @@ StyledWindow {
     // The first export can still contain the outgoing focus transform.
     // Refresh through the handoff, then stream only the selection.
     Timer { id: handoff; interval: 400 }
-    function dismiss(): void {
+    function discard(serial: int): void {
+        Hypr.extras.message(`eval if hyprstack_layouts and hyprstack_layouts.dismiss_snap then hyprstack_layouts.dismiss_snap(${serial}) end`);
+    }
+    function dismiss(notify = true): void {
+        const serial = offer?.serial;
         handoff.stop();
         offer = null;
         windows = [];
+        if (notify && Number.isSafeInteger(serial)) discard(serial);
     }
     function choose(index: int): void {
         if (!visible || !windows[index] || !eligible.includes(windows[index])) return;
         const id = windows[index].lastIpcObject?.stableId;
         if (!offer || !id || !/^[0-9a-f]+$/i.test(id)) return;
         const serial = offer.serial;
-        dismiss();
+        dismiss(false);
         Hypr.extras.message(`eval hyprstack_layouts.choose_snap(${serial}, '${id}')`);
     }
     onBlockedChanged: if (blocked) dismiss()
@@ -84,12 +89,12 @@ StyledWindow {
         target: Hyprland
         function onRawEvent(event: HyprlandEvent): void {
             if (event.name === "custom" && event.data.startsWith("hics-snap:")) {
-                if (root.blocked || !Hypr.stacking) return;
                 try {
                     const next = JSON.parse(event.data.slice(10));
                     if (!Number.isSafeInteger(next.serial) || !next.candidates || !next.source ||
                             ![next.x,next.y,next.width,next.height].every(Number.isFinite)) return;
-                    root.dismiss();
+                    root.dismiss(false);
+                    if (root.blocked || !Hypr.stacking) { root.discard(next.serial); return; }
                     handoff.restart();
                     root.offer = next;
                     const rank = w => w.lastIpcObject.focusHistoryID >= 0 ? w.lastIpcObject.focusHistoryID : Infinity;
@@ -100,6 +105,8 @@ StyledWindow {
                     grid.forceActiveFocus();
                     grid.positionViewAtBeginning();
                 } catch (error) { root.dismiss(); }
+            } else if (root.offer && event.name === "custom" && event.data === "hics-snap-cancel:" + root.offer.serial) {
+                root.dismiss(false);
             } else if (root.offer && (["workspace", "focusedmon", "configreloaded"].includes(event.name)
                        || (event.name === "closewindow" && "0x"+event.data === root.offer.origin))) root.dismiss();
         }
