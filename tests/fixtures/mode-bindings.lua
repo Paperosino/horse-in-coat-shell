@@ -6,6 +6,8 @@ layouts = {
     mode=function() return mode end,
     toggle_width=function() last={"width"} end,
     step=function(value) last={"workspace",value} end,
+    move_relative=function(value) last={"move_workspace",value} end,
+    move_monitor=function(value) last={"move_monitor",value} end,
     focus=function(value) last={"workspace",value} end,
     focus_column=function(value) last={"column",value} end,
     canvas_action=function(value) last={"canvas",value} end,
@@ -23,6 +25,10 @@ binds["SUPER + H"].callback()
 assert(last[1]=="column" and last[2]==-1)
 assert(binds["SUPER + H"].description=="Workspaces: Focus column left")
 binds["SUPER + CTRL + F"].callback();assert(last[1]=="width")
+binds["SUPER + SHIFT + K"].callback();assert(last[1]=="move_workspace" and last[2]==-1)
+assert(binds["SUPER + SHIFT + J"].description=="Workspaces: Move window to next workspace")
+mode="stacking";refresh_mode_bindings()
+binds["SUPER + SHIFT + Right"].callback();assert(last[1]=="move_monitor" and last[2]=="right")
 mode="canvas";refresh_mode_bindings()
 binds["SUPER + H"].callback();assert(last[1]=="navigate" and last[2]=="left")
 binds["SUPER + SHIFT + Right"].callback();assert(last[2]=="nudge right")

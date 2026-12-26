@@ -3146,12 +3146,6 @@ do
 end
 hl.unbind("SUPER + CTRL + F")
 hl.bind("SUPER + CTRL + F", layouts.toggle_width, { description = "Windows: Toggle column width" })
-for _, direction in ipairs({ "Left", "Right", "Up", "Down" }) do
-    local shortcut = "SUPER + SHIFT + " .. direction
-    hl.unbind(shortcut)
-    hl.bind(shortcut, function() layouts.move_monitor(direction:lower()) end,
-        { description = "Windows: Move window to monitor " .. direction:lower() })
-end
 hl.bind("SUPER + CTRL + SHIFT + M", function()
     local modes = {"tiling", "scrolling", "stacking", "canvas"}
     for i, mode in ipairs(modes) do if mode == layouts.mode() then layouts.set_mode(modes[i % #modes + 1]); return end end
@@ -3173,45 +3167,6 @@ for workspace = 1, 10 do
                 { description = "Workspaces: Move and follow window to workspace " .. workspace })
         end
     end
-end
-for _, direction in ipairs({ { "J", "r+1" }, { "K", "r-1" }, { "H", "left" }, { "L", "right" } }) do
-    local shortcut, target = "SUPER + " .. direction[1], direction[2]
-    hl.unbind(shortcut)
-    hl.bind(shortcut, function()
-        if overview_active then
-            hl.dispatch(hl.dsp.global("hyprstack:overview" .. direction[1]))
-            return
-        end
-        if layouts.mode() == "canvas" then
-            return plugin_action("navigate", ({H="left",L="right",J="down",K="up"})[direction[1]])
-        end
-        if layouts.mode() == "tiling" or layouts.mode() == "stacking" then
-            hl.dispatch(hl.dsp.focus({direction = ({H="left",L="right",J="down",K="up"})[direction[1]]}))
-            return
-        end
-        if target == "left" or target == "right" then
-            layouts.focus_column(target == "left" and -1 or 1)
-        else
-            layouts.step(target == "r+1" and 1 or -1)
-        end
-    end, { repeating = true, description = "Workspaces: " .. ({ J = "Next workspace", K = "Previous workspace",
-        H = "Previous column", L = "Next column" })[direction[1]] })
-end
-for _, direction in ipairs({ { "H", "l" }, { "L", "r" } }) do
-    local shortcut = "SUPER + SHIFT + " .. direction[1]
-    hl.unbind(shortcut)
-    hl.bind(shortcut, function()
-        if layouts.mode() == "canvas" then return layouts.canvas_action("nudge " .. (direction[1] == "H" and "left" or "right")) end
-        if layouts.mode() == "scrolling" then hl.dispatch(hl.dsp.layout("swapcol " .. direction[2])) end
-    end, { repeating = true, description = "Windows: Swap column " .. direction[2] })
-end
-for _, direction in ipairs({ { "J", 1 }, { "K", -1 } }) do
-    local shortcut = "SUPER + SHIFT + " .. direction[1]
-    hl.unbind(shortcut)
-    hl.bind(shortcut, function()
-        if layouts.mode() == "canvas" then return layouts.canvas_action("nudge " .. (direction[1] == "J" and "down" or "up")) end
-        layouts.move_relative(direction[2])
-    end, { description = "Workspaces: Move window to " .. (direction[2] == 1 and "next" or "previous") .. " workspace" })
 end
 hl.unbind("SUPER + O")
 hl.bind("SUPER + O", hl.dsp.global("hyprstack:overview"), { description = "Shell: Open overview" })
@@ -3296,19 +3251,6 @@ for _, direction in ipairs({{"Left", "left", -1}, {"Right", "right", 1}, {"Up", 
         if direction[3] ~= 0 then layouts.step(direction[3]) end
     end, {repeating = true, description = "Canvas: Pan " .. direction[2]})
 end
--- DriftWM-style directional focus, explicit camera pan and window nudge.
-for _, direction in ipairs({{"Left", "left", "l"}, {"Right", "right", "r"}, {"Up", "up", "u"}, {"Down", "down", "d"}}) do
-    hl.unbind("SUPER + " .. direction[1])
-    hl.bind("SUPER + " .. direction[1], function()
-        if layouts.mode() == "canvas" then return plugin_action("navigate", direction[2]) end
-        hl.dispatch(hl.dsp.focus({direction = direction[3]}))
-    end, {repeating = true, description = "Windows: Focus " .. direction[2]})
-    hl.unbind("SUPER + SHIFT + " .. direction[1])
-    hl.bind("SUPER + SHIFT + " .. direction[1], function()
-        if layouts.mode() == "canvas" then return layouts.canvas_action("nudge " .. direction[2]) end
-        hl.dispatch(hl.dsp.window.move({direction = direction[2]}))
-    end, {repeating = true, description = "Windows: Move window " .. direction[2]})
-end
 -- Keep callbacks and their descriptions in sync with the current layout.
 -- The shortcut help reads hyprctl binds, so it sees the same active actions.
 local mode_bindings = {}
@@ -3338,8 +3280,30 @@ for _, dir in ipairs({{"Left","H","left","l",-1},{"Right","L","right","r",1},{"U
         end, true)
         mode_bind("SUPER + SHIFT + " .. key, function()
             if layouts.mode() == "canvas" then return layouts.canvas_action("nudge " .. direction) end
+            if layouts.mode() == "stacking" and #key > 1 then return layouts.move_monitor(direction) end
+            if layouts.mode() == "scrolling" and #key == 1 then
+                if direction == "up" or direction == "down" then return layouts.move_relative(step) end
+                local active = hl.get_active_window()
+                local column = active and active.layout and active.layout.column
+                if column then
+                    for _, other in ipairs(active.workspace:get_windows()) do
+                        local candidate = other.layout and other.layout.column
+                        if candidate and candidate.index ~= column.index then
+                            return hl.dispatch(hl.dsp.layout("swapcol " .. native))
+                        end
+                    end
+                    return
+                end
+            end
             hl.dispatch(hl.dsp.window.move({direction=direction}))
-        end, function(mode) return (mode == "canvas" and "Canvas: Move window " or "Windows: Move window ") .. direction end, true)
+        end, function(mode)
+            if mode == "stacking" and #key > 1 then return "Windows: Move window to monitor " .. direction end
+            if mode == "scrolling" and #key == 1 then
+                if direction == "left" or direction == "right" then return "Windows: Swap column " .. native end
+                return "Workspaces: Move window to " .. (step == 1 and "next" or "previous") .. " workspace"
+            end
+            return (mode == "canvas" and "Canvas: Move window " or "Windows: Move window ") .. direction
+        end, true)
     end
     mode_bind("SUPER + CTRL + " .. dir[1], function()
         if layouts.mode() == "canvas" then return layouts.canvas_action("pan " .. direction) end

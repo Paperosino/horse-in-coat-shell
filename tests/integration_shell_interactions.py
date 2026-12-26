@@ -529,6 +529,44 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_MOVE_KEYS"):
+        wait(lambda:state()["snapReady"]==2,"Missing test windows")
+        def shifted(code):
+            send(keyboard,'modifiers 65')
+            send(keyboard,f'key {code} 1')
+            send(keyboard,f'key {code} 0')
+            send(keyboard,'modifiers 0')
+        def focus_process(client):
+            ctl('repl','hl.dispatch(hl.dsp.focus({window=hl.get_window('+json.dumps('address:'+window(client)['address'])+')}))')
+            wait(lambda:json.loads(ctl('-j','activewindow')).get('pid')==client.pid,'Cannot focus test window')
+        focus_process(b)
+        ctl('repl','hyprstack_layouts.configure({stackSnapAssist=false})')
+        args=','.join(json.dumps(arg) for arg in (window(b)['address'],window(b)['stableId'],'bottom-right','WAYLAND-1'))
+        assert ctl('repl','return hyprstack_layouts.snap('+args+')')=='true'
+        wait(lambda:window(b)['at'][0]>=630 and window(b)['at'][1]>400,'No initial corner')
+        shifted(103)  # Up
+        wait(lambda:window(b)['at'][0]>=630 and window(b)['at'][1]<180,
+             lambda:('Super+Shift+Up did not move corner',window(b)['at']),3)
+        shifted(105)  # Left
+        wait(lambda:max(window(b)['at'])<180,'Super+Shift+Left did not move corner',3)
+        print('PASS: real stacking shortcuts move the snapped corner')
+        assert ctl('repl','return hyprstack_layouts.set_mode("scrolling")')=='true'
+        wait(lambda:not window(b)['floating'],'No scrolling column')
+        focus_process(b)
+        def column(client):
+            return int(ctl('repl','return hl.get_window('+json.dumps('address:'+window(client)['address'])+').layout.column.index'))
+        original,neighbour=column(b),column(a)
+        assert original!=neighbour
+        shifted(35 if original>neighbour else 38)  # H or L
+        wait(lambda:column(b)==neighbour and column(a)==original,'Failed to swap scrolling columns',3)
+        shifted(36)  # J
+        wait(lambda:window(b)['workspace']['id']==2 and json.loads(ctl('-j','activeworkspace'))['id']==2,
+             'Super+Shift+J did not move to next desktop',3)
+        shifted(37)  # K
+        wait(lambda:window(b)['workspace']['id']==1 and json.loads(ctl('-j','activeworkspace'))['id']==1,
+             'Super+Shift+K did not return to first desktop',3)
+        print('PASS: scrolling shortcuts transfer the active window and follow it')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_WINDOW_PRIVACY"):
         wait(lambda:state()["snapReady"]==2,"Missing clients")
         def inspect(proc):
