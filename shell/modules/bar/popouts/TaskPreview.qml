@@ -136,50 +136,12 @@ Item {
                         font: Tokens.font.body.small
                     }
 
-                    Row {
-                        spacing: 4 * Tokens.scale
-                        WindowButton {
-                            icon: card.minimized ? "open_in_full" : "minimize"
-                            onClicked: root.act(card.minimized ? "restore" : "minimize", card.modelData)
-                        }
-                        WindowButton {
-                            icon: Hypr.isMaximized(card.modelData) ? "filter_none" : "crop_square"
-                            onClicked: root.act("maximize", card.modelData)
-                        }
-                        WindowButton {
-                            icon: "close"
-                            danger: true
-                            onClicked: root.act("close", card.modelData)
-                        }
+                    WindowActions {
+                        window: card.modelData
+                        onRequested: operation => root.act(operation, card.modelData)
                     }
                 }
             }
-        }
-    }
-
-    component WindowButton: Rectangle {
-        required property string icon
-        property bool danger
-        signal clicked
-        width: 38 * Tokens.scale
-        height: 30 * Tokens.scale
-        radius: Tokens.rounding.small
-        color: mouse.containsMouse ? Colours.palette.m3surfaceContainerHighest : "transparent"
-        Behavior on color { CAnim {} }
-
-        MaterialIcon {
-            anchors.centerIn: parent
-            text: parent.icon
-            color: parent.danger ? Colours.palette.m3error : Colours.palette.m3onSurface
-        }
-
-        transform: ButtonPress { input: mouse }
-        MouseArea {
-            id: mouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: parent.clicked()
         }
     }
 }

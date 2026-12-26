@@ -523,12 +523,11 @@ StyledClippingRect {
                                             font: Tokens.font.body.small
                                             color: Colours.palette.m3onSurfaceVariant
                                         }
-                                        Row {
+                                        BarPopouts.WindowActions {
+                                            window: menuWindow.modelData
+                                            showActivate: true
                                             spacing: 6 * Tokens.scale
-                                            WindowButton { icon: "open_in_full"; onClicked: task.act("activate", menuWindow.modelData) }
-                                            WindowButton { icon: "minimize"; onClicked: task.act("minimize", menuWindow.modelData) }
-                                            WindowButton { icon: Hypr.isMaximized(menuWindow.modelData) ? "filter_none" : "crop_square"; onClicked: task.act("maximize", menuWindow.modelData) }
-                                            WindowButton { icon: "close"; danger: true; onClicked: task.act("close", menuWindow.modelData) }
+                                            onRequested: operation => task.act(operation, menuWindow.modelData)
                                         }
                                     }
                                 }
@@ -599,29 +598,6 @@ StyledClippingRect {
         transform: ButtonPress { input: click }
         MouseArea {
             id: click
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: parent.clicked()
-        }
-    }
-
-    component WindowButton: Rectangle {
-        required property string icon
-        property bool danger
-        signal clicked
-        width: 38 * Tokens.scale
-        height: 30 * Tokens.scale
-        radius: Tokens.rounding.small
-        color: buttonMouse.containsMouse ? Colours.palette.m3surfaceContainerHighest : "transparent"
-        MaterialIcon {
-            anchors.centerIn: parent
-            text: parent.icon
-            color: parent.danger ? Colours.palette.m3error : Colours.palette.m3onSurface
-        }
-        transform: ButtonPress { input: buttonMouse }
-        MouseArea {
-            id: buttonMouse
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
