@@ -191,6 +191,21 @@ Singleton {
             }
         }
     }
+    // Once BlueZ reconnects a device after wake, never reconnect it again
+    // from this snapshot, even if the user disconnects it during the grace period.
+    Instantiator {
+        active: !!root.beforeSleep?.resumed && root.beforeSleep.bluetooth.length > 0
+        model: Bluetooth.devices.values
+        delegate: Connections {
+            required property var modelData
+            target: modelData
+            function onConnectedChanged(): void {
+                const snapshot = root.beforeSleep;
+                if (!snapshot?.resumed || !modelData?.connected) return;
+                snapshot.bluetooth = snapshot.bluetooth.filter(address => address !== modelData.address);
+            }
+        }
+    }
     Connections {
         target: SessionManager
         function onAboutToSleep(): void {
@@ -208,7 +223,7 @@ Singleton {
             root.lastProfile = root.activeProfile();
             root.schedule("wake");
             if (root.beforeSleep) {
-                root.beforeSleep.resumed = Date.now();
+                root.beforeSleep = Object.assign({}, root.beforeSleep, {resumed:Date.now()});
                 linksDelay.restart();
             }
         }
@@ -222,7 +237,7 @@ Singleton {
             if (root.locked || root.busy) { restart(); return; }
             const context = root.beforeSleep;
             root.beforeSleep = null;
-            if (LaunchIssues.automatic) root.request(["links"], context);
+            if (LaunchIssues.automatic && (context.network || context.bluetooth.length)) root.request(["links"], context);
         }
     }
     Timer {
