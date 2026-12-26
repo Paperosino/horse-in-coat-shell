@@ -124,13 +124,47 @@ ShellRoot {
     return max(abs(a-b) for a,b in zip(win['at']+win['size'],expected))<=1 and win['fullscreenClient']==0
    snap('bottom-right')
    wait(snapped,'Initial corner snap failed')
-   if os.environ.get('HICS_TEST_SNAP_MONITOR'):
+   if os.environ.get('HICS_TEST_SNAP_MONITOR') or os.environ.get('HICS_TEST_UNPLUG'):
     ctl('eval','hl.monitor({output="HICS-SIDE",mode="1600x1000@60",position="1280x0",scale=1})')
     assert ctl('output','create','headless','HICS-SIDE')=='ok'
     wait(lambda:len(json.loads(ctl('monitors','-j')))==2,'No second output')
     command(w,'hl.dispatch(hl.dsp.focus({window=w}))')
     ctl('eval','hyprstack_layouts.move_monitor("right")')
     wait(lambda:snapped('HICS-SIDE'),'Snap did not fit second output')
+    if os.environ.get('HICS_TEST_UNPLUG'):
+     home=window(app.pid)['workspace']['id']
+     def listed(output):
+      scene=json.loads(ctl('repl','return hyprstack_layouts.overview_snapshot('+json.dumps(output)+')'))
+      return any(item['address']==w['address'] and item['minimized'] and item['workspace']==home
+                 for item in scene.get('windows',[]))
+     action(w,'minimize')
+     wait(lambda:'hyprstack-minimized-' in window(app.pid)['workspace']['name'],'Minimize failed')
+     wait(lambda:listed('HICS-SIDE'),'Missing minimized window before unplug')
+     assert ctl('output','remove','HICS-SIDE')=='ok'
+     wait(lambda:len(json.loads(ctl('monitors','-j')))==1,'Second output remained connected')
+     wait(lambda:listed('WAYLAND-1'),'Lost minimized window in overview after unplug')
+     state=Path(env['XDG_RUNTIME_DIR'])/('hics-layouts-'+instance['instance']+'.json')
+     hidden=json.loads(state.read_text())['windows'][w['address']]['minimized']
+     assert hidden['monitor']=='WAYLAND-1',hidden
+     assert ctl('reload')=='ok'
+     wait(lambda:listed('WAYLAND-1'),'Lost migrated client on reload')
+     action(w,'restore')
+     wait(lambda:snapped() and window(app.pid)['workspace']['id']==home,'Lost original desktop or corner after unplug')
+     action(w,'drag-restore')
+     wait(lambda:window(app.pid)['at']+window(app.pid)['size']==[180,180,500,280],'Lost original floating rectangle after unplug')
+     assert ctl('output','create','headless','HICS-SIDE')=='ok'
+     wait(lambda:len(json.loads(ctl('monitors','-j')))==2,'No second output on reconnect')
+     snap('bottom-right')
+     command(w,'hl.dispatch(hl.dsp.focus({window=w}))')
+     ctl('eval','hyprstack_layouts.move_monitor("right")')
+     wait(lambda:snapped('HICS-SIDE'),'Snap did not follow reconnected output')
+     assert ctl('output','remove','HICS-SIDE')=='ok'
+     wait(snapped,'Visible snapped window lost slot on unplug')
+     action(w,'drag-restore')
+     wait(lambda:window(app.pid)['at']+window(app.pid)['size']==[180,180,500,280],'Lost visible floating rectangle after unplug')
+     app.terminate();app.wait(timeout=3)
+     print('PASS:',klass,'visible and minimized clients survive output removal, restore and unsnap',flush=True)
+     continue
     ctl('eval','hyprstack_layouts.move_monitor("up")')
     wait(lambda:snapped('HICS-SIDE',True),'Cannot shift a snapped corner up')
     ctl('eval','hyprstack_layouts.move_monitor("left")')

@@ -3596,8 +3596,33 @@ local function translate_restore_boxes(window, previous)
     if not record then return false end
     local hidden = record.minimized
     local name = hidden and hidden.monitor or (window.monitor and window.monitor.name)
+    local origin = record.origin
+    if not hidden and origin and previous[origin.monitor] and not monitor_rects[origin.monitor] then
+        name = origin.monitor
+    end
     local old, current = previous[name], monitor_rects[name]
-    if not old or not current or (old.x == current.x and old.y == current.y) then return false end
+    local migrated = false
+    if not current and (hidden or old) then
+        -- Hyprland migrates the private storage workspace on unplug. The
+        -- dock and overview look up the return monitor stored here instead.
+        local workspace = hidden and hl.get_workspace(hidden.workspace)
+        local target = workspace and workspace.monitor
+        if not target or not monitor_rects[target.name] then target = window.monitor end
+        if not target or not monitor_rects[target.name] then target = hl.get_active_monitor() end
+        current = target and monitor_rects[target.name]
+        if not current then return false end
+        if hidden then hidden.monitor = target.name end
+        if origin and origin.monitor == name then origin.monitor = target.name end
+        local cached = record.stacking_state
+        if cached and cached.monitor == name then
+            cached.monitor = target.name
+            if not old and cached.monitor_x and cached.monitor_y then
+                old = {x=cached.monitor_x, y=cached.monitor_y}
+            end
+        end
+        migrated = true
+    end
+    if not old or not current or (old.x == current.x and old.y == current.y) then return migrated end
     local function translate(box)
         -- stacking_state can reference this table and has its own origin.
         return {x=box.x + current.x - old.x, y=box.y + current.y - old.y,
@@ -3607,7 +3632,7 @@ local function translate_restore_boxes(window, previous)
     if placement and placement.geometry then placement.geometry = translate(placement.geometry) end
     if hidden and hidden.geometry then hidden.geometry = translate(hidden.geometry) end
     if record.floating_geometry then record.floating_geometry = translate(record.floating_geometry) end
-    return placement or hidden or record.floating_geometry
+    return migrated or placement or hidden or record.floating_geometry
 end
 local function keep_visible_floats(previous)
     if layouts.mode() ~= "stacking" then return end
@@ -3754,10 +3779,11 @@ change(function()
     end
 end, initial_views)
 refresh_decorations(false)
-local normalized_columns = false
+local normalized_columns, recovered_placements = false, false
 -- Existing maximized floats may still carry the old unsynchronized property
 -- after a reload. Repair it without changing their size, focus or workspace.
 for _, window in ipairs(hl.get_windows()) do
+    if translate_restore_boxes(window, monitor_rects) then recovered_placements = true end
     place_telegram_webview(window)
     -- A config reload also destroys Lua timers. A restored window has no
     -- minimized record, so its native transformer must be cleared explicitly.
@@ -3777,7 +3803,7 @@ for _, window in ipairs(hl.get_windows()) do
             value = layouts.mode() == "stacking" and record and (record.maximized or record.snapped) and "0" or "unset" }))
     end
 end
-if normalized_columns or next(desktop_orders) then save() end
+if normalized_columns or recovered_placements or next(desktop_orders) then save() end
 layouts.effects()
 layouts.tiling()
 layouts.shadows()
