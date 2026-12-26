@@ -32,6 +32,17 @@ Item {
     property real currentCenter
 
     property HyprlandToplevel inspectedClient
+    readonly property bool privateScreen: Presentation.privateOn(screen)
+    readonly property bool invalidInspector: detachedMode === "winfo"
+        && (privateScreen || !inspectedClient?.lastIpcObject.mapped)
+    function dismissInvalidInspector(): void {
+        if (invalidInspector) close();
+    }
+    onInvalidInspectorChanged: if (invalidInspector) Qt.callLater(dismissInvalidInspector)
+    onPrivateScreenChanged: {
+        if (privateScreen && !isDetached && (currentName === "activewindow" || currentName === "tasks"))
+            close();
+    }
     property string detachedMode
     property string queuedMode
 
@@ -48,9 +59,11 @@ Item {
     }
 
     function detach(mode: string): void {
+        const client = mode === "winfo" ? Hypr.activeToplevelFor(screen) : null;
+        if (mode === "winfo" && (privateScreen || !client?.lastIpcObject.mapped)) return;
         setAnims(true);
         if (mode === "winfo") {
-            inspectedClient = Hypr.activeToplevelFor(screen);
+            inspectedClient = client;
             detachedMode = mode;
         } else {
             queuedMode = mode;
@@ -63,6 +76,7 @@ Item {
     function close(): void {
         hasCurrent = false;
         detachedMode = "";
+        inspectedClient = null;
     }
 
     implicitWidth: nonAnimWidth
@@ -125,7 +139,8 @@ Item {
     Comp {
         id: winfo
 
-        shouldBeActive: root.detachedMode === "winfo"
+        visible: !root.privateScreen
+        shouldBeActive: root.detachedMode === "winfo" && !root.privateScreen
         anchors.centerIn: parent
 
         sourceComponent: WindowInfo {

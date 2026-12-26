@@ -10,7 +10,6 @@ import qs.services
 
 Item {
     id: root
-    readonly property var hostWindow: QsWindow.window
 
     required property PopoutState popouts
     readonly property Popout currentPopout: viewport.contentItem.children.find(c => c.shouldBeActive) ?? null
@@ -150,7 +149,10 @@ Item {
 
         required property string name
         property bool selected: true
-        readonly property bool shouldBeActive: selected && root.popouts.currentName === name && !(["tasks", "activewindow"].includes(name) && Presentation.privateOn(root.hostWindow?.screen))
+        readonly property bool privatePreview: (name === "tasks" || name === "activewindow")
+            && Presentation.privateOn(root.popouts.screen)
+        visible: !privatePreview
+        readonly property bool shouldBeActive: selected && root.popouts.currentName === name && !privatePreview
         property bool ready: true
 
         anchors.centerIn: parent

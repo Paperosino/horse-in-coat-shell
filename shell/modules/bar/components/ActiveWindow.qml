@@ -18,6 +18,11 @@ Item {
 
     readonly property bool canPreview: !!client && Config.bar.popouts.activeWindow && !Presentation.privateOn(bar.screen)
 
+    onCanPreviewChanged: {
+        if (!canPreview && bar.popouts?.currentName === "activewindow" && !bar.popouts.isDetached)
+            bar.popouts.hasCurrent = false;
+    }
+
     readonly property string windowTitle: {
         if (Presentation.privateOn(bar.screen)) return Tr.tr("Presentation mode");
         const title = client?.title;
@@ -72,7 +77,7 @@ Item {
         anchors.left: parent.left
 
         animate: true
-        text: Icons.getAppCategoryIcon(root.client?.lastIpcObject.class, "desktop_windows")
+        text: Presentation.privateOn(root.bar.screen) ? "desktop_windows" : Icons.getAppCategoryIcon(root.client?.lastIpcObject.class, "desktop_windows")
         color: root.colour
     }
 
@@ -112,6 +117,7 @@ Item {
         elide: Text.ElideRight
         font: metrics.font
         color: root.colour
+        visible: root.current === this || !Presentation.privateOn(root.bar.screen)
         opacity: root.current === this ? 1 : 0
         horizontalAlignment: Text.AlignLeft
 
