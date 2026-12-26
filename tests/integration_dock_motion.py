@@ -100,6 +100,21 @@ with tempfile.TemporaryDirectory(prefix='hics-dock-motion-') as directory:
         assert reversed_state.get('width',0)<before['size'][0],(interrupted,reversed_state)
         time.sleep(.8);assert not windows()[0]['workspace']['name'].startswith('special:')
         print('PASS: mid-flight restore reverses without hiding the application afterwards',flush=True)
+        # A nonempty dock can contain no valid target for this particular window.
+        stale=dict(target,id='stale')
+        ctl('repl','hyprstack_layouts.set_task_targets("WAYLAND-1",require("utils.json").decode('+json.dumps(json.dumps([stale]))+'),"dock")')
+        action('minimize')
+        deadline=time.monotonic()+3
+        while time.monotonic()<deadline:
+            pose=state()
+            if pose.get('progress',0)>.55 and pose.get('x',9999)<200:break
+            time.sleep(.025)
+        else:raise AssertionError(('Missing panel fallback',pose))
+        action('restore')
+        deadline=time.monotonic()+3
+        while state() and time.monotonic()<deadline:time.sleep(.025)
+        assert not windows()[0]['workspace']['name'].startswith('special:')
+        print('PASS: stale dock identity falls back to the matching panel target',flush=True)
         dock.write_text('{"enabled":true,"windowAnimations":false}')
         action('minimize');time.sleep(.04);assert not state(),'Disabled motion still installed a transformer'
         time.sleep(.3);action('restore');time.sleep(.1);assert not state()

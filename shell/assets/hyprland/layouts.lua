@@ -910,12 +910,16 @@ end
 local function task_target(window)
     local sources = task_targets[window.monitor.name] or {}
     local dock = read(config_dir .. "/dock.json")
-    local targets = dock.enabled == true and sources.dock and #sources.dock > 0 and sources.dock or sources.bar or {}
-    for _, target in ipairs(targets) do
-        if target.address == window.address and target.id == windowIdentity.hex(window.stable_id) then
-            return { x = target.x, y = target.y, w = target.w, h = target.h, bar_top = target.barTop, icon = target.icon }
+    local id = windowIdentity.hex(window.stable_id)
+    local function find(targets)
+        for _, target in ipairs(targets or {}) do
+            if target.address == window.address and target.id == id then
+                return { x = target.x, y = target.y, w = target.w, h = target.h, bar_top = target.barTop, icon = target.icon }
+            end
         end
     end
+    local target = (dock.enabled == true and find(sources.dock)) or find(sources.bar)
+    if target then return target end
     local monitor = window.monitor
     local width, height = monitor_size(monitor)
     return { x = monitor.x + width / 2 - 90,
