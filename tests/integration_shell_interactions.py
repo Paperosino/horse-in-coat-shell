@@ -326,9 +326,10 @@ ShellRoot {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
    const picker=find(p.utilities,"recordingModePicker");
    const inbox=find(p.sidebar,"sidebarNotifications"),search=find(p.dock,"dockLauncherSearch");
+   const historyList=find(p.clipboard,"historyEntries");
    const snapGrid=find(snapPicker.contentItem,"snapCandidates");
    return JSON.stringify({snapIndex:snapGrid?.currentIndex,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
-    confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,switchCount:WindowSwitcher.windows.length,switchPid:WindowSwitcher.selected?.lastIpcObject?.pid,
+    historyIndex:historyList?.currentIndex,historyId:historyList?.currentItem?.modelData?.id,confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,switchCount:WindowSwitcher.windows.length,switchPid:WindowSwitcher.selected?.lastIpcObject?.pid,
     focusedAction:menuActions.find(row=>row.focused)?.name??"",authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
     canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
     aligned:win.screenState.dashboard && calendarAligned(p.dashboard),
@@ -368,6 +369,36 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_HISTORY_KEYS"):
+        command('clipboard')
+        wait(lambda:state().get('historyIndex')==0 and state()['historyCount']==3,'Private history missing')
+        def press(code):
+            send(keyboard,f'key {code} 1');send(keyboard,f'key {code} 0')
+        press(108)
+        wait(lambda:state().get('historyIndex')==1,'Down failed')
+        original=state()['historyId']
+        def publish(items):
+            temp=history/'next.json'
+            temp.write_text(json.dumps(dict(entries=items)))
+            temp.replace(history/'index.json')
+        new=dict(entries[0],id='a'*64,text='Fresh item',timestamp=int(time.time())+5)
+        (history/new['id']).write_text(new['text'])
+        publish([new,*entries])
+        wait(lambda:state()['historyCount']==4,'Missed live insertion')
+        wait(lambda:state().get('historyId')==original,'History lost selection after insertion',3)
+        publish(entries)
+        wait(lambda:state().get('historyIndex')==1 and state()['historyCount']==3,'Selection lost after removal')
+        assert state()['historyId']==original
+        press(109)
+        wait(lambda:state().get('historyIndex')==2,'Page Down failed')
+        press(104)
+        wait(lambda:state().get('historyIndex')==0,'Page Up failed')
+        command('searchHistory')
+        wait(lambda:state()['filteredCount']==1 and state().get('historyId')==entries[0]['id'],'Search selection failed')
+        escape()
+        wait(lambda:not state()['clipboard'] and not state().get('historyId'),'Closed history retained selection')
+        print('PASS: history insertion, removal, paging, filtering and dismissal')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_WIDGETS"):
         def widget(name):
             sample=json.loads(ipc('widget',name))

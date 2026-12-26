@@ -19,7 +19,7 @@ class ClipboardHistory : public QObject {
   QML_ELEMENT
   QML_SINGLETON
   Q_PROPERTY(QVariantMap settings READ settings NOTIFY changed)
-  Q_PROPERTY(QVariantList entries READ entries NOTIFY changed)
+  Q_PROPERTY(QVariantList entries READ entries NOTIFY entriesChanged)
   Q_PROPERTY(QString error READ error NOTIFY changed)
   Q_PROPERTY(bool capturing READ capturing NOTIFY changed)
   Q_PROPERTY(bool busy READ busy NOTIFY changed)
@@ -46,6 +46,7 @@ public:
   Q_INVOKABLE void prepareLogout();
 signals:
   void changed();
+  void entriesChanged();
 
 private:
   void watchers();

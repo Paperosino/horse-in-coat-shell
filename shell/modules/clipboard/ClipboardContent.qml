@@ -184,15 +184,16 @@ Item {
             Keys.onEscapePressed: root.screenState.clipboard = false
             Keys.onDownPressed: entryList.incrementCurrentIndex()
             Keys.onUpPressed: entryList.decrementCurrentIndex()
-            Keys.onReturnPressed: {
-                if (entryList.currentItem) {
-                    const itemData = entryList.model[entryList.currentIndex];
-                    if (itemData) Clipboard.copy(itemData);
-                }
+            Keys.onReturnPressed: entryList.copySelection()
+            Keys.onEnterPressed: entryList.copySelection()
+            Keys.onPressed: event => {
+                if (event.key !== Qt.Key_PageUp && event.key !== Qt.Key_PageDown) return;
+                event.accepted = true;
+                entryList.page(event.key === Qt.Key_PageUp ? -1 : 1);
             }
             onTextChanged: {
                 Clipboard.query = text;
-                entryList.currentIndex = 0;
+                entryList.currentIndex = entryList.count ? 0 : -1;
             }
         }
 
@@ -203,10 +204,34 @@ Item {
 
             ListView {
                 id: entryList
+                objectName: "historyEntries"
                 anchors.fill: parent
                 clip: true
                 spacing: Tokens.spacing.extraSmall
-                model: Clipboard.filteredEntries
+                readonly property var incoming: root.visible || root.screenState.clipboard ? Clipboard.filteredEntries : null
+                property string appliedQuery: ""
+                onIncomingChanged: {
+                    const oldIndex = currentIndex;
+                    const id = model?.[oldIndex]?.id;
+                    const sameSearch = appliedQuery === Clipboard.query;
+                    appliedQuery = Clipboard.query;
+                    model = incoming;
+                    if (!incoming?.length) return;
+                    const retained = sameSearch && id ? incoming.findIndex(e => e.id === id) : -1;
+                    const fallback = sameSearch ? Math.max(0, Math.min(oldIndex, incoming.length - 1)) : 0;
+                    currentIndex = retained >= 0 ? retained : fallback;
+                }
+                function copySelection(): void {
+                    const entry = model?.[currentIndex];
+                    if (entry) Clipboard.copy(entry);
+                }
+                function page(direction: int): void {
+                    if (!currentItem || height <= 0) return;
+                    cancelFlick();
+                    const step = Math.max(1, Math.floor((height + spacing) / (currentItem.height + spacing)));
+                    currentIndex = Math.max(0, Math.min(count - 1, currentIndex + direction * step));
+                    positionViewAtIndex(currentIndex, ListView.Contain);
+                }
                 boundsBehavior: Flickable.StopAtBounds
 
                 ScrollBar.vertical: ScrollBar {

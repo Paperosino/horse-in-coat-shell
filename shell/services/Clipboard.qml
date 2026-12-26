@@ -10,7 +10,11 @@ Singleton {
     readonly property bool busy:ClipboardHistory.busy
     property string query:""
     readonly property string lastError:ClipboardHistory.error
-    readonly property var filteredEntries:entries.filter(e=>!query.trim()||[e.text,e.application,e.mime].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
+    readonly property var filteredEntries: {
+        const needle = query.trim().toLowerCase();
+        if (!needle) return entries;
+        return entries.filter(e => [e.text, e.application, e.mime].join(" ").toLowerCase().includes(needle));
+    }
     function reload():void {ClipboardHistory.refresh()}
     function copy(entry):void {if(entry?.id){ClipboardHistory.copy(entry.id);if(!ClipboardHistory.error)closeDrawer()}}
     function deleteEntry(entry):void {if(entry?.id)ClipboardHistory.remove(entry.id)}

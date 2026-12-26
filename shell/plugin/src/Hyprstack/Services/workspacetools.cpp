@@ -349,7 +349,11 @@ void ClipboardHistory::refresh() {
     m_refreshing = false;
     m_error = result.value("error").toString();
     if (m_error.isEmpty()) {
-      m_entries = result.value("entries").toList();
+      const auto entries = result.value("entries").toList();
+      if (entries != m_entries) {
+        m_entries = entries;
+        emit entriesChanged();
+      }
       const auto directory = result.value("directory").toString();
       if (!m_files.directories().contains(directory)) {
         if (!m_files.directories().isEmpty()) m_files.removePaths(m_files.directories());
