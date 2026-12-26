@@ -212,9 +212,8 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
                             for w in json.loads(ctl('-j','clients'))),'Minimize failed')
             send(56,1);send(15,1);send(15,0)
             wait(lambda:'minimized frame received' in (base/'shell.log').read_text(),'No minimized preview')
-            if state()['selection'] != original:
-                send(15,1);send(15,0)
-            wait(lambda:state()['selection']==original,'Minimized window not selected')
+            wait(lambda:(s:=state()) and not s['active'] and s['selection']==original,
+                 lambda:'First Alt+Tab skipped the last minimized window: '+str(state()))
             send(56,0)
             wait(lambda:active()==original and not state()['opened'],'Minimized window not restored')
             print('PASS: minimized preview and restore on Alt release',flush=True)
@@ -483,9 +482,8 @@ app.exec()
         wait(lambda:any(w['workspace']['name'].startswith('special:hyprstack-minimized-') for w in json.loads(ctl('-j','clients'))),'Minimize failed')
         send(56,1);send(15,1);send(15,0)
         wait(lambda:'minimized frame received' in (base/'shell.log').read_text(),'No minimized preview')
-        if state()['selection'] != original['address']:
-            send(15,1);send(15,0)
-            wait(lambda:state()['selection']==original['address'],'Could not select minimized window')
+        wait(lambda:(s:=state()) and not s['active'] and s['selection']==original['address'],
+             lambda:'Stale fullscreen focus after minimize: '+str(state()))
         send(56,0)
         wait(lambda:active()==original['address'],'Could not restore minimized window')
         print('PASS: fullscreen round trip and minimized Alt+Tab capture',flush=True)

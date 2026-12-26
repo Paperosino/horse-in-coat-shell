@@ -46,6 +46,9 @@ Singleton {
             if (client && !isMinimized(client)) return client;
         }
         const t = Hyprland.activeToplevel;
+        // Quickshell may retain the last focused client after Hyprland clears
+        // focus on minimize. It is still an Alt+Tab candidate, never the active one.
+        if (!t || isMinimized(t) || t.workspace?.name.startsWith("special:hyprstack-minimized-")) return null;
         return t?.workspace?.name.startsWith("special:") || Hyprland.focusedWorkspace?.toplevels.values.length > 0 ? t : null;
     }
     readonly property HyprlandWorkspace focusedWorkspace: Hyprland.focusedWorkspace
