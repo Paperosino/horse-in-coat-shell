@@ -584,6 +584,17 @@ def unix_endpoint(operation,path):
  try:return operation(f'/proc/self/fd/{directory}/{path.name}')
  finally:os.close(directory)
 
+def listen_control(endpoint):
+ server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+ try:
+  unix_endpoint(server.bind,endpoint)
+  os.chmod(endpoint,0o600,follow_symlinks=False)
+  server.listen(8)
+  return server
+ except OSError:
+  server.close()
+  raise
+
 def watch():
  root=runtime();CONFIG.mkdir(parents=True,exist_ok=True);STATE.mkdir(parents=True,exist_ok=True)
  with (root/'watch.lock').open('a+') as lock:
@@ -596,10 +607,20 @@ def watch():
    try:rollback()
    except (OSError,ValueError) as error:
     report_rollback_failure(error);rollback_failures=1;rollback_retry_at=time.monotonic()+2
-  endpoint=root/'control.sock';endpoint.unlink(missing_ok=True)
-  with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as server:
-   unix_endpoint(server.bind,endpoint);os.chmod(endpoint,0o600);server.listen(8)
-   libc=ctypes.CDLL(None,use_errno=True);fd=libc.inotify_init1(os.O_NONBLOCK|os.O_CLOEXEC)
+  endpoint=root/'control.sock'
+  if endpoint.exists() or endpoint.is_symlink():
+   if not stat.S_ISSOCK(endpoint.lstat().st_mode):raise ValueError('Unexpected configuration socket path')
+   endpoint.unlink()
+  server=events=None
+  fd=runtime_fd=-1
+  try:
+   libc=ctypes.CDLL(None,use_errno=True)
+   runtime_fd=libc.inotify_init1(os.O_NONBLOCK|os.O_CLOEXEC)
+   # Watch removals only. Publishing state.json must not wake this listener.
+   if runtime_fd<0 or libc.inotify_add_watch(runtime_fd,os.fsencode(root),0x40|0x200|0x400|0x800)<0:
+    raise OSError(ctypes.get_errno(),'Cannot watch configuration runtime')
+   server=listen_control(endpoint)
+   fd=libc.inotify_init1(os.O_NONBLOCK|os.O_CLOEXEC)
    if fd<0:raise OSError(ctypes.get_errno(),'Cannot watch configuration')
    watch_paths={}
    def arm():
@@ -639,13 +660,13 @@ def watch():
      if previous:WARNING_IO_FAILURES['Runtime state write failed']=previous
      io_warning('Runtime state write failed',error)
    publish()
-   events=None
    signature=os.environ.get('HYPRLAND_INSTANCE_SIGNATURE','')
    if signature and '/' not in signature:
     events=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);unix_endpoint(events.connect,Path(os.environ['XDG_RUNTIME_DIR'])/'hypr'/signature/'.socket2.sock')
    with selectors.DefaultSelector() as select:
     if events:select.register(events,selectors.EVENT_READ)
     select.register(server,selectors.EVENT_READ);select.register(fd,selectors.EVENT_READ)
+    select.register(runtime_fd,selectors.EVENT_READ)
     while not stopping:
      try:
       pending=read_preview()
@@ -670,15 +691,28 @@ def watch():
      if changed and time.monotonic()>=changed:
       changed=0;observe();publish()
      for key,_ in select.select(.5 if pending or changed else 1):
-      if events and key.fileobj is events:
+      if key.fileobj==runtime_fd:
+       os.read(runtime_fd,262144)
+       # A removed runtime directory or a replaced lock ends our ownership.
+       try:owned=os.path.samestat(os.fstat(lock.fileno()),(root/'watch.lock').lstat())
+       except FileNotFoundError:owned=False
+       if not owned:return
+       if not endpoint.exists() and not endpoint.is_symlink():
+        replacement=listen_control(endpoint)
+        select.unregister(server)
+        server.close()
+        server=replacement
+        select.register(server,selectors.EVENT_READ)
+        publish()
+      elif events and key.fileobj is events:
        if not events.recv(65536):
         try:rollback(False)
         except (OSError,ValueError) as error:report_rollback_failure(error)
-        os.close(fd);events.close();return
+        return
       elif key.fileobj==fd:
        data=os.read(fd,262144)
        if configuration_event_relevant(data,watch_paths):arm();changed=time.monotonic()+.7
-      else:
+      elif key.fileobj is server:
        with server.accept()[0] as client:
         request_deadline=time.monotonic()+2
         client.settimeout(2)
@@ -697,7 +731,10 @@ def watch():
         except OSError:pass
    try:rollback()
    except (OSError,ValueError) as error:report_rollback_failure(error)
-   os.close(fd)
+  finally:
+   if fd>=0:os.close(fd)
+   if runtime_fd>=0:os.close(runtime_fd)
+   if server:server.close()
    if events:events.close()
 
 def request(op,p):

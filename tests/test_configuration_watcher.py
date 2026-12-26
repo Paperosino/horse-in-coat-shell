@@ -3,6 +3,38 @@ import json,os,socket,subprocess,sys,tempfile,time,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 class Watcher(unittest.TestCase):
+ def test_control_socket_recovers_without_restarting_daemon(self):
+  with tempfile.TemporaryDirectory() as directory:
+   root=Path(directory);runtime=root/'run';runtime.mkdir(mode=0o700)
+   env=dict(os.environ,XDG_CONFIG_HOME=str(root/'config'),XDG_STATE_HOME=str(root/'state'),XDG_DATA_HOME=str(root/'data'),XDG_CACHE_HOME=str(root/'cache'),XDG_RUNTIME_DIR=str(runtime),HICS_CONFIG_NO_SYSTEMD='1')
+   env.pop('HYPRLAND_INSTANCE_SIGNATURE',None)
+   script=ROOT/'shell/assets/configuration_manager.py'
+   process=subprocess.Popen([sys.executable,script,'watch'],env=env)
+   try:
+    def status():
+     deadline=time.monotonic()+5
+     while time.monotonic()<deadline:
+      self.assertIsNone(process.poll())
+      for path in runtime.glob('hics-configuration-*/control.sock'):
+       with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(2)
+        try:client.connect(str(path))
+        except (FileNotFoundError,ConnectionRefusedError):continue
+        client.sendall(b'{"operation":"status"}\n')
+        with client.makefile('rb') as stream:self.assertIn('startupCheckpoint',json.loads(stream.readline()))
+        self.assertEqual(path.stat().st_mode & 0o777,0o600)
+        return path
+      time.sleep(.02)
+     self.fail('Missing configuration socket')
+    path=status()
+    for _ in range(3):
+     path.unlink()
+     self.assertEqual(status(),path)
+    (path.parent/'watch.lock').unlink()
+    self.assertEqual(process.wait(timeout=5),0)
+   finally:
+    if process.poll() is None:process.terminate();process.wait(timeout=5)
+
  def test_long_runtime_path(self):
   with tempfile.TemporaryDirectory() as directory:
    root=Path(directory);runtime=root/('r'*104);runtime.mkdir(mode=0o700)
