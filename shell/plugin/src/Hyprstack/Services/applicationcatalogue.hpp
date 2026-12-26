@@ -37,6 +37,7 @@ public:
   QObjectList actions() const { return m_actions; }
   QString filePath() const { return m_path; }
   bool update(const QVariantMap &data, const QString &path, bool fileChanged = false);
+  Q_INVOKABLE QStringList launchCommand() const;
   Q_INVOKABLE void execute();
   Q_INVOKABLE QString animationIcon();
   void invalidateIcon() { m_animationIcon.clear(); }
@@ -57,6 +58,7 @@ class DesktopApplicationAction : public QObject {
 public:
   DesktopApplicationAction(QString path, QString id, QString name,
                            QObject *parent);
+  Q_INVOKABLE QStringList launchCommand() const;
   Q_INVOKABLE void execute();
 
 private:

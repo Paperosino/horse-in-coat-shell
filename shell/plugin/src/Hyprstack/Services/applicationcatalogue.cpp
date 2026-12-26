@@ -56,23 +56,31 @@ DesktopApplicationAction::DesktopApplicationAction(QString path, QString id,
                                                    QObject *parent)
     : QObject(parent), m_path(std::move(path)), m_id(std::move(id)),
       m_name(std::move(name)) {}
-void DesktopApplicationAction::execute() {
+QStringList DesktopApplicationAction::launchCommand() const {
   const auto helper = QStandardPaths::findExecutable("hics-launch");
+  if (helper.isEmpty()) return {};
+  return {helper, "--desktop-action", m_path, m_id};
+}
+void DesktopApplicationAction::execute() {
+  auto command = launchCommand();
   auto *entry = qobject_cast<DesktopApplication *>(parent());
-  if (helper.isEmpty()) {
+  if (command.isEmpty()) {
     if (entry) emit entry->launchFailed(QStringLiteral("hics-launch not found"));
     return;
   }
   QProcess launch;
   launch.setProcessEnvironment(hics::util::applicationEnvironment());
-  launch.setProgram(helper);
-  launch.setArguments({"--desktop-action", m_path, m_id});
+  launch.setProgram(command.takeFirst());
+  launch.setArguments(command);
   hics::util::isolateApplication(launch);
   if (!launch.startDetached() && entry) emit entry->launchFailed(launch.errorString());
 }
-void DesktopApplication::execute() {
+QStringList DesktopApplication::launchCommand() const {
   // GIO handles DBusActivatable, quoting, field codes and the current desktop
-  // file. This is deliberately the same path as `gio launch FILE`.
+  // file for both ordinary launches and compositor-routed overview requests.
+  return {"gio", "launch", m_path};
+}
+void DesktopApplication::execute() {
   auto *process = new QProcess(this);
   process->setUnixProcessParameters(QProcess::UnixProcessFlag::CreateNewSession);
   auto environment = hics::util::applicationEnvironment();
@@ -81,8 +89,9 @@ void DesktopApplication::execute() {
     g_object_unref(info);
   }
   process->setProcessEnvironment(environment);
-  process->setProgram("gio");
-  process->setArguments({"launch", m_path});
+  auto command = launchCommand();
+  process->setProgram(command.takeFirst());
+  process->setArguments(command);
   // gio exits before the application finishes starting. Pipes owned by this
   // QProcess disappear on deleteLater(), giving the application SIGPIPE on
   // its next log write. A regular file remains valid in the spawned process.

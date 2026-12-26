@@ -1044,12 +1044,14 @@ Item {
             Repeater {
                 model: taskMenu.selectedTask.entry?.actions ?? []
                 delegate: TaskMenuButton {
+                    objectName: "dockApplicationAction"
                     required property var modelData
                     width: menuColumn.width
                     text: modelData.name
                     onClicked: {
+                        const entry = taskMenu.selectedTask.entry;
                         root.closeMenu();
-                        modelData.execute();
+                        if (entry?.actions.includes(modelData)) Apps.launchDesktopEntry(modelData, entry.id);
                     }
                 }
             }

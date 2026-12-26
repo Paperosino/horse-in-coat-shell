@@ -12,6 +12,7 @@ import qs.services
 import qs.modules.nexus
 import qs.modules.bar.popouts as Popouts
 import qs.modules.nexus.common
+import qs.modules.launcher.services as Launcher
 
 Item {
     id: root
@@ -110,7 +111,7 @@ Item {
     }
     function invoke(key) {
         const app=application(key);
-        if(app){screenState.session=false;app.execute();return;}
+        if(app){screenState.session=false;Launcher.Apps.launch(app);return;}
         switch(key) {
         case "wifi":Nmcli.toggleWifi(null);break;
         case "ethernet":expand(key);break;
@@ -420,7 +421,11 @@ Item {
                         required property var modelData
                         text:modelData.name
                         icon:"open_in_new"
-                        onClicked:{root.screenState.session=false;modelData.execute();}
+                        onClicked:{
+                            const app = root.application(root.shownDetail);
+                            root.screenState.session=false;
+                            if(app?.actions.includes(modelData))Launcher.Apps.launchDesktopEntry(modelData,app.id);
+                        }
                     }
                 }
                 RowButton {

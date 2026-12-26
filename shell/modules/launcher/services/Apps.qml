@@ -15,17 +15,32 @@ Searcher {
     function launch(entry: var): void {
         appDb.incrementFrequency(entry.id);
 
-        if (Overview.active && entry.command?.length) {
-            const command = entry.runInTerminal ? [...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command] : [...entry.command];
-            launchForApp(command,entry.workingDirectory ?? "", entry.id);
+        if (entry.runInTerminal) {
+            const terminal = GlobalConfig.general.apps.terminal;
+            if (!terminal?.[0] || !entry.command?.[0]) {
+                LaunchIssues.failed(entry.id, "terminal");
+                return;
+            }
+            const command = [...terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command];
+            if (Overview.active) launchForApp(command, entry.workingDirectory ?? "", entry.id);
+            else if (!CUtils.execDetached({command, workingDirectory: entry.workingDirectory}))
+                LaunchIssues.failed(entry.id, "terminal");
+        } else launchDesktopEntry(entry, entry.id);
+    }
+
+    // Both applications and desktop actions use the catalogue's GIO
+    // dispatch. Only the overview needs Hyprland to route a new process.
+    function launchDesktopEntry(item: var, appId: string): void {
+        if (!Overview.active) {
+            item.execute();
             return;
         }
-        if (entry.runInTerminal) {
-            if (!CUtils.execDetached({
-                command: [...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command],
-                workingDirectory: entry.workingDirectory
-            })) LaunchIssues.failed(entry.id, "terminal");
-        } else entry.execute();
+        const command = item.launchCommand();
+        if (!command.length) {
+            LaunchIssues.failed(appId, "launch");
+            return;
+        }
+        launchForApp([...command], "", appId);
     }
 
     function launchHere(command: var, directory: string): void {

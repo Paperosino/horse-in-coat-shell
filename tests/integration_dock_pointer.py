@@ -43,7 +43,8 @@ with tempfile.TemporaryDirectory(prefix='hics-dock-pointer-') as directory:
     if check_overview:
         (base/'config/hics/launcher-view.json').write_text(json.dumps(dict(layout=os.environ.get('HICS_LAUNCH_LAYOUT','minimal'))))
         path=entries/'fixture-dock.desktop'
-        path.write_text(path.read_text().replace('Exec=kitty','Exec=kitty --class hics.launched sleep 30'))
+        path.write_text(path.read_text().replace('Exec=kitty','Exec=kitty --class hics.launched sleep 30')+
+                        'Actions=Extra;\n[Desktop Action Extra]\nName=Extra window\nExec=kitty --class hics.extra sleep 30\n')
     state = base/'pointer-state.json'
     control = base/'control.txt';control.write_text('')
     badge_flags=shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs','Qt6Core','Qt6DBus'],text=True))
@@ -95,9 +96,10 @@ ShellRoot {
   const dock=ShellState.componentsFor(win.screen)?.panels?.dock;
   if(!dock)return;
   let buttons=[],appsButtons=[],titles=[],clocks=[],captures=[];root.find(dock,"dockAppsButton",appsButtons);root.find(dock.previewSurface,"dockWindowCapture",captures);root.find(win.contentItem,"taskbarClock",clocks);root.find(dock,"dockTaskButton",buttons);root.find(dock,"dockWindowTitle",titles);
+  const actionItems=[];root.find(dock.menuSurface,"dockApplicationAction",actionItems);
   const browsers=[];root.find(dock,"browserFixture",browsers);
   const choice=browsers[0]?.currentItem;
-  status.setText(JSON.stringify({cycle:DockConf.cycleWindows,lastActionPid:dock.lastActionPid,nextPid:dock.motionButtons[0]?.clickAction()?.window?.lastIpcObject?.pid,closePid:dock.closePid,hoverSlot:dock.motionButtons.indexOf(dock.pointerTask),offset:dock.testScroll.offset,limit:dock.testScroll.limit,menuFocus:dock.menuSurface.activeFocus,dockFocus:win.dockMenuFocus,ownsMenu:!!dock.menuTask,scans:dock.targetScans,shown:dock.visible,hidden:dock.hiddenFraction,edge:root.box(dock.parent.dockEdge),choice:choice ? root.box(choice) : null,query:browsers[0]?.search.text,overview:Overview.active,started:Overview.nativeStarted,selected:Overview.selectedWorkspace,screenSize:{w:win.width,h:win.height},key:dock.testKey,clicks:dock.testClicks,presses:dock.testPresses,cancels:dock.testCancels,dockWidth:dock.width,wavePosition:dock.wavePosition,hoverAmount:dock.hoverAmount,dockBox:root.box(dock),membraneShapes:dock.membraneShapes,membraneBounds:dock.membraneBounds,clipboard:win.screenState.clipboard,clipboardBox:root.box(ShellState.componentsFor(win.screen).panels.clipboard),listOpen:dock.listOpen,open:dock.menuOpen,warm:dock.previewWarm,hover:!!dock.hoveredWindow,preview:dock.previewSurface.visible,
+  status.setText(JSON.stringify({menuReady:dock.menuSurface.progress===1,appActions:actionItems.map(item=>root.box(item)),cycle:DockConf.cycleWindows,lastActionPid:dock.lastActionPid,nextPid:dock.motionButtons[0]?.clickAction()?.window?.lastIpcObject?.pid,closePid:dock.closePid,hoverSlot:dock.motionButtons.indexOf(dock.pointerTask),offset:dock.testScroll.offset,limit:dock.testScroll.limit,menuFocus:dock.menuSurface.activeFocus,dockFocus:win.dockMenuFocus,ownsMenu:!!dock.menuTask,scans:dock.targetScans,shown:dock.visible,hidden:dock.hiddenFraction,edge:root.box(dock.parent.dockEdge),choice:choice ? root.box(choice) : null,query:browsers[0]?.search.text,overview:Overview.active,started:Overview.nativeStarted,selected:Overview.selectedWorkspace,screenSize:{w:win.width,h:win.height},key:dock.testKey,clicks:dock.testClicks,presses:dock.testPresses,cancels:dock.testCancels,dockWidth:dock.width,wavePosition:dock.wavePosition,hoverAmount:dock.hoverAmount,dockBox:root.box(dock),membraneShapes:dock.membraneShapes,membraneBounds:dock.membraneBounds,clipboard:win.screenState.clipboard,clipboardBox:root.box(ShellState.componentsFor(win.screen).panels.clipboard),listOpen:dock.listOpen,open:dock.menuOpen,warm:dock.previewWarm,hover:!!dock.hoveredWindow,preview:dock.previewSurface.visible,
    captureGeometry:captures[0]?root.box(captures[0]):null,hasContent:captures[0]?.hasContent??false,sourceSize:captures[0]?.sourceSize??null,source:!!dock.previewWindow?.wayland,previewReveal:dock.previewSurface.reveal,previewTitle:dock.previewWindow?.title??"",clocks:clocks.map(c=>root.box(c)),previewBox:root.box(dock.previewSurface),menu:root.box(dock.menuSurface),
    appsButtons:appsButtons.map(b=>Object.assign(root.box(b),{wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),
    buttons:buttons.map(b=>Object.assign(root.box(b),{visualInfo:root.visualInfo(b),badgeCount:b.badgeCount,key:b.modelData,identity:b.testIdentity,windowCount:b.windows.length,wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),focusedTitle:titles.findIndex(t=>t.keyFocused),titleNames:titles.map(t=>t.text),titles:titles.map(t=>root.box(t))}));
@@ -208,15 +210,15 @@ ShellRoot {
                 pointer.stdin.write(value+"\n")
                 pointer.stdin.flush()
                 assert pointer.stdout.readline().strip()=="ok"
-            def press(which):
+            def press(which,button=272):
                 b=read()[which][0] if which!="choice" else read()[which]
                 command(f"move {round(b['x']+b['w']/2)} {round(b['y']+b['h']/2)}")
                 time.sleep(.2)
                 if which!="choice":
                     c=read()[which][0]["center"]
                     command(f"move {round(c['x'])} {round(c['y'])}")
-                command("button 272 1")
-                command("button 272 0")
+                command(f"button {button} 1")
+                command(f"button {button} 0")
             press('buttons')
             wait_for(lambda s:s.get('clicks',0)>0)
             wait_for(lambda s:'hics.launched' in ctl('return hyprstack_layouts.overview_snapshot("WAYLAND-1")'))
@@ -239,7 +241,21 @@ ShellRoot {
                 assert read()["overview"] and read()["listOpen"]
             keys([1])
             wait_for(lambda s:not s.get('listOpen') and s.get("overview"))
-            print('PASS overview dock and menu')
+            launches=[w for w in json.loads(ctl('return hyprstack_layouts.overview_snapshot("WAYLAND-1")'))['windows']
+                      if w['appId']=='hics.launched']
+            assert len(launches)==3 and all(w['workspace']==2 for w in launches),launches
+            press("buttons",273)
+            ready=wait_for(lambda s:s.get('open') and s.get('menuReady') and len(s.get('appActions',[]))==1)
+            item=ready['appActions'][0]
+            command(f"move {round(item['x']+item['w']/2)} {round(item['y']+item['h']/2)}")
+            command("button 272 1")
+            command("button 272 0")
+            def extra_workspace():
+                scene=json.loads(ctl('return hyprstack_layouts.overview_snapshot("WAYLAND-1")'))
+                return next((w['workspace'] for w in scene['windows'] if w['appId']=='hics.extra'),None)
+            wait_for(lambda s:not s.get('open') and extra_workspace() is not None)
+            assert extra_workspace()==2 and read()['overview'], 'Desktop action missed the selected workspace'
+            print('PASS overview dock, launcher and desktop action on the selected workspace')
             raise SystemExit(0)
         # Flatpak music players commonly live in a special workspace. Their
         # unpinned running windows must remain visible and grouped in the dock.
