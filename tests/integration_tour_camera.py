@@ -3,7 +3,9 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = Path(os.environ.get("HICS_TEST_DATA", "/usr/share/hics"))
@@ -97,7 +99,30 @@ ShellRoot {
                LD_LIBRARY_PATH=str(DATA/"qs/lib"))
     env["WAYLAND_DISPLAY"]=str(Path(os.environ["XDG_RUNTIME_DIR"])/os.environ["WAYLAND_DISPLAY"])
     env.pop("HYPRLAND_INSTANCE_SIGNATURE",None)
-    result = subprocess.run([DATA/"qs/bin/hics-qs","-p",shell],env=env,capture_output=True,text=True,timeout=12)
+    # Wizard checks for pending configuration changes. Own its real watcher
+    # so it cannot re-create the control socket during profile cleanup.
+    env.update(HICS_CONFIG_NO_SYSTEMD="1", XDG_DATA_HOME=directory)
+    watcher = subprocess.Popen([sys.executable, shell/"assets/configuration_manager.py", "watch"], env=env)
+    try:
+        deadline = time.monotonic() + 8
+        while not any(base.glob("hics-configuration-*/state.json")):
+            if watcher.poll() is not None or time.monotonic() >= deadline:
+                raise RuntimeError("Tour configuration service did not start")
+            try:
+                watcher.wait(timeout=.05)
+            except subprocess.TimeoutExpired:
+                pass
+        result = subprocess.run([DATA/"qs/bin/hics-qs","-p",shell],env=env,capture_output=True,text=True,timeout=12)
+        assert watcher.poll() is None, "Tour configuration service exited early"
+    finally:
+        if watcher.poll() is None:
+            watcher.terminate()
+        try:
+            watcher.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            watcher.kill()
+            watcher.wait()
+            raise
     output=result.stdout+result.stderr
     assert result.returncode==0 and "CAMERA_OK" in output,output[-2000:]
     assert not any(msg in output for msg in ("TypeError:", "ReferenceError:", "Binding loop")),output[-2000:]
