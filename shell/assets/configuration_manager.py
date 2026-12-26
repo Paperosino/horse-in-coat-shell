@@ -293,6 +293,11 @@ def read_preview():
  if start is not None and (not isinstance(start,str) or not start.isascii() or not start.isdigit() or len(start)>32):raise ValueError(PREVIEW_WARNING)
  return d
 
+def preview_expired(pending):
+ if pending['deadlineMonotonic']<=time.monotonic():return True
+ pid=pending.get('shellPid')
+ return pid is not None and (not pending.get('shellStart') or process_start(pid)!=pending['shellStart'])
+
 def preview_present():return JOURNAL.exists() or JOURNAL.is_symlink()
 
 WARNING_IO_FAILURES={}
@@ -465,7 +470,9 @@ def dispatch(op,p,shell_pid=None):
    d={**d,'name':'Working startup configuration'}
    # The preview must survive the intentional transition from the recovery UI
    # to the normal shell. The independent 30-second deadline still applies.
-   shell_pid=None
+   # Only the standalone recovery interface deliberately exits. The settings
+   # dialog supplies a reviewed revision and must stay bound to its owner.
+   if 'revision' not in p:shell_pid=None
   elif op=='preset':d=make_preset(p['id'])
   elif 'import' in op:
    path=Path(p['path']).expanduser()
@@ -500,8 +507,11 @@ def dispatch(op,p,shell_pid=None):
  elif op in ('confirm','revert'):
   pending=read_preview()
   if not pending or pending['token']!=p.get('token'):raise ValueError('The configuration preview has expired')
-  if op=='revert' or pending['deadlineMonotonic']<=time.monotonic():rollback()
-  else:JOURNAL.unlink();snapshot('Confirmed '+pending['name'],False)
+  if op=='revert' or preview_expired(pending):rollback()
+  else:
+   # Never disarm rollback if the confirmation checkpoint cannot be saved.
+   snapshot('Confirmed '+pending['name'],False)
+   JOURNAL.unlink()
  elif op=='delete-profile':(PROFILES/(identifier(p['id'])+'.json')).unlink()
  elif op=='export-profile':
   d=validate_bundle(read_json(PROFILES/(identifier(p['id'])+'.json')));dest=Path(p['path']).expanduser()
@@ -681,7 +691,7 @@ def watch():
       pending={}
       if not preview_broken:warn_preview()
       preview_broken=True
-     if pending and time.monotonic()>=rollback_retry_at and (pending['deadlineMonotonic']<=time.monotonic() or pending.get('shellPid') and process_start(pending['shellPid'])!=pending.get('shellStart')):
+     if pending and time.monotonic()>=rollback_retry_at and preview_expired(pending):
       try:rollback()
       except (OSError,ValueError) as error:
        report_rollback_failure(error);rollback_failures+=1

@@ -94,10 +94,17 @@ class RecoveryTests(unittest.TestCase):
    panel.write_text('{"height":56}')
    result=m.dispatch('restore-startup',dict(revision=review['revision'],sections=['dock.json']))
    self.assertTrue(result['reviewChanged']);self.assertFalse(m.JOURNAL.exists())
-   result=m.dispatch('restore-startup',dict(revision=result['startupReview']['revision'],sections=['dock.json']))
+   result=m.dispatch('restore-startup',dict(revision=result['startupReview']['revision'],sections=['dock.json']),shell_pid=os.getpid())
    self.assertTrue(result['pending']);self.assertIs(json.loads(dock.read_text())['private'],True)
    self.assertEqual(panel.read_text(),'{"height":56}')
-   m.rollback(False)
+   pending=m.read_preview()
+   self.assertEqual(pending['shellPid'],os.getpid())
+   with patch.object(m,'snapshot',side_effect=OSError('disk full')):
+    with self.assertRaises(OSError):m.dispatch('confirm',dict(token=pending['token']))
+   self.assertEqual(m.read_preview(),pending)
+   with patch.object(m,'process_start',return_value='different'):
+    m.dispatch('confirm',dict(token=pending['token']))
+   self.assertFalse(m.preview_present())
    self.assertEqual(dock.read_text(),'{"private":1}')
  def test_real_runner_switches_to_safe_shell_after_two_child_crashes(self):
   import socket
