@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         path=shell/"modules/launcher/Content.qml"
         path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property var tool: list.currentList?.currentItem?.modelData?.key ?? \"\"\n    readonly property bool searchFocused: searchObject.activeFocus",1))
         path = shell/'shell.qml'; source = path.read_text().replace("Chalk { blocked:", "Chalk { id: chalk; blocked:").replace('ShortcutHelp { authenticationActive:', 'ShortcutHelp { id: hints; authenticationActive:').replace('SwitcherModule.WindowSwitcher {}', '''SwitcherModule.WindowSwitcher {}
-    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({tasks:ShellState.componentsFor(Quickshell.screens[0]).panels.dock.motionButtons.filter(b=>b.visible && b.objectName==="dockTaskButton").map(b=>{const p=b.mapToItem(null,b.width/2,b.height/2);return {x:p.x,y:p.y,ids:b.windows.map(w=>w.lastIpcObject.address)}}),interactive:chalk.interactive,tool:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.tool,ink:chalk.count,colour:chalk.colour,drawing:chalk.drawing,ready:StartupPerformance.firstFrame,focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.candidates.length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
+    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({tasks:ShellState.componentsFor(Quickshell.screens[0]).panels.dock.motionButtons.filter(b=>b.visible && b.objectName==="dockTaskButton").map(b=>{const p=b.mapToItem(null,b.width/2,b.height/2);return {x:p.x,y:p.y,ids:b.windows.map(w=>w.lastIpcObject.address)}}),interactive:chalk.interactive,tool:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.tool,ink:chalk.count,colour:chalk.colour,drawing:chalk.drawing,ready:StartupPerformance.firstFrame,focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.taskList().length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
         function applyProfile(name: string): string {
             ShortcutEditor.configure({profile:name});
             return ShortcutEditor.error || ShortcutEditor.settings.profile;
@@ -67,8 +67,10 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         resize_nested_compositor(compositor.pid); env.update(WAYLAND_DISPLAY=instance['wl_socket'], HYPRLAND_INSTANCE_SIGNATURE=instance['instance'])
         def ctl(*args): return subprocess.check_output(['hyprctl','-i',instance['instance'],*args],text=True,timeout=8).strip()
         assert not ctl('configerrors'),ctl('configerrors')
-        for i in range(2):
+        keys_only = bool(os.environ.get("HICS_TEST_SWITCHER_KEYS"))
+        def spawn_client(i):
             app=subprocess.Popen(['kitty','--class','org.hics.Switcher'+str(i),'--title','Switcher '+str(i),'-o','confirm_os_window_close=0','sleep','180'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); processes.append(app)
+        for i in range(2):spawn_client(i)
         wait(lambda:len(json.loads(ctl('-j','clients')))>=2,'Windows not mapped')
         qsenv=dict(env,QT_QPA_PLATFORM='wayland',**snapshot_qml_runtime(ROOT,base))
         qlog=(base/'shell.log').open('w'); qs=subprocess.Popen([QS,'-p',str(shell)],env=qsenv,stdout=qlog,stderr=subprocess.STDOUT); processes.append(qs)
@@ -82,7 +84,7 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         for address in addresses:
             ctl('eval','hl.dispatch(hl.dsp.focus({window=hl.get_window('+json.dumps('address:'+address)+')}))')
             wait(lambda:(s:=state()) and s['active']==address,'Shell did not observe focus')
-        for clear in (False,True):
+        for clear in (() if keys_only else (False,True)):
             qs.terminate();qs.wait(timeout=6)
             if clear:
                 ctl("eval","hl.plugin.hyprbars.clear_focus()")
@@ -117,6 +119,67 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         keyboard=subprocess.Popen([str(base/'keyboard')],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1); processes.append(keyboard); assert keyboard.stdout.readline().strip()=='ready'
         def send(key,pressed):
             keyboard.stdin.write(f'key {key} {pressed}\n');keyboard.stdin.flush();assert keyboard.stdout.readline().strip()=='ok'
+        def tap(alt):
+            keyboard.stdin.write(f'tap {alt}\n');keyboard.stdin.flush();assert keyboard.stdout.readline().strip()=='ok'
+        def shortcut(alt=56,hold=0):
+            send(alt,1);send(15,1)
+            if hold: time.sleep(hold)
+            send(alt,0);send(15,0)
+        def active():return json.loads(ctl('-j','activewindow')).get('address')
+        def check_switcher_keys():
+            for alt in (56,100):
+                previous=active();send(alt,1);send(15,1);send(alt,0)
+                wait(lambda:active()!=previous,'Alt release did not activate selection while Tab remained held')
+                wait(lambda:(s:=state()) and not s['opened'],'Alt release did not close switcher while Tab remained held')
+                send(15,0)
+                for i in range(12):
+                    previous=active()
+                    shortcut(alt)
+                    wait(lambda:active()!=previous,lambda:f'Window did not switch after fast release {alt}, iteration {i}: '+(base/'shell.log').read_text()[-4000:])
+                    wait(lambda:(s:=state()) and not s['opened'],f'Switcher stuck after fast release {alt}, iteration {i}')
+                send(alt,1);send(15,1);send(15,0)
+                wait(lambda:(s:=state()) and s['opened'] and s['count']>=2,'Switcher did not open while holding Alt')
+                send(alt,0);wait(lambda:(s:=state()) and not s['opened'],'Switcher did not close on Alt release')
+                for i in range(10):
+                    previous=active();tap(alt)
+                    wait(lambda:active()!=previous,f'Batched Alt+Tab did not switch window: {alt}, iteration {i}')
+                    wait(lambda:(s:=state()) and not s['opened'],'Switcher stuck after batched release')
+            previous=active();send(56,1);send(15,1);send(15,0)
+            wait(lambda:(s:=state()) and s['opened'],'Switcher did not open for Escape test')
+            for code, last in [(102,False),(109,True),(104,False),(107,True)]:
+                send(code,1);send(code,0)
+                wait(lambda:(s:=state()) and s['opened'] and s['index']==(s['count']-1 if last else 0),
+                     f'Switcher boundary navigation failed for key {code}')
+            print('PASS: Alt+Tab Home, Page Down, Page Up and End on a single page',flush=True)
+            first=state()['index'];send(15,1);send(15,0)
+            wait(lambda:(s:=state()) and s['opened'] and s['index']!=first,'Repeated Tab did not change selection')
+            send(1,1);send(1,0);send(56,0)
+            wait(lambda:(s:=state()) and not s['opened'],'Escape did not close switcher')
+            assert active()==previous,'Escape unexpectedly activated another window'
+            send(56,1);send(15,1);send(15,0)
+            wait(lambda:(s:=state()) and s['opened'],'Switcher did not open for keypad Enter')
+            send(96,1);send(96,0)
+            wait(lambda:(s:=state()) and not s['opened'] and active()!=previous,'Keypad Enter did not activate selection')
+            send(56,0)
+        if keys_only:
+            check_switcher_keys()
+            total=18
+            for i in range(2,total):spawn_client(i)
+            wait(lambda:state()['candidates']==total,'Missing multi-page clients')
+            send(56,1);send(15,1);send(15,0)
+            wait(lambda:state()['count']==total,'Incomplete switcher grid')
+            send(102,1);send(102,0)
+            wait(lambda:state()['index']==0,'Home did not select the first window')
+            send(109,1);send(109,0)
+            page=wait(lambda:(s:=state()) and 0<s['index']<total-1 and s,lambda:'Page Down failed '+str(state()['index']))
+            ctl('eval','hl.dispatch(hl.dsp.window.close({window=hl.get_window('+json.dumps('address:'+page['selection'])+')}))')
+            wait(lambda:(s:=state()) and s['count']==total-1 and s['selection'] and s['selection']!=page['selection'],
+                 'Closed client remained selected')
+            send(104,1);send(104,0)
+            wait(lambda:state()['index']==0,'Page Up did not return to first window')
+            send(1,1);send(1,0);send(56,0)
+            print('PASS: keypad Enter, multi-page navigation and closing the selected client',flush=True)
+            raise SystemExit(0)
         for flag,suffix in [('client-header','.h'),('private-code','.c')]:
             subprocess.run(['wayland-scanner',flag,str(fixture/'wlr-virtual-pointer-unstable-v1.xml'),str(base/('virtual-pointer'+suffix))],check=True)
         subprocess.run(['cc',str(fixture/'virtual-pointer.c'),str(base/'virtual-pointer.c'),'-I',str(base),*flags,'-o',str(base/'pointer')],check=True)
@@ -168,13 +231,6 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             path.unlink()
             wait(lambda:"hyprstack-area-picker" not in ctl("layers"),"Picker did not release seat")
         print("PASS: live and frozen rope capture in both drag directions",flush=True)
-        def tap(alt):
-            keyboard.stdin.write(f'tap {alt}\n');keyboard.stdin.flush();assert keyboard.stdout.readline().strip()=='ok'
-        def shortcut(alt=56,hold=0):
-            send(alt,1);send(15,1)
-            if hold: time.sleep(hold)
-            send(alt,0);send(15,0)
-        def active():return json.loads(ctl('-j','activewindow')).get('address')
         # Private Wayland display only. Exercise a real image selection and
         # verify delivery in a Qt text field, not just activewindow metadata.
         assert env['WAYLAND_DISPLAY'] != os.environ.get('WAYLAND_DISPLAY')
@@ -378,30 +434,7 @@ app.exec()
         send(56,0)
         wait(lambda:active()==original['address'],'Could not restore minimized window')
         print('PASS: fullscreen round trip and minimized Alt+Tab capture',flush=True)
-        for alt in (56,100):
-            previous=active();send(alt,1);send(15,1);send(alt,0)
-            wait(lambda:active()!=previous,'Alt release did not activate selection while Tab remained held')
-            wait(lambda:(s:=state()) and not s['opened'],'Alt release did not close switcher while Tab remained held')
-            send(15,0)
-            for i in range(12):
-                previous=active()
-                shortcut(alt)
-                wait(lambda:active()!=previous,lambda:f'Window did not switch after fast release {alt}, iteration {i}: '+(base/'shell.log').read_text()[-4000:])
-                wait(lambda:(s:=state()) and not s['opened'],f'Switcher stuck after fast release {alt}, iteration {i}')
-            send(alt,1);send(15,1);send(15,0)
-            wait(lambda:(s:=state()) and s['opened'] and s['count']>=2,'Switcher did not open while holding Alt')
-            send(alt,0);wait(lambda:(s:=state()) and not s['opened'],'Switcher did not close on Alt release')
-            for i in range(10):
-                previous=active();tap(alt)
-                wait(lambda:active()!=previous,f'Batched Alt+Tab did not switch window: {alt}, iteration {i}')
-                wait(lambda:(s:=state()) and not s['opened'],'Switcher stuck after batched release')
-        previous=active();send(56,1);send(15,1);send(15,0)
-        wait(lambda:(s:=state()) and s['opened'],'Switcher did not open for Escape test')
-        first=state()['index'];send(15,1);send(15,0)
-        wait(lambda:(s:=state()) and s['opened'] and s['index']!=first,'Repeated Tab did not change selection')
-        send(1,1);send(1,0);send(56,0)
-        wait(lambda:(s:=state()) and not s['opened'],'Escape did not close switcher')
-        assert active()==previous,'Escape unexpectedly activated another window'
+        check_switcher_keys()
         send(56,1);send(15,1);send(15,0)
         wait(lambda:(s:=state()) and s['opened'],'Switcher did not open for pointer activation')
         subprocess.run([QS,'ipc','--pid',str(qs.pid),'call','switcherTest','accept'],env=qsenv,check=True,capture_output=True,timeout=8)
