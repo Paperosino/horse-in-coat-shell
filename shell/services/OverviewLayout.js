@@ -158,11 +158,19 @@ function neighbor(frames, index, dx, dy, preferredX) {
         // A centred short row can be closer horizontally than the next card
         // in this row. Only consider the requested row in the stacking grid.
         if (from.gridRow !== undefined && frame.gridRow !== from.gridRow + dy) return;
+        // Dwindle has no column indices. Cross only a shared edge: a window
+        // beside a tall tile is not also its up/down neighbour.
+        if (from.gridRow === undefined && (dx
+                ? frame.y >= from.y + from.height || from.y >= frame.y + frame.height
+                : frame.x >= from.x + from.width || from.x >= frame.x + frame.width)) return;
         var x = frame.x + frame.width / 2 - fx, y = frame.y + frame.height / 2 - fy;
         var forward = x * dx + y * dy, sideways = Math.abs(x * dy - y * dx);
         if (forward <= 1) return;
-        var candidate = forward + sideways * 2.5;
-        if (candidate < score) {score = candidate; best = i;}
+        // Prefer the nearest facing edge even when a very wide tile has a
+        // distant centre. Keep the stable frame order on subpixel ties.
+        const gap = dx ? forward - (from.width + frame.width) / 2 : forward - (from.height + frame.height) / 2;
+        var candidate = from.gridRow === undefined ? Math.max(0, gap) + sideways : forward + sideways * 2.5;
+        if (candidate < score - 0.001) {score = candidate; best = i;}
     });
     return best;
 }
@@ -196,15 +204,20 @@ function groupWindows(snapshot) {
 
 function navigate(snapshot, selected, workspace, direction, frames, preferredX) {
     var windows = snapshot.windows || [];
+    if (snapshot.mode === "scrolling") {
+        if (direction === "UP") direction = "K";
+        else if (direction === "DOWN") direction = "J";
+    }
     if (direction === "HOME" || direction === "END") {
         const group = windows.filter(w => w.workspace === workspace);
         const edge = group[direction === "HOME" ? 0 : group.length - 1];
         return {address: edge?.address ?? "", workspace: workspace};
     }
-    if (!["H", "J", "K", "L"].includes(direction) && !(snapshot.mode === "stacking" && ["UP", "DOWN"].includes(direction)))
+    const desktopStep = direction === "J" || direction === "K";
+    if (!desktopStep && !["H", "L", "UP", "DOWN"].includes(direction))
         return {address: selected, workspace: workspace};
-    if (snapshot.mode === "stacking") {
-        if (direction === "J" || direction === "K") {
+    if (snapshot.mode === "stacking" || (snapshot.mode === "tiling" && !desktopStep)) {
+        if (desktopStep) {
             var bank = snapshot.workspaces || [workspace], i = bank.indexOf(workspace);
             var destination = bank[i + (direction === "J" ? 1 : -1)];
             if (destination === undefined) return {address:selected, workspace:workspace};
@@ -219,7 +232,7 @@ function navigate(snapshot, selected, workspace, direction, frames, preferredX) 
         return {address: index < 0 ? "" : frames[index].address, workspace: workspace};
     }
     var chosen = windows.find(function(w) { return w.address === selected; });
-    if (direction === "J" || direction === "K") {
+    if (desktopStep) {
         var ids = workspaceIds(snapshot);
         var at = ids.indexOf(workspace);
         var next = at + (direction === "J" ? 1 : -1);

@@ -212,11 +212,7 @@ class Scene {
                 return;
             }
             const auto keyboard = g_pSeatManager->m_keyboard.lock();
-#ifdef HICS_HYPRLAND_057
             const uint32_t mods = keyboard ? static_cast<uint32_t>(keyboard->getModifiers()) : 0u;
-#else
-            const uint32_t mods = keyboard ? static_cast<uint32_t>(keyboard->getModifiers()) : 0u;
-#endif
             std::string action;
             switch (event.keycode) {
                 case 1: action = "overviewCancel"; break;
@@ -227,8 +223,10 @@ class Scene {
                 case 28: case 96: action = "overviewAccept"; break;
                 case 15: action = mods & static_cast<uint32_t>(Input::HL_MODIFIER_SHIFT) ? "overviewBackcycle" : "overviewCycle"; break;
                 case 35: case 105: action = "overviewH"; break;
-                case 36: case 108: action = m_stacking ? "overviewRowDown" : "overviewJ"; break;
-                case 37: case 103: action = m_stacking ? "overviewRowUp" : "overviewK"; break;
+                // Let the layout resolve arrow keys. Page keys and the wheel
+                // always address the desktop strip, even in a split layout.
+                case 36: case 108: action = "overviewRowDown"; break;
+                case 37: case 103: action = "overviewRowUp"; break;
                 case 38: case 106: action = "overviewL"; break;
                 case 24: if (mods & static_cast<uint32_t>(Input::HL_MODIFIER_META)) action = "overview"; break;
                 case 16: if (mods & static_cast<uint32_t>(Input::HL_MODIFIER_META)) action = "overviewClose"; break;

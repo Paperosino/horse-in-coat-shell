@@ -220,6 +220,23 @@ console.log("PASS weather providers, country search, coordinates and fallback or
 
 {
     const layout = load("services/OverviewLayout.js");
+    const frames = [["a",0,0,500,700],["b",510,0,200,345],["c",510,355,200,345],
+                    ["other",501,0,8,700]].map(([address,x,y,width,height])=>({address,x,y,width,height}));
+    const s = {mode:"tiling",dynamicDesktops:true,workspaces:[1,2],
+               windows:frames.map(f=>({workspace:f.address==="other"?2:1,address:f.address}))};
+    for (const [from,key,to] of [["a","L","b"],["a","UP","a"],["a","DOWN","a"],
+                                ["b","DOWN","c"],["c","UP","b"],["c","H","a"],["b","L","b"]]) {
+        assert.equal(layout.navigate(s,from,1,key,frames).address,to);
+    }
+    assert.equal(layout.navigate(s,"b",1,"J",frames).address,"other");
+    s.mode="scrolling";
+    assert.equal(layout.navigate(s,"b",1,"DOWN",frames).workspace,2);
+    assert.equal(layout.navigate(s,"other",2,"UP",frames).workspace,1);
+    console.log("PASS: split-edge navigation and separate desktop keys in tiling overview");
+}
+
+{
+    const layout = load("services/OverviewLayout.js");
     for (const mode of ["tiling", "scrolling"]) {
         const s = {mode, dynamicDesktops:true, workspaces:[7,3,8], windows:[
             {workspace:7,address:"origin",column:3},

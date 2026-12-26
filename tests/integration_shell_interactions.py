@@ -1072,6 +1072,47 @@ ShellRoot {
         wait(lambda:not state()['overview'],'Could not dismiss recovered overview')
         print('PASS: watchdog reset, recovery and first reopen')
         raise SystemExit(0)
+    if os.environ.get("HICS_TEST_OVERVIEW_TILING"):
+        wait(lambda:state()["snapReady"]==2,"No clients")
+        assert ctl('repl','return hyprstack_layouts.set_mode("tiling")')=='true'
+        wait(lambda:not window(a)['floating'] and not window(b)['floating'],'Dwindle did not tile clients')
+        c=launch(['kitty','--class','org.hics.ThirdTile','sleep','60'])
+        wait(lambda:state()['snapReady']==3 and all(settled(p) for p in (a,b,c)),'Tiles not settled')
+        ctl('repl','hyprstack_layouts.desktop_state(hl.get_active_monitor(), {action="add"})')
+        command('openOverview')
+        wait(lambda:state()['nativeOverview'] and len(state()['overviewFrames'])==3,'No tile frames')
+        initial=state()
+        frames=initial['overviewFrames']
+        tall=max(frames,key=lambda f:f['height'])
+        top,bottom=sorted((f for f in frames if f!=tall),key=lambda f:f['y'])
+        assert top['x']==bottom['x'] and tall['height']>top['height'],frames
+        toward=106 if tall['x']<top['x'] else 105
+        away=105 if toward==106 else 106
+        def press(code):
+            send(keyboard,f'key {code} 1');send(keyboard,f'key {code} 0')
+        def select(code,frame):
+            press(code)
+            wait(lambda:state()['overviewAddress']==frame['address'],lambda:(code,frame,state()['overviewAddress']),3)
+            assert state()['overviewWorkspace']==initial['overviewWorkspace']
+        for _ in range(3):
+            previous=state()['overviewAddress']
+            if previous==tall['address']:break
+            press(15)
+            wait(lambda:state()['overviewAddress']!=previous,'Tab did not cycle')
+        assert state()['overviewAddress']==tall['address']
+        select(toward,top)
+        select(108,bottom)
+        select(103,top)
+        select(36,bottom)
+        select(37,top)
+        select(away,tall)
+        press(109)
+        wait(lambda:state()['overviewWorkspace']!=initial['overviewWorkspace'],'Page Down did not switch desktop')
+        select(104,tall)
+        press(28)
+        wait(lambda:not state()['overview'] and json.loads(ctl('activewindow','-j')).get('address')==tall['address'],'Enter missed selected tile')
+        print('PASS: tiling overview navigates native splits, switches desktops and activates the selected client')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_OVERVIEW_ROWS"):
         for i in range(5):
             launch(['kitty','--class','org.hics.Grid'+str(i),'sleep','60'])
