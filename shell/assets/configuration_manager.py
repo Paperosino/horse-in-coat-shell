@@ -399,6 +399,19 @@ def make_preset(key):
   files[name]=json.dumps(merge(current,json.loads(text)),ensure_ascii=False,indent=2)
  return dict(version=1,name=preset['name'],files=files)
 
+def review_startup(files,before):
+ # Compare JSON values, ignoring formatting and absent default sections.
+ # Return counts only. Keys can include private application identifiers.
+ rows=[]
+ for name,text in files.items():
+  current=strict_object(before.get(name,'{}'))
+  saved=strict_object(text)
+  count=sum(k not in current or k not in saved or digest(current[k])!=digest(saved[k])
+            for k in current.keys()|saved.keys())
+  if count:rows.append({'section':name,'count':count})
+ revision=digest([files,{name:before.get(name) for name in files}])
+ return dict(sections=rows,revision=revision)
+
 def startup_checkpoint():
  try:
   from shell_recovery import good
@@ -442,11 +455,13 @@ def dispatch(op,p,shell_pid=None):
   files=gather(True);d=dict(version=1,id=str(uuid.uuid4()),name=name,created=time.time(),sections=sorted(files),files=files)
   if len(profiles())>=64:raise ValueError('At most 64 appearance profiles are supported')
   atomic_json(PROFILES/(d['id']+'.json'),d,private=True)
- elif op in ('inspect-profile','preview-profile','inspect-history','restore-history','restore-startup','preset','inspect-import','import-profile'):
-  if op=='restore-startup':
+ elif op in ('inspect-profile','preview-profile','inspect-history','restore-history','inspect-startup','restore-startup','preset','inspect-import','import-profile'):
+  if op in ('inspect-startup','restore-startup'):
    from shell_recovery import good
    d=good(STATE/'shell-startup-good.json')
    if not d:raise ValueError('No working startup checkpoint is available')
+   if op=='inspect-startup':
+    return {**state(),'startupReview':review_startup(d['files'],gather())}
    d={**d,'name':'Working startup configuration'}
    # The preview must survive the intentional transition from the recovery UI
    # to the normal shell. The independent 30-second deadline still applies.
@@ -471,7 +486,12 @@ def dispatch(op,p,shell_pid=None):
    if display_folder and read_json(display_folder/'pending.json'):raise ValueError('Confirm display changes before previewing a desktop profile')
    files=d['files'];selected=p.get('sections',list(files))
    if not isinstance(selected,list) or not selected or set(selected)-set(files):raise ValueError('Select configuration sections to restore')
-   files={name:files[name] for name in selected};before=gather();snapshot('Before '+d.get('name','restore'),False)
+   before=gather()
+   if op=='restore-startup' and 'revision' in p:
+    review=review_startup(files,before)
+    if review['revision']!=p['revision'] or set(selected)-{r['section'] for r in review['sections']}:
+     return {**state(),'startupReview':review,'reviewChanged':True}
+   files={name:files[name] for name in selected};snapshot('Before '+d.get('name','restore'),False)
    journal=dict(token=str(uuid.uuid4()),name=d.get('name','Profile'),deadline=time.time()+30,deadlineMonotonic=time.monotonic()+30,shellPid=shell_pid,shellStart=process_start(shell_pid),before={k:before.get(k) for k in files},absent=[k for k in files if k!='widgets.json' and not (target(k).exists() or target(k).is_symlink())],applied=files)
    if len(json.dumps(journal,ensure_ascii=False,indent=2).encode())>MAX_PREVIEW_BYTES:raise ValueError('Configuration preview journal exceeds 32 MiB')
    atomic_json(JOURNAL,journal,private=True)

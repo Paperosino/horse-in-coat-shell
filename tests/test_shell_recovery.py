@@ -79,6 +79,26 @@ class RecoveryTests(unittest.TestCase):
    m.rollback(False)
   self.assertEqual(json.loads(f.read_text())['appearance']['scale'],2)
   self.assertEqual(display.read_text(),'{"keep":true}')
+ def test_review_startup_selection_and_stale_preview(self):
+  r=self.r;m=self.configuration_manager
+  r.CONFIG.mkdir(parents=True,exist_ok=True)
+  dock=r.CONFIG/'dock.json';panel=r.CONFIG/'panels.json'
+  dock.write_text('{"private":true}');panel.write_text('{"height":32}')
+  self.assertTrue(r.healthy(r.candidate()))
+  dock.write_text('{"private":1}');panel.write_text('{"height":40}')
+  (r.CONFIG/'effects.json').write_text('{ }')
+  with patch.object(m,'apply_files',side_effect=lambda files,*args:[m.write_text(m.target(k),v) for k,v in files.items()]),patch.object(m,'runtime',return_value=self.base/'runtime'):
+   review=m.dispatch('inspect-startup',{})['startupReview']
+   self.assertEqual({row['section'] for row in review['sections']},{'dock.json','panels.json'})
+   self.assertNotIn('private',json.dumps(review))
+   panel.write_text('{"height":56}')
+   result=m.dispatch('restore-startup',dict(revision=review['revision'],sections=['dock.json']))
+   self.assertTrue(result['reviewChanged']);self.assertFalse(m.JOURNAL.exists())
+   result=m.dispatch('restore-startup',dict(revision=result['startupReview']['revision'],sections=['dock.json']))
+   self.assertTrue(result['pending']);self.assertIs(json.loads(dock.read_text())['private'],True)
+   self.assertEqual(panel.read_text(),'{"height":56}')
+   m.rollback(False)
+   self.assertEqual(dock.read_text(),'{"private":1}')
  def test_real_runner_switches_to_safe_shell_after_two_child_crashes(self):
   import socket
   import session_runner as runner
