@@ -202,7 +202,7 @@ ShellRoot {
  function find(item,name){if(item.objectName===name)return item;for(const child of item.children??[]){const found=find(child,name);if(found)return found;}return null;}
  function powerIcon(item){if(item.text==="power_settings_new"&&item.visible)return item;for(const child of item.children??[]){const found=powerIcon(child);if(found)return found;}return null;}
  function audioIcon(item){if(item.name==="audio"&&item.visible)return item;for(const child of item.children??[]){const found=audioIcon(child);if(found)return found;}return null;}
- function actions(item,result){if(item.objectName?.startsWith("windowAction_"))result.push({name:item.objectName,box:box(item),focused:item.menuFocused});for(const child of item.children??[])actions(child,result);}
+ function actions(item,result){if(item.objectName?.startsWith("windowAction_"))result.push({name:item.objectName,icon:item.icon,box:box(item),focused:item.menuFocused});for(const child of item.children??[])actions(child,result);}
  function calendarAligned(panel) {
     const row=find(panel,"calendarWeekdays"), grid=find(panel,"calendarDates");
     if (!row || !grid || !grid.visible) return false;
@@ -686,6 +686,12 @@ ShellRoot {
             click(x+100,y-16,273)
             wait(lambda:state()["menu"],"Title menu did not open")
         open_title_menu()
+        if os.environ.get("HICS_TEST_MENU_SPECIAL"):
+            ctl("repl",'hl.dispatch(hl.dsp.focus({workspace="special:music"}))')
+            wait(lambda:json.loads(ctl('-j','monitors'))[0]['specialWorkspace']['name']=='special:music','Special workspace missing')
+            wait(lambda:not state()["menu"],"Title menu survived special desktop activation",3)
+            print("PASS: title menu closes on special workspace activation")
+            raise SystemExit(0)
         origin=window(a)["workspace"]["id"]
         ctl("repl",'hl.dispatch(hl.dsp.focus({workspace="2"}))')
         wait(lambda:json.loads(ctl("-j","activeworkspace"))["id"]==2,"Desktop did not change")
@@ -793,6 +799,44 @@ ShellRoot {
             assert reply=="true",reply
             if assist: wait(lambda:'snap-assist' in ctl('layers'),'No picker')
         wait(lambda:state()["snapReady"]==2,"No shell clients")
+        if os.environ.get("HICS_TEST_SNAP_MENU"):
+            def action(op):
+                w=window(a)
+                ctl("repl","hyprstack_layouts.action("+",".join(json.dumps(v) for v in (op,w["address"],w["stableId"]))+")")
+            wait(lambda:settled(a),'Initial geometry not ready')
+            original=window(a)['size']
+            snap(a,'left')
+            escape()
+            wait(lambda:'snap-assist' not in ctl('layers') and window(a)['size'][0]==640 and settled(a),'Left snap failed')
+            action('center')
+            wait(lambda:abs(window(a)['at'][0]-320)<3 and settled(a),'Center failed')
+            snap(b,'right')
+            wait(lambda:state()['snapGrid'][0]==1,'Centered window still occupies the left slot')
+            escape()
+            wait(lambda:'snap-assist' not in ctl('layers'),'Picker remained open')
+            action('size-reset')
+            wait(lambda:window(a)['size']==original and settled(a),'Pre-snap dimensions not restored')
+            action('maximize')
+            wait(lambda:window(a)['size'][0]==1280 and settled(a),'Maximize failed')
+            def check_maximize_icon(icon):
+                x,y=window(a)['at']
+                click(x+100,y-16,273)
+                wait(lambda:state()['menu'] and any(row['name']=='windowAction_maximize' and row['icon']==icon for row in state()['actions']),'Wrong maximize icon: '+icon,4)
+                escape()
+                wait(lambda:not state()['menu'],'Title menu stayed open')
+            check_maximize_icon('filter_none')
+            action('center')
+            wait(lambda:window(a)['size']==original and settled(a),'Center did not unmaximize')
+            assert abs(window(a)['at'][0]-(1280-original[0])/2)<3
+            check_maximize_icon('crop_square')
+            snap(a,'left',False)
+            wait(lambda:window(a)['size'][0]==640 and settled(a),'Second snap failed')
+            action('size-down')
+            wait(lambda:window(a)['size'][0]<640 and settled(a),'Manual resize failed')
+            snap(b,'right')
+            wait(lambda:state()['snapGrid'][0]==1,'Resized window still occupies its slot')
+            print("PASS: manual center and resize release snap slots, reset restores size and maximize icons track state")
+            raise SystemExit(0)
         if os.environ.get("HICS_TEST_SNAP_SCREEN"):
             assert ctl("output","create","headless","HICS-SNAP").strip()=="ok"
             wait(lambda:len(json.loads(ctl("-j","monitors")))==2,"Second output missing")
