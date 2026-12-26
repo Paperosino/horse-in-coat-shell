@@ -83,6 +83,10 @@ Singleton {
         return Math.max(32, Math.min(64, Math.round(value ?? 44)));
     }
 
+    function numberOr(value: var, fallback: real): real {
+        return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+    }
+
     function persist(): void {
         if (loaded)
             storage.setText(JSON.stringify({ windowPreviews: windowPreviews, notificationBadges: notificationBadges, badgeSource: badgeSource, enabled: enabled, autoHide: autoHide, position: position, iconSize: iconSize, menuButtonPosition: menuButtonPosition, animations: animations, windowAnimations: windowAnimations, lift: lift, magnification: magnification, spread: spread, damping: damping, animationDuration: animationDuration }));
@@ -98,6 +102,7 @@ Singleton {
         onLoaded: {
             try {
                 const data = JSON.parse(text());
+                if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Expected dock settings object");
                 root.windowPreviews = data.windowPreviews !== false;
                 root.notificationBadges = data.notificationBadges !== false;
                 root.badgeSource = ["both", "applications", "notifications"].includes(data.badgeSource) ? data.badgeSource : "both";
@@ -105,14 +110,14 @@ Singleton {
                 root.autoHide = data.autoHide === true;
                 root.position = root.sanitizePosition(data.position);
                 root.menuButtonPosition = data.menuButtonPosition === "start" ? "start" : "end";
-                root.iconSize = root.clampIconSize(data.iconSize);
+                root.iconSize = root.clampIconSize(root.numberOr(data.iconSize, 44));
                 root.animations = data.animations !== false;
                 root.windowAnimations = data.windowAnimations !== false;
-                root.lift = Math.max(8, Math.min(40, Number(data.lift ?? 28)));
-                root.magnification = Math.max(1, Math.min(1.5, Number(data.magnification ?? 1.35)));
-                root.spread = Math.max(36, Math.min(120, Number(data.spread ?? 64)));
-                root.damping = Math.max(0.55, Math.min(1, Number(data.damping ?? 0.8)));
-                root.animationDuration = Math.max(240, Math.min(700, Number(data.animationDuration ?? 420)));
+                root.lift = Math.max(8, Math.min(40, root.numberOr(data.lift, 28)));
+                root.magnification = Math.max(1, Math.min(1.5, root.numberOr(data.magnification, 1.35)));
+                root.spread = Math.max(36, Math.min(120, root.numberOr(data.spread, 64)));
+                root.damping = Math.max(0.55, Math.min(1, root.numberOr(data.damping, 0.8)));
+                root.animationDuration = Math.max(240, Math.min(700, root.numberOr(data.animationDuration, 420)));
             } catch (error) {
                 console.warn(`Unable to load dock preferences: ${error}`);
             }

@@ -247,6 +247,17 @@ ShellRoot {
   }
   function weatherGeneration():int { return Weather.locationGeneration; }
   function weatherRequests():int { return Weather.requests; }
+  function configProbe():string {
+   const client=Hypr.toplevels.values.find(w=>w.lastIpcObject?.stableId);
+   if(!client)return "null";
+   const key=client.lastIpcObject.address, original=Hypr.windowStates;
+   const fixture={};fixture[key]={id:"stale",minimized:{workspace:1}};
+   Hypr.windowStates=fixture;
+   const wrong=Hypr.isMinimized(client);
+   Hypr.windowStates=original;
+   return JSON.stringify([wrong,Hypr.layoutMode,Hypr.workspaceCount,DockConf.iconSize,DockConf.lift,
+       Hypr.stableHex("0x00AB"),Hypr.stableHex(171)]);
+  }
   function calendar():string {
    const panel=ShellState.componentsFor(win.screen).panels.dashboard;
    const grid=find(panel,"calendarDates"), marker=find(panel,"calendarToday");
@@ -510,6 +521,20 @@ ShellRoot {
         for app,title,expected_float in (('steam','Friends List',True),('PortProton','Загрузка',True),('steam','Steam',False)):
             probe=launch(['kitty','--class',app,'--title',title,'sleep','60'])
             wait(lambda:window(probe)['floating']==expected_float,lambda:(app,title,window(probe)))
+        raise SystemExit(0)
+    if os.environ.get("HICS_TEST_INVALID_SETTINGS"):
+        wait(lambda:state()["snapReady"]==2,"No clients")
+        folder=base/'config/hics'
+        def probe():return json.loads(ipc('configProbe'))
+        (folder/'layouts.json').write_text('{"mode":')
+        (folder/'workspaces.json').write_text('{"count":3.9}')
+        (folder/'dock.json').write_text('{"enabled":true,"lift":"broken","iconSize":51}')
+        wait(lambda:probe()==[False,'stacking',3,51,28,'ab','ab'],lambda:probe())
+        (folder/'layouts.json').write_text('{"mode":"tiling"}')
+        (folder/'workspaces.json').write_text('{"count":"broken"}')
+        (folder/'dock.json').write_text('{"enabled":true,"lift":32,"iconSize":42}')
+        wait(lambda:probe()==[False,'tiling',10,42,32,'ab','ab'],lambda:probe())
+        print('PASS: stale window ID, malformed config and subsequent live updates')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_OVERVIEW_KEYS"):
         wait(lambda:state()["snapReady"]==2,"No clients")

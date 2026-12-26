@@ -106,7 +106,31 @@ Singleton {
     }
 
     function windowState(toplevel: HyprlandToplevel): var {
-        return windowStates[toplevel?.lastIpcObject?.address] ?? {};
+        const ipc = toplevel?.lastIpcObject;
+        const record = windowStates[ipc?.address];
+        if (!record) return {};
+        // Old snapshots can lack an ID. Compare hex strings without losing
+        // precision on recent compositors, matching utils/identity.lua.
+        if (record.id !== undefined && ipc?.stableId !== undefined && record.id !== ipc.stableId) {
+            if (stableHex(record.id) !== stableHex(ipc.stableId)) return {};
+        }
+        return record;
+    }
+
+    function stableHex(value: var): string {
+        if (typeof value === "number")
+            return Number.isSafeInteger(value) && value >= 0 ? value.toString(16) : "";
+        return String(value).toLowerCase().replace(/^0x/, "").replace(/^0+(?=.)/, "");
+    }
+
+    function stateObject(source: string): var {
+        try {
+            const state = JSON.parse(source);
+            if (state && typeof state === "object" && !Array.isArray(state)) return state;
+        } catch (error) {
+            // Keep the last complete snapshot until the writer finishes.
+        }
+        return null;
     }
 
     function isMinimized(toplevel: HyprlandToplevel): bool {
@@ -382,7 +406,8 @@ Singleton {
         printErrors: false
         onFileChanged: reload()
         onLoaded: {
-            const state = JSON.parse(text());
+            const state = root.stateObject(text());
+            if (!state) return;
             root.desktopOrders = state.desktopOrders ?? {};
             root.desktopSlots = state.desktopSlots ?? {};
             root.windowStates = state.windows ?? {};
@@ -395,7 +420,8 @@ Singleton {
         printErrors: false
         onFileChanged: reload()
         onLoaded: {
-            const state = JSON.parse(text());
+            const state = root.stateObject(text());
+            if (!state) return;
             root.layoutMode = ["tiling","scrolling","stacking","canvas"].includes(state.mode ?? state.default_mode) ? (state.mode ?? state.default_mode) : "scrolling";
         }
     }
@@ -406,9 +432,11 @@ Singleton {
         printErrors: false
         onFileChanged: reload()
         onLoaded: {
-            const state = JSON.parse(text());
+            const state = root.stateObject(text());
+            if (!state) return;
             root.perMonitorWorkspaces = state.per_monitor === true;
-            root.workspaceCount = Math.max(1, state.count ?? 10);
+            const count = Number(state.count ?? 10);
+            root.workspaceCount = Number.isFinite(count) && count <= 2147483647 ? Math.max(1, Math.floor(count)) : 10;
             root.workspaceBases = state.monitor_bases ?? {};
         }
     }
