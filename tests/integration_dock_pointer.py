@@ -97,11 +97,15 @@ ShellRoot {
   if(!dock)return;
   let buttons=[],appsButtons=[],titles=[],clocks=[],captures=[];root.find(dock,"dockAppsButton",appsButtons);root.find(dock.previewSurface,"dockWindowCapture",captures);root.find(win.contentItem,"taskbarClock",clocks);root.find(dock,"dockTaskButton",buttons);root.find(dock,"dockWindowTitle",titles);
   const actionItems=[];root.find(dock.menuSurface,"dockApplicationAction",actionItems);
+  const closeItems=[],quitItems=[];
+  root.find(dock.menuSurface,"dockCloseWindow",closeItems);
+  root.find(dock.menuSurface,"dockForceQuit",quitItems);
   const browsers=[];root.find(dock,"browserFixture",browsers);
   const choice=browsers[0]?.currentItem;
   status.setText(JSON.stringify({menuReady:dock.menuSurface.progress===1,appActions:actionItems.map(item=>root.box(item)),cycle:DockConf.cycleWindows,lastActionPid:dock.lastActionPid,nextPid:dock.motionButtons[0]?.clickAction()?.window?.lastIpcObject?.pid,closePid:dock.closePid,hoverSlot:dock.motionButtons.indexOf(dock.pointerTask),offset:dock.testScroll.offset,limit:dock.testScroll.limit,menuFocus:dock.menuSurface.activeFocus,dockFocus:win.dockMenuFocus,ownsMenu:!!dock.menuTask,scans:dock.targetScans,shown:dock.visible,hidden:dock.hiddenFraction,edge:root.box(dock.parent.dockEdge),choice:choice ? root.box(choice) : null,query:browsers[0]?.search.text,overview:Overview.active,started:Overview.nativeStarted,selected:Overview.selectedWorkspace,screenSize:{w:win.width,h:win.height},key:dock.testKey,clicks:dock.testClicks,presses:dock.testPresses,cancels:dock.testCancels,dockWidth:dock.width,wavePosition:dock.wavePosition,hoverAmount:dock.hoverAmount,dockBox:root.box(dock),membraneShapes:dock.membraneShapes,membraneBounds:dock.membraneBounds,clipboard:win.screenState.clipboard,clipboardBox:root.box(ShellState.componentsFor(win.screen).panels.clipboard),listOpen:dock.listOpen,open:dock.menuOpen,warm:dock.previewWarm,hover:!!dock.hoveredWindow,preview:dock.previewSurface.visible,
    captureGeometry:captures[0]?root.box(captures[0]):null,hasContent:captures[0]?.hasContent??false,sourceSize:captures[0]?.sourceSize??null,source:!!dock.previewWindow?.wayland,previewReveal:dock.previewSurface.reveal,previewTitle:dock.previewWindow?.title??"",clocks:clocks.map(c=>root.box(c)),previewBox:root.box(dock.previewSurface),menu:root.box(dock.menuSurface),
    appsButtons:appsButtons.map(b=>Object.assign(root.box(b),{wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),
+   focusedClose:closeItems.findIndex(b=>b.keyFocused),focusedQuit:quitItems.findIndex(b=>b.keyFocused),
    buttons:buttons.map(b=>Object.assign(root.box(b),{visualInfo:root.visualInfo(b),badgeCount:b.badgeCount,key:b.modelData,identity:b.testIdentity,windowCount:b.windows.length,wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),focusedTitle:titles.findIndex(t=>t.keyFocused),titleNames:titles.map(t=>t.text),titles:titles.map(t=>root.box(t))}));
  }}
 }'''.replace('STATE',json.dumps(str(state))).replace('CONTROL',json.dumps(str(control))).replace('BADGE_EMITTER',json.dumps(str(base/'badge-emitter'))))
@@ -488,6 +492,18 @@ ShellRoot {
             assert hidden['titleNames'] in (['Window 1','Window 2'],['Окно 1','Окно 2']),hidden['titleNames']
             control.write_text('public')
             wait_for(lambda s:s.get('titleNames')==selected['titleNames'],3)
+            wait_for(lambda s:s.get('hasContent') and s.get('previewTitle')==selected['titleNames'][0],4)
+            for code,field in ((106,'focusedClose'),(106,'focusedQuit'),(106,'focusedQuit'),
+                               (105,'focusedClose'),(105,'focusedTitle'),(105,'focusedTitle'),(106,'focusedClose')):
+                keys([code])
+                wait_for(lambda s:s.get(field)==0 and s.get('previewTitle')==selected['titleNames'][0],2)
+            if os.getenv("HICS_MENU_SCREENSHOT"):
+                subprocess.run(["grim",os.environ["HICS_MENU_SCREENSHOT"]],env=env,check=True,timeout=5)
+            keys([103])
+            wait_for(lambda s:s.get('focusedTitle')==1 and s.get('previewTitle')==selected['titleNames'][1],2)
+            keys([106,108])
+            wait_for(lambda s:s.get('focusedTitle')==0 and s.get('previewTitle')==selected['titleNames'][0],2)
+            print('PASS: dock horizontal action navigation and vertical movement from actions',flush=True)
             keys([107])
             wait_for(lambda s:s.get('hasContent') and s.get('previewTitle')==selected['titleNames'][1],4)
             keys([102])

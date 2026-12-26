@@ -991,7 +991,10 @@ Item {
                 return;
             }
             const edge = key === Qt.Key_Home || key === Qt.Key_End;
-            const start = edge ? 0 : buttons.findIndex(b => b.keyFocused) + 1;
+            // Up and Down start at the current window even on its action buttons.
+            const start = edge ? 0 : buttons.findIndex(b => titlesOnly && taskMenu.focusedRow
+                ? b.objectName === "dockWindowTitle" && b.windowRow === taskMenu.focusedRow
+                : b.keyFocused) + 1;
             for (let i = 0; i < buttons.length; ++i) {
                 const button = buttons[(start + i) % buttons.length];
                 if (titlesOnly && button.objectName !== "dockWindowTitle") continue;
@@ -1076,6 +1079,24 @@ Item {
                     width: menuColumn.width
                     spacing: 2 * Tokens.scale
                     function focusTitle(): void { titleButton.focusButton(); }
+                    // Keep the preview on the same client across its actions.
+                    readonly property bool wantsPreview: root.previewsAllowed && (titleButton.hovered
+                        || closeButton.hovered || quitButton.hovered
+                        || titleButton.keyFocused || closeButton.keyFocused || quitButton.keyFocused)
+                    onWantsPreviewChanged: {
+                        if (wantsPreview) root.hoverWindow(modelData);
+                        else root.leaveWindow(modelData);
+                    }
+                    function stepAction(forward: bool): void {
+                        if (forward) {
+                            if (titleButton.keyFocused) closeButton.focusButton();
+                            else if (closeButton.keyFocused && quitButton.visible) quitButton.focusButton();
+                        } else if (quitButton.keyFocused) closeButton.focusButton();
+                        else focusTitle();
+                    }
+                    // Holding the arrow must not select Force quit in one press.
+                    Keys.onLeftPressed: event => { if (!event.isAutoRepeat) stepAction(LayoutMirroring.enabled); }
+                    Keys.onRightPressed: event => { if (!event.isAutoRepeat) stepAction(!LayoutMirroring.enabled); }
                     TaskMenuButton {
                         id: titleButton
                         windowRow: menuWindow
@@ -1084,14 +1105,6 @@ Item {
                         text: root.privateScreen ? Tr.tr("Window %1").arg(menuWindow.index + 1)
                                                  : menuWindow.modelData?.title ?? ""
                         onClicked: taskMenu.selectedTask.act("dock-activate", menuWindow.modelData)
-                        onKeyFocusedChanged: {
-                            if (keyFocused) root.hoverWindow(menuWindow.modelData);
-                            else if (!hovered) root.leaveWindow(menuWindow.modelData);
-                        }
-                        onHoveredChanged: {
-                            if (hovered) root.hoverWindow(menuWindow.modelData);
-                            else if (!keyFocused) root.leaveWindow(menuWindow.modelData);
-                        }
                     }
                     Row {
                         spacing: 6 * Tokens.scale
@@ -1100,6 +1113,7 @@ Item {
                         readonly property real actionHeight: Math.max(closeButton.implicitHeight, shellWindow ? 0 : quitButton.implicitHeight)
                         TaskMenuButton {
                             id: closeButton
+                            objectName: "dockCloseWindow"
                             windowRow: menuWindow
                             height: parent.actionHeight
                             wrapAction: true
