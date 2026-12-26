@@ -18,14 +18,20 @@ RowButton {
         selectedSections = [];
         review = result.startupReview;
     }
-    text: Tr.tr("Try working startup settings")
+    readonly property bool retrying: DesktopConfiguration.rollbackCount > 0
+    text: retrying ? Tr.tr("Retry settings rollback now") : Tr.tr("Try working startup settings")
     icon: "restore"
-    trailingIcon: "chevron_right"
-    subtext: DesktopConfiguration.data.startupCheckpoint?.error ? Tr.tr("The startup checkpoint is damaged.")
+    trailingIcon: retrying ? "refresh" : "chevron_right"
+    subtext: retrying ? DesktopConfiguration.rollbackMessage
+        : DesktopConfiguration.data.startupCheckpoint?.error ? Tr.tr("The startup checkpoint is damaged.")
         : !DesktopConfiguration.data.startupCheckpoint?.available ? Tr.tr("No working startup checkpoint is available.")
         : Tr.tr("Choose which settings to try for 30 seconds.")
-    disabled: DesktopConfiguration.busy || !!DesktopConfiguration.pending || !DesktopConfiguration.data.startupCheckpoint?.available
-    onClicked: DesktopConfiguration.call("inspect-startup", {}, result => root.showReview(result))
+    disabled: DesktopConfiguration.busy || (!retrying && (!!DesktopConfiguration.pending || !DesktopConfiguration.data.startupCheckpoint?.available))
+    onClicked: {
+        if (retrying) DesktopConfiguration.revert();
+        else DesktopConfiguration.call("inspect-startup", {}, result => root.showReview(result));
+    }
+    onRetryingChanged: if (retrying) review = null;
 
     readonly property SettingsSheet sheet: SettingsSheet {
         parent: root

@@ -16190,3 +16190,12 @@ msgstr "Кэш DNS уже пуст."
 
 msgid "systemd-resolved is unavailable. Check which DNS service your connection uses."
 msgstr "Служба systemd-resolved недоступна. Проверьте, какая служба DNS используется для этого подключения."
+
+msgid "Sections awaiting rollback: %1. Automatic retries are active."
+msgstr "Осталось восстановить разделов: %1. Оболочка повторит попытку автоматически."
+
+msgid "Settings rollback is incomplete"
+msgstr "Откат настроек не завершён"
+
+msgid "Retry settings rollback now"
+msgstr "Повторить откат настроек сейчас"

@@ -5,7 +5,7 @@ import qs.components
 import qs.services
 
 Variants {
-    model: Quickshell.screens
+    model: DesktopConfiguration.rollbackCount ? [] : Quickshell.screens
     TimedConfirmation {
         name: "configuration-confirmation"
         controller: DesktopConfiguration
