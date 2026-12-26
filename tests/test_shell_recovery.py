@@ -81,6 +81,12 @@ class RecoveryTests(unittest.TestCase):
   executable=binpath/'hics-shell'
   executable.write_text('#!'+sys.executable+'\nimport os,sys\nwith open('+repr(str(trace))+',"a") as f:f.write(os.environ.get("HICS_SAFE_MODE","0")+"\\n")\nsys.exit(0 if os.environ.get("HICS_SAFE_MODE")=="1" else 1)\n');executable.chmod(0o700)
   with patch.dict(os.environ,{'XDG_RUNTIME_DIR':str(runtime),'PATH':str(binpath)+':'+os.environ['PATH']}),patch.object(runner,'prepare_session'),patch.object(runner,'load_capture_plugin'):
+   original=executable.read_text()
+   executable.write_text('#!'+sys.executable+'\nimport os,signal\nos.kill(os.getpid(),signal.SIGTERM)\n')
+   self.assertEqual(runner.run_session(),-15)
+   self.assertTrue(extension_recovery.marker()['clean'])
+   self.assertFalse(self.r.read(self.r.RECORD)['abnormal'])
+   executable.write_text(original)
    self.assertEqual(runner.run_session(),1)
    self.assertEqual(runner.run_session(),1)
    self.assertEqual(runner.run_session(),0)

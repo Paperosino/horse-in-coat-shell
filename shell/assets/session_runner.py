@@ -363,7 +363,7 @@ def run_session(force_safe=False):
                     try: shell_recovery.finish(0 if clean else result)
                     except (OSError,ValueError) as error: print('Unable to record shell exit:',error,file=sys.stderr)
                 if extensions_started:
-                    try: finish_extensions(result)
+                    try: finish_extensions(0 if clean else result)
                     except (OSError,ValueError) as error: print('Unable to record extension exit:',error,file=sys.stderr)
                 if session_disconnected and shutil.which("hics-workspace"):
                     try: subprocess.run(["hics-workspace","cleanup"],timeout=5,check=False)
