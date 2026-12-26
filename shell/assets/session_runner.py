@@ -5,6 +5,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+from feature_common import unix_endpoint
 import re
 import select
 import selectors
@@ -196,7 +197,7 @@ def run_session(force_safe=False):
     lockpath, eventpath = paths()
     children = []
     event = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    event.connect(str(eventpath))
+    unix_endpoint(event.connect,eventpath)
     with lockpath.open("a+") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

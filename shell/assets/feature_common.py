@@ -34,3 +34,11 @@ def lua(value):
     if isinstance(value,(list,tuple)): return "{"+",".join(lua(v) for v in value)+"}"
     if isinstance(value,dict): return '{'+','.join('['+json.dumps(k)+']='+lua(v) for k,v in value.items())+'}'
     return json.dumps(str(value),ensure_ascii=False)
+
+def unix_endpoint(operation,path):
+ # Linux limits sockaddr_un.sun_path to 108 bytes including the terminator.
+ if len(os.fsencode(path))<108:
+  return operation(str(path))
+ directory=os.open(path.parent,os.O_PATH|os.O_DIRECTORY|os.O_CLOEXEC)
+ try:return operation(f'/proc/self/fd/{directory}/{path.name}')
+ finally:os.close(directory)

@@ -6,6 +6,7 @@ only explicit confirmation commits the managed block.
 from __future__ import annotations
 import argparse, collections, fcntl, hashlib, json, math, os, re, selectors, signal, socket, subprocess, sys, tempfile, time, uuid
 from pathlib import Path
+from feature_common import unix_endpoint
 from feature_common import CONFIG, STATE, atomic_json, read_json, output
 from application_environment import application_environment
 
@@ -342,7 +343,7 @@ def watch():
         except BlockingIOError:return
         endpoint=folder/'control.sock';endpoint.unlink(missing_ok=True)
         with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as server,socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as events:
-            events.connect(str(event_path));server.bind(str(endpoint));os.chmod(endpoint,0o600);server.listen(8)
+            unix_endpoint(events.connect,event_path);unix_endpoint(server.bind,endpoint);os.chmod(endpoint,0o600);server.listen(8)
             manager=Manager(folder);refresh_at=time.monotonic()+1;event_buffer=b'';stopping=False
             def stop(*_):
                 nonlocal stopping
@@ -389,7 +390,7 @@ def request(operation,value=None):
     folder,_=paths();endpoint=folder/'control.sock'
     def send():
         with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as client:
-            client.settimeout(25);client.connect(str(endpoint));client.sendall((json.dumps({'operation':operation,'value':value})+'\n').encode());data=b''
+            client.settimeout(25);unix_endpoint(client.connect,endpoint);client.sendall((json.dumps({'operation':operation,'value':value})+'\n').encode());data=b''
             while b'\n' not in data:
                 part=client.recv(65536)
                 if not part:raise ValueError('Display service disconnected')

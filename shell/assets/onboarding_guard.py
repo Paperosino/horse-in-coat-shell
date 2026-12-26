@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json,os,selectors,signal,socket,subprocess,sys
 from pathlib import Path
+from feature_common import unix_endpoint
 NAME='hics-onboarding'
 def ctl(*args):
  result=subprocess.run(['hyprctl',*args],capture_output=True,text=True,timeout=5)
@@ -19,7 +20,7 @@ def main():
  events=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
  try:
   endpoint=Path(os.environ['XDG_RUNTIME_DIR'])/'hypr'/os.environ['HYPRLAND_INSTANCE_SIGNATURE']/'.socket2.sock'
-  events.connect(str(endpoint));activate();print('ONBOARDING_GUARD_READY',flush=True)
+  unix_endpoint(events.connect,endpoint);activate();print('ONBOARDING_GUARD_READY',flush=True)
   with selectors.DefaultSelector() as poll:
    poll.register(sys.stdin,selectors.EVENT_READ);poll.register(events,selectors.EVENT_READ)
    while not stopping:

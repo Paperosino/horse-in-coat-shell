@@ -6,6 +6,7 @@ imports contain data only; their preview is rolled back by an independent worker
 from __future__ import annotations
 import argparse,copy,ctypes,stat,zlib,fcntl,gzip,hashlib,json,math,os,re,selectors,signal,socket,struct,subprocess,sys,tempfile,time,uuid
 from pathlib import Path
+from feature_common import unix_endpoint
 from feature_common import CONFIG,STATE,DATA,read_json,atomic_json,output
 from application_environment import application_environment
 from shell_recovery import read_text as bounded_text, strict_object, read as bounded_object
@@ -611,14 +612,6 @@ def configuration_event_relevant(data,watch_paths):
   return True
  return offset!=len(data)
 
-
-def unix_endpoint(operation,path):
- # Linux limits sockaddr_un.sun_path to 108 bytes including the terminator.
- if len(os.fsencode(path))<108:
-  return operation(str(path))
- directory=os.open(path.parent,os.O_PATH|os.O_DIRECTORY|os.O_CLOEXEC)
- try:return operation(f'/proc/self/fd/{directory}/{path.name}')
- finally:os.close(directory)
 
 def listen_control(endpoint):
  server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)

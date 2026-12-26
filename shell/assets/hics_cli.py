@@ -547,7 +547,8 @@ def record_worker(command):
                     if not re.fullmatch(r"[A-Za-z0-9_.-]+", signature):
                         raise ValueError(_("Invalid Hyprland session signature"))
                     event = socket.socket(socket.AF_UNIX)
-                    event.connect(str(Path(runtime) / "hypr" / signature / ".socket2.sock"))
+                    from feature_common import unix_endpoint
+                    unix_endpoint(event.connect, Path(runtime) / "hypr" / signature / ".socket2.sock")
                 process, recorder = isolated_recorder(command, log)
                 try:
                     return process.wait(timeout=.15)
