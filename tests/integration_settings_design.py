@@ -73,6 +73,7 @@ ShellRoot {
    id:fixture;x:20;y:20;width:root.narrow?360:parent.width-40;height:parent.height-40;visible:false;title:"Design regression";nState:settings.nState
    ColumnLayout {
     width:fixture.cappedWidth;anchors.horizontalCenter:parent.horizontalCenter
+    Item {id:lateRows;Layout.preferredHeight:0}
     Repeater {model:20;InfoRow {label:"Position";value:"Retained while a section opens"}}
     SettingsCard {
      id:advanced;title:"Advanced";icon:"settings";collapsible:true;expanded:root.controlledExpanded;expansionHandler:value=>root.controlledExpanded=value
@@ -443,7 +444,25 @@ ShellRoot {
    } else {
     const step=root.phase-root.shots.length*2;
     if(step===0){fixture.visible=true;fixture.nState.searchTarget="designAdvancedField";fixture.searchAttempts=0;fixture.searchRetry.restart();}
-    if(step===1){if(!root.check(advanced.expanded,"search did not expand advanced controls"))return;if(!root.check(field.value==="Preserved","disclosure lost field data"))return;root.narrow=true;}
+    if(step===1){
+     if(!root.check(advanced.expanded,"search did not expand advanced controls"))return;
+     if(!root.check(field.value==="Preserved","disclosure lost field data"))return;
+     if(!fixture.revealSearchTarget() && root.layoutAttempts++<8)return;
+     if(!root.check(fixture.searchHighlight===field,"missing search highlight"))return;
+     lateRows.Layout.preferredHeight=640;
+     root.layoutAttempts=0;
+    }
+    if(step===2 && !root.narrow){
+     const outline=root.named(fixture,"settingsSearchOutline");
+     const row=field.mapToItem(fixture.flickable,0,0);
+     if(!root.check(outline?.visible && Math.abs(outline.mapToItem(field,0,0).y)<1 &&
+       row.y>=0 && row.y+field.height<=fixture.flickable.height+1,"late rows displaced the highlighted setting"))return;
+     fixture.flickable.contentY=0;
+     lateRows.Layout.preferredHeight=100;
+     root.narrow=true;
+     return;
+    }
+    if(step===2 && !root.check(!fixture.searchHighlight && Math.abs(fixture.flickable.contentY)<1,"delayed search took over scrolling"))return;
     if(step===2){const fits=field.width<360 && field.field.width>100 && field.field.width<=field.width;if(!fits&&root.layoutAttempts++<10)return;if(!root.check(fits,"narrow field exceeds card bounds: "+field.width+" / "+field.field.width+" ancestors "+[field.parent,field.parent?.parent,field.parent?.parent?.parent,advanced,fixture.contentChild,fixture].map(item=>item?String(item)+":"+item.width+":"+item.visible+":"+item.implicitHeight:"null").join("; ")))return;advanced.changeExpansion(false);}
     if(step===3){if(!root.check(!advanced.expanded && field.value==="Preserved","collapse mutated settings"))return;advanced.changeExpansion(true);root.controlledExpanded=false;if(!root.check(!advanced.expanded,"disclosure broke the external model binding"))return;advanced.changeExpansion(true);GlobalConfig.appearance.highContrast=true;}
     if(step===4){if(!root.check(advanced.expanded,"reduce-motion disclosure did not finish"))return;fixture.grabToImage(result=>{result.saveToFile("/tmp/hics-settings-narrow.png");fixture.visible=false;settings.nState.openPage("network");settings.nState.openPage("audio");settings.nState.openPage("dock");});}

@@ -92,7 +92,10 @@ ColumnLayout {
             if (elapsedTime >= 0.064 && stableFrames >= 2) {
                 root.settledContentHeight = height;
                 const maximum = Math.max(-flickable.topMargin, height - flickable.height + flickable.bottomMargin);
-                flickable.contentY = Math.max(-flickable.topMargin, Math.min(maximum, root.preferredContentY));
+                if (root.searchHighlight?.visible)
+                    root.positionSearchHighlight();
+                else
+                    flickable.contentY = Math.max(-flickable.topMargin, Math.min(maximum, root.preferredContentY));
                 stop();
             }
         }
@@ -102,6 +105,10 @@ ColumnLayout {
 
     Connections {
         target: root.contentChild
+        function onWidthChanged(): void {
+            if (root.searchHighlight && root.layoutAnimations.length === 0)
+                root.contentLayoutSettled.restart();
+        }
         function onImplicitHeightChanged(): void {
             if (root.layoutAnimations.length === 0)
                 root.contentLayoutSettled.restart();
@@ -128,6 +135,7 @@ ColumnLayout {
     }
     function jumpTo(section: var): void {
         if (!section?.visible) return;
+        searchHighlight = null;
         const top = section.mapToItem(flickable.contentItem, 0, 0).y - flickable.topMargin;
         flickable.cancelFlick();
         root.preferredContentY = Math.max(-flickable.topMargin, Math.min(top,
@@ -178,15 +186,27 @@ ColumnLayout {
                 expanded = ancestor.expandForSearch() || expanded;
         if (expanded || item.height <= 0 || flickable.height <= 0)
             return false;
+        flickable.cancelFlick();
+        searchHighlight = item;
+        positionSearchHighlight();
+        highlightExpiry.restart();
+        return true;
+    }
+
+    // mapToItem does not track movement of ancestors. A section above a
+    // search result can populate asynchronously and displace the whole row.
+    function positionSearchHighlight(): void {
+        const item = searchHighlight;
+        const origin = item.mapToItem(flickable.contentItem, 0, 0);
+        searchOutline.x = origin.x;
+        searchOutline.y = origin.y;
         // A translated description can make a row taller than the viewport.
         // In that case reveal its actual control instead of clipping its end.
         const focusItem = item.height > flickable.height && item.searchFocusItem ? item.searchFocusItem : item;
-        const point = focusItem.mapToItem(flickable.contentItem, 0, 0);
-        flickable.cancelFlick();
-        flickable.contentY = Math.max(-flickable.topMargin, Math.min(Math.max(-flickable.topMargin, flickable.contentHeight - flickable.height + flickable.bottomMargin), point.y - (flickable.height - focusItem.height) / 2));
-        searchHighlight = item;
-        highlightExpiry.restart();
-        return true;
+        const point = focusItem === item ? origin : focusItem.mapToItem(flickable.contentItem, 0, 0);
+        const maximum = flickable.contentHeight - flickable.height + flickable.bottomMargin;
+        preferredContentY = Math.max(-flickable.topMargin, Math.min(maximum, point.y - (flickable.height - focusItem.height) / 2));
+        flickable.contentY = preferredContentY;
     }
 
     Component.onCompleted: {
@@ -345,8 +365,11 @@ ColumnLayout {
         bottomMargin: Tokens.padding.extraLarge
 
         onContentYChanged: {
-            if (!root.contentLayoutSettled.running || dragging)
+            if (!root.contentLayoutSettled.running || dragging || (moving && root.searchHighlight)) {
+                if (root.searchHighlight && Math.abs(root.preferredContentY - contentY) > 1)
+                    root.searchHighlight = null;
                 root.preferredContentY = contentY;
+            }
         }
         StyledScrollBar.vertical: StyledScrollBar {
             flickable: root.flickable
@@ -357,9 +380,8 @@ ColumnLayout {
 
         Rectangle {
             id: searchOutline
-            visible: root.searchHighlight !== null
-            x: root.searchHighlight?.mapToItem(flickable.contentItem, 0, 0).x ?? 0
-            y: root.searchHighlight?.mapToItem(flickable.contentItem, 0, 0).y ?? 0
+            objectName: "settingsSearchOutline"
+            visible: root.searchHighlight?.visible ?? false
             width: root.searchHighlight?.width ?? 0
             height: root.searchHighlight?.height ?? 0
             radius: Tokens.rounding.medium
