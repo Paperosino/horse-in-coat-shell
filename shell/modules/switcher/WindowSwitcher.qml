@@ -39,6 +39,12 @@ Scope {
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
+        Timer { id: handoff; interval: 400 }
+        onVisibleChanged: {
+            if (visible) handoff.restart();
+            else handoff.stop();
+        }
+
         readonly property int columns: Math.max(1, Math.min(4, WindowSwitcher.windows.length,
             Math.floor((screen.width - 80 * Tokens.scale) / (232 * Tokens.scale))))
         readonly property real cardWidth: Math.max(1, Math.min(220 * Tokens.scale, screen.width - 64 * Tokens.scale))
@@ -65,6 +71,7 @@ Scope {
                         text: Tr.tr("Switch windows")
                         elide: Text.ElideRight
                         font: Tokens.font.title.medium
+                        layer.enabled: popup.visible
                     }
                     StyledText {
                         text: (WindowSwitcher.index + 1) + " / " + WindowSwitcher.windows.length
@@ -139,7 +146,7 @@ Scope {
                                                 && card.y < scroller.contentY + scroller.height
                                             sourceComponent: ScreencopyView {
                                                 captureSource: card.modelData?.wayland ?? null
-                                                live: false
+                                                live: (handoff.running || card.selected) && !card.minimized
                                                 constraintSize: Qt.size(400, 230)
                                             }
                                         }

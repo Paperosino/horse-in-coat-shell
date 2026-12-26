@@ -541,6 +541,9 @@ ShellRoot {
                 return all(b>120 and r<85 and g<110
                            for r,g,b in (image.getpixel((x,y))[:3] for x in (770,1120) for y in (385,590)))
         wait(captured,'Missing or displaced snap thumbnail',4)
+        # Recheck once the short live-capture handoff has ended.
+        time.sleep(.65)
+        wait(captured,'Thumbnail became invalid after the focus handoff',3)
         send(keyboard,'key 28 1');send(keyboard,'key 28 0')
         time.sleep(.5)
         assert window(b)['at'][0]==640

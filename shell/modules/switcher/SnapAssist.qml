@@ -20,11 +20,23 @@ StyledWindow {
     required property bool blocked
     property var offer: null
     readonly property real unit: Tokens.scale
-    readonly property var windows: !offer ? [] : Hypr.toplevels.values.filter(w => {
-        const ipc = w.lastIpcObject;
+    property var windows: []
+    readonly property var eligible: !offer ? [] : Hypr.toplevels.values.filter(w => {
+        const ipc = w?.lastIpcObject;
         return ipc?.mapped && offer.candidates[ipc.stableId] === ipc.address &&
                (offer.workspaceName !== undefined ? ipc.workspace?.name === offer.workspaceName : ipc.workspace?.id === offer.workspace);
-    }).sort((a,b) => a.lastIpcObject.focusHistoryID - b.lastIpcObject.focusHistoryID)
+    })
+    // Keep card positions stable when Hyprland republishes focus history.
+    onEligibleChanged: {
+        if (!offer || !windows.length) return;
+        const remaining = new Set(eligible);
+        const kept = windows.filter(w => remaining.has(w));
+        if (kept.length === windows.length) return;
+        const index = grid.currentIndex;
+        const selected = kept.indexOf(windows[index]);
+        windows = kept;
+        if (kept.length) grid.currentIndex = selected >= 0 ? selected : Math.max(0, Math.min(index, kept.length - 1));
+    }
     name: "snap-assist"
     screen: Screens.screens.find(s => s.name === offer?.monitor) ?? Screens.screens[0]
     visible: !!offer && !blocked && Hypr.stacking && windows.length > 0 && Screens.screens.some(s => s.name === offer.monitor)
@@ -34,8 +46,13 @@ StyledWindow {
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    // The first export can still contain the outgoing focus transform.
+    // Refresh through the handoff, then stream only the selection.
+    Timer { id: handoff; interval: 400 }
     function dismiss(): void {
+        handoff.stop();
         offer = null;
+        windows = [];
     }
     function choose(index: int): void {
         const id = windows[index]?.lastIpcObject?.stableId;
@@ -55,7 +72,11 @@ StyledWindow {
                     const next = JSON.parse(event.data.slice(10));
                     if (!Number.isSafeInteger(next.serial) || !next.candidates || !next.source ||
                             ![next.x,next.y,next.width,next.height].every(Number.isFinite)) return;
+                    root.dismiss();
+                    handoff.restart();
                     root.offer = next;
+                    const rank = w => w.lastIpcObject.focusHistoryID >= 0 ? w.lastIpcObject.focusHistoryID : Infinity;
+                    root.windows = root.eligible.slice().sort((a,b) => rank(a) - rank(b));
                     if (!root.visible) { root.dismiss(); return; }
                     grid.currentIndex = 0;
                     grid.forceActiveFocus();
@@ -93,6 +114,7 @@ StyledWindow {
                     Layout.leftMargin: panel.gap
                     text: Tr.tr("Choose a window")
                     font: Tokens.font.title.medium
+                    layer.enabled: root.visible
                     elide: Text.ElideRight
                 }
                 IconButton {
@@ -111,6 +133,15 @@ StyledWindow {
                 readonly property int columns: Math.max(1,Math.min(count,4,Math.floor(width/(210*root.unit))))
                 cellWidth: Math.max(1,Math.floor(width/columns))
                 cellHeight: Math.max(96*root.unit,Math.min(count === 1 ? height : 300*root.unit,height/Math.max(1,Math.min(Math.ceil(count/columns),Math.floor(height/(160*root.unit))))))
+                Keys.onPressed: event => {
+                    if (!count) return;
+                    if (event.key === Qt.Key_Home) currentIndex = 0;
+                    else if (event.key === Qt.Key_End) currentIndex = count - 1;
+                    else if (event.key === Qt.Key_Backtab) currentIndex = (currentIndex + count - 1) % count;
+                    else if (event.key === Qt.Key_Tab) currentIndex = (currentIndex + 1) % count;
+                    else return;
+                    event.accepted = true;
+                }
                 Keys.onEscapePressed: root.dismiss()
                 Keys.onReturnPressed: root.choose(currentIndex)
                 Keys.onEnterPressed: root.choose(currentIndex)
@@ -157,9 +188,10 @@ StyledWindow {
                                 id: preview
                                 anchors.fill: parent
                                 active: root.visible && !!card.modelData?.wayland && width > 0 && height > 0
+                                    && card.y + card.height > grid.contentY && card.y < grid.contentY + grid.height
                                 sourceComponent: ScreencopyView {
                                     captureSource: card.modelData?.wayland ?? null
-                                    live: false
+                                    live: grid.currentIndex === card.index || handoff.running
                                     constraintSize: Qt.size(540,320)
                                 }
                             }
@@ -169,7 +201,7 @@ StyledWindow {
                         id: hit
                         anchors.fill: parent
                         hoverEnabled: true
-                        onEntered: grid.currentIndex = card.index
+                        onPositionChanged: grid.currentIndex = card.index
                         onClicked: root.choose(card.index)
                     }
                 }
