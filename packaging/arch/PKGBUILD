@@ -88,7 +88,9 @@ package() {
     # A cached plugin can match the compositor hash but require a removed SONAME.
     local plugin linkage
     for plugin in "$pkgdir"/usr/share/hics/native/*.so; do
-        linkage=$(env -u LD_LIBRARY_PATH LC_ALL=C ldd "$plugin") || return 1
+        # fakeroot's preload depends on its private library path. Drop both
+        # only for this read-only check of the installed runtime linkage.
+        linkage=$(env -u LD_LIBRARY_PATH -u LD_PRELOAD LC_ALL=C ldd "$plugin") || return 1
         if [[ $linkage == *"not found"* ]]; then
             printf 'Unresolved native dependencies for %s\n%s\n' "$plugin" "$linkage" >&2
             return 1
