@@ -34,7 +34,7 @@ function desktopEntry(notification, entries) {
 }
 
 function windowScore(notification, entry, window) {
-    var ipc = window.lastIpcObject || {};
+    var ipc = window?.lastIpcObject || {};
     if (!ipc.mapped) return 0;
     var classes = identities(ipc.class).concat(identities(ipc.initialClass));
     var strong = identities(notification.desktopEntry);
@@ -46,15 +46,19 @@ function windowScore(notification, entry, window) {
 }
 
 function bestWindow(notification, entry, windows) {
-    return windows.filter(window => windowScore(notification, entry, window) > 0).sort((a, b) => {
-        var score = windowScore(notification, entry, b) - windowScore(notification, entry, a);
-        if (score) return score;
-        var recent = window => {
-            var value = window.lastIpcObject.focusHistoryID;
-            return value >= 0 ? value : Number.MAX_SAFE_INTEGER;
-        };
-        return recent(a) - recent(b);
-    })[0] || null;
+    var best = null, bestScore = 0, bestRank = Infinity;
+    for (const window of windows) {
+        const score = windowScore(notification, entry, window);
+        if (!score || score < bestScore) continue;
+        const id = window.lastIpcObject.focusHistoryID;
+        const rank = id >= 0 ? id : Infinity;
+        if (score > bestScore || rank < bestRank) {
+            best = window;
+            bestScore = score;
+            bestRank = rank;
+        }
+    }
+    return best;
 }
 
 function followWindow(notification, entry, windows, active) {

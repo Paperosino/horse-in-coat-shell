@@ -443,6 +443,7 @@ ShellRoot {
   if (!check(!ActivationMatch.bestWindow({appName:"Telegram"}, null, [{lastIpcObject:{mapped:false,class:"TelegramDesktop"}}]), "closed windows are ignored")) return;
   if (!check(ActivationMatch.followWindow({desktopEntry:"org.telegram.desktop"}, entry, [recent], spoofed) === recent, "drawer focus changes do not cancel sender activation")) return;
   if (!check(ActivationMatch.followWindow({desktopEntry:"org.telegram.desktop"}, entry, [recent,old], old) === old, "application-selected window is preserved")) return;
+  if (!check(ActivationMatch.bestWindow({desktopEntry:"org.telegram.desktop"}, entry, [null,old,recent]) === recent, "removed sender during activation")) return;
   console.log("NOTIFICATION_ACTIVATION_OK");
   DesktopIntegration.refresh();
   Nmcli.setAutoconnect("Saved network", false, () => {});

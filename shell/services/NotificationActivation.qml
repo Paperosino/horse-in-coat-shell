@@ -9,7 +9,7 @@ Singleton {
     id: root
     property var pending: null
     property int attempts: 0
-    property string requestedAddress
+    property string requestedId
     property int confirmations: 0
 
     function entryFor(notification: var): var {
@@ -17,7 +17,7 @@ Singleton {
     }
 
     function focus(window: var): bool {
-        if (!window?.lastIpcObject.mapped) return false;
+        if (!window?.lastIpcObject?.mapped) return false;
         ShellState.closeDrawers();
         Overview.close(false);
         if (Hypr.usingLua && window.lastIpcObject.stableId)
@@ -33,7 +33,7 @@ Singleton {
         // Copy identity: the notification/action may destroy its QML object.
         pending = {desktopEntry:notification.desktopEntry, appName:notification.appName};
         attempts = 0;
-        requestedAddress = "";
+        requestedId = "";
         confirmations = 0;
         followAction.restart();
     }
@@ -66,16 +66,19 @@ Singleton {
             // choose its window, then confirm the actual compositor focus.
             const window = Match.followWindow(root.pending, entry, Hypr.toplevels.values, active);
             if (window && root.attempts >= 2) {
-                const address = window.lastIpcObject.address;
-                if (address === root.requestedAddress && active?.lastIpcObject.address === address)
-                    root.confirmations++;
-                else
+                const id = window.lastIpcObject.stableId || window.lastIpcObject.address;
+                // The application may already have activated its own dialog.
+                // Confirm without raising it again or closing newly opened drawers.
+                if (active === window) {
+                    root.confirmations = id === root.requestedId ? root.confirmations + 1 : 1;
+                    if (root.confirmations >= 2) {
+                        root.pending = null; stop(); return;
+                    }
+                } else {
                     root.confirmations = 0;
-                if (root.confirmations >= 2) {
-                    root.pending = null; stop(); return;
+                    root.focus(window);
                 }
-                root.requestedAddress = address;
-                root.focus(window);
+                root.requestedId = id;
             }
             if (root.attempts >= 12) { root.pending = null; stop(); }
         }
