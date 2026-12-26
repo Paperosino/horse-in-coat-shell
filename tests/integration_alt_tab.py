@@ -52,6 +52,12 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         lua.write_text(lua.read_text()+'\nhl.device({name="wl_pointer",enabled=false})\n')
         settings = base/'config/hics/workspace.json'
         settings.write_text(json.dumps({'shortcuts':{'overrides':{'Shell: Open launcher\n':{'keys':['SUPER + Space'],'defaultKeys':['SUPER + SUPER_L','SUPER + D'],'modified':False}}}}))
+        custom_cycle = bool(os.environ.get("HICS_TEST_SWITCHER_CUSTOM"))
+        if custom_cycle:
+            settings.write_text(json.dumps({'shortcuts':{'overrides':{
+                'Windows: Next window\n':{'keys':['CTRL + F9','F10']},
+                'Windows: Previous window\n':{'keys':['SUPER + F11','CTRL + SHIFT + F9']}
+            }}}))
         lua.write_text(lua.read_text().replace('dofile(' + json.dumps(str(ROOT/'shell/assets/hyprland/layouts.lua')),
             'hics_shortcuts=dofile('+json.dumps(str(ROOT/'shell/assets/hyprland/shortcuts.lua'))+').install()\n'
             'hl.bind("SUPER + SUPER_L",hl.dsp.global("hyprstack:launcher"),{release=true,description="Shell: Open launcher"})\n'
@@ -70,7 +76,7 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         resize_nested_compositor(compositor.pid); env.update(WAYLAND_DISPLAY=instance['wl_socket'], HYPRLAND_INSTANCE_SIGNATURE=instance['instance'])
         def ctl(*args): return subprocess.check_output(['hyprctl','-i',instance['instance'],*args],text=True,timeout=8).strip()
         assert not ctl('configerrors'),ctl('configerrors')
-        keys_only = bool(os.environ.get("HICS_TEST_SWITCHER_KEYS"))
+        keys_only = custom_cycle or bool(os.environ.get("HICS_TEST_SWITCHER_KEYS"))
         def spawn_client(i):
             app=subprocess.Popen(['kitty','--class','org.hics.Switcher'+str(i),'--title','Switcher '+str(i),'-o','confirm_os_window_close=0','sleep','180'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); processes.append(app)
         for i in range(2):spawn_client(i)
@@ -103,8 +109,8 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         code=(fixture/'virtual-keyboard-stream.c').read_text().replace('if(sscanf(command,"key %u %u",&key,&state)==2)zwp_virtual_keyboard_v1_key(keyboard,++time,key,state);', '''if(sscanf(command,"key %u %u",&key,&state)==2) {
    zwp_virtual_keyboard_v1_key(keyboard,++time,key,state);
    static unsigned mods=0;
-   if(key==29 || key==56 || key==100 || key==125) {
-    unsigned bit=1u<<xkb_keymap_mod_get_index(map,key==29 ? XKB_MOD_NAME_CTRL : key==125 && !getenv("HICS_TEST_REMAP_ALT") ? XKB_MOD_NAME_LOGO : XKB_MOD_NAME_ALT);
+   if(key==29 || key==42 || key==56 || key==100 || key==125) {
+    unsigned bit=1u<<xkb_keymap_mod_get_index(map,key==42 ? XKB_MOD_NAME_SHIFT : key==29 ? XKB_MOD_NAME_CTRL : key==125 && !getenv("HICS_TEST_REMAP_ALT") ? XKB_MOD_NAME_LOGO : XKB_MOD_NAME_ALT);
     mods=state ? mods|bit : mods&~bit;
     zwp_virtual_keyboard_v1_modifiers(keyboard,mods,0,0,0);
    }
@@ -164,6 +170,40 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             send(96,1);send(96,0)
             wait(lambda:(s:=state()) and not s['opened'] and active()!=previous,'Keypad Enter did not activate selection')
             send(56,0)
+        if custom_cycle:
+            def press(code):
+                send(code,1);send(code,0)
+            for mod,key in ((29,67),(125,87)):
+                original=active()
+                send(mod,1);press(key)
+                wait(lambda:(s:=state()) and s['opened'] and s['selection']!=original,
+                     f'Custom cycle did not open: {mod}, {key}',3)
+                press(key)
+                wait(lambda:state()['selection']==original,'Repeat did not use the custom key',3)
+                send(key,1);send(mod,0)
+                wait(lambda:not state()['opened'] and active()!=original,'Modifier release while cycle key held failed',3)
+                send(key,0)
+                assert ctl('submap')!='hyprstack-switcher'
+            print('PASS: remapped Ctrl and Super cycles repeat and accept on early release',flush=True)
+            original=active()
+            send(29,1);send(42,1);press(67);send(42,0)
+            wait(lambda:state()['opened'] and state()['selection']!=original,'Shift release accepted Ctrl+Shift+F9',3)
+            send(29,0)
+            wait(lambda:active()!=original and not state()['opened'],'Ctrl release did not accept reverse cycle',3)
+            original=active();press(68)
+            wait(lambda:active()!=original and not state()['opened'],'Single-key cycle did not activate immediately',3)
+            assert ctl('submap')!='hyprstack-switcher'
+            send(29,1);press(67)
+            wait(lambda:state()['opened'],'Custom cycle did not reopen',3)
+            press(1);send(29,0)
+            wait(lambda:not state()['opened'],'Escape did not dismiss custom cycle',3)
+            ctl('eval','hics_shortcuts.recording(true)')
+            assert ctl('submap')=='hics-record'
+            ctl('eval','hyprstack_layouts.end_switcher()')
+            assert ctl('submap')=='hics-record','Late switcher close stole shortcut recording'
+            ctl('eval','hics_shortcuts.recording(false)')
+            print('PASS: single-key cycle, Escape and unrelated shortcut submap ownership',flush=True)
+            raise SystemExit(0)
         if keys_only:
             check_switcher_keys()
             original=active()

@@ -1346,18 +1346,22 @@ function layouts.toggle_floating(window)
     end)
 end
 
-local switcher_active = false
+local switcher_hold
+local switcher_mods = {Alt=true, Super=hics_shortcuts and hics_shortcuts.profile=="macos"}
+local switcher_generation = 0
+
+local function release_switcher_map()
+    -- A late QML close must not reset shortcut recording, rescue or another
+    -- submap that has already taken ownership.
+    if hl.get_current_submap() == "hyprstack-switcher" then
+        hl.dispatch(hl.dsp.submap("reset"))
+    end
+end
+
 function layouts.end_switcher(action)
-    -- A fast Alt+Tab releases Alt while the submap is still being entered, so the
-    -- accept can arrive before window_cycle has set the flag. Reset the submap
-    -- regardless; leaving it active would swallow every later key press.
-    switcher_active = false
-    switcher_generation = (switcher_generation or 0) + 1
-    -- Always reset: during a fast Alt+Tab this runs before the submap exists and
-    -- again right after, and a stale hyprstack-switcher swallows all input.
-    hl.dispatch(hl.dsp.submap("reset"))
-    -- Tell the switcher UI to close even when it had not opened yet; close() is
-    -- idempotent and the later step() sees a closed strip.
+    switcher_hold = nil
+    switcher_generation = switcher_generation + 1
+    release_switcher_map()
     if action then hl.dispatch(hl.dsp.global("hyprstack:switcher" .. action)) end
 end
 
@@ -1367,26 +1371,36 @@ function layouts.window_cycle(direction)
         hl.dispatch(hl.dsp.window.cycle_next({ next = direction > 0 }))
         return
     end
-    -- The global shortcut requests a follow-up when Tab is released. Hyprland
-    -- then invokes this Lua callback again; if Alt was released first, that
-    -- follow-up must not reopen the submap after the selection was accepted.
-    local command=hics_shortcuts and hics_shortcuts.profile=="macos" and (hl.is_key_down("Super_L") or hl.is_key_down("Super_R"))
-    if not command and not hl.is_key_down("Alt_L") and not hl.is_key_down("Alt_R") then
-        -- A remapped Alt can miss the physical-key fallback below. In that
-        -- case the Tab release is the final chance to accept and clear the UI.
-        if switcher_active then layouts.end_switcher("Accept") end
-        return
+    local action = "hyprstack:switcher" .. (direction > 0 and "Next" or "Prev")
+    -- Keep the original modifier for the whole gesture. Shift can change
+    -- direction without accepting Alt+Tab or a personal Ctrl/Super binding.
+    if switcher_hold then
+        if not hl.is_key_down(switcher_hold .. "_L") and not hl.is_key_down(switcher_hold .. "_R") then
+            layouts.end_switcher("Accept")
+            return
+        end
+    else
+        for _, mod in ipairs({"Alt", "Super", "Control", "Shift"}) do
+            if switcher_mods[mod] and (hl.is_key_down(mod .. "_L") or hl.is_key_down(mod .. "_R")) then
+                switcher_hold = mod
+                break
+            end
+        end
+        if not switcher_hold then
+            -- A standalone shortcut has no modifier release to wait for.
+            hl.dispatch(hl.dsp.global(action))
+            hl.dispatch(hl.dsp.global("hyprstack:switcherAccept"))
+            return
+        end
     end
-    switcher_active = true
-    local generation = (switcher_generation or 0) + 1
-    switcher_generation = generation
+    switcher_generation = switcher_generation + 1
+    local generation = switcher_generation
     hl.dispatch(hl.dsp.submap("hyprstack-switcher"))
-    -- A fast release already ended this session; do not open the strip.
-    if not switcher_active or switcher_generation ~= generation then
-        hl.dispatch(hl.dsp.submap("reset"))
+    if switcher_generation ~= generation then
+        release_switcher_map()
         return
     end
-    hl.dispatch(hl.dsp.global("hyprstack:switcher" .. (direction > 0 and "Next" or "Prev")))
+    hl.dispatch(hl.dsp.global(action))
 end
 
 local function gather(target)
@@ -2920,21 +2934,22 @@ replace_binds(shortcut_vars.kbToggleWindowFloating, layouts.toggle_floating, "Wi
 replace_binds(shortcut_vars.kbWindowCycleNext, function() layouts.window_cycle(1) end, "Windows: Next window", "repeat")
 replace_binds(shortcut_vars.kbWindowCyclePrev, function() layouts.window_cycle(-1) end, "Windows: Previous window", "repeat")
 hl.define_submap("hyprstack-switcher", function()
-    hl.bind("ALT + Tab", function() layouts.window_cycle(1) end,
-        { repeating = true, description = "Windows: Next window" })
-    hl.bind("ALT + SHIFT + Tab", function() layouts.window_cycle(-1) end,
-        { repeating = true, description = "Windows: Previous window" })
-    if hics_shortcuts and hics_shortcuts.profile=="macos" then
-        hl.bind("SUPER + Tab",function() layouts.window_cycle(1) end,{repeating=true,description="Windows: Next window"})
-        hl.bind("SUPER + SHIFT + Tab",function() layouts.window_cycle(-1) end,{repeating=true,description="Windows: Previous window"})
+    local function cycle(direction, description, tab, arrow)
+        local keys = {"ALT + " .. tab, arrow}
+        if hics_shortcuts and hics_shortcuts.profile == "macos" then keys[3] = "SUPER + " .. tab end
+        local function step() layouts.window_cycle(direction) end
+        for _, key in ipairs(keys) do
+            hl.bind(key, step, {repeating=true, ignore_mods=key == arrow, description=description})
+        end
+        if hics_shortcuts and hics_shortcuts.repeatInSubmap then
+            hics_shortcuts.repeatInSubmap(description, step, keys)
+        end
     end
-    hl.bind("Right", function() layouts.window_cycle(1) end,
-        { repeating = true, ignore_mods = true, description = "Windows: Next window" })
-    hl.bind("Left", function() layouts.window_cycle(-1) end,
-        { repeating = true, ignore_mods = true, description = "Windows: Previous window" })
+    cycle(1, "Windows: Next window", "Tab", "Right")
+    cycle(-1, "Windows: Previous window", "SHIFT + Tab", "Left")
     for key, action in pairs({Up="Up", Down="Down", Home="First", End="Last", Page_Up="PageUp", Page_Down="PageDown"}) do
         hl.bind(key, function()
-            if switcher_active then hl.dispatch(hl.dsp.global("hyprstack:switcher" .. action)) end
+            if switcher_hold then hl.dispatch(hl.dsp.global("hyprstack:switcher" .. action)) end
         end, { repeating = true, ignore_mods = true, description = "Windows: Switcher " .. action })
     end
     for _, key in ipairs({"Return", "KP_Enter"}) do
@@ -2944,19 +2959,33 @@ hl.define_submap("hyprstack-switcher", function()
     hl.bind("Escape", function() layouts.end_switcher("Cancel") end,
         { ignore_mods = true, description = "Windows: Cancel window switching" })
 end)
--- Alt is pressed before the switcher submap is entered, so Hyprland matches its
--- release against the submap that was active at press time (the default one).
--- A release binding declared inside the submap could therefore never fire and
--- the switcher stayed open until Escape. Declare it in the default submap and
--- let it act only while the switcher is running. Hyprland 0.57.2 treats a
--- sided-modifier release as a partial chord while Tab is still held; the XKB
--- keycode bindings also cover the standard physical Alt keys in that case.
--- Keep the symbolic bindings for remapped keyboards and release after Tab.
-for _, key in ipairs({ "Alt_L", "Alt_R", "code:64", "code:108" }) do
-    hl.bind(key, function()
-        if switcher_active then layouts.end_switcher("Accept") end
-    end, { release = true, non_consuming = true, ignore_mods = true,
-        transparent = true, description = "Windows: Activate selected window" })
+-- Hyprland matches releases against the map active at press time. Cover
+-- physical XKB codes as well as keysyms when the cycle key is still held.
+do
+    local codes = {Alt={64,108}, Super={133,134}, Control={37,105}, Shift={50,62}}
+    local function collect(keys)
+        if type(keys) == "table" then
+            for _, key in pairs(keys) do collect(key) end
+        elseif type(keys) == "string" then
+            local chord = "+" .. keys:upper():gsub("%s","") .. "+"
+            if chord:find("+SUPER+",1,true) then switcher_mods.Super=true end
+            if chord:find("+CTRL+",1,true) or chord:find("+CONTROL+",1,true) then switcher_mods.Control=true end
+            if chord:match("^%+SHIFT%+[^+]+%+$") then switcher_mods.Shift=true end
+        end
+    end
+    local keys = hics_shortcuts and hics_shortcuts.bindingKeys or function(_, defaults) return defaults end
+    collect(keys("Windows: Next window", shortcut_vars.kbWindowCycleNext))
+    collect(keys("Windows: Previous window", shortcut_vars.kbWindowCyclePrev))
+    for mod, enabled in pairs(switcher_mods) do
+        if enabled then
+            for _, key in ipairs({mod.."_L", mod.."_R", "code:"..codes[mod][1], "code:"..codes[mod][2]}) do
+                hl.bind(key, function()
+                    if switcher_hold == mod then layouts.end_switcher("Accept") end
+                end, {release=true, non_consuming=true, ignore_mods=true, transparent=true,
+                    description="Windows: Activate selected window"})
+            end
+        end
+    end
 end
 hl.unbind("SUPER + CTRL + F")
 hl.bind("SUPER + CTRL + F", layouts.toggle_width, { description = "Windows: Toggle column width" })
@@ -3661,10 +3690,6 @@ do
         shortcut("SUPER + grave","Windows: Next application window",function() group("next") end)
         shortcut("SUPER + Tab","Windows: Next window",function() layouts.window_cycle(1) end)
         shortcut("SUPER + SHIFT + Tab","Windows: Previous window",function() layouts.window_cycle(-1) end)
-        for _,mod in ipairs({"Super_L","Super_R","code:133","code:134"}) do
-            hl.bind(mod,function() if switcher_active then layouts.end_switcher("Accept") end end,
-                {release=true,non_consuming=true,transparent=true,ignore_mods=true,description="Windows: Activate selected window"})
-        end
     end
 end
 hl.bind("SUPER + ALT + mouse:272", function()

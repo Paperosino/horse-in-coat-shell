@@ -126,6 +126,31 @@ function M.install()
         end, {non_consuming=true,transparent=true})
         return remember(keys,callback,options)
     end
+    function M.bindingKeys(description, defaults)
+        local action = (settings.overrides or {})[description.."\n"]
+        if not action then return defaults end
+        return not action.disabled and action.keys or {}
+    end
+    -- The user's global cycling keys should continue to work after entering
+    -- the switcher. A deliberate submap override or reserved chord wins.
+    function M.repeatInSubmap(description, callback, defaults)
+        local overrides = settings.overrides or {}
+        local action = overrides[description.."\n"]
+        if not action or action.disabled or overrides[description.."\n"..current] then return end
+        local used = {}
+        for _, key in ipairs(defaults) do used[canonical(key)] = true end
+        -- Navigation and dismissal already ignore modifiers in this map.
+        local navigation = {LEFT=true, RIGHT=true, UP=true, DOWN=true, HOME=true, END=true,
+            PAGE_UP=true, PAGE_DOWN=true, RETURN=true, KP_ENTER=true, ESCAPE=true}
+        for _, key in ipairs(action.keys or {}) do
+            local name = canonical(key)
+            local last = key:upper():match("([^+%s]+)%s*$")
+            if not navigation[last] and not used[name] and not occupied[current.."\n"..name] then
+                used[name] = true
+                bind(key, callback, {description=description, repeating=(action.flags or {}).repeating ~= false})
+            end
+        end
+    end
     function M.watchSuper(callback)
         bind("SUPER + SUPER_L",callback,{non_consuming=true,transparent=true})
     end
