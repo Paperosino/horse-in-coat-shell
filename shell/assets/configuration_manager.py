@@ -355,7 +355,7 @@ def rollback(runtime_apply=True):
   ROLLBACK_FAILURE=''
   return
  from shell_recovery import read_text as bounded_text, strict_object
- restored={};remove_defaults=set();warnings=[];read_failure=None
+ restored={};remove_defaults=set();warnings=[];read_failure=None;unreadable=set()
  absent=d.get('absent',[])
  if not isinstance(absent,list):absent=[]
  for name,applied in d['applied'].items():
@@ -367,6 +367,7 @@ def rollback(runtime_apply=True):
     except FileNotFoundError:current=None
    if current is not None and name.endswith('.json'):strict_object(current)
   except OSError as error:
+   unreadable.add(name)
    read_failure=error
    continue
   except ValueError:
@@ -397,7 +398,15 @@ def rollback(runtime_apply=True):
   try:current=bounded_text(path,1048576)
   except (FileNotFoundError,ValueError):continue
   if current==restored[name]:path.unlink(missing_ok=True)
- if read_failure is not None:raise read_failure
+ if read_failure is not None:
+  # Retire completed sections durably. A retry must not undo new edits, replay
+  # wallpaper commands, or reapply settings the user has since changed.
+  if len(unreadable)<len(d['applied']):
+   for key in ('before','applied'):
+    d[key]={name:value for name,value in d[key].items() if name in unreadable}
+   d['absent']=[name for name in absent if name in unreadable]
+   atomic_json(JOURNAL,d,private=True)
+  raise read_failure
  JOURNAL.unlink(missing_ok=True)
  ROLLBACK_TOKEN=None
  ROLLBACK_FAILURE=''
@@ -453,7 +462,8 @@ def state():
  except (OSError,ValueError):warning='Configuration recovery warning could not be read safely.'
  try:notice=bounded_object(STATE/'configuration-repair-notice.json')
  except (OSError,ValueError):notice={}
- return {'repairNotice':notice,'startupCheckpoint':startup_checkpoint(),'statePath':str(runtime()/'state.json'),'settings':settings,'settingsValid':valid,'history':history(),'profiles':profiles(),'presets':[{k:v for k,v in p.items() if k!='files'} for p in presets()], 'pending':{k:v for k,v in pending.items() if k in ('token','deadline','name')},'pendingValid':pending_valid,'directory':str(HISTORY),'recoveryWarning':'; '.join(filter(None,[policy_warning,preview_warning,ROLLBACK_FAILURE,warning,*WARNING_IO_FAILURES.values()]))}
+ rollback_count=len(pending['applied']) if pending and pending['token']==ROLLBACK_TOKEN else 0
+ return {'rollbackCount':rollback_count,'repairNotice':notice,'startupCheckpoint':startup_checkpoint(),'statePath':str(runtime()/'state.json'),'settings':settings,'settingsValid':valid,'history':history(),'profiles':profiles(),'presets':[{k:v for k,v in p.items() if k!='files'} for p in presets()], 'pending':{k:v for k,v in pending.items() if k in ('token','deadline','name')},'pendingValid':pending_valid,'directory':str(HISTORY),'recoveryWarning':'; '.join(filter(None,[policy_warning,preview_warning,ROLLBACK_FAILURE,warning,*WARNING_IO_FAILURES.values()]))}
 
 def dispatch(op,p,shell_pid=None):
  if op=='status':return state()

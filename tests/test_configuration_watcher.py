@@ -28,12 +28,16 @@ class Watcher(unittest.TestCase):
       time.sleep(.05)
      self.fail('Rollback did not make progress')
     wait_for(lambda:json.loads(panel.read_text()).get('original'))
-    self.assertTrue(journal.exists())
-    panel.write_text('{"original":true,"edit":42}')
+    wait_for(lambda:set(json.loads(journal.read_text())['applied'])=={'dock.json'})
+    status=json.loads(subprocess.check_output([sys.executable,ROOT/'shell/assets/configuration_manager.py','status'],env=env,timeout=5))
+    self.assertEqual(status['rollbackCount'],1)
+    panel.write_text('{"trial":true,"edit":42}')
+    inode=panel.stat().st_ino
     dock.chmod(0o600)
     wait_for(lambda:not journal.exists())
     self.assertEqual(json.loads(dock.read_text()),{'original':True})
-    self.assertEqual(json.loads(panel.read_text())['edit'],42)
+    self.assertEqual(panel.stat().st_ino,inode)
+    self.assertEqual(json.loads(panel.read_text()),{'trial':True,'edit':42})
    finally:
     if process.poll() is None:process.terminate();process.wait(timeout=5)
 
