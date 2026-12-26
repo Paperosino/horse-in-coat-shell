@@ -125,7 +125,8 @@ Item {
                             id: pressTarget
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.act("activate", card.modelData)
+                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                            onClicked: event => root.act(event.button === Qt.MiddleButton ? "close" : "activate", card.modelData)
                         }
                     }
 
