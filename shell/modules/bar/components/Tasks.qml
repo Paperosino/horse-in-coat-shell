@@ -318,15 +318,9 @@ StyledClippingRect {
                     }
 
                     function clickAction(): var {
-                        const ordered = windows.slice().sort((a, b) =>
-                            (a.lastIpcObject.focusHistoryID < 0 ? 100000 : a.lastIpcObject.focusHistoryID)
-                            - (b.lastIpcObject.focusHistoryID < 0 ? 100000 : b.lastIpcObject.focusHistoryID));
-                        const current = ordered.find(w => w === Hypr.activeToplevel && !Hypr.isMinimized(w));
-                        if (ordered.length === 1)
-                            return { operation: "task-click", window: ordered[0] };
-                        // Click activates the most recently used window. Clicking
-                        // an active group cycles; hover still offers every preview.
-                        return { operation: "activate", window: current ? ordered[1] : ordered[0] };
+                        const multiple = windows.length > 1;
+                        return { operation: multiple ? "activate" : "task-click",
+                            window: WheelSteps.groupTarget(windows, Hypr.activeToplevel, multiple) };
                     }
 
                     function launch(): void {
@@ -432,7 +426,8 @@ StyledClippingRect {
                             pressPoint = Qt.point(event.x, event.y);
                             dragged = false;
                             hoverTimer.stop();
-                            pressedAction = event.button === Qt.LeftButton ? task.clickAction() : null;
+                            pressedAction = event.button === Qt.LeftButton && task.windows.length ? task.clickAction()
+                                : event.button === Qt.MiddleButton ? WheelSteps.closeAction(task.windows, Hypr.activeToplevel) : null;
                         }
                         onPositionChanged: event => {
                             if (!(pressedButtons & Qt.LeftButton)) return;
@@ -453,14 +448,10 @@ StyledClippingRect {
                             if (dragged) return;
                             if (event.button === Qt.RightButton) {
                                 task.showPopup(true);
-                            } else if (task.windows.length === 0) {
+                            } else if (pressedAction?.window && (pressedAction.operation === "close") === (event.button === Qt.MiddleButton)) {
+                                task.act(pressedAction.operation, pressedAction.window);
+                            } else if (!task.windows.length && !pressedAction) {
                                 task.launch();
-                            } else if (event.button === Qt.MiddleButton) {
-                                const window = task.windows.find(w => w === Hypr.activeToplevel) ?? task.windows[0];
-                                task.act("close", window);
-                            } else {
-                                const action = pressedAction ?? task.clickAction();
-                                if (action.window) task.act(action.operation, action.window);
                             }
                             pressedAction = null;
                         }

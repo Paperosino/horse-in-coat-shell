@@ -23,3 +23,28 @@ function taskWindow(state, angle, group, active) {
     if (windows.length === 1) return null;
     return windows[(current + direction + windows.length) % windows.length];
 }
+
+// Group order is stable across focus changes. Only consult focus history
+// when entering a group, otherwise three or more windows would ping-pong.
+function groupTarget(windows, active, cycle) {
+    if (!windows.length) return null;
+    const index = active ? windows.indexOf(active) : -1;
+    if (index >= 0) return cycle ? windows[(index + 1) % windows.length] : active;
+    let best = windows[0], rank = Infinity;
+    for (const window of windows) {
+        const age = window?.lastIpcObject?.focusHistoryID;
+        if (Number.isFinite(age) && age >= 0 && age < rank) {
+            best = window;
+            rank = age;
+            if (age === 0) break;
+        }
+    }
+    return best;
+}
+
+// Capture the exact client on press. The caller must still check membership
+// on release, even when the pinned delegate has survived a client restart.
+function closeAction(windows, active) {
+    if (!windows?.length) return null;
+    return { operation: "close", window: active && windows.includes(active) ? active : windows[0] };
+}

@@ -440,7 +440,7 @@ ShellRoot {
     taskTargets:tasks?.lastTargets ? JSON.parse(tasks.lastTargets) : [],
     panelScale:win.bar.panelScale,taskHeight:tasks?.buttonHeight,
     taskBounds:viewport?[viewport.mapToItem(win.contentItem,0,0).x,viewport.mapToItem(win.contentItem,viewport.width,0).x]:[],
-    titleBox:box(title),titleText:title?.windowTitle,titleElided:title?.current?.truncated,dockEnabled:DockConf.enabled,offset:viewport?.contentX,viewportWidth:viewport?.width,taskLeft:tasks?.selectionButton?.x,taskWidth:tasks?.selectionButton?.width,menuRows:group?.menuRows,menuLabel:group?.firstLabel ? group.firstLabel() : "",taskBox:box(group),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
+    titleBox:box(title),titleText:title?.windowTitle,titleElided:title?.current?.truncated,dockEnabled:DockConf.enabled,offset:viewport?.contentX,viewportWidth:viewport?.width,taskLeft:tasks?.selectionButton?.x,taskWidth:tasks?.selectionButton?.width,menuRows:group?.menuRows,menuLabel:group?.firstLabel ? group.firstLabel() : "",taskBox:box(group),groupActive:group?.windows.indexOf(Hypr.activeToplevel),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
     inspecting:p.popouts.isDetached,infoLoaded:p.popouts.winfo.active,privateScreen:Presentation.privateOn(win.screen),firstPreview:fixtureGroup.windows[0]?.lastIpcObject?.address,previewClose:strip?box(find(strip,"previewClose")):null,strip:box(strip),stripX:strip?.contentX,captures:root.captureCount(strip),framesReady:root.captureCount(strip,true),panelOpen:p.popouts.hasCurrent,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
     popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
@@ -593,6 +593,15 @@ ShellRoot {
         wait(lambda:state()['taskOpen'] and state()['taskScroll'][2]==0,'Reopen did not reset the list')
         escape()
         wait(lambda:not state()['taskOpen'],'Escape failed')
+        seen=set()
+        for _ in range(s['groupSize']):
+            previous=state()['groupActive']
+            click(x,y)
+            wait(lambda:state()['groupActive'] not in (-1,previous),'Group click did not advance',3)
+            current=state()['groupActive']
+            assert current not in seen,('Repeated a window before completing the cycle',current,seen)
+            seen.add(current)
+        print('PASS: group clicks reach every window once',len(seen))
         print('PASS: real panel hover, right click, bounded window list and Escape')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_PANEL_PREVIEW"):

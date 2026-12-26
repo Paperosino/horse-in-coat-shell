@@ -141,6 +141,21 @@ console.log("PASS weather providers, country search, coordinates and fallback or
     assert.equal(pick(0,-120,"a"), "c");
     group.windows = ["a"];
     assert.equal(pick(0,120,"a"), null);
+    const clients = [-1, 2, 0].map(focusHistoryID => ({lastIpcObject:{focusHistoryID}}));
+    const [a,b,c] = clients;
+    assert.equal(wheel.groupTarget([], null, true), null);
+    assert.equal(wheel.groupTarget(clients, null, true), c);
+    assert.equal(wheel.groupTarget(clients, b, false), b);
+    assert.equal(wheel.groupTarget(clients, b, true), c);
+    assert.equal(wheel.groupTarget(clients, c, true), a);
+    assert.equal(wheel.groupTarget(clients, a, true), b);
+    assert.equal(wheel.groupTarget([a,{}], null, true), a);
+    assert.equal(wheel.closeAction([], null), null);
+    const pressed = wheel.closeAction(clients, b);
+    clients.splice(1,1);
+    assert.equal(pressed.window, b);
+    assert.equal(wheel.closeAction(clients, b).window, a);
+    console.log("PASS: stable group rotation and middle-click identity");
     console.log("PASS: fractional wheel input and task group cycling");
 }
 
