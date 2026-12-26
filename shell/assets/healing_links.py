@@ -1,4 +1,5 @@
 """One-shot recovery. Connection identifiers never leave memory or enter history."""
+from collections import Counter
 import re
 import subprocess
 import time
@@ -62,11 +63,15 @@ def bluetooth(context):
     if not fresh(context) or not addresses:
         return []
     objects=bluez_objects(dbus.SystemBus())
+    # The sleep snapshot contains addresses only. Never guess which adapter
+    # owned a device that BlueZ exposes through more than one controller.
+    occurrences=Counter(i[DEVICE].get('Address') for i in objects.values() if DEVICE in i)
     ready=[]
     for path,interfaces in objects.items():
         dev=interfaces.get(DEVICE,{})
         adapter=objects.get(dev.get('Adapter'),{}).get(ADAPTER,{})
-        if (dev.get('Address') in addresses and dev.get('Paired') and dev.get('Trusted')
+        if (dev.get('Address') in addresses and occurrences[dev['Address']]==1
+                and dev.get('Paired') and dev.get('Trusted')
                 and dev.get('Bonded',True) and not dev.get('Blocked') and not dev.get('Connected')
                 and adapter.get('Powered') and not adapter.get('Discovering')):
             ready.append((str(path),str(dev['Address'])))

@@ -60,6 +60,11 @@ class LinkRecovery(unittest.TestCase):
         adapter=dict(Powered=True)
         objects.return_value={'/radio':{links.ADAPTER:adapter},'/device':{links.DEVICE:device}}
         self.assertEqual(len(links.bluetooth(self.context)),1)
+        other=dict(device,Adapter='/usb')
+        with patch.dict(objects.return_value,{'/usb':{links.ADAPTER:adapter},'/other':{links.DEVICE:other}}):
+            self.assertFalse(links.bluetooth(self.context))
+            other['Connected']=True
+            self.assertFalse(links.bluetooth(self.context))
         for group,key,value in ((device,'Trusted',False),(device,'Blocked',True),(device,'Connected',True),
                                 (device,'Paired',False),(adapter,'Powered',False),(adapter,'Discovering',True)):
             with patch.dict(group,{key:value}):
