@@ -1,11 +1,27 @@
 """One launch without disk caches. Never move shared Quickshell files."""
 import os
+import re
+import shell_recovery
 import time
-from feature_common import STATE, atomic_json, read_json
+from feature_common import STATE, atomic_json
 import healing_policy
 
 REQUEST=STATE/'cache-trial-request.json'
 RESULT=STATE/'cache-trial-result.json'
+
+
+def read_state(path):
+    try:
+        return shell_recovery.strict_object(shell_recovery.read_text(path,64*1024))
+    except (OSError,ValueError):
+        return {}
+
+
+def pending():
+    data=read_state(REQUEST)
+    if data.get('once') is True and data.get('scope','both') in ('qml','graphics','both'):
+        return data
+    return {}
 
 
 def mode(keys):
@@ -26,12 +42,12 @@ def request(enable,scope='both'):
 def complete(token,state):
     if not token:
         return
-    row=read_json(RESULT)
+    row=read_state(RESULT)
     allowed={'trial':('ready','unhealthy','interrupted','crashed'),
              'ready':('stable','unhealthy','crashed','incomplete')}
     if state=='interrupted' and row.get('state')=='ready':
         state='incomplete'
-    if row.get('id')==token and state in allowed.get(row.get('state'),()):
+    if receipt(row) and row.get('id')==token and state in allowed.get(row.get('state'),()):
         row['state']=state
         atomic_json(RESULT,row,private=True)
 
@@ -39,12 +55,12 @@ def complete(token,state):
 def prepare(safe,record):
     if os.getenv('HYPRSTACK_NESTED'):
         return {}
-    previous=read_json(RESULT)
+    previous=read_state(RESULT)
     if previous.get('state') in ('trial','ready'):
         complete(previous.get('id'),'interrupted')
     if safe:
         return {}
-    request_data=read_json(REQUEST)
+    request_data=pending()
     once=request_data.get('once') is True
     scope=request_data.get('scope','both') if once else 'both'
     if not once:
@@ -52,7 +68,7 @@ def prepare(safe,record):
         # on a subsequent clean restart within the crash-loop window.
         if not record.get('retry') or not healing_policy.enabled('startup'):
             return {}
-        if time.time()-previous.get('stamp',0)<86400:
+        if previous and (not receipt(previous) or time.time()-previous['stamp']<86400):
             return {}
     overrides={}
     if scope!='graphics' and not any(k in os.environ for k in ('QML_DISABLE_DISK_CACHE','QML_DISK_CACHE_PATH','QML_FORCE_DISK_CACHE','QML_DISK_CACHE')):
@@ -73,12 +89,12 @@ def prepare(safe,record):
 
 def receipt(row=None):
     if row is None:
-        row=read_json(RESULT)
+        row=read_state(RESULT)
     if not isinstance(row,dict):
         return None
     if (row.get('rule')=='startup' and row.get('state') in ('trial','ready','unhealthy','interrupted','explicit','stable','crashed','incomplete')
-            and isinstance(row.get('stamp'),int) and 0<=time.time()-row['stamp']<7*86400
-            and isinstance(row.get('id'),str) and len(row['id'])==32):
+            and type(row.get('stamp')) is int and 0<=time.time()-row['stamp']<7*86400
+            and isinstance(row.get('id'),str) and re.fullmatch('[a-f0-9]{32}',row['id'])):
         caches=row.get('caches')
         scope=mode(caches) if isinstance(caches,list) else row.get('scope')
         if scope not in ('normal','both','graphics','qml'):
@@ -89,7 +105,7 @@ def receipt(row=None):
 
 def receipts():
     # Keep terminal results even if the UI did not run between launches.
-    row=read_json(RESULT)
+    row=read_state(RESULT)
     prior=row.get('prior')
     rows=[row]+(prior[:11] if isinstance(prior,list) else [])
     return [entry for item in rows if (entry:=receipt(item))]

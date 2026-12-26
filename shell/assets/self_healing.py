@@ -298,7 +298,7 @@ def process(op,key='',value='',context=None):
         except ValueError:
             crash['cause']=str(code)
         crash['repeats']=sum(1 for c in crashes if c['phase']==crash['phase'] and c['code']==code)
-    pending_trial=read_json(startup_trial.REQUEST)
+    pending_trial=startup_trial.pending()
     return dict(crashes=crashes[::-1],trialScope=pending_trial.get('scope','both'),trialPending=pending_trial.get('once') is True, active=read_json(STATE/'automatic-repairs.json').get('enabled',True) is True, rules=policy.policy(),status=status,history=list(map(public,history)),events=list(map(public,events)))
 
 

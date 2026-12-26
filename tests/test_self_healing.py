@@ -273,6 +273,24 @@ assert h.prepare(False,{})=={}
         self.assertFalse(result['trialPending'])
         self.assertEqual(result['status']['startup'],'explicit')
 
+    def test_invalid_trial_state_does_not_change_launch_or_block_ui(self):
+        subprocess.run([sys.executable,'-c',"""import os, healing_startup as h
+for path in (h.REQUEST,h.RESULT):
+    os.mkfifo(path)
+assert not h.pending() and not h.receipts()
+h.RESULT.unlink()
+h.REQUEST.unlink()
+h.REQUEST.write_text('{"once":true,"scope":[]}')
+h.RESULT.write_text('{"state":"ready","id":"broken","stamp":[]}')
+assert not h.prepare(False,{})
+assert not h.pending() and not h.receipts()
+h.RESULT.write_text('['*2000+']'*2000)
+assert not h.receipts()
+h.request(True,'graphics')
+assert h.mode(h.prepare(False,{}))=='graphics'
+"""],env=self.env,check=True,timeout=5)
+        self.assertEqual(self.worker('status')['status']['startup'],'trial')
+
     def test_trials_survive_restarts_without_a_running_ui(self):
         subprocess.run([sys.executable,'-c',"""import healing_startup as h
 for n in range(14):
