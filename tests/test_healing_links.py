@@ -113,5 +113,7 @@ class LinkRecovery(unittest.TestCase):
     def test_bluez_won_race(self,objects,bus,interface):
         address=self.context['bluetooth'][0]
         objects.return_value={'/dev':{links.DEVICE:dict(Address=address,Connected=True)}}
-        self.assertEqual(links.apply('bluetooth',self.context,[('/dev',address)]),'fixed')
+        self.assertEqual(links.apply('bluetooth',self.context,[('/dev',address)]),'ok')
+        objects.return_value={}
+        self.assertEqual(links.apply('bluetooth',self.context,[('/dev',address)]),'changed')
         interface.assert_not_called()

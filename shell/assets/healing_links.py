@@ -116,6 +116,7 @@ def apply(rule,context,expected):
     elif rule=='bluetooth':
         bus=dbus.SystemBus()
         count=0
+        attempted=False
         for path,address in expected:
             if (path,address) not in bluetooth(context):
                 # BlueZ may finish connecting while we are checking other devices.
@@ -123,6 +124,7 @@ def apply(rule,context,expected):
                 if current.get('Address')==address and current.get('Connected'):
                     count+=1
                 continue
+            attempted=True
             try:
                 proxy=bus.get_object(BLUEZ,path,introspect=False)
                 dbus.Interface(proxy,DEVICE).Connect(timeout=8)
@@ -132,6 +134,8 @@ def apply(rule,context,expected):
             current=bluez_objects(bus).get(path,{}).get(DEVICE,{})
             if current.get('Address')==address and current.get('Connected'):
                 count+=1
+        if not attempted:
+            return 'ok' if count==len(expected) else 'changed'
         if not count:
             raise RuntimeError('Bluetooth reconnection not confirmed')
         if count<len(expected):

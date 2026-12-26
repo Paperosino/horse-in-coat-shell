@@ -226,9 +226,14 @@ def process(op,key='',value='',context=None):
             if rule in LINKS:
                 save()
                 outcome=healing_links.apply(rule,context or {},target)
-                if outcome=='changed' and rule in LINKS[:2]:
+                if outcome in ('ok','changed') and rule in LINKS[:2]:
                     # The target changed before activation. No command was sent.
                     attempts.pop(rule,None)
+                    if outcome=='ok':
+                        history.remove(row)
+                        status[rule]='ok'
+                        save()
+                        continue
                 report(row,outcome)
                 continue
             if rule in units.UNITS:
