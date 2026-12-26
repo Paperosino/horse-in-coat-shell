@@ -14,6 +14,11 @@ PageBase {
     title: Tr.tr("Workspaces")
     isSubPage: true
 
+    readonly property list<MenuItem> clickActions: [
+        MenuItem { text: Tr.tr("Toggle special workspace"); icon: "star"; value: "special" },
+        MenuItem { text: Tr.tr("Toggle window overview"); icon: "grid_view"; value: "overview" },
+        MenuItem { text: Tr.tr("Do nothing"); icon: "block"; value: "none" }
+    ]
     readonly property list<MenuItem> iconModes: [
         MenuItem {
             text: Tr.tr("Application colours")
@@ -70,8 +75,16 @@ PageBase {
             title: Tr.tr("Display and behaviour")
             icon: "grid_view"
 
-            ToggleRow {
+            SelectRow {
                 first: true
+                objectName: "workspaceActiveClick"
+                label: Tr.tr("Clicking the active workspace")
+                menuItems: root.clickActions
+                updateActiveOnSelection: false
+                active: root.clickActions.find(item => item.value === Config.bar.workspaces.activeClick) ?? root.clickActions[0]
+                onSelected: item => GlobalConfig.bar.workspaces.activeClick = item.value
+            }
+            ToggleRow {
                 text: Tr.trCtx("Active indicator", "bar workspaces")
                 checked: Config.bar.workspaces.activeIndicator
                 onToggled: GlobalConfig.bar.workspaces.activeIndicator = checked

@@ -34,6 +34,7 @@ class BarWorkspaces : public settings::ObjectNode {
 
     CONFIG_PROPERTY(int, shown, 5)
     CONFIG_PROPERTY(bool, activeIndicator, true)
+    CONFIG_PROPERTY(QString, activeClick, u"special"_s)
     CONFIG_PROPERTY(bool, occupiedBg, false)
     CONFIG_PROPERTY(bool, showUnoccupied, true)
     CONFIG_PROPERTY(bool, hideEmpty, false)

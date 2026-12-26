@@ -16199,3 +16199,12 @@ msgstr "Откат настроек не завершён"
 
 msgid "Retry settings rollback now"
 msgstr "Повторить откат настроек сейчас"
+
+msgid "Toggle window overview"
+msgstr "Открыть или закрыть обзор окон"
+
+msgid "Do nothing"
+msgstr "Ничего не делать"
+
+msgid "Clicking the active workspace"
+msgstr "Щелчок по активному рабочему столу"

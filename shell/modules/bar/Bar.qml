@@ -143,17 +143,30 @@ Item {
         }
     }
 
+    property real wheelRemainder: 0
+    property double lastWheelTime: 0
     function handleWheel(x: real, angleDelta: point): void {
         const ch = entryAt(x) as EntryWrapper;
-        if (ch?.entryId === "workspaces" && Config.bar.scrollActions.workspaces) {
-            // Workspace scroll
-            const mon = Hypr.monitorFor(screen);
-            const specialWs = mon?.lastIpcObject.specialWorkspace.name;
-            if (specialWs?.length > 0)
-                Hypr.dispatch(Hypr.usingLua ? `hl.dsp.workspace.toggle_special("${specialWs.slice(8)}")` : `togglespecialworkspace ${specialWs.slice(8)}`);
-            else if (angleDelta.y !== 0)
-                Hypr.stepWorkspace(angleDelta.y > 0 ? -1 : 1, mon);
+        if (ch?.entryId !== "workspaces" || !Config.bar.scrollActions.workspaces) {
+            wheelRemainder = 0;
+            return;
         }
+        const mon = Hypr.monitorFor(screen);
+        const delta = Math.abs(angleDelta.x) > Math.abs(angleDelta.y) ? angleDelta.x : angleDelta.y;
+        if (!mon || !delta) return;
+        // A wheel notch is 120 units. High-resolution wheels send it in parts.
+        const now = Date.now();
+        if (now - lastWheelTime > 300 || now < lastWheelTime || delta * wheelRemainder < 0)
+            wheelRemainder = 0;
+        lastWheelTime = now;
+        wheelRemainder += delta;
+        if (Math.abs(wheelRemainder) < 120) return;
+        wheelRemainder %= 120;
+        const special = mon.lastIpcObject?.specialWorkspace?.name;
+        if (special)
+            Hypr.toggleSpecial(Hypr.trimWsName(special));
+        else
+            Hypr.stepWorkspace(delta > 0 ? -1 : 1, mon);
     }
 
     // Geometry follows actual delegates, including dynamically sized trays.

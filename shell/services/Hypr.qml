@@ -106,7 +106,7 @@ Singleton {
     }
 
     function windowState(toplevel: HyprlandToplevel): var {
-        return windowStates[toplevel?.lastIpcObject.address] ?? {};
+        return windowStates[toplevel?.lastIpcObject?.address] ?? {};
     }
 
     function isMinimized(toplevel: HyprlandToplevel): bool {
@@ -114,7 +114,7 @@ Singleton {
     }
 
     function isMaximized(toplevel: HyprlandToplevel): bool {
-        return !!windowState(toplevel).maximized || toplevel?.lastIpcObject.fullscreen === 1;
+        return !!windowState(toplevel).maximized || toplevel?.lastIpcObject?.fullscreen === 1;
     }
 
     // Lua long strings carry JSON directly, including backslashes and Unicode.
@@ -198,16 +198,18 @@ Singleton {
 
     function focusWorkspace(ws: var, monitor: HyprlandMonitor): void {
         const output = monitor ?? focusedMonitor;
+        if (!output) return;
         if (usingLua && Number(ws) < 0) {
             extras.message(`eval hyprstack_layouts.focus_id(${Number(ws)}, hl.get_monitor(${JSON.stringify(output.name)}))`);
         } else if (usingLua && perMonitorWorkspaces && Number(ws) > 0) {
             extras.message(`eval hyprstack_layouts.focus_physical(${Number(ws)}, ${JSON.stringify(output.name)})`);
         } else {
-            dispatch(usingLua ? `hl.dsp.focus({ workspace = "${ws}" })` : `workspace ${ws}`);
+            dispatch(usingLua ? `hl.dsp.focus({ workspace = ${luaJsonText(String(ws))} })` : `workspace ${ws}`);
         }
     }
 
     function stepWorkspace(direction: int, monitor: HyprlandMonitor): void {
+        if (!monitor || !direction) return;
         if (usingLua) {
             extras.message(`eval hyprstack_layouts.step(${direction}, ${JSON.stringify(monitor.name)})`);
         } else if (direction > 0 || monitor.activeWorkspace?.id > 1) {
@@ -216,26 +218,31 @@ Singleton {
     }
 
     function toggleSpecial(name: string): void {
-        dispatch(usingLua ? `hl.dsp.workspace.toggle_special("${name}")` : `togglespecialworkspace ${name}`);
+        dispatch(usingLua ? `hl.dsp.workspace.toggle_special(${luaJsonText(name)})` : `togglespecialworkspace ${name}`);
+    }
+
+    function publicSpecials(): var {
+        return workspaces.values.filter(w => w.name.startsWith("special:") && !w.name.startsWith("special:hyprstack-minimized-") && w.lastIpcObject?.windows > 0);
     }
 
     function cycleSpecialWorkspace(direction: string): void {
-        const openSpecials = workspaces.values.filter(w => w.name.startsWith("special:") && !w.name.startsWith("special:hyprstack-minimized-") && w.lastIpcObject.windows > 0);
+        if (!focusedMonitor) return;
+        const openSpecials = publicSpecials();
 
         if (openSpecials.length === 0)
             return;
 
-        const activeSpecial = focusedMonitor.lastIpcObject.specialWorkspace.name ?? "";
+        const activeSpecial = focusedMonitor?.lastIpcObject?.specialWorkspace?.name ?? "";
 
         if (!activeSpecial) {
             if (lastSpecialWorkspace) {
-                const workspace = workspaces.values.find(w => w.name === lastSpecialWorkspace);
-                if (workspace && workspace.lastIpcObject.windows > 0) {
+                const workspace = openSpecials.find(w => w.name === lastSpecialWorkspace);
+                if (workspace) {
                     focusWorkspace(lastSpecialWorkspace);
                     return;
                 }
             }
-            focusWorkspace(openSpecials[0].name);
+            focusWorkspace(openSpecials[direction === "next" ? 0 : openSpecials.length - 1].name);
             return;
         }
 
@@ -265,7 +272,7 @@ Singleton {
     function activeToplevelFor(screen: ShellScreen): HyprlandToplevel {
         const monitor = monitorFor(screen);
         const window = activeToplevel;
-        return monitor && window?.lastIpcObject.monitor === monitor.id && !isMinimized(window) ? window : null;
+        return monitor && window?.lastIpcObject?.monitor === monitor.id && !isMinimized(window) ? window : null;
     }
 
     function trimWsName(name: string): string {
@@ -359,9 +366,9 @@ Singleton {
 
     Connections {
         function onLastIpcObjectChanged(): void {
-            const specialName = root.focusedMonitor.lastIpcObject.specialWorkspace.name;
+            const specialName = root.focusedMonitor?.lastIpcObject?.specialWorkspace?.name;
 
-            if (specialName && specialName.startsWith("special:")) {
+            if (specialName?.startsWith("special:") && !specialName.startsWith("special:hyprstack-minimized-")) {
                 root.lastSpecialWorkspace = specialName;
             }
         }
@@ -423,7 +430,7 @@ Singleton {
         }
 
         function listSpecialWorkspaces(): string {
-            return root.workspaces.values.filter(w => w.name.startsWith("special:") && w.lastIpcObject.windows > 0).map(w => w.name).join("\n");
+            return root.publicSpecials().map(w => w.name).join("\n");
         }
 
         function toggleLayoutAll(): void {

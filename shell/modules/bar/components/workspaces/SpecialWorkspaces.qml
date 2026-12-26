@@ -15,7 +15,7 @@ Item {
 
     required property HyprlandMonitor monitor
 
-    readonly property string activeName: monitor?.lastIpcObject.specialWorkspace?.name ?? ""
+    readonly property string activeName: monitor?.lastIpcObject?.specialWorkspace?.name ?? ""
     readonly property int activeSpecialId: activeName ? Hypr.workspaceId({name: activeName}) : 0
     readonly property var wsIds: {
         const allMonitors = !Config.bar.workspaces.perMonitor;

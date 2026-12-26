@@ -17,7 +17,7 @@ StyledClippingRect {
     required property bool fullscreen
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
-    readonly property bool onSpecial: !!monitor?.lastIpcObject.specialWorkspace?.name
+    readonly property bool onSpecial: !!monitor?.lastIpcObject?.specialWorkspace?.name
     readonly property int activeWsId: Hypr.workspaceId(monitor?.activeWorkspace)
     readonly property int activeWsIdx: workspaceIndex(activeWsId)
     readonly property var wsIds: {
@@ -145,11 +145,13 @@ StyledClippingRect {
             anchors.fill: workspaces
             onClicked: event => {
                 const ws = (workspaces.itemAt(event.x, event.y) as Workspace)?.ws;
-                if (!ws)
+                if (!ws || !root.monitor)
                     return;
                 if (root.activeWsId !== ws || Hypr.focusedMonitor !== root.monitor)
                     Hypr.focusWorkspace(ws, root.monitor);
-                else
+                else if (Config.bar.workspaces.activeClick === "overview")
+                    Overview.toggle();
+                else if (Config.bar.workspaces.activeClick !== "none")
                     Hypr.toggleSpecial("special");
             }
         }
