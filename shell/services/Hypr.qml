@@ -197,9 +197,14 @@ Singleton {
     function workspaceId(ws: var): int {
         if (!ws) return 1;
         if (!ws.name?.startsWith("hics-fullscreen-") && !ws.name?.startsWith("special:")) return ws.id;
+        // layouts.workspace_id hashes UTF-8 bytes, not JS UTF-16 code units.
+        const name = ws.name;
+        const bytes = /[^\x00-\x7f]/.test(name)
+            ? encodeURIComponent(name).replace(/%([0-9A-F]{2})/g, (_,hex) => String.fromCharCode(parseInt(hex,16)))
+            : name;
         let value = 0;
-        for (let i = 0; i < ws.name.length; ++i)
-            value = (value * 31 + ws.name.charCodeAt(i)) % 2147483647;
+        for (let i = 0; i < bytes.length; ++i)
+            value = (value * 31 + bytes.charCodeAt(i)) % 2147483647;
         return -1 - value;
     }
 
@@ -304,7 +309,10 @@ Singleton {
     }
 
     function homeId(t: HyprlandToplevel): int {
-        return Number(windowState(t).minimized?.workspace) || workspaceId(t.workspace);
+        const home = windowState(t).minimized?.workspace;
+        if (typeof home === "string" && home.startsWith("name:special:"))
+            return workspaceId({name: home.slice(5)});
+        return Number(home) || workspaceId(t.workspace);
     }
 
     function toplevelsForWs(ws: int, ignoredTags = []): list<HyprlandToplevel> {

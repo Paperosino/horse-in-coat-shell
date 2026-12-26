@@ -413,6 +413,15 @@ ShellRoot {
    if(value==="brightness")panels.osd.show("brightness");
    if(value==="audio"){root.checkAudio=true;panels.popouts.currentName="audio";panels.popouts.currentCenter=win.width-100;panels.popouts.hasCurrent=true;panels.osd.show();}
   }
+  function desktopIds():string {
+   const strip=find(win.bar,"taskbarWorkspaces");
+   const homes={};
+   for(const t of Hypr.toplevels.values){
+    const id=Hypr.homeId(t);
+    homes[t.lastIpcObject?.pid]=[id,Hypr.isMinimized(t),Hypr.toplevelsForWs(id).length,t.workspace?.name];
+   }
+   return JSON.stringify({ordinary:strip?.wsIds,homes});
+  }
   function state():string {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
    const picker=find(p.utilities,"recordingModePicker");
@@ -969,6 +978,33 @@ ShellRoot {
     def settled(process):
         w=window(process)
         return json.loads(ctl('repl','return hl.plugin.hyprbars.animate_window('+json.dumps(w['address'])+','+json.dumps(w['stableId'])+',"geometry-state")'))['settled']
+    if os.environ.get("HICS_TEST_SPECIAL_IDS"):
+        def ids():return json.loads(ipc('desktopIds'))
+        wait(lambda:ids().get("ordinary")==[1],lambda:ids(),4)
+        ctl("repl",'hl.dispatch(hl.dsp.focus({workspace="special:Музыка🎵"}))')
+        c=launch(["kitty","--class","org.hics.Music","sleep","90"])
+        d=launch(["kitty","--class","org.hics.Player","sleep","90"])
+        wait(lambda:settled(c) and settled(d),'Special clients did not settle')
+        def snapshot():return json.loads(ctl('repl','return hyprstack_layouts.overview_snapshot("WAYLAND-1")'))
+        special=snapshot()['workspace']
+        assert special<0 and window(c)['workspace']['name']=='special:Музыка🎵',special
+        def check_home(minimized):
+            view=ids()
+            return (view.get('ordinary')==[1] and view['homes'].get(str(c.pid),[])[:3]==[special,minimized,2]
+                    and view['homes'].get(str(d.pid),[])[:3]==[special,False,2])
+        wait(lambda:check_home(False),lambda:(special,ids()),4)
+        w=window(c)
+        def action(name):
+            ctl('eval','hyprstack_layouts.action('+','.join(json.dumps(v) for v in (name,w['address'],w['stableId']))+')')
+        action('minimize')
+        wait(lambda:window(c)['workspace']['name'].startswith('special:hyprstack-minimized-'),'Minimize failed')
+        wait(lambda:check_home(True),lambda:(special,ids()),4)
+        ctl('repl','hl.dispatch(hl.dsp.workspace.toggle_special("Музыка🎵"))')
+        wait(lambda:snapshot()['workspace']==1 and check_home(True),lambda:ids(),4)
+        action('activate')
+        wait(lambda:snapshot()['workspace']==special and check_home(False),lambda:ids(),4)
+        print('PASS: panel and overview agree on Unicode special desktop before, during and after minimize')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_MENU_KEYS"):
         wait(lambda:state()["snapReady"]==2 and settled(a),"No settled clients")
         def open_title_menu():

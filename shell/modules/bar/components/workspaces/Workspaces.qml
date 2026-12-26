@@ -31,7 +31,10 @@ StyledClippingRect {
             const hidden = Hypr.windowState(t).minimized;
             if (!t.workspace || t.lastIpcObject?.pinned || Hypr.isToplevelIgnored(t, GlobalConfig.bar.workspaces.ignoredTags)) continue;
             if (!all && (hidden ? hidden.monitor !== monitor?.name : t.workspace.monitor !== monitor)) continue;
-            if (hidden || !t.workspace.name.startsWith("special:")) ids.add(Hypr.homeId(t));
+            // A minimized window lives on a private special workspace.
+            // Only its numeric home belongs in the ordinary strip.
+            if (hidden ? Number(hidden.workspace) > 0 : !t.workspace.name.startsWith("special:"))
+                ids.add(Hypr.homeId(t));
         }
         // The special list overlays the ordinary strip and needs a slot even
         // when all mapped windows belong to the special desktop.
