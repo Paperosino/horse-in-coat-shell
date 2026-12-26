@@ -16250,3 +16250,9 @@ msgstr "Индикатор микрофона"
 
 msgid "Hide delay (ms)"
 msgstr "Задержка скрытия (мс)"
+
+msgid "Window list"
+msgstr "Список окон"
+
+msgid "Grouped applications and window previews in stacking mode"
+msgstr "Группы приложений и предпросмотр окон в стакинге"

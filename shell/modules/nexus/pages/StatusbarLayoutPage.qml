@@ -210,6 +210,12 @@ PageBase {
             desc: Tr.tr("Workspace indicators and active window dots")
         },
         {
+            id: "tasks",
+            icon: "view_carousel",
+            name: Tr.tr("Window list"),
+            desc: Tr.tr("Grouped applications and window previews in stacking mode")
+        },
+        {
             id: "activeWindow",
             icon: "web_asset",
             name: Tr.tr("Active window"),

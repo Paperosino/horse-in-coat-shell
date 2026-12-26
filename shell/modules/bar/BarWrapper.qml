@@ -54,8 +54,10 @@ Item {
     property point pausedHoverPosition
 
     function openContext(x: real): void {
+        const widget = contentObject.contextIdAt(x / panelScale);
+        if (widget === "tasks") return;
         popouts.close();
-        contextMenu.show(x, atBottom, contentObject.contextIdAt(x / panelScale));
+        contextMenu.show(x, atBottom, widget);
     }
 
     function closeTray(): void {
@@ -129,7 +131,7 @@ Item {
     PanelContextMenu { id: contextMenu; anchor.item: root; panelId: root.panelId }
     TapHandler {
         acceptedButtons: Qt.RightButton
-        gesturePolicy: TapHandler.ReleaseWithinBounds
+        gesturePolicy: TapHandler.DragThreshold
         onTapped: point => root.openContext(point.position.x)
     }
 

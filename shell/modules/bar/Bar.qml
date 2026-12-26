@@ -55,9 +55,6 @@ Item {
         }
         return PanelLayout.centeredWidth(width, left, right, spacing);
     }
-    readonly property real sideWidth: entryItems.filter(c => !["logo", "spacer", "workspaces", "activeWindow"].includes(c.entryId))
-        .reduce((width, item) => width + item.width + spacing, hPadding)
-
     function entryAt(x: real): var {
         for (const item of entryItems) {
             if (item.entryId === "spacer") continue;
@@ -90,12 +87,11 @@ Item {
     }
 
     function checkPopout(x: real): void {
-        if (tasks.visible && tasks.contains(mapToItem(tasks, x, height / 2))) {
+        const ch = entryAt(x) as EntryWrapper;
+        if (ch?.entryId === "tasks") {
             closeTray();
             return;
         }
-        const ch = entryAt(x) as EntryWrapper;
-
         if (ch?.entryId !== "tray")
             closeTray();
 
@@ -230,6 +226,24 @@ Item {
                     }
                 }
                 DelegateChoice {
+                    roleValue: "tasks"
+                    delegate: EntryWrapper {
+                        visible: Hypr.stacking
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: root.width * 0.45
+                        onXChanged: Qt.callLater(taskList.reportTargets)
+                        Tasks {
+                            id: taskList
+                            objectName: "taskbarTasks"
+                            coordinateRoot: root.parent
+                            anchors.fill: parent
+                            screen: root.screen
+                            popouts: root.popouts
+                            maxWidth: root.width * 0.45
+                        }
+                    }
+                }
+                DelegateChoice {
                     roleValue: "activeWindow"
                     delegate: EntryWrapper {
                         visible: !DockConf.enabled
@@ -349,17 +363,6 @@ Item {
             bar: root
             monitor: Brightness.getMonitorForScreen(root.screen)
         }
-    }
-
-    Tasks {
-        id: tasks
-        coordinateRoot: root.parent
-        objectName: "taskbarTasks"
-        anchors.centerIn: parent
-        screen: root.screen
-        popouts: root.popouts
-        maxWidth: Math.max(0, root.width - 2 * Math.max(root.sideWidth, root.hPadding + 40 * Tokens.scale) - 24 * Tokens.scale)
-        visible: false
     }
 
     component EntryWrapper: Item {

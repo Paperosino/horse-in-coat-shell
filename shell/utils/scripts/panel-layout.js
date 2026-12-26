@@ -27,7 +27,7 @@ var defaults = {
     left:["logo","workspaces"], center:["activeWindow"],
     right:["plugins","tray","layoutSwitcher","clock","statusIcons","notifications","power"]
 };
-var ids = defaults.left.concat(defaults.center, defaults.right);
+var ids = defaults.left.concat(defaults.center, defaults.right, ["tasks"]);
 
 function normalize(input) {
     const seen = new Set(), visibility = {}, slots = {};
@@ -46,6 +46,8 @@ function normalize(input) {
             visibility[id] = input.visibility?.[id] !== false;
         }
     }
+    if (!seen.has("tasks") && input.visibility?.tasks === true) slots.center.push("tasks");
+    if (seen.has("tasks") || input.visibility?.tasks === true) visibility.tasks = input.visibility?.tasks !== false;
     return {surface:surfaces.includes(input.surface) ? input.surface : "full",
             regions:slots, visibility,
             autohide:["off","smart","always"].includes(input.autohide) ? input.autohide : "off"};
