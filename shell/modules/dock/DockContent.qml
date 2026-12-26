@@ -339,6 +339,15 @@ Item {
     property var menuTask: null
     property bool menuOpen: false
     onMenuTaskChanged: if (menuOpen && !menuTask) closeMenu()
+    // Keep delegates alive during the closing animation and through the
+    // current click handler, including when motion is disabled.
+    readonly property bool keepMenu: menuOpen || taskMenu.progress > 0
+    onKeepMenuChanged: if (!keepMenu) Qt.callLater(releaseMenu)
+    function releaseMenu(): void {
+        if (keepMenu) return;
+        menuScroll.cancelFlick();
+        menuTask = null;
+    }
     function closeMenu(): void { menuOpen = false; resetPreview(); }
     function closePopups(): void { listOpen = false; closeMenu(); }
     function dismissOutside(item: Item, x: real, y: real): void {
@@ -625,6 +634,7 @@ Item {
 
                         function showMenu(): void {
                             root.closePopups();
+                            menuScroll.cancelFlick();
                             menuScroll.contentY = 0;
                             root.menuTask = task;
                             root.menuOpen = true;
