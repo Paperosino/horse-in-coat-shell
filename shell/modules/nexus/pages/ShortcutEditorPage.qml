@@ -119,10 +119,12 @@ PageBase {
                     color:root.recording?Colours.palette.m3secondaryContainer:Colours.palette.m3surfaceContainerHigh
                     implicitHeight: Math.max(100 * Tokens.scale, chordRow.implicitHeight + 2 * Tokens.padding.medium)
                     focus:root.recording
+                    onActiveFocusChanged: if (!activeFocus && root.recording) root.recording = false
                     Keys.onShortcutOverride:event=>{if(root.recording)event.accepted=true}
                     Keys.onPressed:event=>{
                         if(!root.recording)return;
                         event.accepted=true;
+                        if (event.isAutoRepeat) return;
                         if(event.key===Qt.Key_Escape){root.recording=false;return}
                         const value=root.backend.recordKey(event.key,event.modifiers,event.nativeScanCode??0);
                         if(value){root.editChord(value);root.recording=false}

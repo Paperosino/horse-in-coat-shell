@@ -15,13 +15,14 @@ function M.install()
     function M.recording(active)
         local currentMap=hl.get_current_submap()
         if not active then
+            if recordTimer then recordTimer:set_enabled(false); recordTimer=nil end
             if currentMap=="hics-record" then hl.dispatch(hl.dsp.submap("reset")) end
             return
         end
         if currentMap and currentMap~="" and currentMap~="reset" then return end
         hl.dispatch(hl.dsp.submap("hics-record"))
         if recordTimer then recordTimer:set_enabled(false) end
-        recordTimer=hl.timer(function() M.recording(false) end,{timeout=15000,type="oneshot"})
+        recordTimer=hl.timer(function() recordTimer=nil; M.recording(false) end,{timeout=15000,type="oneshot"})
     end
     submap("hics-record",function()
         bind("Escape",function() M.recording(false) end,{description="Cancel shortcut recording",non_consuming=true})

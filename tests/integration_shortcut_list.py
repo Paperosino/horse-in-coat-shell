@@ -24,6 +24,7 @@ ShellRoot {
         function refresh(){}
     }
     FloatingWindow {
+        id: win
         visible:true;implicitWidth:780;implicitHeight:600
         contentItem.Config.screen: screen.name
         contentItem.Tokens.screen: screen.name
@@ -40,7 +41,18 @@ ShellRoot {
         onTriggered:{
             const rows=root.find(page), f=page.flickable;
             if(!rows || f.contentHeight<30000 && phase<2)return;
-            if(phase===0){
+            if(phase===3){
+                page.recording=true;
+                page.forceRecorderFocus();
+                ++phase;
+            } else if(phase===4){
+                if(!page.recording)throw Error("Recorder never acquired focus");
+                win.contentItem.forceActiveFocus();
+                ++phase;
+            } else if(phase===5){
+                if(page.recording || page.chord!=="ALT + Tab")throw Error("Focus loss failed to cancel recording");
+                console.log("SHORTCUT_LIST_OK");Qt.quit();
+            } else if(phase===0){
                 f.contentY=f.contentHeight-f.height;
                 ++phase;
             } else if(phase===1){
@@ -73,6 +85,11 @@ ShellRoot {
                 page.save();
                 if(root.fake.saved.keys.join("|")!=="ALT + Tab|CTRL + F9" || action.keys[1]!=="SUPER + Tab")
                     throw Error("Multiple key edit failed or modified source");
+                if(Quickshell.env("HICS_TEST_RECORDER_FOCUS")){
+                    page.begin(action);
+                    ++phase;
+                    return;
+                }
                 console.log("SHORTCUT_LIST_OK");Qt.quit();
             }
         }

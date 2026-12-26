@@ -328,6 +328,11 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             ctl('eval','hyprstack_layouts.end_switcher()')
             assert ctl('submap')=='hics-record','Late switcher close stole shortcut recording'
             ctl('eval','hics_shortcuts.recording(false)')
+            assert ctl('submap')!='hics-record','Recording did not release its submap'
+            ctl('eval','hics_shortcuts.recording(true); hics_shortcuts.recording(true)')
+            assert ctl('submap')=='hics-record'
+            press(1)
+            wait(lambda:ctl('submap')!='hics-record','Escape did not release repeated recording',3)
             print('PASS: single-key cycle, Escape and unrelated shortcut submap ownership',flush=True)
             raise SystemExit(0)
         if keys_only:
