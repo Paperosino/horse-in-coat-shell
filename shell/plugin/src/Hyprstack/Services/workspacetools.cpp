@@ -415,23 +415,44 @@ void ClipboardHistory::setLocked(bool locked) {
   watchers();
 }
 void ClipboardHistory::copy(const QString &id) {
+  if (m_locked || busy())
+    return;
   perform([&] {
     QString mime;
     for (const auto &e : m_entries)
-      if (e.toMap().value("id") == id)
+      if (e.toMap().value("id") == id) {
         mime = e.toMap().value("mime").toString();
+        break;
+      }
     if (mime.isEmpty())
       fail("Clipboard entry no longer exists");
+    const auto path = W::clipboardFile(id);
     auto *p = new QProcess(this);
-    connect(p, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), p,
-            &QObject::deleteLater);
-    p->setStandardInputFile(W::clipboardFile(id));
-    connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError) {
-      m_error = "Cannot copy clipboard entry: " + p->errorString();
-      p->deleteLater(); emit changed();
+    auto *deadline = new QTimer(p);
+    deadline->setSingleShot(true);
+    p->setStandardInputFile(path);
+    p->setStandardOutputFile(QProcess::nullDevice());
+    p->setStandardErrorFile(QProcess::nullDevice());
+    const auto finish = [this, p, deadline](bool success) {
+      deadline->stop();
+      p->deleteLater();
+      m_copying = false;
+      if (!success)
+        m_error = QStringLiteral("Could not copy the selected entry. Check wl-copy and try again.");
+      emit changed();
+      emit copyFinished(success);
+    };
+    connect(p, &QProcess::finished, this, [finish, deadline](int code, QProcess::ExitStatus status) {
+      finish(deadline->isActive() && status == QProcess::NormalExit && code == 0);
     });
+    connect(p, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError error) {
+      if (error == QProcess::FailedToStart)
+        finish(false);
+    });
+    connect(deadline, &QTimer::timeout, p, &QProcess::kill);
+    m_copying = true;
+    deadline->start(5000);
     p->start("wl-copy", {"--type", mime});
-
   });
 }
 void ClipboardHistory::pasteLatest() {

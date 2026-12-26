@@ -16,7 +16,7 @@ Singleton {
         return entries.filter(e => [e.text, e.application, e.mime].join(" ").toLowerCase().includes(needle));
     }
     function reload():void {ClipboardHistory.refresh()}
-    function copy(entry):void {if(entry?.id){ClipboardHistory.copy(entry.id);if(!ClipboardHistory.error)closeDrawer()}}
+    function copy(entry):void {if(entry?.id && !busy)ClipboardHistory.copy(entry.id)}
     function deleteEntry(entry):void {if(entry?.id)ClipboardHistory.remove(entry.id)}
     function pin(entry):void {if(entry?.id)ClipboardHistory.pin(entry.id)}
     function clearAll():void {ClipboardHistory.clear(true)}

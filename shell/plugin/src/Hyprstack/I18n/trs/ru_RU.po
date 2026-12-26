@@ -6786,6 +6786,9 @@ msgstr "Поиск в буфере обмена…"
 msgid "Image"
 msgstr "Изображение"
 
+msgid "Could not copy the selected entry. Check wl-copy and try again."
+msgstr "Не удалось скопировать выбранную запись. Проверьте wl-copy и повторите попытку."
+
 msgid "No matching clipboard entries"
 msgstr "Подходящих записей нет"
 

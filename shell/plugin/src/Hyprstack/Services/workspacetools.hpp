@@ -28,7 +28,7 @@ public:
   QVariantMap settings() const { return m_settings; }
   QVariantList entries() const { return m_entries; }
   QString error() const { return m_error; }
-  bool busy() const { return m_importing; }
+  bool busy() const { return m_importing || m_copying; }
   bool capturing() const {
     return m_text->running() || m_image->running();
   }
@@ -47,6 +47,7 @@ public:
 signals:
   void changed();
   void entriesChanged();
+  void copyFinished(bool success);
 
 private:
   void watchers();
@@ -54,7 +55,7 @@ private:
   QVariantMap m_settings;
   QVariantList m_entries;
   QString m_error;
-  bool m_locked = false, m_importing = false;
+  bool m_locked = false, m_importing = false, m_copying = false;
   bool m_refreshing = false, m_refreshAgain = false;
   std::unique_ptr<hics::util::WatchedProcess> m_text, m_image;
   QFileSystemWatcher m_files;

@@ -22,6 +22,20 @@ Item {
     property var previewingEntry: null
 
     property bool confirmingClear: false
+    property bool copyPending: false
+    function requestCopy(entry: var): void {
+        if (!entry?.id || Clipboard.busy) return;
+        Clipboard.copy(entry);
+        copyPending = Clipboard.busy;
+    }
+    Connections {
+        target: ClipboardHistory
+        function onCopyFinished(success: bool): void {
+            if (!root.copyPending) return;
+            root.copyPending = false;
+            if (success) root.screenState.clipboard = false;
+        }
+    }
     onPreviewingEntryChanged: {
         if (previewingEntry) imagePreviewLayout.forceActiveFocus();
         else if (screenState.clipboard) searchField.forceActiveFocus();
@@ -79,6 +93,7 @@ Item {
     Connections {
         target: root.screenState
         function onClipboardChanged(): void {
+            root.copyPending = false;
             root.confirmingClear = false;
             if (root.screenState.clipboard) {
                 root.editingEntry = null;
@@ -223,7 +238,7 @@ Item {
                 }
                 function copySelection(): void {
                     const entry = model?.[currentIndex];
-                    if (entry) Clipboard.copy(entry);
+                    if (entry) root.requestCopy(entry);
                 }
                 function page(direction: int): void {
                     if (!currentItem || height <= 0) return;
@@ -264,7 +279,7 @@ Item {
                         hoverEnabled: true
                         onClicked: {
                             entryList.currentIndex = delegateRect.index;
-                            Clipboard.copy(delegateRect.modelData);
+                            root.requestCopy(delegateRect.modelData);
                         }
                     }
 
@@ -383,7 +398,7 @@ Item {
                                 icon: "content_copy"
                                 Accessible.name: Tr.tr("Copy")
                                 hintText: Accessible.name
-                                onClicked: Clipboard.copy(delegateRect.modelData)
+                                onClicked: root.requestCopy(delegateRect.modelData)
                             }
 
                             // Delete button
@@ -650,7 +665,7 @@ Item {
                 text: Tr.tr("Copy to clipboard")
                 onClicked: {
                     if (root.previewingEntry) {
-                        Clipboard.copy(root.previewingEntry);
+                        root.requestCopy(root.previewingEntry);
                         root.previewingEntry = null;
                     }
                 }
