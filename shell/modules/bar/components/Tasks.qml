@@ -57,9 +57,9 @@ StyledClippingRect {
         dropKey = "";
         for (let i = 0; i < taskRepeater.count; i++) {
             const button = taskRepeater.itemAt(i);
-            if (!button || button.group.key === draggedKey) continue;
+            if (!button || button.modelData === draggedKey) continue;
             const start = button.mapToItem(root, 0, 0).x;
-            dropKey = button.group.key;
+            dropKey = button.modelData;
             dropAfter = x > start + button.width / 2;
             if (!dropAfter) break;
         }
@@ -204,7 +204,7 @@ StyledClippingRect {
 
             Repeater {
                 id: taskRepeater
-                model: ScriptModel { values: root.groups.map(g => g.app) }
+                model: ScriptModel { values: root.groups.map(g => g.key) }
 
                 delegate: Item {
                     id: task
@@ -212,13 +212,13 @@ StyledClippingRect {
                     onWidthChanged: Qt.callLater(root.reportTargets)
 
                     required property string modelData
-                    readonly property var group: root.groups.find(g => g.app === modelData)
+                    readonly property var group: root.groups.find(g => g.key === modelData)
                     readonly property var windows: group?.windows ?? []
                     readonly property bool active: windows.some(w => w === Hypr.activeToplevel && !Hypr.isMinimized(w))
                     readonly property bool minimizing: windows.some(w => Hypr.windowState(w).minimized?.animating)
                     readonly property bool emphasized: root.selectionButton === task
                     readonly property bool allMinimized: windows.length > 0 && windows.every(w => Hypr.isMinimized(w))
-                    readonly property bool pinned: Taskbar.pinned.includes(group.key)
+                    readonly property bool pinned: Taskbar.pinned.includes(modelData)
                     readonly property var entry: group?.entry
                     readonly property string iconSource: entry?.icon ? Icons.themeIcon(entry.icon, "image-missing") : ""
                     property bool popupOpen
@@ -230,8 +230,8 @@ StyledClippingRect {
 
                     width: Math.min(210 * Tokens.scale, Math.max(100 * Tokens.scale, (root.maxWidth - Tokens.padding.extraSmall * 2
                         - (root.groups.length - 1) * taskRow.spacing) / Math.max(1, root.groups.length)))
-                    height: root.implicitHeight
-                    opacity: root.draggedKey === group.key ? 0.35 : 1
+                    height: taskFlickable.height
+                    opacity: root.draggedKey === modelData ? 0.35 : 1
 
                     StyledRect {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -266,6 +266,7 @@ StyledClippingRect {
                     function act(operation: string, window: HyprlandToplevel): void {
                         hoverTimer.stop();
                         closeTimer.stop();
+                        if (!window || !windows.includes(window)) return;
                         root.reportTargets();
                         root.closePopup();
                         Hypr.windowAction(operation, window);
@@ -307,7 +308,7 @@ StyledClippingRect {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 20 * Tokens.scale
                         visible: !appIcon.visible
-                        text: Icons.getAppCategoryIcon(task.entry?.id ?? task.modelData, "apps")
+                        text: Icons.getAppCategoryIcon(task.entry?.id ?? task.group?.app ?? task.modelData, "apps")
                         color: task.emphasized ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
                         Behavior on color { CAnim {} }
                         opacity: task.allMinimized ? 0.55 : 1
@@ -319,7 +320,7 @@ StyledClippingRect {
                         anchors.right: parent.right
                         anchors.rightMargin: (task.windows.length > 1 ? 39 : 9) * Tokens.scale
                         anchors.verticalCenter: parent.verticalCenter
-                        text: task.entry?.name ?? task.modelData
+                        text: task.entry?.name ?? task.group?.app ?? task.modelData
                         elide: Text.ElideRight
                         font: Tokens.font.body.small
                         color: task.emphasized ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
@@ -394,8 +395,8 @@ StyledClippingRect {
                                 dragged = true;
                                 root.closePopup();
                                 hoverTimer.stop();
-                                root.draggedKey = task.group.key;
-                                root.dragName = task.entry?.name ?? task.modelData;
+                                root.draggedKey = task.modelData;
+                                root.dragName = task.entry?.name ?? task.group?.app ?? task.modelData;
                                 root.dragIcon = task.iconSource;
                                 root.dragWidth = task.width;
                             }
@@ -490,7 +491,7 @@ StyledClippingRect {
 
                                     StyledText {
                                         width: parent.width
-                                        text: task.entry?.name ?? task.modelData
+                                        text: task.entry?.name ?? task.group?.app ?? task.modelData
                                         elide: Text.ElideRight
                                         font: Tokens.font.body.medium
                                     }
@@ -503,7 +504,7 @@ StyledClippingRect {
                                         text: task.pinned ? Tr.tr("Unpin from taskbar") : Tr.tr("Pin to taskbar")
                                         onClicked: {
                                             root.closePopup();
-                                            Taskbar.togglePin(task.group.key);
+                                            Taskbar.togglePin(task.modelData);
                                         }
                                     }
 
