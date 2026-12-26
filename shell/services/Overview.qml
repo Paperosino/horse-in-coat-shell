@@ -331,13 +331,7 @@ Singleton {
         target: "overview"
         function toggle(): void { root.toggle(); }
         function close(): void { root.close(false); }
-        function rememberedAddress(workspace: int): string {
-        const saved = rememberedWindows.get(workspace);
-        if (!saved) return "";
-        return snapshot.windows.find(w => w.workspace === workspace && w.identity === saved)?.address ?? "";
-    }
-
-    function navigate(direction: string): void { root.navigate(direction.toUpperCase()); }
+        function navigate(direction: string): void { root.navigate(direction.toUpperCase()); }
         function activate(): void { root.close(true); }
         function closeSelected(): void { root.closeSelected(); }
         function state(): string {
