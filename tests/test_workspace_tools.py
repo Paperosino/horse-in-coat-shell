@@ -119,6 +119,14 @@ else:print('ok')
   self.catalogue();self.config('shortcuts',physicalKeys=True)
   self.assertEqual(self.probe('record-key',84,0x12000000,28)['chord'],'SUPER + SHIFT + code:28')
   self.config('shortcuts',physicalKeys=False);self.assertEqual(self.probe('record-key',0x01000072,0,0)['chord'],'XF86AudioRaiseVolume')
+ def test_symbol_recording_and_conflict_with_named_key(self):
+  first,second=self.catalogue()
+  self.assertEqual(self.probe('record-key',96,0x10000000,49)['chord'],'SUPER + grave')
+  self.assertEqual(self.probe('record-key',126,0x12000000,49)['chord'],'SUPER + SHIFT + grave')
+  for key,name in zip("`-=[];',./\\",['grave','minus','equal','bracketleft','bracketright','semicolon','apostrophe','comma','period','slash','backslash']):
+   self.assertEqual(self.probe('chord','SUPER + '+key)['chord'],'SUPER + '+name)
+  self.assertFalse(self.probe('shortcut-save',json.dumps(dict(first,keys=['SUPER + grave'])))['error'])
+  self.assertIn('already assigned',self.probe('shortcut-save',json.dumps(dict(second,keys=['SUPER + `'])))['error'])
  def test_reset_checks_conflicts_with_reassigned_defaults(self):
   actions=self.catalogue();self.assertEqual(self.probe('shortcut-save',json.dumps(dict(actions[0],keys=['SUPER + SHIFT + T'])))['error'],'')
   self.assertEqual(self.probe('shortcut-save',json.dumps(dict(actions[1],keys=['SUPER + T'])))['error'],'')

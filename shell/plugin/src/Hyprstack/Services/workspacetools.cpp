@@ -769,14 +769,19 @@ QString ShortcutEditor::recordKey(int key, int modifiers,
       {Qt::Key_MonBrightnessUp, "XF86MonBrightnessUp"},
       {Qt::Key_MonBrightnessDown, "XF86MonBrightnessDown"}};
   name = names.value(key, name);
+  const auto mods = static_cast<unsigned int>(modifiers);
+  // Qt reports the shifted symbol. Only fold it on the corresponding
+  // physical key, since other layouts can place the tilde elsewhere.
+  if (key == Qt::Key_AsciiTilde && (mods & Qt::ShiftModifier) && nativeScanCode == 49)
+    name = "grave";
   QStringList parts;
-  if (modifiers & Qt::MetaModifier)
+  if (mods & Qt::MetaModifier)
     parts << "SUPER";
-  if (modifiers & Qt::ControlModifier)
+  if (mods & Qt::ControlModifier)
     parts << "CTRL";
-  if (modifiers & Qt::AltModifier)
+  if (mods & Qt::AltModifier)
     parts << "ALT";
-  if (modifiers & Qt::ShiftModifier)
+  if (mods & Qt::ShiftModifier)
     parts << "SHIFT";
   if (m_settings.value("physicalKeys").toBool() && nativeScanCode > 0)
     name = "code:" + QString::number(nativeScanCode);

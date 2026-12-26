@@ -420,7 +420,12 @@ QString normalizedChord(const QString &value) {
       {"space", "Space"},     {"backspace", "BackSpace"},
       {"page up", "Page_Up"}, {"page down", "Page_Down"},
       {"pgup", "Page_Up"},    {"pgdown", "Page_Down"},
-      {"plus", "equal"}};
+      {"plus", "equal"},      {"=", "equal"},
+      {"`", "grave"},         {"-", "minus"},
+      {"[", "bracketleft"},   {"]", "bracketright"},
+      {";", "semicolon"},     {"'", "apostrophe"},
+      {",", "comma"},         {".", "period"},
+      {"/", "slash"},         {"\\", "backslash"}};
   if (aliases.contains(key.toLower()))
     key = aliases.value(key.toLower());
   if (key.isEmpty() ||
@@ -441,7 +446,8 @@ QString normalizedChord(const QString &value) {
 QString luaString(const QString &s) {
   // JSON escaping is not Lua escaping: encode UTF-8 bytes explicitly.
   QString out = "\"";
-  for (unsigned char c : s.toUtf8()) {
+  for (const char byte : s.toUtf8()) {
+    const auto c = static_cast<unsigned char>(byte);
     if (c >= 32 && c < 127 && c != '"' && c != '\\')
       out += QChar(c);
     else
