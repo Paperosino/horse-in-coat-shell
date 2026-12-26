@@ -10,8 +10,13 @@ function grid(windows, width, height) {
     var density = Math.max(1, Math.ceil(Math.sqrt(windows.length * areaH / areaW)));
     var gap = Math.min(28, areaW * 0.025, areaH / (density * 3));
     var best = {score: -1};
+    var previousRows = 0;
     for (var columns = 1; columns <= windows.length; columns++) {
         var rows = Math.ceil(windows.length / columns);
+        // For equal row counts extra columns only shrink the available width.
+        // Ties already favour the first layout, so score each row count once.
+        if (rows === previousRows) continue;
+        previousRows = rows;
         var cellW = (areaW - gap * (columns - 1)) / columns;
         var cellH = (areaH - gap * (rows - 1)) / rows;
         if (cellW <= 0 || cellH <= 0) continue;
