@@ -122,7 +122,7 @@ Scope {
 
                         Repeater {
                             id: cards
-                            model: WindowSwitcher.windows
+                            model: ScriptModel { values: WindowSwitcher.windows }
                             delegate: StyledRect {
                                 id: card
                                 required property var modelData
@@ -193,7 +193,12 @@ Scope {
                                     id: previewHit
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: { WindowSwitcher.select(card.index); WindowSwitcher.accept(); }
+                                    onClicked: {
+                                        if (!WindowSwitcher.opened || !card.modelData
+                                                || WindowSwitcher.windows[card.index] !== card.modelData) return;
+                                        WindowSwitcher.select(card.index);
+                                        WindowSwitcher.accept();
+                                    }
                                 }
                                 onSelectedChanged: if (selected) Qt.callLater(scroller.reveal)
                                 onYChanged: if (selected) Qt.callLater(scroller.reveal)

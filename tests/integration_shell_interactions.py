@@ -46,6 +46,9 @@ try:
         identity=str(i+1).zfill(64)
         (history/identity).write_text(text)
         entries.append(dict(id=identity,timestamp=int(time.time()),mime="text/plain",text=text,isBinary=False,application="Editor",pinned=i==2))
+    if os.environ.get('HICS_TEST_SWITCH_GRID'):
+        switcher=shell/'modules/switcher/WindowSwitcher.qml'
+        switcher.write_text(switcher.read_text().replace('id: card\n', 'id: card\n                                Component.onCompleted: console.log("switch-card-created")\n', 1))
     if os.environ.get('HICS_TEST_PANEL_TASKS'):
         tasks=shell/'modules/bar/components/Tasks.qml'
         marker='                    property bool popupOpen'
@@ -898,13 +901,20 @@ ShellRoot {
             send(keyboard,f'key {key} 1')
             send(keyboard,f'key {key} 0')
             wait(lambda:state()['switchIndex']==index,lambda:(key,index,state()['switchIndex']),3)
-        send(keyboard,'key 106 1');send(keyboard,'key 106 0')
-        wait(lambda:state()['switchIndex']==1,'Could not select background client')
+        for key,index in ((106,1),(106,2),(106,3),(108,5)):
+            send(keyboard,f'key {key} 1');send(keyboard,f'key {key} 0')
+            wait(lambda:state()['switchIndex']==index,'Could not reach short row')
+        def creations():return (base/'shell.log').read_text().count('switch-card-created')
+        wait(lambda:creations()>=6,'Missing switcher cards')
+        before=creations()
         victim=state()['switchPid']
         client=next(proc for proc in grid_clients if proc.pid==victim)
         client.terminate()
         wait(lambda:state()['switchCount']==5,'Closed client remained in Alt+Tab')
-        assert state()['switchIndex']==1 and state()['switchPid']!=victim
+        assert state()['switchIndex']==4 and state()['switchPid']!=victim
+        send(keyboard,'key 103 1');send(keyboard,'key 103 0')
+        wait(lambda:state()['switchIndex']==3,lambda:(state()['switchIndex'],before,creations()),3)
+        assert creations()==before,(before,creations())
         send(keyboard,'key 1 1');send(keyboard,'key 1 0');send(keyboard,'key 56 0')
         wait(lambda:not state()['switching'],'Switcher remained open after Escape')
         print('PASS: six-window Alt+Tab row navigation, Home, End and Escape')
