@@ -566,6 +566,20 @@ ShellRoot {
         wait(lambda:window(b)['workspace']['id']==1 and json.loads(ctl('-j','activeworkspace'))['id']==1,
              'Super+Shift+K did not return to first desktop',3)
         print('PASS: scrolling shortcuts transfer the active window and follow it')
+        def follow_moves(enabled):
+            settings=subprocess.run(['python3',str(shell/'assets/layout_controls.py'),'save'],
+                input=json.dumps({'followWorkspaceMove':enabled}),env=env,capture_output=True,text=True,timeout=10)
+            assert settings.returncode==0 and json.loads(settings.stdout)['followWorkspaceMove']==enabled,settings.stdout
+        follow_moves(False)
+        shifted(36)
+        wait(lambda:window(b)['workspace']['id']==2 and json.loads(ctl('-j','activeworkspace'))['id']==1,
+             'The stay option switched workspace',3)
+        wait(lambda:json.loads(ctl('-j','activewindow')).get('pid')==a.pid,'Remaining window did not get focus',3)
+        follow_moves(True)
+        shifted(36)
+        wait(lambda:window(a)['workspace']['id']==2 and json.loads(ctl('-j','activeworkspace'))['id']==2,
+             'Re-enabling follow had no effect',3)
+        print('PASS: live workspace follow option keeps focus with the remaining client or follows the transferred one')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_WINDOW_PRIVACY"):
         wait(lambda:state()["snapReady"]==2,"Missing clients")

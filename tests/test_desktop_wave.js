@@ -41,6 +41,7 @@ const search = load("utils/scripts/settings-search.js");
 for (const term of ["PiP","картинка в картинке"])
     assert.ok(search.find(term,x=>x).some(row=>row.page===2 && row.target==="pipRemember"),term);
 assert.ok(search.find("snap assist",x=>x).some(row=>row.target==="stackSnapAssist"));
+assert.ok(search.find("перенос окна",x=>x).some(row=>row.target==="followWorkspaceMove"));
 assert.ok(search.find("автоисправления",x=>x).some(row=>row.target==="automaticRepairs"));
 for (const typo of ["wallpaer","walplaper","wallpapper","wallpapar"])
     assert.ok(search.find(typo,x=>x).some(x=>x.label==="Display wallpaper"),typo);

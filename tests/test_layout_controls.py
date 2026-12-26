@@ -16,6 +16,10 @@ class LayoutSettings(unittest.TestCase):
   self.assertTrue(layouts.config()['stackSnapAssist'])
   self.assertFalse(layouts.validate({'stackSnapAssist':False})['stackSnapAssist'])
   with self.assertRaises(ValueError):layouts.validate({'stackSnapAssist':'false'})
+ def test_follow_on_move_defaults_on_and_requires_boolean(self):
+  self.assertTrue(layouts.config()['followWorkspaceMove'])
+  self.assertFalse(layouts.validate({'followWorkspaceMove':False})['followWorkspaceMove'])
+  with self.assertRaises(ValueError):layouts.validate({'followWorkspaceMove':0})
  def test_focus_motion_profiles_are_validated(self):
   for profile in ('off','expressive','standard','heavy','jelly'):
    self.assertEqual(layouts.validate({'stackFocusMotion':profile})['stackFocusMotion'],profile)

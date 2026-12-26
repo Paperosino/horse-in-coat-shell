@@ -2292,7 +2292,7 @@ end
 local sync_pip_memory
 function layouts.configure(value)
     local updated, canvas
-    for _, key in ipairs({"canvasSticky", "canvasZoom", "canvasMinZoom", "canvasMaxZoom", "canvasZoomStep", "canvasPanSpeed", "canvasGap", "canvasGrid", "canvasSnap", "canvasSnapSize", "canvasMinimap", "canvasRemember", "canvasHoverFocus", "overviewDragMs", "overviewMotionMs", "stackFocusMotion", "stackSnapAssist", "pipRemember", "canvasAnimate"}) do
+    for _, key in ipairs({"canvasSticky", "canvasZoom", "canvasMinZoom", "canvasMaxZoom", "canvasZoomStep", "canvasPanSpeed", "canvasGap", "canvasGrid", "canvasSnap", "canvasSnapSize", "canvasMinimap", "canvasRemember", "canvasHoverFocus", "overviewDragMs", "overviewMotionMs", "stackFocusMotion", "stackSnapAssist", "pipRemember", "followWorkspaceMove", "canvasAnimate"}) do
         if value[key] ~= nil and value[key] ~= preferences[key] then
             if not updated then
                 updated = {}
@@ -2492,7 +2492,8 @@ function layouts.move_relative(direction)
             while roots[j] and roots[j] < 0 do j = j + direction end
             local target = roots[j] or (direction > 0 and free)
             if target then
-                move_to_desktop(window, monitor, target, true, target == free and roots or nil)
+                move_to_desktop(window, monitor, target, preferences.followWorkspaceMove ~= false,
+                    target == free and roots or nil)
             end
             return
         end

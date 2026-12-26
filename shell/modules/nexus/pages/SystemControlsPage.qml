@@ -93,6 +93,14 @@ PageBase {
             title: Tr.tr("Workspace navigation")
             icon: "grid_view"
 
+            ToggleRow {
+                objectName: "followWorkspaceMove"
+                text: Tr.tr("Follow windows moved to an adjacent workspace")
+                subtext: Tr.tr("Turn off to send a window with a shortcut and keep working here.")
+                checked: LayoutModes.config.followWorkspaceMove !== false
+                onToggled: LayoutModes.save("followWorkspaceMove", checked)
+            }
+
             SystemSettingsSection {
                 keys: ["misc.close_special_on_empty", "binds.allow_workspace_cycles", "binds.workspace_back_and_forth"]
             }

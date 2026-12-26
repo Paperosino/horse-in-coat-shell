@@ -2963,6 +2963,16 @@ var catalogue = [
   {
     "page": 2,
     "subpages": [],
+    "path": ["Windows & workspaces", "Workspace navigation"],
+    "label": "Follow windows moved to an adjacent workspace",
+    "context": "",
+    "target": "followWorkspaceMove",
+    "match": "",
+    "keywords": "send move window follow next previous desktop перенос окна без перехода остаться рабочий стол переключение фокус"
+  },
+  {
+    "page": 2,
+    "subpages": [],
     "path": ["Windows & workspaces", "Window resizing"],
     "label": "Remember Picture-in-Picture size and position",
     "context": "",

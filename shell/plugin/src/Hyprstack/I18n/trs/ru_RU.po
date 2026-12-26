@@ -6673,6 +6673,12 @@ msgstr "Изменение размера окон"
 msgid "Workspace navigation"
 msgstr "Переключение рабочих столов"
 
+msgid "Follow windows moved to an adjacent workspace"
+msgstr "Переходить за окном на соседний рабочий стол"
+
+msgid "Turn off to send a window with a shortcut and keep working here."
+msgstr "Выключите, чтобы переносить окна с клавиатуры и оставаться на текущем столе."
+
 msgid "Rendering & compatibility"
 msgstr "Отрисовка и совместимость"
 
