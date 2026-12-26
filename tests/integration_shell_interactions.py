@@ -57,6 +57,12 @@ try:
     lua.write_text('package.path='+json.dumps(str(config/'?.lua')+';')+'..package.path\npackage.preload["scheme.current"]=function()return require("scheme.default")end\nhl.monitor({output="WAYLAND-1",mode="1280x900@60",position="0x0",scale=1})\nhl.device({name="wl_pointer",enabled=false})\n'+''.join('dofile('+json.dumps(str(p))+')\n' for p in (config/'hyprland/animations.lua',config/'hyprland/gestures.lua',ROOT/'shell/assets/hyprland/layouts.lua')))
     busconf=base/'bus.conf';busconf.write_text('<busconfig><type>session</type><listen>unix:path='+str(base/'bus')+'</listen><auth>EXTERNAL</auth><policy context="default"><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>')
     env=dict(os.environ,HOME=str(base/'home'),XDG_CONFIG_HOME=str(base/'config'),XDG_DATA_HOME=str(base/'user-data'),XDG_STATE_HOME=str(base/'state'),XDG_CACHE_HOME=str(base/'cache'),HYPRSTACK_DATA_DIR=str(base/'data'),AQ_BACKEND='wayland',DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(base/'absent-system'),PIPEWIRE_REMOTE='hics-interactions-absent',PULSE_SERVER='unix:'+str(base/'absent-pulse'),HICS_NO_ONBOARDING='1',GTK_A11Y='none')
+    if os.environ.get('HICS_TEST_HISTORY_KEYS'):
+        bindir=base/'bin';bindir.mkdir()
+        copier=bindir/'wl-copy'
+        copier.write_text('#!/bin/sh\ncat > "$HOME/received"\n[ -e "$HOME/allow-copy" ]\n')
+        copier.chmod(0o755)
+        env['PATH']=str(bindir)+os.pathsep+env['PATH']
     if os.environ.get('HICS_TEST_HIDE_RAISE_DEMANGLE'):
         # Keep line positions and the ELF export; hide only this display name.
         bindir=base/'bin';bindir.mkdir();wrapper=bindir/'nm'
@@ -329,7 +335,7 @@ ShellRoot {
    const historyList=find(p.clipboard,"historyEntries");
    const snapGrid=find(snapPicker.contentItem,"snapCandidates");
    return JSON.stringify({snapIndex:snapGrid?.currentIndex,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
-    historyIndex:historyList?.currentIndex,historyId:historyList?.currentItem?.modelData?.id,confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,switchCount:WindowSwitcher.windows.length,switchPid:WindowSwitcher.selected?.lastIpcObject?.pid,
+    historyBusy:Clipboard.busy,historyError:Clipboard.lastError,historyIndex:historyList?.currentIndex,historyId:historyList?.currentItem?.modelData?.id,confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,switchCount:WindowSwitcher.windows.length,switchPid:WindowSwitcher.selected?.lastIpcObject?.pid,
     focusedAction:menuActions.find(row=>row.focused)?.name??"",authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
     canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
     aligned:win.screenState.dashboard && calendarAligned(p.dashboard),
@@ -395,9 +401,34 @@ ShellRoot {
         wait(lambda:state().get('historyIndex')==0,'Page Up failed')
         command('searchHistory')
         wait(lambda:state()['filteredCount']==1 and state().get('historyId')==entries[0]['id'],'Search selection failed')
-        escape()
-        wait(lambda:not state()['clipboard'] and not state().get('historyId'),'Closed history retained selection')
+        press(96)
+        wait(lambda:'wl-copy' in state()['historyError'],'Failed copy was not reported')
+        assert state()['clipboard'] and (Path(env['HOME'])/'received').read_text()==entries[0]['text']
+        script=copier.read_text()
+        copier.write_text('#!/nonexistent/hics-copy-fixture\n')
+        press(28)
+        wait(lambda:not state()['historyBusy'] and 'wl-copy' in state()['historyError'],'Failed start left history busy')
+        copier.write_text('#!/bin/sh\nexec sleep 20\n')
+        press(28)
+        wait(lambda:state()['historyBusy'],'Slow copy did not start')
+        wait(lambda:not state()['historyBusy'] and 'wl-copy' in state()['historyError'],'Timeout did not release copy',8)
+        assert state()['clipboard']
+        copier.write_text(script)
+        (Path(env['HOME'])/'allow-copy').touch()
+        press(28)
+        wait(lambda:not state()['clipboard'] and not state().get('historyId'),'Successful retry did not close history')
+        print('PASS: keypad Enter, nonzero copy exit, start failure, timeout and successful retry')
         print('PASS: history insertion, removal, paging, filtering and dismissal')
+        copier.unlink()
+        command('clipboard')
+        wait(lambda:state().get('historyIndex')==0,'Reopen lost selection')
+        command('searchHistory')
+        wait(lambda:state().get('historyId')==entries[0]['id'],'Search failed after reopening')
+        press(96)
+        wait(lambda:not state()['clipboard'],'Real wl-copy did not close the drawer')
+        pasted=subprocess.check_output(['wl-paste','--no-newline'],env=env,text=True,timeout=4)
+        assert pasted==entries[0]['text'],'Unexpected nested clipboard contents'
+        print('PASS: real wl-copy and wl-paste round trip in the nested session')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_WIDGETS"):
         def widget(name):
