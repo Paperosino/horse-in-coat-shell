@@ -32,6 +32,7 @@ int main(int argc,char **argv){
  char command[128];uint32_t key,state,time=0;
  while(fgets(command,sizeof(command),stdin)){
   if(sscanf(command,"key %u %u",&key,&state)==2)zwp_virtual_keyboard_v1_key(keyboard,++time,key,state);
+  else if(sscanf(command,"modifiers %u",&state)==1)zwp_virtual_keyboard_v1_modifiers(keyboard,state,0,0,0);
   wl_display_roundtrip(display);puts("ok");fflush(stdout);
  }
  zwp_virtual_keyboard_v1_destroy(keyboard);wl_display_roundtrip(display);close(fd);free(text);xkb_keymap_unref(map);xkb_context_unref(context);wl_display_disconnect(display);return 0;
