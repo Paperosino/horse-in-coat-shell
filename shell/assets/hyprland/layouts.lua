@@ -2312,22 +2312,34 @@ function layouts.action(operation, address, stable_id)
         end
     elseif operation == "fullscreen" then
         hl.dispatch(hl.dsp.window.fullscreen_state({window=window,internal=2,client=2,action="toggle"}))
-    elseif operation == "center" then
-        local box = geometry(window)
-        local area = maximized_geometry(window)
-        box.x, box.y = area.x+(area.width-box.width)/2, area.y+(area.height-box.height)/2
-        set_geometry(window,fit_geometry(window,box,0))
-        remember_window(window)
-        save()
-    elseif operation == "size-up" or operation == "size-down" or operation == "size-reset" then
-        if record.maximized then set_maximized(window,false) end
-        record.menu_size = record.menu_size or geometry(window)
+    elseif operation == "center" or operation == "size-up" or operation == "size-down" or operation == "size-reset" then
+        if record.minimized or window.fullscreen == 2 then return end
         local current = geometry(window)
-        local factor = operation == "size-up" and 1.1 or 1/1.1
-        local width = operation == "size-reset" and record.menu_size.width or current.width*factor
-        local height = operation == "size-reset" and record.menu_size.height or current.height*factor
-        local box = {x=current.x+(current.width-width)/2,y=current.y+(current.height-height)/2,
-            width=math.max(100,width),height=math.max(80,height)}
+        if record.maximized then
+            current = record.maximized.geometry or current
+            set_maximized(window, false)
+        end
+        -- Manual placement releases the slot just like dragging the window
+        -- away. Keep its pre-snap size available for the explicit reset.
+        if record.snapped then
+            record.menu_size = record.snapped.geometry
+            record.snapped = nil
+            hl.dispatch(hl.dsp.window.set_prop({window=window,prop="rounding",value="unset"}))
+        end
+        local box
+        if operation == "center" then
+            local area = maximized_geometry(window)
+            box = {x=area.x+(area.width-current.width)/2, y=area.y+(area.height-current.height)/2,
+                width=current.width, height=current.height}
+        else
+            record.menu_size = record.menu_size or current
+            local factor = operation == "size-up" and 1.1 or 1/1.1
+            local width = operation == "size-reset" and record.menu_size.width or current.width*factor
+            local height = operation == "size-reset" and record.menu_size.height or current.height*factor
+            if operation == "size-reset" then record.menu_size = nil end
+            box = {x=current.x+(current.width-width)/2,y=current.y+(current.height-height)/2,
+                width=math.max(100,width),height=math.max(80,height)}
+        end
         set_geometry(window,fit_geometry(window,box,0))
         remember_window(window)
         save()
@@ -3427,7 +3439,7 @@ for _, window in ipairs(hl.get_windows()) do
         hl.dispatch(hl.dsp.window.set_prop({ window = window, prop = "sync_fullscreen", value = "1" }))
         local record = record_for(window)
         hl.dispatch(hl.dsp.window.set_prop({ window = window, prop = "rounding",
-            value = layouts.mode() == "stacking" and record and record.maximized and "0" or "unset" }))
+            value = layouts.mode() == "stacking" and record and (record.maximized or record.snapped) and "0" or "unset" }))
     end
 end
 if normalized_columns or next(desktop_orders) then save() end
