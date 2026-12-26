@@ -1810,6 +1810,11 @@ PanelWindow {
             ctl("repl",'hl.dispatch(hl.dsp.window.move({window=hl.get_window('+ref+'),workspace="2",follow=false}))')
             wait(lambda:state()["snapGrid"][0]==2,"Stale moved candidate")
             assert 'snap-assist' in ctl('layers')
+            for key,index in ((102,0),(109,1),(104,0)):
+                send(keyboard,f'key {key} 1')
+                send(keyboard,f'key {key} 0')
+                wait(lambda:state()['snapIndex']==index,lambda:('Single-row paging',key,index,state()['snapIndex']),3)
+            print("PASS: snap grid page keys reach both ends after shrinking to a single row")
             ref=json.dumps("address:"+window(a)["address"])
             ctl("repl",'hl.dispatch(hl.dsp.window.move({window=hl.get_window('+ref+'),workspace="2",follow=false}))')
             wait(lambda:window(a)["workspace"]["id"]==2,"Source did not move")

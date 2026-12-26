@@ -182,8 +182,10 @@ StyledWindow {
                 Keys.onPressed: event => {
                     if (!count) return;
                     const paging = event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown;
-                    const vertical = paging || event.key === Qt.Key_Up || event.key === Qt.Key_Down;
-                    if (vertical) {
+                    const vertical = (paging && count > columns) || event.key === Qt.Key_Up || event.key === Qt.Key_Down;
+                    if (paging && count <= columns) {
+                        currentIndex = event.key === Qt.Key_PageUp ? 0 : count - 1;
+                    } else if (vertical) {
                         if (preferredColumn < 0) preferredColumn = currentIndex % columns;
                         const distance = paging ? Math.max(1, Math.floor(height / cellHeight)) : 1;
                         const up = event.key === Qt.Key_Up || event.key === Qt.Key_PageUp;
