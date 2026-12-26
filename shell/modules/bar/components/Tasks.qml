@@ -23,7 +23,7 @@ StyledClippingRect {
     required property BarPopouts.Wrapper popouts
     readonly property alias buttons: taskRepeater
     property Item coordinateRoot: parent
-    property Item popupTask: null
+    property TaskButton popupTask: null
     property string draggedKey: ""
     property string dropKey: ""
     property bool dropAfter
@@ -37,7 +37,7 @@ StyledClippingRect {
     readonly property Item selectionButton: {
         let active = null;
         for (let i = 0; i < taskRepeater.count; ++i) {
-            const button = taskRepeater.itemAt(i);
+            const button = taskRepeater.itemAt(i) as TaskButton;
             if (button?.active) active = button;
         }
         return active;
@@ -47,7 +47,7 @@ StyledClippingRect {
         dragX = Math.max(0, Math.min(width - dragWidth, x - dragWidth / 2));
         dropKey = "";
         for (let i = 0; i < taskRepeater.count; i++) {
-            const button = taskRepeater.itemAt(i);
+            const button = taskRepeater.itemAt(i) as TaskButton;
             if (!button || button.modelData === draggedKey) continue;
             const start = button.mapToItem(root, 0, 0).x;
             dropKey = button.modelData;
@@ -72,7 +72,8 @@ StyledClippingRect {
         const targets = [];
         const originX = monitorOrigin.x, originY = monitorOrigin.y;
         const viewport = taskFlickable;
-        const content = QsWindow.window.contentItem;
+        const content = (QsWindow.window as QsWindow)?.contentItem;
+        if (!content) return;
         // Map the viewport once. Its row is unscaled internally, but the
         // panel can be scaled and a button can straddle the clipped edge.
         const start = viewport.mapToItem(content, 0, buttonInset);
@@ -82,7 +83,7 @@ StyledClippingRect {
         const h = Math.round(originY + end.y) - y;
         const barTop = Math.round(originY + mapToItem(content, 0, 0).y);
         for (let i = 0; i < taskRepeater.count && h > 0 && scaleX > 0; i++) {
-            const button = taskRepeater.itemAt(i);
+            const button = taskRepeater.itemAt(i) as TaskButton;
             if (!button || !button.windows.length) continue;
             const left = button.x - viewport.contentX;
             const right = Math.min(viewport.width, left + button.width);
@@ -225,7 +226,9 @@ StyledClippingRect {
                 id: taskRepeater
                 model: ScriptModel { values: root.groups.map(g => g.key) }
 
-                delegate: Item {
+                delegate: TaskButton {}
+
+                component TaskButton: Item {
                     id: task
                     onXChanged: Qt.callLater(root.reportTargets)
                     onWidthChanged: Qt.callLater(root.reportTargets)
@@ -452,7 +455,7 @@ StyledClippingRect {
                         interval: 250
                         onTriggered: {
                             if (!popupHover.hovered && !mouse.containsMouse) task.popupOpen = false;
-                            if (task.previewOpen && root.popouts && !root.popouts.parent?.hovered && !mouse.containsMouse) root.popouts.close();
+                            if (task.previewOpen && root.popouts && !(root.popouts.parent as BarPopouts.ClipWrapper)?.hovered && !mouse.containsMouse) root.popouts.close();
                         }
                     }
 
