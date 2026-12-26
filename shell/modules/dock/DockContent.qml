@@ -319,7 +319,7 @@ Item {
         previewWarm = false;
     }
     function hoverWindow(window): void {
-        if (!previewsAllowed || !window) return;
+        if (!previewsAllowed || !window || hoveredWindow === window) return;
         hoveredWindow = window;
         previewReset.stop();
         if (previewWarm) previewWindow = window;
@@ -571,6 +571,13 @@ Item {
                         Accessible.description: badgeCount > 0 ? Tr.tr("Unread notifications: %1").arg(badgeCount) : ""
                         readonly property bool hovered: taskMouse.containsMouse || popupOpen
                         readonly property bool popupOpen: root.menuOpen && root.menuTask === task
+                        onWindowsChanged: {
+                            if (!popupOpen) return;
+                            if (root.hoveredWindow && !windows.includes(root.hoveredWindow))
+                                root.leaveWindow(root.hoveredWindow);
+                            if (root.previewWindow && !windows.includes(root.previewWindow))
+                                root.previewWindow = null;
+                        }
 
                         width: root.iconSize
                         height: root.iconSize
@@ -992,7 +999,14 @@ Item {
                         objectName: "dockWindowTitle"
                         text: menuWindow.modelData?.title ?? ""
                         onClicked: taskMenu.selectedTask.act("dock-activate", menuWindow.modelData)
-                        onHoveredChanged: hovered ? root.hoverWindow(menuWindow.modelData) : root.leaveWindow(menuWindow.modelData)
+                        onKeyFocusedChanged: {
+                            if (keyFocused) root.hoverWindow(menuWindow.modelData);
+                            else if (!hovered) root.leaveWindow(menuWindow.modelData);
+                        }
+                        onHoveredChanged: {
+                            if (hovered) root.hoverWindow(menuWindow.modelData);
+                            else if (!keyFocused) root.leaveWindow(menuWindow.modelData);
+                        }
                     }
                     Row {
                         spacing: 6 * Tokens.scale
@@ -1073,8 +1087,29 @@ Item {
                     color: Colours.palette.m3surfaceContainerLowest
                     clip: true
                     Loader {
+                        id: captureLoader
                         anchors.fill: parent
-                        active: windowPreview.visible && !!windowPreview.heldWindow?.wayland && !!taskMenu.selectedTask.windows?.includes(windowPreview.heldWindow)
+                        readonly property var targetWindow: windowPreview.visible && taskMenu.selectedTask.windows?.includes(windowPreview.heldWindow)
+                            ? windowPreview.heldWindow : null
+                        property bool retried: false
+                        property bool resetting: false
+                        onTargetWindowChanged: {
+                            retried = false;
+                            retryCapture.stop();
+                            if (targetWindow) retryCapture.restart();
+                        }
+                        active: !!targetWindow?.wayland && !resetting
+                        // A compositor handoff can end the first capture before a frame arrives.
+                        Timer {
+                            id: retryCapture
+                            interval: 600
+                            onTriggered: {
+                                if (!captureLoader.active || captureLoader.retried || (captureLoader.item as ScreencopyView)?.hasContent) return;
+                                captureLoader.retried = true;
+                                captureLoader.resetting = true;
+                                Qt.callLater(() => captureLoader.resetting = false);
+                            }
+                        }
                         sourceComponent: ScreencopyView {
                             objectName: "dockWindowCapture"
                             captureSource: windowPreview.heldWindow?.wayland ?? null

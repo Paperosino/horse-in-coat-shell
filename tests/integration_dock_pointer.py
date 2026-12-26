@@ -119,6 +119,7 @@ ShellRoot {
         assert instance,'Nested compositor did not start'
         env.update(WAYLAND_DISPLAY=instance['wl_socket'],HYPRLAND_INSTANCE_SIGNATURE=instance['instance'],QML_IMPORT_PATH=str(ROOT/'build/qml'),QML2_IMPORT_PATH=str(ROOT/'build/qml'),QT_QPA_PLATFORM='wayland',QSG_RHI_BACKEND='opengl',HYPRSTACK_POINTER_WIDTH='1280',HYPRSTACK_POINTER_HEIGHT='900')
         env.pop('QT_QUICK_BACKEND',None)
+        env.setdefault('QS_DISABLE_DMABUF','1')  # Match hics-shell on the nested Wayland backend.
         terminal=subprocess.Popen(['kitty','--class','org.hics.DockPointerFixture','--title','Dock preview fixture','-o','background=#d02040','-o','confirm_os_window_close=0','sleep','600'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);processes.append(terminal)
         terminal2=subprocess.Popen(['kitty','--class','org.hics.DockPointerFixture','--title','Dock preview fixture B','-o','background=#d02040','-o','confirm_os_window_close=0','sleep','600'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);processes.append(terminal2)
         time.sleep(1)
@@ -334,11 +335,17 @@ ShellRoot {
                 wait_for(lambda s:s.get('open') and s.get('focusedTitle')==index,3)
             keys([102])
             selected=wait_for(lambda s:s.get('focusedTitle')==0)
+            wait_for(lambda s:s.get('hasContent') and s.get('previewTitle')==selected['titleNames'][0],4)
+            keys([107])
+            wait_for(lambda s:s.get('previewTitle')==selected['titleNames'][1],.9)
+            keys([102])
+            wait_for(lambda s:s.get('previewTitle')==selected['titleNames'][0],.9)
             victim=terminal2 if selected['titleNames'][0].endswith(' B') else terminal
             victim.terminate()
             wait_for(lambda s:s.get('open') and len(s.get('titles',[]))==1)
+            wait_for(lambda s:not s.get('captureGeometry') and not s.get('preview'))
             keys([108])
-            wait_for(lambda s:s.get('focusedTitle')==0)
+            wait_for(lambda s:s.get('focusedTitle')==0 and s.get('hasContent'))
             keys([1])
             wait_for(lambda s:not s.get('open'))
             print('PASS: dock window arrows, wrap, Home, End, Tab and Escape')
@@ -376,13 +383,18 @@ ShellRoot {
         snapshot=wait_for(lambda s:s.get('preview') and 0<s.get('previewReveal',0)<1,3)
         print('PASS: preview content and shared blob reveal through intermediate animation states',flush=True)
         assert snapshot['source'],'Preview has no toplevel capture source'
-        snapshot=wait_for(lambda s:s.get('hasContent') and s.get('previewReveal',0)>.999,4)
-        image=base/'preview.png';subprocess.run(['grim',str(image)],env=env,check=True,capture_output=True)
         from PIL import Image
-        box=snapshot['captureGeometry'];crop=Image.open(image).convert('RGB').crop((round(box['x']),round(box['y']),round(box['x']+box['w']),round(box['y']+box['h'])))
-        crop=crop.crop((round(crop.width*.15),round(crop.height*.15),round(crop.width*.85),round(crop.height*.85)))
-        coloured=sum(count for count,(r,g,b) in crop.getcolors(crop.width*crop.height) if r>130 and g<75 and 30<b<110)
-        assert coloured>1000,('Preview does not contain the real window image',coloured,snapshot)
+        def preview_presented(s):
+            # The spring overshoots 1 before the compositor presents the captured frame.
+            if not s.get('hasContent') or s.get('previewReveal') != 1: return False
+            image=base/'preview.png'
+            subprocess.run(['grim',str(image)],env=env,check=True,capture_output=True)
+            box=s['captureGeometry']
+            with Image.open(image) as frame:
+                crop=frame.convert('RGB').crop((round(box['x']),round(box['y']),round(box['x']+box['w']),round(box['y']+box['h'])))
+            crop=crop.crop((round(crop.width*.15),round(crop.height*.15),round(crop.width*.85),round(crop.height*.85)))
+            return sum(count for count,(r,g,b) in crop.getcolors(crop.width*crop.height) if r>130 and g<75 and 30<b<110)>1000
+        snapshot=wait_for(preview_presented,4)
         print('PASS: real hover opens a captured window preview after one second',flush=True)
         title=read()['titles'][1]
         send('move',title['x']+30,title['y']+title['h']/2)
