@@ -16,7 +16,7 @@ class ApplicationCatalogueTests(unittest.TestCase):
             base = Path(directory)
             flags = shlex.split(subprocess.check_output(['pkg-config', '--cflags', '--libs', 'Qt6Core', 'Qt6Gui', 'Qt6Qml', 'gio-unix-2.0'], text=True))
             moc = Path(subprocess.check_output(['pkg-config', '--variable=libexecdir', 'Qt6Core'], text=True).strip()) / 'moc'
-            subprocess.run([str(moc), str(SERVICES/'applicationcatalogue.hpp'), '-o', str(base/'moc.cpp')], check=True)
+            subprocess.run([str(moc), *(f for f in flags if f.startswith("-I")), str(SERVICES/'applicationcatalogue.hpp'), '-o', str(base/'moc.cpp')], check=True)
             subprocess.run(['c++', '-std=c++20', '-fPIC', str(ROOT/'tests/fixtures/application-catalogue-probe.cpp'), str(SERVICES/'applicationcatalogue.cpp'), str(base/'moc.cpp'), '-I', str(SERVICES), '-I', str(ROOT/'shell/plugin/include'), *flags, '-o', str(base/'probe')], check=True)
             (base/'bin').mkdir()
             gio = base/'bin/gio'
@@ -30,6 +30,8 @@ class ApplicationCatalogueTests(unittest.TestCase):
 
             apps = base/'system/applications'
             apps.mkdir(parents=True)
+            for name in ('case','Case','Old'):
+                (apps/f'org.hics.{name}.desktop').write_text(f'[Desktop Entry]\nType=Application\nName={name}\nExec=/bin/true\nStartupWMClass={name}Fixture\n')
             for n in range(500):
                 (apps/f'org.hics.Bench{n}.desktop').write_text(f'[Desktop Entry]\nType=Application\nName=Benchmark {n}\nExec=/bin/true\n')
             executable=base/'try-exec'
@@ -39,6 +41,8 @@ class ApplicationCatalogueTests(unittest.TestCase):
             benchmark=subprocess.run([str(base/'probe'),'benchmark'],env=env,capture_output=True,text=True,check=True,timeout=15)
             data=json.loads(benchmark.stdout)
             self.assertTrue(data['idle'],data)
+            self.assertTrue(data['exact'],data)
+            self.assertTrue(data['batch'],data)
             self.assertTrue(data['tryExec'],data)
             self.assertTrue(data['fallback'],data)
             self.assertTrue(data['actions'],data)

@@ -94,7 +94,7 @@ private:
   QHash<QString, CachedFile> m_cachedFiles;
   QSet<QString> m_dirtyFiles;
   QHash<QString, DesktopApplication *> m_entries;
-  mutable QHash<QString, DesktopApplication *> m_lookupCache;
+  QHash<QString, DesktopApplication *> m_aliases;
   QObjectList m_visible;
   QFileSystemWatcher m_watcher;
   QFileSystemWatcher m_iconWatcher;

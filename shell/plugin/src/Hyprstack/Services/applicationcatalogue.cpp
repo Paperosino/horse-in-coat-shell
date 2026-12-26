@@ -158,7 +158,7 @@ bool DesktopApplication::update(const QVariantMap &data, const QString &path, bo
       }
     g_object_unref(app);
   }
-  emit changed();
+  // The catalogue publishes changes once all aliases point to the new entries.
   return true;
 }
 ApplicationCatalogue::ApplicationCatalogue(QObject *parent) : QObject(parent) {
@@ -191,18 +191,11 @@ QObject *ApplicationCatalogue::byId(QString id) const {
 }
 QObject *ApplicationCatalogue::heuristicLookup(QString name) const {
   if (name.isEmpty()) return nullptr;
-  const QString key = name.toCaseFolded();
-  if (m_lookupCache.contains(key)) return m_lookupCache.value(key);
-  DesktopApplication *match = qobject_cast<DesktopApplication *>(byId(name));
-  if (!match) for (auto *entry : m_entries) {
-    if (entry->id().compare(name, Qt::CaseInsensitive)==0 || entry->startupClass().compare(name, Qt::CaseInsensitive)==0) { match=entry; break; }
-  }
-  if (!match) for (auto *entry : m_entries) {
-    if (entry->id().section('.', -1).compare(name, Qt::CaseInsensitive)==0) { match=entry; break; }
-  }
-  if (m_lookupCache.size() >= 4096) m_lookupCache.clear();
-  m_lookupCache.insert(key,match);
-  return match;
+  // .desktop IDs are case-sensitive. A previous fuzzy lookup must not
+  // shadow an exact match, even for applications differing only in case.
+  if (auto *exact = byId(name)) return exact;
+  if (name.endsWith(".desktop", Qt::CaseInsensitive)) name.chop(8);
+  return m_aliases.value(name.toCaseFolded(), nullptr);
 }
 void ApplicationCatalogue::refresh(bool force) { scan(force); }
 void ApplicationCatalogue::invalidateIcons() {
@@ -253,10 +246,9 @@ void ApplicationCatalogue::watchIcons() {
   if (!added.isEmpty()) m_iconWatcher.addPaths(added);
 }
 void ApplicationCatalogue::scan(bool force) {
-  m_lookupCache.clear();
+  QList<DesktopApplication *> updated;
   QSet<QString> seen, watched, filesSeen;
   bool entriesChanged = false;
-  QObjectList visible;
   for (const auto &root : roots()) {
     if (QDir(root).exists())
       watched.insert(root);
@@ -291,7 +283,6 @@ void ApplicationCatalogue::scan(bool force) {
       const bool fileChanged = cached == m_cachedFiles.cend() || cached->stamp != stamp || m_dirtyFiles.contains(path);
       if (!force && !fileChanged && existing && existing->filePath() == path &&
           (cached->tryExec.isEmpty() || cached->executable == QStandardPaths::findExecutable(cached->tryExec))) {
-        if (!existing->noDisplay()) visible.append(existing);
         continue;
       }
       auto *app =
@@ -362,9 +353,10 @@ void ApplicationCatalogue::scan(bool force) {
                   emit errorChanged();
                 });
       }
-      entriesChanged |= entry->update(data, path, fileChanged || force);
-      if (!data.value("noDisplay").toBool())
-        visible.append(entry);
+      if (entry->update(data, path, fileChanged || force)) {
+        entriesChanged = true;
+        updated.append(entry);
+      }
       g_object_unref(app);
     }
   }
@@ -376,6 +368,27 @@ void ApplicationCatalogue::scan(bool force) {
     } else
       ++it;
   }
+  if (entriesChanged) {
+    // Deterministic precedence: full ID, startup class, short ID. Within
+    // each category use the first ID in catalogue order, never QHash order.
+    auto ids = m_entries.keys();
+    ids.sort();
+    m_visible.clear();
+    m_aliases.clear();
+    const auto index = [this](const QString &alias, DesktopApplication *entry) {
+      if (!alias.isEmpty()) m_aliases.tryEmplace(alias.toCaseFolded(), entry);
+    };
+    for (const auto &id : ids) {
+      auto *entry = m_entries.value(id);
+      if (!entry->noDisplay()) m_visible.append(entry);
+      index(id, entry);
+    }
+    for (const auto &id : ids) {
+      auto *entry = m_entries.value(id);
+      index(entry->startupClass(), entry);
+    }
+    for (const auto &id : ids) index(id.section('.', -1), m_entries.value(id));
+  }
   auto current = m_watcher.directories();
   current.append(m_watcher.files());
   const QSet<QString> old(current.begin(), current.end());
@@ -385,9 +398,6 @@ void ApplicationCatalogue::scan(bool force) {
     m_watcher.removePaths(removed);
   if (!added.isEmpty())
     m_watcher.addPaths(added);
-  std::sort(visible.begin(), visible.end(), [](QObject *a, QObject *b) {
-    return a->property("id").toString() < b->property("id").toString();
-  });
   for (auto it = m_cachedFiles.begin(); it != m_cachedFiles.end();)
     if (!filesSeen.contains(it.key())) it = m_cachedFiles.erase(it);
     else ++it;
@@ -395,8 +405,8 @@ void ApplicationCatalogue::scan(bool force) {
   const bool themeChanged = qobject_cast<QGuiApplication *>(QCoreApplication::instance()) && m_watchedIconTheme != QIcon::themeName();
   if (themeChanged && !m_watchedIconTheme.isEmpty()) invalidateIcons();
   if (entriesChanged || force || themeChanged || m_iconWatcher.directories().isEmpty()) watchIcons();
-  if (m_visible != visible || entriesChanged) {
-    m_visible = visible;
+  if (entriesChanged) {
+    for (auto *entry : updated) emit entry->changed();
     emit applicationsChanged();
   }
 }

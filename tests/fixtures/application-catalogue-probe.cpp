@@ -24,14 +24,31 @@ int main(int argc, char **argv) {
         timer.restart();
         for (int i=0; i<15; ++i) catalogue.refresh(true);
         const auto fullNs = timer.nsecsElapsed();
+        const auto upper = catalogue.byId("org.hics.Case");
+        const auto lower = catalogue.byId("org.hics.case");
+        const bool exact = upper && lower && upper != lower &&
+            catalogue.heuristicLookup("org.hics.Case") == upper &&
+            catalogue.heuristicLookup("org.hics.case") == lower;
+        // A live binding can do a lookup while an earlier file in the
+        // same batch is publishing its changes. Never cache the old client.
+        const auto stale = catalogue.byId("org.hics.Old");
+        bool observed = false, consistent = false;
+        QObject::connect(entry, &DesktopApplication::changed, &app, [&] {
+            observed = true;
+            consistent = !catalogue.heuristicLookup("OldFixture") &&
+                catalogue.heuristicLookup("NewFixture") == entry;
+        });
+        assert(stale && catalogue.heuristicLookup("OldFixture") == stale);
+        QFile::remove(qobject_cast<DesktopApplication *>(stale)->filePath());
         const auto local = qEnvironmentVariable("XDG_DATA_HOME") + "/applications/org.hics.Bench0.desktop";
         QFile override(local);
         if (!override.open(QIODevice::WriteOnly)) return 3;
-        override.write("[Desktop Entry]\nType=Application\nName=Override\nExec=/bin/true\n");override.close();
+        override.write("[Desktop Entry]\nType=Application\nName=Override\nStartupWMClass=NewFixture\nExec=/bin/true\n");override.close();
         catalogue.refresh();
+        const bool batch = observed && consistent && !catalogue.heuristicLookup("OldFixture");
         const bool overridden = entry->name() == "Override";
         QFile::remove(local);catalogue.refresh();
-        const bool fallback = overridden && entry->name() == "Benchmark 0" && entry->filePath() != local;
+        const bool fallback = overridden && entry->name() == "Benchmark 0" && entry->filePath() != local && !catalogue.heuristicLookup("NewFixture");
         QFile source(entry->filePath());
         if (!source.open(QIODevice::Append)) return 4;
         source.write("Actions=New;\n[Desktop Action New]\nName=New action\nExec=/bin/true\n");source.close();
@@ -45,7 +62,7 @@ int main(int argc, char **argv) {
         catalogue.refresh();
         const bool restored = catalogue.byId("org.hics.TryExec") != nullptr;
         const auto bytes = QJsonDocument(QJsonObject{{"idle",idle},{"cachedMs",cachedNs/1e6},{"fullMs",fullNs/1e6},
-            {"tryExec",before && removed && restored},{"fallback",fallback},{"actions",actions}}).toJson(QJsonDocument::Compact);
+            {"exact",exact},{"batch",batch},{"tryExec",before && removed && restored},{"fallback",fallback},{"actions",actions}}).toJson(QJsonDocument::Compact);
         fwrite(bytes.constData(),1,size_t(bytes.size()),stdout);return 0;
     }
     const auto root = qEnvironmentVariable("XDG_DATA_HOME") + "/applications";
@@ -54,7 +71,7 @@ int main(int argc, char **argv) {
     assert(catalogue.heuristicLookup("OriginalFixture") == nullptr);
     assert(catalogue.heuristicLookup("") == nullptr);
     auto write = [&](const QString &name) {
-        QFile f(file); f.open(QIODevice::WriteOnly);
+        QFile f(file); if (!f.open(QIODevice::WriteOnly)) qFatal("Could not write desktop file");
         f.write(("[Desktop Entry]\nType=Application\nName=" + name + "\nExec=/bin/true %U\nStartupWMClass=" + (name == "Updated" ? "RenamedFixture" : "OriginalFixture") + "\n").toUtf8());
     };
     QJsonObject result;
