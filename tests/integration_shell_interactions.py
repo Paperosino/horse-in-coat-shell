@@ -661,6 +661,41 @@ ShellRoot {
             assert reply=="true",reply
             if assist: wait(lambda:'snap-assist' in ctl('layers'),'No picker')
         wait(lambda:state()["snapReady"]==2,"No shell clients")
+        if os.environ.get("HICS_TEST_SNAP_SCREEN"):
+            assert ctl("output","create","headless","HICS-SNAP").strip()=="ok"
+            wait(lambda:len(json.loads(ctl("-j","monitors")))==2,"Second output missing")
+            ctl("repl",'hl.dispatch(hl.dsp.focus({monitor="WAYLAND-1"}))')
+            wait(lambda:json.loads(ctl("-j","activeworkspace"))["id"]==window(a)["workspace"]["id"],"Source monitor inactive")
+            snap(a,'left')
+            ctl("output","remove","HICS-SNAP")
+            wait(lambda:len(json.loads(ctl("-j","monitors")))==1,"Output removal failed")
+            send(keyboard,'key 28 1');send(keyboard,'key 28 0')
+            wait(lambda:window(b)['at'][0]==640,"Removing another monitor broke snap selection")
+            print("PASS: snap selection survives removal of an unrelated output")
+            raise SystemExit(0)
+        if os.environ.get("HICS_TEST_SNAP_MOVE"):
+            origin=window(a)["workspace"]["id"]
+            c=launch(['kitty','--class','org.hics.SnapMove','sleep','60'])
+            launch(['kitty','--class','org.hics.SnapFourth','sleep','60'])
+            wait(lambda:state()["snapReady"]==4,"Missing snap clients")
+            snap(a,'left')
+            wait(lambda:state()["snapGrid"][:2]==[3,2],"Missing two-column snap grid")
+            for key,index in ((102,0),(15,1),(108,2),(103,1)):
+                send(keyboard,f'key {key} 1')
+                send(keyboard,f'key {key} 0')
+                wait(lambda:state().get('snapIndex')==index,lambda:(key,index,state().get('snapIndex')),3)
+            print("PASS: snap grid restores the column across a partial row")
+            ref=json.dumps("address:"+window(c)["address"])
+            ctl("repl",'hl.dispatch(hl.dsp.window.move({window=hl.get_window('+ref+'),workspace="2",follow=false}))')
+            wait(lambda:state()["snapGrid"][0]==2,"Stale moved candidate")
+            assert 'snap-assist' in ctl('layers')
+            ref=json.dumps("address:"+window(a)["address"])
+            ctl("repl",'hl.dispatch(hl.dsp.window.move({window=hl.get_window('+ref+'),workspace="2",follow=false}))')
+            wait(lambda:window(a)["workspace"]["id"]==2,"Source did not move")
+            wait(lambda:'snap-assist' not in ctl('layers'),'Stale picker captured the keyboard after a silent source move',3)
+            assert json.loads(ctl("-j","activeworkspace"))["id"]==origin
+            print('PASS: silent snap source move releases picker')
+            raise SystemExit(0)
         if os.environ.get("HICS_TEST_SNAP_SPECIAL"):
             assert all(window(p)["workspace"]["name"]=="special:music" for p in (a,b))
         original=window(b)['size']
