@@ -46,6 +46,20 @@ class LinkRecovery(unittest.TestCase):
             self.assertIsNone(links.network(self.context))
             method.return_value=old
 
+    def test_network_manager_wins_activation_race(self):
+        target=links.network(self.context)
+        active=self.device.get_active_connection.return_value
+        active.get_uuid.return_value=self.uuid
+        def finish(*args,**kwargs):
+            self.device.get_state.return_value=NM.DeviceState.ACTIVATED
+            raise links.subprocess.TimeoutExpired('nmcli',15)
+        with patch.object(links.subprocess,'run',side_effect=finish) as command:
+            self.assertEqual(links.apply('network',self.context,target),'ok')
+            self.assertEqual(links.apply('network',self.context,target),'ok')
+            active.get_uuid.return_value='other'
+            self.assertEqual(links.apply('network',self.context,target),'changed')
+            command.assert_called_once()
+
     def test_stale_wake_and_recheck(self):
         target=links.network(self.context)
         self.context['resumed']=0

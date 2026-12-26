@@ -101,17 +101,27 @@ def plan(rule,context):
     return dns()
 
 
+def profile_active(uuid,iface):
+    client=NM.Client.new(None)
+    device=client.get_device_by_iface(iface)
+    active=device and device.get_active_connection()
+    return bool(active and active.get_uuid()==uuid and device.get_state()==NM.DeviceState.ACTIVATED)
+
+
 def apply(rule,context,expected):
     if rule=='network':
-        if network(context)!=expected:
-            return 'changed'
         uuid,iface=expected
-        subprocess.run(['nmcli','--wait','12','connection','up','uuid',uuid,'ifname',iface],
-                       timeout=15,check=True,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        client=NM.Client.new(None)
-        device=client.get_device_by_iface(iface)
-        active=device and device.get_active_connection()
-        if not active or active.get_uuid()!=uuid or device.get_state()!=NM.DeviceState.ACTIVATED:
+        if network(context)!=expected:
+            return 'ok' if fresh(context) and profile_active(uuid,iface) else 'changed'
+        try:
+            subprocess.run(['nmcli','--wait','12','connection','up','uuid',uuid,'ifname',iface],
+                           timeout=15,check=True,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        except (subprocess.CalledProcessError,subprocess.TimeoutExpired):
+            # NetworkManager can complete its own activation while nmcli waits.
+            if profile_active(uuid,iface):
+                return 'ok'
+            raise
+        if not profile_active(uuid,iface):
             raise RuntimeError('Network activation not confirmed')
     elif rule=='bluetooth':
         bus=dbus.SystemBus()
