@@ -147,9 +147,21 @@ StyledWindow {
                 readonly property int columns: Math.max(1,Math.min(count,4,Math.floor(width/(210*root.unit))))
                 cellWidth: Math.max(1,Math.floor(width/columns))
                 cellHeight: Math.max(96*root.unit,Math.min(count === 1 ? height : 300*root.unit,height/Math.max(1,Math.min(Math.ceil(count/columns),Math.floor(height/(160*root.unit))))))
+                property int preferredColumn: -1
+                onModelChanged: preferredColumn = -1
+                onColumnsChanged: preferredColumn = -1
                 Keys.onPressed: event => {
                     if (!count) return;
-                    if (event.key === Qt.Key_Home) currentIndex = 0;
+                    const vertical = event.key === Qt.Key_Up || event.key === Qt.Key_Down;
+                    if (vertical) {
+                        if (preferredColumn < 0) preferredColumn = currentIndex % columns;
+                        const row = Math.floor(currentIndex / columns) + (event.key === Qt.Key_Up ? -1 : 1);
+                        if (row >= 0 && row * columns < count)
+                            currentIndex = Math.min(row * columns + preferredColumn, count - 1);
+                    } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
+                        preferredColumn = -1;
+                        return; // Keep GridView's native horizontal and RTL navigation.
+                    } else if (event.key === Qt.Key_Home) currentIndex = 0;
                     else if (event.key === Qt.Key_End) currentIndex = count - 1;
                     else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
                         const page = columns * Math.max(1, Math.floor(height / cellHeight));
@@ -158,6 +170,9 @@ StyledWindow {
                     } else if (event.key === Qt.Key_Backtab || (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) currentIndex = (currentIndex + count - 1) % count;
                     else if (event.key === Qt.Key_Tab) currentIndex = (currentIndex + 1) % count;
                     else return;
+                    if (!vertical) preferredColumn = -1;
+                    cancelFlick();
+                    positionViewAtIndex(currentIndex, GridView.Contain);
                     event.accepted = true;
                 }
                 Keys.onEscapePressed: root.dismiss()
@@ -219,7 +234,10 @@ StyledWindow {
                         id: hit
                         anchors.fill: parent
                         hoverEnabled: true
-                        onPositionChanged: grid.currentIndex = card.index
+                        onPositionChanged: {
+                            grid.preferredColumn = -1;
+                            grid.currentIndex = card.index;
+                        }
                         onClicked: root.choose(card.index)
                     }
                 }
