@@ -112,6 +112,20 @@ with tempfile.TemporaryDirectory(prefix='hics-special-stacking-') as directory:
             assert drop(destination,origin)=='true'
             wait(lambda:any(w['address']==target['address'] and w['workspace']==destination for w in snapshot()['windows']),'drop did not reach card')
             assert not special_open(),'dragging a window revealed the target'
+        assert drop(desktop,wid)=='true'
+        action('maximize-set')
+        wait(lambda:window(apps[0].pid)['fullscreenClient']==1,'Could not maximize on ordinary desktop')
+        full=window(apps[0].pid)
+        other=window(apps[1].pid)
+        assert full['size']!=other['size']
+        assert drop(wid,desktop,other)=='true'
+        moved=window(apps[0].pid)
+        assert moved['workspace']['name']=='special:music'
+        assert moved['size']==full['size'] and moved['fullscreenClient']==1,('Cross-desktop drop lost maximized geometry',full['size'],moved['size'])
+        assert not special_open(),'Drop revealed the target workspace'
+        action('maximize-unset')
+        wait(lambda:window(apps[0].pid)['size']==target['size'],'Cross-desktop drop lost restore geometry')
+        print('PASS: cross-desktop drop keeps maximized placement and restore size',flush=True)
         action('minimize')
         def minimized_on(workspace):
             return any(w['address']==target['address'] and w['minimized'] and w['workspace']==workspace

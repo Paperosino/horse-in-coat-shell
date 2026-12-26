@@ -2015,7 +2015,7 @@ end
 
 -- An overview slot belongs to the destination. Each window keeps its own
 -- restore rectangle and uses its own decoration height in the other slot.
-local function swap_placement(window, other)
+local function stacking_placement(window, other)
     local record, destination = record_for(window), record_for(other)
     local saved = record and (record.maximized or record.snapped)
     local zone = destination and (destination.maximized and "full" or
@@ -2070,11 +2070,15 @@ function layouts.overview_drag_drop(source_address, target_address, target_works
         return true, origin
     end
     local same_workspace = origin == ws_id
-    local first, second
+    local first, second, retain
     if target and same_workspace and source.floating and target.floating and layouts.mode() == "stacking" then
         if source.fullscreen == 2 or target.fullscreen == 2 then return false end
-        first, second = swap_placement(source, target), swap_placement(target, source)
+        first, second = stacking_placement(source, target), stacking_placement(target, source)
         if not first or not second then return false end
+    elseif not same_workspace and layouts.mode() == "stacking" and source.floating and source.fullscreen ~= 2
+        and source_record and (source_record.maximized or source_record.snapped) then
+        retain = stacking_placement(source, source)
+        if not retain then return false end
     end
     change(function()
         if not same_workspace then move_to_workspace(source, destination) end
@@ -2090,7 +2094,12 @@ function layouts.overview_drag_drop(source_address, target_address, target_works
                 sr.overview_order or windowIdentity.order(source.stable_id)
             remember_window(source)
             remember_window(target)
-        elseif target and source.floating and target.floating then
+        elseif retain then
+            -- Hyprland can clear the client maximize flag during a workspace
+            -- move. Restore the source slot without touching the target.
+            place_stacking(source, source_record, retain.zone, retain.normal, retain.box)
+            remember_window(source)
+        elseif target and source.floating and target.floating and layouts.mode() ~= "stacking" then
             local original = geometry(source)
             set_geometry(source, fit_geometry(source, geometry(target), 0))
             if same_workspace then set_geometry(target, fit_geometry(target, original, 0)) end
