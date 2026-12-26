@@ -12,7 +12,7 @@ qml_module(hyprstack-blobs
 
 qt_add_shaders(hyprstack-blobs "blob_shaders"
     BATCHABLE OPTIMIZED NOHLSL NOMSL
-    GLSL "300es,330"
+    GLSL "100es,120,150,300es,330"
     PREFIX "/"
     FILES
         shaders/blob.frag

@@ -77,9 +77,9 @@ void main() {
 
     for (int i = 0; i < rectCount; i++) {
         vec4 rect = rectData[i * 5];         // cx, cy, hw, hh
-        vec4 props = rectData[i * 5 + 1];    // excludeMask(int bits), offsetX, offsetY, minEig
+        vec4 props = rectData[i * 5 + 1];    // numeric exclusion mask, offsetX, offsetY, minEig
         vec4 invDm = rectData[i * 5 + 2];    // inverse deform matrix
-        vec4 sh = rectData[i * 5 + 3];       // screenHalfX, screenHalfY, 0, 0
+        vec4 sh = rectData[i * 5 + 3];       // screenHalfX, screenHalfY, bitScale, 0
         vec4 radii = rectData[i * 5 + 4];    // effective per-corner radii (tr, br, bl, tl)
 
         // Offset center for asymmetric deformation
@@ -163,14 +163,14 @@ void main() {
     for (int i = 0; i < rectCount; i++) {
         if (dArr[i] >= 1e9)
             continue;
-        int excludeMask = floatBitsToInt(rectData[i * 5 + 1].x);
+        float excludeMask = rectData[i * 5 + 1].x;
         for (int j = i + 1; j < rectCount; j++) {
             if (dArr[j] >= 1e9)
                 continue;
-            if ((excludeMask & (1 << j)) != 0)
-                continue;
             // Circular smin deviates from min only where BOTH dArr are < smoothFactor.
             if (max(dArr[i], dArr[j]) >= smoothFactor)
+                continue;
+            if (excludeMask > 0.0 && mod(floor(excludeMask * rectData[j * 5 + 3].z), 2.0) > 0.5)
                 continue;
             mergedSdf = min(mergedSdf, smin(dArr[i], dArr[j], smoothFactor));
         }

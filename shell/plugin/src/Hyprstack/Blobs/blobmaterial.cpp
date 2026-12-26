@@ -6,8 +6,7 @@ namespace hyprstack::blobs {
 
 using Qt::StringLiterals::operator""_s;
 
-static_assert(sizeof(decltype(BlobRectData::excludeMask)) == sizeof(float),
-    "BlobMaterial packs excludeMask into a float slot via memcpy");
+static_assert(k_maxRects <= 24, "The exclusion mask must fit exactly in a float");
 
 QSGMaterialType* BlobMaterial::type() const {
     static QSGMaterialType s_type;
@@ -90,12 +89,13 @@ bool BlobMaterialShader::updateUniformData(RenderState& state, QSGMaterial* newM
     for (int i = 0; i < count; ++i) {
         const auto& r = mat->m_rects[i];
         const int base = 160 + i * 80;
-        // Pack excludeMask into props.x via bit-cast (read in shader with floatBitsToInt)
-        float maskAsFloat;
-        memcpy(&maskAsFloat, &r.excludeMask, sizeof(float));
+        // A numeric mask also works on GLSL ES 100. Store an exact binary
+        // scale per index so the shader needs no shifts or exponentiation.
+        const float maskAsFloat = static_cast<float>(r.excludeMask);
+        const float bitScale = 1.0f / static_cast<float>(1u << i);
         const float d0[4] = { r.cx, r.cy, r.hw, r.hh };
         const float d1[4] = { maskAsFloat, r.offsetX, r.offsetY, r.minEig };
-        const float d3[4] = { r.screenHalfX, r.screenHalfY, 0.0f, 0.0f };
+        const float d3[4] = { r.screenHalfX, r.screenHalfY, bitScale, 0.0f };
         memcpy(buf->data() + base, d0, 16);
         memcpy(buf->data() + base + 16, d1, 16);
         memcpy(buf->data() + base + 32, r.invDeform, 16);
