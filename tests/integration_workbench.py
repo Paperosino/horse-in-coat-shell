@@ -83,6 +83,8 @@ ShellRoot {
 }""")
     env = dict(os.environ,HOME=directory,XDG_CONFIG_HOME=directory,XDG_STATE_HOME=directory,
                XDG_CACHE_HOME=directory,XDG_RUNTIME_DIR=directory,QT_QPA_PLATFORM="wayland",
+               DBUS_SESSION_BUS_ADDRESS="unix:path="+directory+"/absent",
+               DBUS_SYSTEM_BUS_ADDRESS="unix:path="+directory+"/absent",
                HYPRSTACK_DATA_DIR=str(DATA),HYPRSTACK_SHELL_DIR=str(shell),
                QML_IMPORT_PATH=str(DATA/"qml"),QML2_IMPORT_PATH=str(DATA/"qml"),
                LD_LIBRARY_PATH=str(DATA/"qs/lib"))

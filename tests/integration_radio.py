@@ -1,12 +1,22 @@
 """Launcher radio with a local player fixture and isolated session bus."""
 import os
 import sys
-if "--private-bus" not in sys.argv:
-    os.execvp("dbus-run-session",["dbus-run-session","--",sys.executable,__file__,"--private-bus"])
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+
+if "--private-bus" not in sys.argv:
+    # The default session configuration activates desktop portals with the
+    # parent session's runtime directory. Only the test MPRIS player is needed.
+    with tempfile.TemporaryDirectory(prefix="hics-radio-bus-") as private:
+        config=Path(private)/"bus.conf"
+        config.write_text('<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen>'
+                          '<auth>EXTERNAL</auth><policy context="default"><allow own="*"/>'
+                          '<allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>')
+        raise SystemExit(subprocess.run(["dbus-run-session","--config-file="+str(config),"--",
+            sys.executable,__file__,"--private-bus"],
+            env=dict(os.environ,DBUS_SYSTEM_BUS_ADDRESS="unix:path="+private+"/absent")).returncode)
 
 ROOT=Path(__file__).resolve().parents[1]
 DATA=Path(os.getenv("HICS_TEST_DATA","/usr/share/hics"))
