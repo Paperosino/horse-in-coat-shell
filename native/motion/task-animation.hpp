@@ -116,7 +116,7 @@ class CExpressiveTaskAnimation final : public Render::IWindowTransformer {
         auto state = ctx.saveDrawState();
         auto& render = ctx.m_data;
         g_pHyprRenderer->bindFB(ctx, output);
-        render.damage = CRegion{0, 0, static_cast<int>(canvas.w), static_cast<int>(canvas.h)};
+        render.damage = CRegion{0, 0, canvas.w, canvas.h};
         render.fbSize = canvas.size();
         g_pHyprRenderer->setProjectionType(ctx, Render::RPT_EXPORT);
         g_pHyprRenderer->draw(ctx, CClearPassElement::SClearData{CHyprColor(0, 0, 0, 0)});
