@@ -368,6 +368,12 @@ function layouts.focus_id(id, monitor)
     end
 end
 
+local function append_desktop(monitor, roots, free)
+    if per_monitor and free >= 1000000 then manual[tostring(free)] = monitor.name end
+    roots[#roots+1] = free
+    update_slots(monitor.name, roots)
+end
+
 function layouts.step(direction, monitor)
     if layouts.mode() == "canvas" then return end
     monitor = monitor_for(monitor)
@@ -379,9 +385,7 @@ function layouts.step(direction, monitor)
             local target = ids[i + direction] or (direction > 0 and filled and free or nil)
             if target then
                 if free and target == free then
-                    if per_monitor and free >= 1000000 then manual[tostring(free)] = monitor.name end
-                    roots[#roots+1] = free
-                    update_slots(monitor.name, roots)
+                    append_desktop(monitor, roots, free)
                     save()
                 end
                 hl.dispatch(hl.dsp.focus({ monitor = monitor }))
@@ -2459,27 +2463,49 @@ function layouts.set_mode(mode, reopen)
     return true
 end
 
+local function move_to_desktop(window, monitor, id, follow, append_to)
+    local target = tostring(id)
+    hl.dispatch(hl.dsp.window.move({ window = window, workspace = target, follow = follow == true }))
+    if not window.mapped or not window.workspace or key(window.workspace) ~= target then return end
+    if append_to then append_desktop(monitor, append_to, id) end
+    local record = record_for(window)
+    if record and layouts.mode() == "stacking" then
+        record.origin = { workspace = target, monitor = monitor.name }
+        record.scroll = {}
+        save()
+    elseif append_to then save() end
+end
+
 function layouts.move_relative(direction)
-    local monitor = hl.get_active_monitor()
+    if layouts.mode() == "canvas" or (direction ~= 1 and direction ~= -1) then return end
+    local window = hl.get_active_window()
+    local monitor = window and window.monitor
     local ws = monitor and monitor.active_workspace
-    local id = layouts.fullscreen_home(ws) or (ws and ws.id)
-    if id and id > 0 then layouts.move(layouts.workspace_number(id, monitor) + direction, true) end
+    if not ws or window.pinned then return end
+    local current = layouts.fullscreen_home(ws) or layouts.workspace_id(ws)
+    -- Walk the strip, not the physical workspace numbers. Only ordinary
+    -- desktops can receive a window; fullscreen siblings belong to a home.
+    local _, free, roots = layouts.desktop_state(monitor)
+    for i, id in ipairs(roots) do
+        if id == current then
+            local j = i + direction
+            while roots[j] and roots[j] < 0 do j = j + direction end
+            local target = roots[j] or (direction > 0 and free)
+            if target then
+                move_to_desktop(window, monitor, target, true, target == free and roots or nil)
+            end
+            return
+        end
+    end
 end
 
 function layouts.move(number, follow)
     if layouts.mode() == "canvas" then return end
     local window = hl.get_active_window()
     local monitor = window and window.monitor or hl.get_active_monitor()
-    if not window or number < 1 then return end
+    if not window or not monitor or window.pinned or number < 1 then return end
     if per_monitor and number > workspace_count and not (desktop_slots[monitor.name] or {})[tostring(number)] then return end
-    local target = tostring(layouts.workspace_target(number, monitor))
-    hl.dispatch(hl.dsp.window.move({ window = window, workspace = target, follow = follow == true }))
-    local record = record_for(window)
-    if record and layouts.mode() == "stacking" then
-        record.origin = { workspace = target, monitor = monitor.name }
-        record.scroll = {}
-        save()
-    end
+    move_to_desktop(window, monitor, layouts.workspace_target(number, monitor), follow)
 end
 
 function layouts.restore_window(window, focus)

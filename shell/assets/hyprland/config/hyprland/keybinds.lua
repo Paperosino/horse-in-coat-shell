@@ -180,8 +180,14 @@ bind_variable("kbPrevWsGroup", hl.dsp.focus({ workspace = "-10" }), repeating_un
 bind_variable("kbNextWsGroup", hl.dsp.focus({ workspace = "+10" }), repeating_unless_mouse)
 
 -- Move window to workspace -1/+1
-bind_variable("kbMoveWinToWsNext", hl.dsp.window.move({ workspace = "+1" }), repeating_unless_mouse)
-bind_variable("kbMoveWinToWsPrev", hl.dsp.window.move({ workspace = "-1" }), repeating_unless_mouse)
+bind_variable("kbMoveWinToWsNext", function()
+    if hyprstack_layouts then return hyprstack_layouts.move_relative(1) end
+    hl.dispatch(hl.dsp.window.move({ workspace = "+1" }))
+end, repeating_unless_mouse)
+bind_variable("kbMoveWinToWsPrev", function()
+    if hyprstack_layouts then return hyprstack_layouts.move_relative(-1) end
+    hl.dispatch(hl.dsp.window.move({ workspace = "-1" }))
+end, repeating_unless_mouse)
 
 -- Move window to/from special workspace
 bind_variable("kbMoveWinToWsSpecial", hl.dsp.window.move({ workspace = "special:special" }))

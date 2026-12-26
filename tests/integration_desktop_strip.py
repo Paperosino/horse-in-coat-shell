@@ -52,6 +52,33 @@ def run(native,mode):
     ctl('hl.dispatch(hl.dsp.window.fullscreen_state({window=hl.get_active_window(),internal=%s,client=%s,action="set"}))'%(value,value))
    def snapshot():
     return json.loads(ctl('return hyprstack_layouts.overview_snapshot("WAYLAND-1")'))
+   if os.environ.get('HICS_TEST_RELATIVE_MOVES'):
+    ctl('hyprstack_layouts.focus(4)')
+    wait(lambda:snapshot()['workspace']==4)
+    other=subprocess.Popen(['kitty','--class','hics.neighbour','sleep','35'],env=appenv,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    try:
+     def active_class():
+      return ctl('local w=hl.get_active_window();return w and w.class').strip('"')
+     def moved(target):
+      scene=snapshot()
+      return scene['workspace']==target and any(w['appId']=='hics.neighbour' and w['workspace']==target for w in scene['windows'])
+     wait(lambda:moved(4) and active_class()=='hics.neighbour')
+     assert snapshot()['workspaces']==[1,4],snapshot()['workspaces']
+     ctl('hyprstack_layouts.move_relative(-1)')
+     wait(lambda:moved(1),3)
+     assert active_class()=='hics.neighbour'
+     ctl('hyprstack_layouts.move(4,true)')
+     wait(lambda:moved(4))
+     ctl('hyprstack_layouts.focus(1)')
+     wait(lambda:active_class()=='hics.preview.fixture')
+     ctl('hyprstack_layouts.move_relative(1)')
+     wait(lambda:snapshot()['workspace']==4 and all(w['workspace']==4 for w in snapshot()['windows']),3)
+     assert active_class()=='hics.preview.fixture'
+     print('PASS:',mode,'relative moves follow visible neighbours across empty slots',flush=True)
+    finally:
+     other.terminate()
+     other.wait(timeout=5)
+    return
    if mode=="stacking":
     def ocr_key():
      binds=json.loads(subprocess.check_output(['hyprctl','-i',instance['instance'],'-j','binds']))
