@@ -30,6 +30,23 @@ class SessionBootstrap(unittest.TestCase):
   self.assertEqual(original.read_bytes(),content)
   self.assertEqual(original.stat().st_mtime_ns,before.st_mtime_ns)
   self.assertEqual(list(original.parent.iterdir()),[original])
+ def test_retire_only_stock_workspace_actions_in_managed_sessions(self):
+  folder=self.config/'hypr/hyprland';folder.mkdir(parents=True)
+  root=folder.parent/'hyprland.lua'
+  root.write_text('-- external compositor setup')
+  files={'keybinds.lua':'bind_variable("kbMusicWs", fn.toggle("music"))',
+         'rules.lua':'create_tag(todo_app_tag, { workspace = "special:todo" })'}
+  custom=b'-- local settings\r\ncreate_tag(my_tag, { workspace = "3" })\r\n'
+  for name,line in files.items():
+   (folder/name).write_bytes(line.encode()+b'\n'+custom)
+  bootstrap.prepare(self.data,self.config)
+  self.assertFalse(list(folder.glob('*.before-hics-workspaces')))
+  root.write_text('hics_shortcuts={}\nrequire("hypr-user")\nrequire("hyprland.execs")\n')
+  for _ in range(2):
+   bootstrap.prepare(self.data,self.config)
+   for name,line in files.items():
+    self.assertEqual((folder/name).read_bytes(),custom)
+    self.assertEqual((folder/(name+'.before-hics-workspaces')).read_bytes(),line.encode()+b'\n'+custom)
  def test_existing_managed_hics_session_retains_local_monitor_configuration(self):
   original=self.config/'hypr/hyprland.lua';original.parent.mkdir(parents=True)
   text='hics_shortcuts={}\nrequire("hypr-user")\nrequire("hyprland.execs")\n-- monitor 165 Hz\n';original.write_text(text)

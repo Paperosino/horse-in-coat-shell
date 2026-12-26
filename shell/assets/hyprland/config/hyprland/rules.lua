@@ -29,8 +29,6 @@ local float_70_80_tag = "float_70_80"
 local float_50_60_tag = "float_50_60"
 local game_tag = "game"
 local xwl_popup_tag = "xwl_popup"
-local system_monitor_tag = "system_monitor"
-local todo_app_tag = "todo_app"
 
 
 ----------------------
@@ -130,13 +128,6 @@ tagged_rule(xwl_popup_tag, {
 })
 
 
--- Special workspaces
-tagged_rule(system_monitor_tag, { "btop" }, "class")
-tagged_rule(todo_app_tag, {
-    "todoist" -- Todoist
-}, "class")
-
-
 -----------------------
 ---- Per app rules ----
 -----------------------
@@ -177,8 +168,6 @@ create_tag(xwl_popup_tag, {
     no_anim = true,
     rounding = math.min(10, vars.windowRounding), -- Popups are usually small, so we want to limit the rounding
 })
-create_tag(system_monitor_tag, { workspace = "special:sysmon" })
-create_tag(todo_app_tag, { workspace = "special:todo" })
 
 
 -------------------------

@@ -23,8 +23,6 @@ local descriptions = {
     kbNextWsGroup = "Workspaces: Next workspace group",
     kbMoveWinToWsNext = "Workspaces: Move window to next workspace",
     kbMoveWinToWsPrev = "Workspaces: Move window to previous workspace",
-    kbMoveWinToWsSpecial = "Workspaces: Move window to special workspace",
-    kbMoveWinFromWsSpecial = "Workspaces: Return window from special workspace",
     kbWindowCycleNext = "Windows: Next window",
     kbWindowCyclePrev = "Windows: Previous window",
     kbWindowGroupCycleNext = "Windows: Next window in group",
@@ -46,10 +44,6 @@ local descriptions = {
     kbWindowBorderedFullscreen = "Windows: Toggle maximized",
     kbToggleWindowFloating = "Windows: Toggle floating",
     kbCloseWindow = "Windows: Close window",
-    kbSpecialWs = "Workspaces: Toggle special workspace",
-    kbSystemMonitorWs = "Workspaces: Toggle system monitor workspace",
-    kbMusicWs = "Workspaces: Toggle music workspace",
-    kbTodoWs = "Workspaces: Toggle todo workspace",
     kbTerminal = "Applications: Open terminal",
     kbBrowser = "Applications: Open browser",
     kbEditor = "Applications: Open editor",
@@ -189,9 +183,6 @@ bind_variable("kbMoveWinToWsPrev", function()
     hl.dispatch(hl.dsp.window.move({ workspace = "-1" }))
 end, repeating_unless_mouse)
 
--- Move window to/from special workspace
-bind_variable("kbMoveWinToWsSpecial", hl.dsp.window.move({ workspace = "special:special" }))
-bind_variable("kbMoveWinFromWsSpecial", hl.dsp.window.move({ workspace = "e+0" }))
 
 -- Window groups
 bind_variable("kbWindowCycleNext", hl.dsp.window.cycle_next(), repeating)
@@ -238,11 +229,6 @@ bind_variable("kbWindowBorderedFullscreen", hl.dsp.window.fullscreen({ mode = "m
 bind_variable("kbToggleWindowFloating", hl.dsp.window.float())
 bind_variable("kbCloseWindow", hl.dsp.window.close())
 
--- Special workspace toggles
-bind_variable("kbSpecialWs", fn.toggle("specialws"))
-bind_variable("kbSystemMonitorWs", fn.toggle("sysmon"))
-bind_variable("kbMusicWs", fn.toggle("music"))
-bind_variable("kbTodoWs", fn.toggle("todo"))
 
 -- Apps: keep GUI processes outside every hics service cgroup.
 local function app_command(command)

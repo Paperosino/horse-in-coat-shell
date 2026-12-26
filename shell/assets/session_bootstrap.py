@@ -20,6 +20,45 @@ def copy_missing(source, target):
         Path(temporary).unlink(missing_ok=True)
 
 
+# Earlier HICS sessions copied these modules into the user's config.
+# Match only the original invocations, leaving local shortcuts and rules alone.
+RETIRED_WORKSPACE_DEFAULTS = {
+    'keybinds.lua': {
+        'bind_variable("kbSpecialWs", fn.toggle("specialws"))',
+        'bind_variable("kbMusicWs", fn.toggle("music"))',
+        'bind_variable("kbSystemMonitorWs", fn.toggle("sysmon"))',
+        'bind_variable("kbTodoWs", fn.toggle("todo"))',
+        'bind_variable("kbMoveWinToWsSpecial", hl.dsp.window.move({ workspace = "special:special" }))',
+        'bind_variable("kbMoveWinFromWsSpecial", hl.dsp.window.move({ workspace = "e+0" }))',
+    },
+    'rules.lua': {
+        'create_tag(system_monitor_tag, { workspace = "special:sysmon" })',
+        'create_tag(todo_app_tag, { workspace = "special:todo" })',
+    },
+}
+
+
+def retire_workspace_defaults(directory):
+    for name, defaults in RETIRED_WORKSPACE_DEFAULTS.items():
+        path = directory/'hyprland'/name
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 1024*1024:
+            continue
+        original = path.read_bytes()
+        lines = {line.encode() for line in defaults}
+        updated = b''.join(line for line in original.splitlines(True) if line.strip() not in lines)
+        if updated == original:
+            continue
+        copy_missing(path, path.with_suffix('.lua.before-hics-workspaces'))
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+            try:
+                tmp.write(updated)
+                tmp.flush()
+                if path.read_bytes() == original:
+                    os.replace(tmp.name, path)
+            finally:
+                Path(tmp.name).unlink(missing_ok=True)
+
+
 def prepare(data, config):
     data=Path(data).resolve();config=Path(config)
     if not config.is_absolute():raise ValueError('XDG_CONFIG_HOME must be absolute')
@@ -32,6 +71,8 @@ def prepare(data, config):
     except (OSError,UnicodeError):text=''
     managed_legacy=all(marker in text for marker in ('hics_shortcuts','require("hypr-user")','require("hyprland.execs")'))
     directory=config/'hypr' if managed_legacy else config/'hics/hypr'
+    if managed_legacy:
+        retire_workspace_defaults(directory)
     for source in sorted((data/'defaults/hics').iterdir()):
         if source.is_file():copy_missing(source,config/'hics'/source.name)
     # Keep the watched entrypoint outside pacman's replacement transaction.

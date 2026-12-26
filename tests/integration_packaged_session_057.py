@@ -64,6 +64,10 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
   center('toggle')
   assert center('isOpen')=='1'
   binds=json.loads(subprocess.check_output(['hyprctl','-i',inst['instance'],'binds','-j'],env=env))
+  retired={"Workspaces: "+action for action in (
+   "Toggle special workspace","Toggle music workspace","Toggle system monitor workspace",
+   "Toggle todo workspace","Move window to special workspace","Return window from special workspace")}
+  assert not retired.intersection(b["description"] for b in binds)
   assert any(b['description']=='Session: Toggle control center' and b['modmask']==64
              and b['key']=='Escape' and not b['locked'] for b in binds)
   assert center('isOpen')=='1'
