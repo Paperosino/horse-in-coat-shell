@@ -35,6 +35,7 @@ Scope {
     StyledWindow {
         id: popup
         name: "window-switcher"
+        readonly property bool privateScreen: Presentation.privateOn(screen)
         screen: WindowSwitcher.screen ?? Screens.screens[0]
         visible: WindowSwitcher.opened && Hypr.stacking
         WlrLayershell.layer: WlrLayer.Overlay
@@ -151,7 +152,8 @@ Scope {
                                         StyledText {
                                             Layout.fillWidth: true
                                             textFormat: Text.PlainText
-                                            text: card.modelData?.title || card.modelData?.lastIpcObject?.class || ""
+                                            text: popup.privateScreen ? Tr.tr("Window %1").arg(card.index + 1)
+                                                : card.modelData?.title || card.modelData?.lastIpcObject?.class || ""
                                             color: card.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                                             elide: Text.ElideRight
                                             font: Tokens.font.body.small
@@ -163,10 +165,10 @@ Scope {
                                         height: 112 * Tokens.scale
                                         radius: Tokens.rounding.small
                                         color: Colours.palette.m3surfaceContainerLowest
-                                        Loader {
+                                        PreviewLoader {
                                             anchors.fill: parent
                                             id: previewLoader
-                                            active: popup.visible && !!card.modelData?.wayland && scroller.height > 0
+                                            requested: popup.visible && !popup.privateScreen && !!card.modelData?.wayland && scroller.height > 0
                                                 && card.y + card.height > scroller.contentY
                                                 && card.y < scroller.contentY + scroller.height
                                             sourceComponent: ScreencopyView {
@@ -177,7 +179,7 @@ Scope {
                                         }
                                         Column {
                                             anchors.centerIn: parent
-                                            visible: !(previewLoader.item as ScreencopyView)?.hasContent
+                                            visible: !previewLoader.readyFrame
                                             spacing: 8 * Tokens.scale
                                             IconImage {
                                                 anchors.horizontalCenter: parent.horizontalCenter

@@ -53,6 +53,7 @@ StyledWindow {
         if (kept.length) grid.currentIndex = selected >= 0 ? selected : Math.max(0, Math.min(index, kept.length - 1));
     }
     name: "snap-assist"
+    readonly property bool privateScreen: Presentation.privateOn(screen)
     screen: Screens.screens.find(s => s.name === offer?.monitor) ?? Screens.screens[0]
     visible: !!offer && !blocked && Hypr.stacking && windows.length > 0 && Screens.screens.some(s => s.name === offer.monitor)
     color: "transparent"
@@ -203,7 +204,8 @@ StyledWindow {
                             }
                             StyledText {
                                 Layout.fillWidth: true
-                                text: card.modelData?.title || card.modelData?.lastIpcObject?.class || ""
+                                text: root.privateScreen ? Tr.tr("Window %1").arg(card.index + 1)
+                                    : card.modelData?.title || card.modelData?.lastIpcObject?.class || ""
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 font: Tokens.font.body.small
@@ -216,14 +218,14 @@ StyledWindow {
                             color: Colours.palette.m3surfaceContainerLowest
                             IconImage {
                                 anchors.centerIn: parent
-                                visible: !(preview.item as ScreencopyView)?.hasContent
+                                visible: !preview.readyFrame
                                 implicitSize: Math.min(parent.height,44*root.unit)
                                 source: Icons.getAppIcon(card.modelData?.lastIpcObject?.class ?? "", "application-x-executable")
                             }
-                            Loader {
+                            PreviewLoader {
                                 id: preview
                                 anchors.fill: parent
-                                active: root.visible && !!card.modelData?.wayland && width > 0 && height > 0
+                                requested: root.visible && !root.privateScreen && !!card.modelData?.wayland && width > 0 && height > 0
                                     && card.y + card.height > grid.contentY && card.y < grid.contentY + grid.height
                                 sourceComponent: ScreencopyView {
                                     captureSource: card.modelData?.wayland ?? null
