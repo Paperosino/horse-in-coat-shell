@@ -54,6 +54,19 @@ def recent_failures(record, now):
     return [stamp for stamp in stamps if type(stamp) in (int,float) and now-120 <= stamp <= now][-7:]
 
 
+def crash_history(record):
+    rows=record.get('crashes')
+    if not isinstance(rows,list):
+        return []
+    cutoff=int(time.time())-7*86400
+    return [dict(stamp=row['stamp'],code=row['code'],seconds=row['seconds'],phase=row['phase'],mode=row['mode'])
+            for row in rows[-12:] if isinstance(row,dict)
+            and all(type(row.get(k)) is int for k in ('stamp','code','seconds'))
+            and cutoff<=row['stamp']<=int(time.time()) and 0<=row['seconds']
+            and row.get('phase') in ('prepare','loading','ready','unhealthy','safe')
+            and row.get('mode') in ('normal','qml','graphics','both')]
+
+
 def begin(now=None):
     now = time.monotonic() if now is None else now
     try: previous = read(RECORD)
@@ -62,20 +75,25 @@ def begin(now=None):
     failures = recent_failures(previous,now) if same else []
     if same and previous.get('active'): failures.append(now)
     safe = bool(previous.get('requested')) or len(failures) >= 2 or os.environ.get('HICS_SAFE_MODE') == '1'
-    record = dict(boot=boot(), session=os.environ.get('HYPRLAND_INSTANCE_SIGNATURE',''), active=True,
+    record = dict(crashes=crash_history(previous),boot=boot(), session=os.environ.get('HYPRLAND_INSTANCE_SIGNATURE',''), active=True,
                   retry=bool(same and failures and (previous.get('active') or previous.get('abnormal'))),
                   failures=failures[-8:], started=now, safe=safe, requested=bool(previous.get('requested')))
     atomic_json(RECORD, record, private=True)
     return safe
 
 
-def finish(code, now=None):
+def finish(code, now=None, *, phase="loading", mode="normal"):
     now = time.monotonic() if now is None else now
     record = read(RECORD)
     record['active'] = False
     record['abnormal']=bool(code and not record.get('safe'))
     if record['abnormal']:
         record['failures'] = recent_failures(record,now) + [now]
+    if code:
+        start=record.get('started')
+        seconds=max(0,int(now-start)) if type(start) in (int,float) and 0<=start<=now else 0
+        record['crashes']=(crash_history(record)+[dict(stamp=int(time.time()),code=code,
+                              seconds=seconds,phase='safe' if record.get('safe') else phase,mode=mode)])[-12:]
     atomic_json(RECORD, record, private=True)
 
 

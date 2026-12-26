@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import signal
+import shell_recovery
 import sys
 import tempfile
 import time
@@ -117,7 +119,7 @@ def process(op,key='',value='',context=None):
     if op=='trial':
         if key not in ('on','off'):
             raise ValueError()
-        startup_trial.request(key=='on')
+        startup_trial.request(key=='on',value or 'both')
     if op=='set':
         if value not in ('on','off'):
             raise ValueError()
@@ -253,9 +255,9 @@ def process(op,key='',value='',context=None):
             history.sort(key=lambda r:r['stamp'],reverse=True)
             journal['lastTrial']=trial['id']
         if (op in ('auto','trial-status') and trial['state']!='trial'
-                and journal.get('notifiedTrial')!=trial['id']):
+                and journal.get('notifiedTrial')!=[trial['id'],trial['state']]):
             events.append(trial)
-            journal['notifiedTrial']=trial['id']
+            journal['notifiedTrial']=[trial['id'],trial['state']]
     else:
         status.pop('startup',None)
     # A status read or failed probe must not discard an interrupted transaction.
@@ -270,9 +272,21 @@ def process(op,key='',value='',context=None):
                 path.unlink()
 
     def public(r):
-        return dict(id=r['id'],stamp=r['stamp'],rule=r['rule'],state='checking' if r['state']=='undoing' else r['state'],reason=r.get('reason',''),
+        return dict(id=r['id'],scope=r.get('scope',''),stamp=r['stamp'],rule=r['rule'],state='checking' if r['state']=='undoing' else r['state'],reason=r.get('reason',''),
                     undoable=bool(r['files']) and r['state'] in ('fixed','conflict'))
-    return dict(trialPending=read_json(startup_trial.REQUEST).get('once') is True, active=read_json(STATE/'automatic-repairs.json').get('enabled',True) is True, rules=policy.policy(),status=status,history=list(map(public,history)),events=list(map(public,events)))
+    try:
+        crashes=shell_recovery.crash_history(shell_recovery.read(shell_recovery.RECORD))
+    except (OSError,ValueError):
+        crashes=[]
+    for crash in crashes:
+        code=crash['code']
+        try:
+            crash['cause']=signal.Signals(-code).name if code<0 else 'exit '+str(code)
+        except ValueError:
+            crash['cause']=str(code)
+        crash['repeats']=sum(1 for c in crashes if c['phase']==crash['phase'] and c['code']==code)
+    pending_trial=read_json(startup_trial.REQUEST)
+    return dict(crashes=crashes[::-1],trialScope=pending_trial.get('scope','both'),trialPending=pending_trial.get('once') is True, active=read_json(STATE/'automatic-repairs.json').get('enabled',True) is True, rules=policy.policy(),status=status,history=list(map(public,history)),events=list(map(public,events)))
 
 
 if __name__=='__main__':

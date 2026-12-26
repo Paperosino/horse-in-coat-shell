@@ -222,6 +222,7 @@ def run_session(force_safe=False):
         session_disconnected = False
         extensions_started = False
         trial={}
+        phase="prepare"
         def trial_result(state):
             if trial:
                 try: healing_startup.complete(trial['HICS_CACHE_TRIAL'],state)
@@ -278,6 +279,8 @@ def run_session(force_safe=False):
                 print('Cache trial unavailable:',type(error).__name__,file=sys.stderr)
             shell = subprocess.Popen(["hics-shell"], start_new_session=True, env=dict(os.environ,**trial))
             children.append(shell)
+            phase="loading"
+            trial_at=None
             with selectors.DefaultSelector() as selector:
                 selector.register(event, selectors.EVENT_READ)
                 selector.register(readfd, selectors.EVENT_READ)
@@ -316,7 +319,10 @@ def run_session(force_safe=False):
                         try:
                             reply = subprocess.run([str(data/'qs/bin/hics-qs'),'ipc','-p',os.environ.get('HICS_SHELL_DIR',os.environ.get('HYPRSTACK_SHELL_DIR',str(data/'shell'))),'call','sessionHealth','ready'],capture_output=True,text=True,timeout=2)
                             if reply.returncode == 0 and reply.stdout.strip() == 'true':
+                                phase="ready"
                                 trial_result("ready")
+                                if trial:
+                                    trial_at=time.monotonic()+255
                                 if release:
                                     print("hics-health", release, "ready", flush=True)
                                 if startup_candidate is not None:
@@ -324,7 +330,19 @@ def run_session(force_safe=False):
                         except (OSError,ValueError,subprocess.SubprocessError) as error:
                             report_startup_failure('checkpoint', error)
                             print('Unable to record startup checkpoint:',error,file=sys.stderr)
-                        trial_result("unhealthy")
+                        if phase!="ready":
+                            phase="unhealthy"
+                            trial_result("unhealthy")
+                    if trial_at is not None and time.monotonic()>=trial_at:
+                        trial_at=None
+                        try:
+                            reply=subprocess.run([str(data/'qs/bin/hics-qs'),'ipc','-p',
+                                os.environ.get('HICS_SHELL_DIR',os.environ.get('HYPRSTACK_SHELL_DIR',str(data/'shell'))),
+                                'call','sessionHealth','ready'],capture_output=True,text=True,timeout=2)
+                            responsive=reply.returncode==0 and reply.stdout.strip()=='true'
+                        except (OSError,ValueError,subprocess.SubprocessError):
+                            responsive=False
+                        trial_result("stable" if responsive else "unhealthy")
                     if not capture_loaded and time.monotonic() >= capture_load_at:
                         load_capture_plugin()
                         load_capture_plugin("hics-motion")
@@ -336,7 +354,7 @@ def run_session(force_safe=False):
                         except (OSError, ValueError, KeyError) as error:
                             print("Unable to sync new Flatpak themes:", error, file=sys.stderr)
                         next_theme_sync = time.monotonic() + 30
-                    for key, mask in selector.select(timeout=session_wait_timeout(safe_mode, next_theme_sync, capture_load_at if not capture_loaded else next_theme_sync, health_at, time.monotonic())):
+                    for key, mask in selector.select(timeout=session_wait_timeout(safe_mode, next_theme_sync, capture_load_at if not capture_loaded else next_theme_sync, health_at if health_at is not None else trial_at, time.monotonic())):
                         if key.fileobj is event:
                             if not event.recv(65536):
                                 session_disconnected = True
@@ -358,9 +376,10 @@ def run_session(force_safe=False):
                             shell_exit(result)
                         except (ImportError,OSError,ValueError,TypeError,KeyError) as error:
                             print('Cannot record shell failure:',error,file=sys.stderr)
-                    trial_result("interrupted")
                     clean=termination_requested or result in (-signal.SIGTERM,-signal.SIGINT,-signal.SIGHUP)
-                    try: shell_recovery.finish(0 if clean else result)
+                    trial_result("crashed" if result and not clean else "interrupted")
+                    mode=healing_startup.mode(trial) if trial else 'normal'
+                    try: shell_recovery.finish(0 if clean else result,phase=phase,mode=mode)
                     except (OSError,ValueError) as error: print('Unable to record shell exit:',error,file=sys.stderr)
                 if extensions_started:
                     try: finish_extensions(0 if clean else result)

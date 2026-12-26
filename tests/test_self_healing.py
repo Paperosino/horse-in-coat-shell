@@ -260,3 +260,36 @@ assert h.prepare(False,{})=={}
         result=self.worker('trial-status')
         self.assertFalse(result['trialPending'])
         self.assertEqual(result['status']['startup'],'explicit')
+
+    def test_scoped_trial_recurrence_and_followup(self):
+        for scope in ('graphics','qml'):
+            self.assertEqual(self.worker('trial','on',scope)['trialScope'],scope)
+            subprocess.run([sys.executable,'-c',"""import healing_startup as h,sys
+env=h.prepare(False,{})
+assert h.mode(env)==sys.argv[1]
+assert len(env)==3
+h.complete(env['HICS_CACHE_TRIAL'],'ready')
+""",scope],env=self.env,check=True)
+            result=self.worker('trial-status')
+            self.assertEqual(result['events'][0]['scope'],scope)
+            final='crashed' if scope=='graphics' else 'stable'
+            subprocess.run([sys.executable,'-c',"""import healing_startup as h,sys
+h.complete(h.receipt()['id'],sys.argv[1])
+""",final],env=self.env,check=True)
+            self.assertEqual(self.worker('trial-status')['events'][0]['state'],final)
+            self.assertFalse(self.worker('trial-status')['events'])
+        self.assertEqual(len(self.worker('status')['history']),2)
+
+    def test_crash_groups_and_bounds(self):
+        subprocess.run([sys.executable,'-c',"""import shell_recovery as r
+for n in range(14):
+    r.begin(n*180)
+    r.finish(-11 if n<13 else -6,n*180+10,phase='ready',mode='qml')
+r.begin(3000)
+r.finish(0,3005)
+"""],env=self.env,check=True)
+        crashes=self.worker('status')['crashes']
+        self.assertEqual(len(crashes),12)
+        self.assertEqual(crashes[0]['cause'],'SIGABRT')
+        self.assertEqual(crashes[1]['repeats'],11)
+        self.assertEqual(crashes[1]['seconds'],10)
