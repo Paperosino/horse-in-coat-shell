@@ -59,12 +59,17 @@ def crash_history(record):
     if not isinstance(rows,list):
         return []
     cutoff=int(time.time())-7*86400
-    return [dict(stamp=row['stamp'],code=row['code'],seconds=row['seconds'],phase=row['phase'],mode=row['mode'])
-            for row in rows[-12:] if isinstance(row,dict)
-            and all(type(row.get(k)) is int for k in ('stamp','code','seconds'))
-            and cutoff<=row['stamp']<=int(time.time()) and 0<=row['seconds']
-            and row.get('phase') in ('prepare','loading','ready','unhealthy','safe')
-            and row.get('mode') in ('normal','qml','graphics','both')]
+    history=[]
+    for row in rows[-12:]:
+        if not isinstance(row,dict) or type(row.get('stamp')) is not int or not cutoff<=row['stamp']<=int(time.time()):
+            continue
+        if row.get('phase')=='unfinished':
+            history.append(dict(stamp=row['stamp'],phase='unfinished',code=None,seconds=None,mode=None))
+        elif (type(row.get('code')) is int and type(row.get('seconds')) is int and row['seconds']>=0
+              and row.get('phase') in ('prepare','loading','ready','unhealthy','safe')
+              and row.get('mode') in ('normal','qml','graphics','both')):
+            history.append({k:row[k] for k in ('stamp','phase','code','seconds','mode')})
+    return history
 
 
 def begin(now=None):
@@ -73,9 +78,13 @@ def begin(now=None):
     except (OSError, ValueError): previous = {}
     same = previous.get('boot') == boot() and previous.get('session') == os.environ.get('HYPRLAND_INSTANCE_SIGNATURE', '')
     failures = recent_failures(previous,now) if same else []
-    if same and previous.get('active'): failures.append(now)
+    crashes=crash_history(previous)
+    if same and previous.get('active') is True:
+        failures.append(now)
+        # Only the detection time is known. No exit code was reported.
+        crashes.append(dict(stamp=int(time.time()),phase='unfinished'))
     safe = bool(previous.get('requested')) or len(failures) >= 2 or os.environ.get('HICS_SAFE_MODE') == '1'
-    record = dict(crashes=crash_history(previous),boot=boot(), session=os.environ.get('HYPRLAND_INSTANCE_SIGNATURE',''), active=True,
+    record = dict(crashes=crashes[-12:],boot=boot(), session=os.environ.get('HYPRLAND_INSTANCE_SIGNATURE',''), active=True,
                   retry=bool(same and failures and (previous.get('active') or previous.get('abnormal'))),
                   failures=failures[-8:], started=now, safe=safe, requested=bool(previous.get('requested')))
     atomic_json(RECORD, record, private=True)

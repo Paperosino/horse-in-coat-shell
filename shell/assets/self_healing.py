@@ -294,7 +294,7 @@ def process(op,key='',value='',context=None):
     for crash in crashes:
         code=crash['code']
         try:
-            crash['cause']=signal.Signals(-code).name if code<0 else 'exit '+str(code)
+            crash['cause']='' if code is None else signal.Signals(-code).name if code<0 else 'exit '+str(code)
         except ValueError:
             crash['cause']=str(code)
         crash['repeats']=sum(1 for c in crashes if c['phase']==crash['phase'] and c['code']==code)

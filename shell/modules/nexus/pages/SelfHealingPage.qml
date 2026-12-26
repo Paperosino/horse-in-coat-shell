@@ -107,11 +107,15 @@ PageBase {
                 model: SelfHealing.crashes
                 delegate: RowButton {
                     required property var modelData
-                    text: SelfHealing.phases[modelData.phase] + " · " + modelData.cause + " × " + modelData.repeats
-                    subtext: Qt.formatDateTime(new Date(modelData.stamp*1000),"dd.MM hh:mm:ss") + " · "
+                    readonly property bool unfinished: modelData.phase === "unfinished"
+                    text: unfinished ? Tr.tr("Session runner exit was not recorded") + " × " + modelData.repeats
+                        : SelfHealing.phases[modelData.phase] + " · " + modelData.cause + " × " + modelData.repeats
+                    readonly property string recordedAt: Qt.formatDateTime(new Date(modelData.stamp*1000),"dd.MM hh:mm:ss")
+                    subtext: unfinished ? Tr.tr("Detected at %1. The exit code and cause are unknown.").arg(recordedAt)
+                        : recordedAt + " · "
                         + Tr.tr("%1 seconds").arg(modelData.seconds) + " · " + SelfHealing.scopes[modelData.mode]
                     icon: "content_copy"
-                    onClicked: Quickshell.clipboardText = "hics · " + text + "\n" + subtext + "\nexit = " + modelData.code
+                    onClicked: Quickshell.clipboardText = "hics · " + text + "\n" + subtext + (unfinished ? "" : "\nexit = " + modelData.code)
                 }
             }
         }

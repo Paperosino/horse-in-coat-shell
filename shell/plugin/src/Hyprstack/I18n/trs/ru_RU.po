@@ -16151,3 +16151,9 @@ msgstr "%1 с"
 
 msgid "The desktop responded once. The session ended before the five-minute check."
 msgstr "Оболочка ответила при первой проверке. Сеанс завершился до повторной проверки через пять минут."
+
+msgid "Session runner exit was not recorded"
+msgstr "Диспетчер сеанса не записал завершение работы"
+
+msgid "Detected at %1. The exit code and cause are unknown."
+msgstr "Обнаружено %1. Код завершения и причина неизвестны."

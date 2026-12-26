@@ -273,6 +273,21 @@ assert h.prepare(False,{})=={}
         self.assertFalse(result['trialPending'])
         self.assertEqual(result['status']['startup'],'explicit')
 
+    def test_missing_exit_is_not_reported_as_a_signal(self):
+        subprocess.run([sys.executable,'-c',"""import shell_recovery as r,os
+r.begin(10)
+r.begin(11)
+os.environ['HYPRLAND_INSTANCE_SIGNATURE']='new'
+r.begin(12)
+r.finish(0,13)
+r.begin(14)
+"""],env=self.env,check=True)
+        rows=self.worker('status')['crashes']
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]['phase'],'unfinished')
+        self.assertIsNone(rows[0]['code'])
+        self.assertIsNone(rows[0]['seconds'])
+
     def test_invalid_trial_state_does_not_change_launch_or_block_ui(self):
         subprocess.run([sys.executable,'-c',"""import os, healing_startup as h
 for path in (h.REQUEST,h.RESULT):
