@@ -82,14 +82,14 @@ class SessionBootstrap(unittest.TestCase):
  def test_desktop_entry_is_parsed_with_a_space_containing_prefix(self):
   try:
    import gi
-   from gi.repository import Gio
-  except ImportError:self.skipTest('Gio desktop parser required')
+   from gi.repository import GioUnix
+  except ImportError:self.skipTest('GioUnix desktop parser required')
   bin=self.base/'prefix with spaces/bin';bin.mkdir(parents=True)
   marker=self.base/'launched'
   program=bin/'hics-start';program.write_text('#!/bin/sh\ntouch "'+str(marker)+'"\n');program.chmod(0o755)
   text=(ROOT/'distribution/sessions/hics.desktop.in').read_text().replace('@CMAKE_INSTALL_FULL_BINDIR@',str(bin))
   desktop=self.base/'hics.desktop';desktop.write_text(text)
-  app=Gio.DesktopAppInfo.new_from_filename(str(desktop))
+  app=GioUnix.DesktopAppInfo.new_from_filename(str(desktop))
   self.assertIsNotNone(app)
   # GLib get_executable splits the command before unquoting; verify launch.
   self.assertTrue(app.launch([],None))
