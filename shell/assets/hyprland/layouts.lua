@@ -1665,6 +1665,15 @@ function layouts.snap(address, stable_id, zone, monitor_name)
     return true
 end
 
+-- A renderer reset may produce no window events. End the shell session too,
+-- so its heartbeat and cached selection cannot outlive the native scene.
+local function reset_overview()
+    local notify = overview_active
+    layouts.set_overview(false)
+    layouts.overview_scene("reset")
+    if notify then hl.dispatch(hl.dsp.global("hyprstack:overviewCancel")) end
+end
+
 function layouts.set_overview(active)
     local camera = hl.plugin.hyprbars and hl.plugin.hyprbars.workspace_camera
     if overview_active ~= (active == true) and camera then camera("pause", active == true) end
@@ -1677,8 +1686,7 @@ function layouts.set_overview(active)
         -- Recover normal navigation if the shell exits while showing overview.
         overview_watchdog = hl.timer(function()
             overview_watchdog = nil
-            layouts.set_overview(false)
-            layouts.overview_scene("reset")
+            reset_overview()
         end,
             { timeout = 3000, type = "oneshot" })
     end
@@ -2112,8 +2120,7 @@ function layouts.set_mode(mode, reopen)
         error("Canvas plugin is not loaded; install the matching native modules and reload Hyprland")
     end
     layouts.end_switcher("Cancel")
-    layouts.set_overview(false)
-    layouts.overview_scene("reset")
+    reset_overview()
     local previous = preferences.mode
     local ok, err = pcall(function()
         if previous == "canvas" and mode ~= "canvas" then
