@@ -15,6 +15,18 @@ Row {
     readonly property bool minimized: Hypr.isMinimized(window)
     readonly property bool maximized: Hypr.isMaximized(window)
     signal requested(string operation)
+    property var selectedAction: null
+
+    function stepSelection(direction: int): void {
+        const buttons = Array.from(children).filter(item => item.visible);
+        const index = buttons.indexOf(selectedAction) + direction;
+        selectedAction = buttons[index] ?? null;
+    }
+
+    function invokeSelection(): void {
+        if (selectedAction?.visible) selectedAction.clicked();
+        else requested(minimized ? "restore" : "activate");
+    }
 
     spacing: 4 * Tokens.scale
 
@@ -44,11 +56,14 @@ Row {
     component Action: Rectangle {
         required property string icon
         required property string label
+        onVisibleChanged: if (!visible && root.selectedAction === this) root.selectedAction = null
         property bool danger
         signal clicked
         width: 38 * Tokens.scale
         height: 30 * Tokens.scale
         radius: Tokens.rounding.small
+        border.width: root.selectedAction === this ? 2 * Tokens.scale : 0
+        border.color: danger ? Colours.palette.m3error : Colours.palette.m3primary
         color: mouse.containsMouse ? Colours.palette.m3surfaceContainerHighest : "transparent"
         Behavior on color { CAnim {} }
         MaterialIcon {

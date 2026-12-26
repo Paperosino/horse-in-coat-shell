@@ -491,7 +491,13 @@ StyledClippingRect {
                         anchor.rect.width: task.width
                         visible: task.popupOpen && task.menuMode && Hypr.stacking
                         grabFocus: task.menuMode
-                        onVisibleChanged: if (!visible) task.popupOpen = false
+                        onVisibleChanged: {
+                            if (!visible) {
+                                task.popupOpen = false;
+                                menuView.cancelFlick();
+                                menuView.contentY = 0;
+                            } else menuBody.forceActiveFocus();
+                        }
                         color: "transparent"
                         implicitWidth: Math.min(root.screen.width - 24 * Tokens.scale, 300 * Tokens.scale)
                         implicitHeight: Math.min(root.screen.height * 0.75, menuColumn.implicitHeight + 24 * Tokens.scale)
@@ -502,7 +508,51 @@ StyledClippingRect {
                             border.color: Colours.palette.m3outlineVariant
                             border.width: 1
                             radius: Tokens.rounding.large
+                            id: menuBody
                             focus: true
+                            function reveal(item: Item): void {
+                                menuView.cancelFlick();
+                                const top = item.mapToItem(menuColumn, 0, 0).y;
+                                if (top < menuView.contentY) menuView.contentY = top;
+                                else if (top + item.height > menuView.contentY + menuView.height)
+                                    menuView.contentY = top + item.height - menuView.height;
+                            }
+                            Keys.onPressed: event => {
+                                const key = event.key;
+                                if (![Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown].includes(key)) return;
+                                const rows = [];
+                                if (pinButton.visible) rows.push(pinButton, launchButton);
+                                for (let i = 0; i < menuRows.count; ++i) {
+                                    const row = menuRows.itemAt(i);
+                                    if (row) rows.push(row);
+                                }
+                                if (!rows.length) return;
+                                const current = rows.findIndex(row => row.activeFocus);
+                                const tab = key === Qt.Key_Tab || key === Qt.Key_Backtab;
+                                const up = key === Qt.Key_Up || key === Qt.Key_PageUp || key === Qt.Key_Backtab
+                                    || (tab && (event.modifiers & Qt.ShiftModifier));
+                                let next = current + (up ? -1 : 1);
+                                if (key === Qt.Key_Home) next = 0;
+                                else if (key === Qt.Key_End) next = rows.length - 1;
+                                else if (current < 0) next = up ? rows.length - 1 : 0;
+                                else if (key === Qt.Key_PageUp || key === Qt.Key_PageDown) {
+                                    const origin = rows[current].y;
+                                    while (next > 0 && next < rows.length - 1 &&
+                                           Math.abs(rows[next].y - origin) < menuView.height - rows[next].height)
+                                        next += up ? -1 : 1;
+                                }
+                                if (tab) next = (next + rows.length) % rows.length;
+                                if (key === Qt.Key_PageUp || key === Qt.Key_PageDown) {
+                                    menuView.cancelFlick();
+                                    menuView.contentY = Math.max(0, Math.min(menuView.contentHeight - menuView.height,
+                                        menuView.contentY + (up ? -1 : 1) * menuView.height));
+                                }
+                                const target = rows[Math.max(0, Math.min(next, rows.length - 1))];
+                                target.forceActiveFocus(Qt.TabFocusReason);
+                                if (next <= 0) { menuView.cancelFlick(); menuView.contentY = 0; }
+                                else menuBody.reveal(target);
+                                event.accepted = true;
+                            }
                             Keys.onEscapePressed: task.popupOpen = false
 
                             HoverHandler {
@@ -549,6 +599,7 @@ StyledClippingRect {
                                     }
 
                                     TaskMenuButton {
+                                        id: launchButton
                                         width: parent.width
                                         visible: !!task.entry
                                         text: Tr.tr("Open new window")
@@ -560,6 +611,18 @@ StyledClippingRect {
                                         model: ScriptModel { values: task.popupOpen && task.menuMode ? task.windows : [] }
                                         delegate: Column {
                                             id: menuWindow
+                                            activeFocusOnTab: true
+                                            Component.onDestruction: if (activeFocus && task?.popupOpen && menuBody) menuBody.forceActiveFocus()
+                                            onActiveFocusChanged: {
+                                                if (activeFocus) menuBody.reveal(menuWindow);
+                                                else actions.selectedAction = null;
+                                            }
+                                            onYChanged: if (activeFocus) menuBody.reveal(menuWindow)
+                                            Keys.onLeftPressed: actions.stepSelection(-1)
+                                            Keys.onRightPressed: actions.stepSelection(1)
+                                            Keys.onReturnPressed: actions.invokeSelection()
+                                            Keys.onEnterPressed: actions.invokeSelection()
+                                            Keys.onSpacePressed: actions.invokeSelection()
                                             required property int index
                                             required property HyprlandToplevel modelData
                                             width: menuColumn.width
@@ -571,9 +634,21 @@ StyledClippingRect {
                                                     : menuWindow.modelData?.title ?? ""
                                                 elide: Text.ElideRight
                                                 font: Tokens.font.body.small
-                                                color: Colours.palette.m3onSurfaceVariant
+                                                color: (menuWindow.activeFocus && !actions.selectedAction) || titleHit.containsMouse ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                                                opacity: (menuWindow.activeFocus && !actions.selectedAction) || titleHit.containsMouse ? 1 : 0.9
+                                                MouseArea {
+                                                    id: titleHit
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    hoverEnabled: true
+                                                    Accessible.role: Accessible.Button
+                                                    Accessible.name: parent.text
+                                                    Accessible.onPressAction: task.act("activate", menuWindow.modelData)
+                                                    onClicked: task.act("activate", menuWindow.modelData)
+                                                }
                                             }
                                             BarPopouts.WindowActions {
+                                                id: actions
                                                 window: menuWindow.modelData
                                                 showActivate: true
                                                 spacing: 6 * Tokens.scale
@@ -636,14 +711,23 @@ StyledClippingRect {
     component TaskMenuButton: Rectangle {
         required property string text
         signal clicked
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: text
+        Accessible.onPressAction: clicked()
+        Keys.onReturnPressed: clicked()
+        Keys.onEnterPressed: clicked()
+        Keys.onSpacePressed: clicked()
         implicitHeight: 34 * Tokens.scale
         radius: Tokens.rounding.small
-        color: click.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
+        color: activeFocus ? Colours.palette.m3secondaryContainer : click.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
         StyledText {
             anchors.fill: parent
             anchors.leftMargin: 6 * Tokens.scale
             verticalAlignment: Text.AlignVCenter
             text: parent.text
+            elide: Text.ElideRight
+            color: parent.activeFocus ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
             font: Tokens.font.body.small
         }
         transform: ButtonPress { input: click }
