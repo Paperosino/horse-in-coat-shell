@@ -20,20 +20,59 @@ PageBase {
     property var backend:ShortcutEditor
     property string query
     property var editing:({})
-    property string chord
+    property var chords: []
+    property int chordIndex: 0
+    readonly property string chord: chords[chordIndex] ?? ""
+    readonly property bool multiple: chords.length > 1
+    readonly property bool missingChord: (multiple || !editing.disabled) && chords.some(key => !key.trim())
     property bool recording:false
     property bool advanced:false
     property bool confirmReset:false
     readonly property bool hasEditor:!!editing.id||editing.custom===true
+    onHasEditorChanged: if (!hasEditor) recording = false
     readonly property string needle:query.trim().toLowerCase()
     readonly property var filtered:!needle ? backend.actions : backend.actions.filter(a=>
         [a.description,actionTitle(a.description),...(a.keys??[]),a.submap].join(" ").toLowerCase().includes(needle))
-    readonly property var conflicts:hasEditor&&chord?backend.conflicts(editing.id??"",chord,editing.submap??""):[]
+    readonly property var conflicts: {
+        const found = [];
+        if (hasEditor) {
+            for (const key of chords) {
+                if (!key.trim()) continue;
+                for (const action of backend.conflicts(editing.id ?? "", key, editing.submap ?? ""))
+                    found.push((multiple ? key + " → " : "") + actionTitle(action.description));
+            }
+        }
+        return found;
+    }
     function actionTitle(description):string {const text=description??"";const colon=text.indexOf(": ");return colon<0?Tr.tr(text):Tr.tr(text.slice(0,colon))+": "+Bindings.translateDescription(text.slice(colon+2),v=>Tr.tr(v))}
-    function begin(action):void {editing=JSON.parse(JSON.stringify(action));chord=(editing.keys??[])[0]??"";recording=false}
+    function begin(action): void {
+        recording = false;
+        chordIndex = 0;
+        chords = action.keys?.length ? Array.from(action.keys) : [""];
+        editing = JSON.parse(JSON.stringify(action));
+    }
+    function editChord(value: string): void {
+        const keys = chords.slice();
+        keys[chordIndex] = value;
+        chords = keys;
+    }
+    function addChord(): void {
+        if (recording || chords.some(key => !key.trim())) return;
+        chords = [...chords, ""];
+        chordIndex = chords.length - 1;
+    }
+    function removeChord(): void {
+        if (recording || !multiple) return;
+        chords = chords.filter((_, index) => index !== chordIndex);
+        chordIndex = Math.min(chordIndex, chords.length - 1);
+    }
     function set(key,value):void {editing=Object.assign({},editing,{[key]:value})}
     function flag(key,value):void {set("flags",Object.assign({},editing.flags??({}),{[key]:value}))}
-    function save():void {backend.save(Object.assign({},editing,{keys:chord.split("\n").map(s=>s.trim()).filter(Boolean)}));if(!backend.error){editing=({});recording=false}}
+    function save(): void {
+        if (recording || conflicts.length || missingChord) return;
+        backend.save(Object.assign({}, editing, {keys:chords.map(key => key.trim()).filter(Boolean)}));
+        if (!backend.error) editing = ({});
+    }
     Component.onCompleted:if (!backend.actions.length) backend.refresh()
     readonly property FileDialog importer:FileDialog {title:Tr.tr("Import keyboard shortcuts");nameFilters:["JSON (*.json)"];onAccepted:root.backend.importFile(selectedFile)}
     readonly property FileDialog exporter:FileDialog {title:Tr.tr("Export keyboard shortcuts");fileMode:FileDialog.SaveFile;defaultSuffix:"json";onAccepted:root.backend.exportFile(selectedFile)}
@@ -78,7 +117,7 @@ PageBase {
                     id:recorder
                     Layout.fillWidth:true;first:true;last:true
                     color:root.recording?Colours.palette.m3secondaryContainer:Colours.palette.m3surfaceContainerHigh
-                    implicitHeight:100*Tokens.scale
+                    implicitHeight: Math.max(100 * Tokens.scale, chordRow.implicitHeight + 2 * Tokens.padding.medium)
                     focus:root.recording
                     Keys.onShortcutOverride:event=>{if(root.recording)event.accepted=true}
                     Keys.onPressed:event=>{
@@ -86,17 +125,85 @@ PageBase {
                         event.accepted=true;
                         if(event.key===Qt.Key_Escape){root.recording=false;return}
                         const value=root.backend.recordKey(event.key,event.modifiers,event.nativeScanCode??0);
-                        if(value){root.chord=value;root.recording=false}
+                        if(value){root.editChord(value);root.recording=false}
                     }
-                    ColumnLayout {
-                        anchors.centerIn:parent;spacing:Tokens.spacing.small
-                        StyledText {Layout.alignment:Qt.AlignHCenter;text:root.recording?Tr.tr("Press your new shortcut…"):root.chord||Tr.tr("No combination assigned");font:Tokens.font.title.medium;color:Colours.palette.m3primary}
-                        StyledText {Layout.alignment:Qt.AlignHCenter;text:root.recording?Tr.tr("Esc cancels recording"):Tr.tr("Super is the Windows / Meta key");font:Tokens.font.label.small;color:Colours.palette.m3onSurfaceVariant}
+                    RowLayout {
+                        id: chordRow
+                        anchors.centerIn: parent
+                        width: parent.width - 2 * Tokens.padding.medium
+                        spacing: Tokens.spacing.small
+                        IconButton {
+                            visible: root.multiple
+                            disabled: root.recording || !root.chord.trim() || root.chordIndex === 0
+                            icon: "chevron_left"
+                            type: IconButton.Tonal
+                            Accessible.name: Tr.tr("Previous key combination")
+                            hintText: Accessible.name
+                            onClicked: --root.chordIndex
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            spacing: Tokens.spacing.small
+                            StyledText {
+                                visible: root.multiple
+                                Layout.alignment: Qt.AlignHCenter
+                                text: (root.chordIndex + 1) + " / " + root.chords.length
+                                font: Tokens.font.label.medium
+                            }
+                            StyledText {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                                maximumLineCount: 3
+                                elide: Text.ElideRight
+                                text: root.recording ? Tr.tr("Press your new shortcut…") : root.chord || Tr.tr("No combination assigned")
+                                font: Tokens.font.title.medium
+                                color: Colours.palette.m3primary
+                            }
+                            StyledText {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.Wrap
+                                text: root.recording ? Tr.tr("Esc cancels recording") : Tr.tr("Super is the Windows / Meta key")
+                                font: Tokens.font.label.small
+                                color: Colours.palette.m3onSurfaceVariant
+                            }
+                        }
+                        IconButton {
+                            visible: root.multiple
+                            disabled: root.recording || !root.chord.trim() || root.chordIndex >= root.chords.length - 1
+                            icon: "chevron_right"
+                            type: IconButton.Tonal
+                            Accessible.name: Tr.tr("Next key combination")
+                            hintText: Accessible.name
+                            onClicked: ++root.chordIndex
+                        }
                     }
                 }
-                RowButton {text:Tr.tr(root.recording?"Cancel recording":"Record combination");icon:root.recording?"close":"keyboard";onClicked:{root.recording=!root.recording;if(root.recording)root.forceRecorderFocus()}}
-                TextFieldRow {label:Tr.tr("Key combination");subtext:Tr.tr("For example SUPER + SHIFT + T. Physical keys can use code: followed by a Hyprland keycode.");value:root.chord;onValueEdited:v=>root.chord=v}
-                FeatureError {error:root.conflicts.length?Tr.tr("Already assigned")+": "+root.conflicts.map(a=>a.description).join(", "):""}
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.small
+                    RowButton {text:Tr.tr(root.recording?"Cancel recording":"Record combination");icon:root.recording?"close":"keyboard";onClicked:{root.recording=!root.recording;if(root.recording)root.forceRecorderFocus()}}
+                    IconButton {
+                        icon: "add"
+                        disabled: root.recording || root.chords.some(key => !key.trim())
+                        Accessible.name: Tr.tr("Add key combination")
+                        hintText: Accessible.name
+                        onClicked: root.addChord()
+                    }
+                    IconButton {
+                        visible: root.multiple
+                        disabled: root.recording
+                        type: IconButton.Tonal
+                        icon: "remove"
+                        Accessible.name: Tr.tr("Remove this key combination")
+                        hintText: Accessible.name
+                        onClicked: root.removeChord()
+                    }
+                }
+                TextFieldRow {label:Tr.tr("Key combination");subtext:Tr.tr("For example SUPER + SHIFT + T. Physical keys can use code: followed by a Hyprland keycode.");value:root.chord;onValueEdited:v=>root.editChord(v)}
+                FeatureError {error:root.conflicts.length?Tr.tr("Already assigned")+": "+root.conflicts.join(", "):""}
                 ToggleRow {text:Tr.trCtx("Enabled", "toggle label");checked:!root.editing.disabled;onToggled: root.set("disabled",!checked)}
                 SettingsCard {
                     collapsible: true
@@ -116,7 +223,7 @@ PageBase {
             }
             footer: ActionGrid {
                 anchors.fill: parent
-                RowButton {objectName:"saveShortcut";text:Tr.tr("Save shortcut");icon:"check";disabled:root.conflicts.length>0;onClicked:root.save()}
+                RowButton {objectName:"saveShortcut";text:Tr.tr("Save shortcut");icon:"check";disabled:root.recording||root.missingChord||root.conflicts.length>0;onClicked:root.save()}
                 RowButton {text:Tr.tr("Cancel");icon:"close";onClicked:{root.editing=({});root.recording=false}}
             }
         }
@@ -193,5 +300,5 @@ PageBase {
     readonly property Timer recordingTimeout: Timer { interval:15000; running:root.recording; onTriggered:root.recording=false }
     onVisibleChanged:if(!visible)recording=false
     readonly property ShortcutInhibitor inhibitor:ShortcutInhibitor {window:root.QsWindow.window;enabled:root.recording;onCancelled:root.recording=false}
-    function forceRecorderFocus():void {Qt.callLater(()=>recorder.forceActiveFocus())}
+    function forceRecorderFocus():void {Qt.callLater(()=>{if(root.recording && root.hasEditor) recorder.forceActiveFocus()})}
 }

@@ -17,7 +17,9 @@ ShellRoot {
         property var actions:Array.from({length:1000},(_,i)=>({id:"test"+i,description:"Test "+i,keys:["SUPER + "+i]}))
         property var settings:({profile:"hics"})
         property string error:""
-        function conflicts(){return []}
+        property var saved: ({})
+        function conflicts(id,key,submap){return key==="SUPER + X"?[{description:"Existing action"}]:[]}
+        function save(action){saved=action}
         function refresh(){}
     }
     FloatingWindow {
@@ -47,6 +49,27 @@ ShellRoot {
             } else if(rows.count===1 && rows.itemAtIndex(0)?.action.id==="test999"){
                 rows.itemAtIndex(0).clicked(null);
                 if(page.editing.id!=="test999")throw Error("Stale click");
+                const action = {id:"group", description:"Windows: Next window", keys:["ALT + Tab","SUPER + Tab"]};
+                page.begin(action);
+                page.flag("repeating",true);
+                page.save();
+                if(root.fake.saved.keys.join("|")!==action.keys.join("|"))throw Error("A flags-only edit lost a shortcut");
+                page.begin(action);
+                page.addChord();
+                if(page.chordIndex!==2 || !page.missingChord)throw Error("No empty slot");
+                page.editChord("SUPER + X");
+                page.chordIndex=0;
+                if(page.conflicts.length!==1)throw Error("Conflict missed on another combination");
+                page.save();
+                if(!page.hasEditor)throw Error("Conflict saved");
+                page.chordIndex=2;
+                page.editChord("CTRL + F9");
+                page.chordIndex=1;
+                page.removeChord();
+                if(page.chord!=="CTRL + F9" || page.conflicts.length)throw Error("Wrong slot after removal");
+                page.save();
+                if(root.fake.saved.keys.join("|")!=="ALT + Tab|CTRL + F9" || action.keys[1]!=="SUPER + Tab")
+                    throw Error("Multiple key edit failed or modified source");
                 console.log("SHORTCUT_LIST_OK");Qt.quit();
             }
         }

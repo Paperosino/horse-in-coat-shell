@@ -8793,6 +8793,18 @@ msgstr "Исключите конфиденциальный текст и при
 msgid "Key combination"
 msgstr "Сочетание клавиш"
 
+msgid "Previous key combination"
+msgstr "Предыдущее сочетание клавиш"
+
+msgid "Next key combination"
+msgstr "Следующее сочетание клавиш"
+
+msgid "Add key combination"
+msgstr "Добавить сочетание клавиш"
+
+msgid "Remove this key combination"
+msgstr "Убрать это сочетание клавиш"
+
 msgid "Last recovery report"
 msgstr "Отчёт последнего восстановления"
 

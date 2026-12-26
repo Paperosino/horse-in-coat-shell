@@ -570,9 +570,9 @@ ShellRoot {
    }
    if(path==="ShortcutEditorPage.qml"){
     root.current.backend=root.fakeShortcuts;
-    root.current.begin(root.fakeShortcuts.actions[0]);root.current.chord="SUPER + X";
+    root.current.begin(root.fakeShortcuts.actions[0]);root.current.editChord("SUPER + X");
     if(!root.check(root.current.conflicts.length===1,"shortcut conflicts appear before applying"))return;
-    root.current.chord="SUPER + SHIFT + T";root.current.save();
+    root.current.editChord("SUPER + SHIFT + T");root.current.save();
     if(!root.check(root.fakeShortcuts.savedAction.keys[0]==="SUPER + SHIFT + T","shortcut editor saves the recorded combination"))return;
    }
    if(path==="WorkspaceSessionPage.qml"){
