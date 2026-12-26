@@ -878,6 +878,26 @@ local function maximized_geometry(window)
         height = height - top - bottom - bar }
 end
 
+local snap_zones = {
+    full={0,0,1,1}, left={0,0,0.5,1}, right={0.5,0,1,1}, top={0,0,1,0.5}, bottom={0,0.5,1,1},
+    ["top-left"]={0,0,0.5,0.5}, ["top-right"]={0.5,0,1,0.5},
+    ["bottom-left"]={0,0.5,0.5,1}, ["bottom-right"]={0.5,0.5,1,1},
+}
+
+-- Split the whole usable rectangle before subtracting each client's own
+-- header. Both sides round the same boundary, including on odd-sized outputs.
+local function snapped_geometry(window, zone)
+    local f = snap_zones[zone]
+    if not f then return nil end
+    local bounds = maximized_geometry(window)
+    local bar = header_height(window)
+    local height = bounds.height + bar
+    local x1,x2 = math.floor(bounds.width*f[1]+0.5), math.floor(bounds.width*f[3]+0.5)
+    local y1,y2 = math.floor(height*f[2]+0.5), math.floor(height*f[4]+0.5)
+    if x2 <= x1 or y2-y1 <= bar then return nil end
+    return {x=bounds.x+x1, y=bounds.y+y1, width=x2-x1, height=y2-y1-bar}
+end
+
 local function set_maximized(window, enabled)
     local record = record_for(window) or { id = window.stable_id, workspace = key(window.workspace) }
     records[window.address] = record
@@ -1626,13 +1646,8 @@ function layouts.snap(address, stable_id, zone, monitor_name)
     if layouts.mode() ~= "stacking" then return false end
     local window = hl.get_window("address:" .. address)
     if not stack_eligible(window) or not windowIdentity.same(window.stable_id, stable_id) or window.fullscreen == 2 then return false end
-    local zones = {
-        full={0,0,1,1}, left={0,0,0.5,1}, right={0.5,0,1,1}, top={0,0,1,0.5}, bottom={0,0.5,1,1},
-        ["top-left"]={0,0,0.5,0.5}, ["top-right"]={0.5,0,1,0.5},
-        ["bottom-left"]={0,0.5,0.5,1}, ["bottom-right"]={0.5,0.5,1,1},
-    }
-    local fraction, monitor = zones[zone], hl.get_monitor(monitor_name)
-    if not fraction or not monitor or not monitor.active_workspace then return false end
+    local monitor = hl.get_monitor(monitor_name)
+    if not snap_zones[zone] or not monitor or not monitor.active_workspace then return false end
     local record = record_for(window) or { id=window.stable_id, workspace=key(window.workspace) }
     records[window.address] = record
     local normal = (record.snapped and record.snapped.geometry) or record.drag_origin
@@ -1651,21 +1666,18 @@ function layouts.snap(address, stable_id, zone, monitor_name)
         record.maximized={geometry=fit_geometry(window,normal,0)}
         set_maximized(window,true)
     else
+        local box = snapped_geometry(window, zone)
+        if not box then return false end
         record.snapped={geometry=fit_geometry(window,normal,0),zone=zone}
-        local bounds = maximized_geometry(window)
-        local bar = header_height(window)
-        local height = bounds.height + bar
-        local x1,x2=math.floor(bounds.width*fraction[1]+0.5),math.floor(bounds.width*fraction[3]+0.5)
-        local y1,y2=math.floor(height*fraction[2]+0.5),math.floor(height*fraction[4]+0.5)
         hl.dispatch(hl.dsp.window.fullscreen_state({window=window,internal=0,client=0,action="set"}))
         hl.dispatch(hl.dsp.window.set_prop({window=window,prop="rounding",value="0"}))
-        set_geometry(window,{x=bounds.x+x1,y=bounds.y+y1,width=x2-x1,height=math.max(1,y2-y1-bar)})
+        set_geometry(window,box)
     end
     remember_window(window)
     raise(window)
     hl.dispatch(hl.dsp.focus({window=window}))
     save()
-    offer_snap(window,zone,zones)
+    offer_snap(window,zone,snap_zones)
     return true
 end
 
@@ -2236,7 +2248,8 @@ function layouts.restore_window(window, focus)
     local workspace = destination and key(destination) or tostring(hidden.workspace):gsub("^name:special:", "special:")
     record.minimized = nil
     move_to_workspace(window, workspace)
-    set_geometry(window, fit_geometry(window, hidden.geometry, 0))
+    local snapped = layouts.mode() == "stacking" and record.snapped and snapped_geometry(window, record.snapped.zone)
+    set_geometry(window, snapped or fit_geometry(window, hidden.geometry, 0))
     hl.dispatch(hl.dsp.window.fullscreen_state({ window = window,
         internal = hidden.internal, client = hidden.client, action = "set" }))
     visual_animation(window, "workspace-opacity")
@@ -3194,6 +3207,9 @@ local function sync_stacking_fullscreen(window)
             set_maximized(window, true)
             save()
             return
+        elseif record.snapped then
+            local box = snapped_geometry(window, record.snapped.zone)
+            if box then set_geometry(window, box) end
         end
     end
     if internal == 1 or (internal == 0 and client == 0 and record and record.maximized) then
@@ -3267,16 +3283,19 @@ hl.on("window.close", function(window)
     if timer then timer:set_enabled(false); fullscreen_state_timers[window.address] = nil end
 end)
 -- Layout changes and late layer-shell reservations share the same calculation.
--- Keep the saved normal rectangle intact while resizing only maximized floats.
+-- Keep the saved normal rectangle intact. Do not call snap() here: it would
+-- change focus, restack clients and reopen the picker on every panel resize.
 function layouts.refresh_maximized_windows()
     if changing or layouts.mode() ~= "stacking" then return end
     for _, window in ipairs(hl.get_windows()) do
         local record = record_for(window)
-        if stack_eligible(window) and record and record.maximized and not record.minimized and window.fullscreen == 0 then
-            local bounds = maximized_geometry(window)
+        if record and (record.maximized or record.snapped) and not record.minimized and window.monitor
+            and window.fullscreen == 0 and stack_eligible(window) then
+            local bounds = record.maximized and maximized_geometry(window) or snapped_geometry(window, record.snapped.zone)
             local previous = geometry(window)
-            if math.abs(previous.x - bounds.x) > .5 or math.abs(previous.y - bounds.y) > .5
-                or math.abs(previous.width - bounds.width) > .5 or math.abs(previous.height - bounds.height) > .5 then
+            if bounds and bounds.width > 0 and bounds.height > 0
+                and (math.abs(previous.x - bounds.x) > .5 or math.abs(previous.y - bounds.y) > .5
+                    or math.abs(previous.width - bounds.width) > .5 or math.abs(previous.height - bounds.height) > .5) then
                 set_geometry(window, bounds)
             end
         end

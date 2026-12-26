@@ -86,6 +86,46 @@ ShellRoot {
    command(w,'hl.dispatch(hl.dsp.window.resize({window=w,x=500,y=280,relative=false}));hl.dispatch(hl.dsp.window.move({window=w,x=180,y=180,relative=false}));hl.dispatch(hl.dsp.focus({window=w}))');time.sleep(.5)
    action(w,'remember-stacking')
    bar=float(ctl('repl','return hl.plugin.hyprbars.titlebar_height('+json.dumps(w['address'])+','+json.dumps(w['stableId'])+')'))
+   def snap(zone):
+    args=','.join(json.dumps(arg) for arg in (w['address'],w['stableId'],zone,'WAYLAND-1'))
+    assert ctl('repl','return hyprstack_layouts.snap('+args+')')=='true'
+   def snapped():
+    win=window(app.pid);m=monitor();left,top,right,bottom=m['reserved']
+    width=round(m['width']/m['scale'])-left-right
+    height=round(m['height']/m['scale'])-top-bottom
+    # The lower-right slot owns the remainder after rounding both split points.
+    expected=[m['x']+left+(width+1)//2,m['y']+top+(height+1)//2+bar,width//2,height//2-bar]
+    return max(abs(a-b) for a,b in zip(win['at']+win['size'],expected))<=1 and win['fullscreenClient']==0
+   snap('bottom-right')
+   wait(snapped,'Initial corner snap failed')
+   reserve('left',85,True)
+   wait(lambda:monitor()['reserved'][0]>=85,'Left dock missing')
+   wait(snapped,'Corner snap did not follow dock relocation')
+   reserve('top',81,True)
+   wait(lambda:monitor()['reserved'][1]>=117,'Combined top reservations missing')
+   wait(snapped,'Corner snap did not follow top panels')
+   action(w,'minimize')
+   wait(lambda:'hyprstack-minimized-' in window(app.pid)['workspace']['name'],'Minimize failed')
+   reserve('bottom',93,True)
+   wait(lambda:monitor()['reserved'][3]>=93,'Bottom dock missing')
+   assert 'hyprstack-minimized-' in window(app.pid)['workspace']['name']
+   action(w,'restore')
+   wait(snapped,'Restored snap used stale work area')
+   action(w,'fullscreen')
+   wait(lambda:window(app.pid)['fullscreen']==2,'Snapped fullscreen failed')
+   reserve('right',79,True)
+   wait(lambda:monitor()['reserved'][2]>=79,'Right dock missing')
+   action(w,'fullscreen')
+   wait(snapped,'Fullscreen exit did not recover corner')
+   resize_nested_compositor(compositor.pid,1100,800)
+   wait(lambda:monitor()['width']==1100,'Output did not shrink')
+   wait(snapped,'Corner snap escaped smaller output')
+   resize_nested_compositor(compositor.pid)
+   wait(lambda:monitor()['width']==1280,'Output did not grow')
+   wait(snapped,'Corner snap did not grow with output')
+   action(w,'drag-restore')
+   wait(lambda:window(app.pid)['size']==[500,280],'Lost original size after snap changes')
+   print('PASS:',klass,'corner follows panel edges, minimize/restore and output resize',flush=True)
    def fits():
     win=window(app.pid);m=monitor();left,top,right,bottom=m['reserved'];width=m['width']/m['scale'];height=m['height']/m['scale']
     expected=[m['x']+left,m['y']+top+bar,width-left-right,height-top-bottom-bar]
