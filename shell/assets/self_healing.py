@@ -105,12 +105,19 @@ def process(op,key='',value='',context=None):
     history=journal.setdefault('history',[])
     status=journal.setdefault('status',{})
     attempts=journal.setdefault('attempts',{})
+    # A no-op probe may change the displayed status without making an attempt.
+    successful=journal.setdefault('linkSuccess',{})
+    for link in LINKS[:2]:
+        if link in attempts and status.get(link)=='fixed':
+            successful.setdefault(link,attempts[link])
     events=[]
 
     def save():
         atomic_json(LOG,journal,private=True)
 
     def report(row,state):
+        if row['rule'] in LINKS[:2] and state=='fixed':
+            successful[row['rule']]=row['stamp']
         row['state']=state
         status[row['rule']]=state
         events.append(row)
@@ -167,7 +174,7 @@ def process(op,key='',value='',context=None):
             if rule not in failed:
                 status[rule]='ok'
                 continue
-        cooldown=90 if rule in LINKS[:2] and status.get(rule)=='fixed' else 86400
+        cooldown=90 if rule in LINKS[:2] and successful.get(rule)==attempts.get(rule) else 86400
         if auto and now-attempts.get(rule,0)<cooldown:
             if rule in units.UNITS:
                 status[rule]='cooldown'
@@ -213,6 +220,7 @@ def process(op,key='',value='',context=None):
                 continue
             if auto and not policy.enabled(rule):
                 continue
+            successful.pop(rule,None)
             attempts[rule]=now
             history.insert(0,row)
             if rule in LINKS:
@@ -234,6 +242,7 @@ def process(op,key='',value='',context=None):
             if row not in history:
                 history.insert(0,row)
             if auto:
+                successful.pop(rule,None)
                 attempts[rule]=now
             state='failed'
             if row['state']=='pending':

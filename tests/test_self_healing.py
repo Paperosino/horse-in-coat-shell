@@ -200,6 +200,16 @@ assert len(h.process('lookup')['events'])==1
 assert not h.process('links',context=context)['events']
 assert not h.process('lookup')['events']
 assert links.apply.call_count==3
+start=h.time.time()
+h.time.time=lambda:start+95
+links.plan.return_value=None
+assert not h.process('links',context=context)['events']
+links.plan.return_value=True
+links.apply.return_value='failed'
+assert len(h.process('links',context=context)['events'])==2
+h.time.time=lambda:start+200
+assert not h.process('links',context=context)['events']
+assert not h.process('lookup')['events']
 assert 'private-id' not in h.LOG.read_text() and '00:11' not in h.LOG.read_text()
 """],env=self.env,check=True)
 
