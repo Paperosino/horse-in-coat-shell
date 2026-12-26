@@ -181,7 +181,11 @@ Item {
         width:inputBounds.width;height:inputBounds.height
         containmentMask:QtObject {
             function contains(point: point): bool {
-                return raisedInput.pressed || root.raisedTaskAt(raisedInput.mapToItem(root,point.x,point.y))!==null;
+                if (raisedInput.pressed) return true;
+                const local = raisedInput.mapToItem(root,point.x,point.y);
+                // Keep wheel events flowing across separators and clipped slots.
+                // onPressed still rejects clicks without an actual button.
+                return (taskScroll.limit > 0 && root.contains(local)) || root.raisedTaskAt(local) !== null;
             }
         }
         hoverEnabled:true
@@ -537,8 +541,11 @@ Item {
             width:parent.width+(root.vertical ? root.motionPadding : 0)
             height:parent.height+(!root.vertical ? root.motionPadding : 0)
             clip: true
-            onContentXChanged:root.scheduleTargets()
-            onContentYChanged:root.scheduleTargets()
+            onOffsetChanged: {
+                root.scheduleTargets();
+                if (raisedInput.containsMouse && !raisedInput.pressed)
+                    root.pointerTask = root.raisedTaskAt(raisedInput.mapToItem(root, raisedInput.mouseX, raisedInput.mouseY));
+            }
             contentWidth: Math.max(width, taskRow.implicitWidth + Tokens.padding.small * 2)
             contentHeight: Math.max(height, taskRow.implicitHeight + Tokens.padding.small * 2)
             boundsBehavior: Flickable.StopAtBounds
