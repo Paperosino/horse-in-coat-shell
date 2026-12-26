@@ -99,7 +99,7 @@ Item {
         const ox = monitor?.x ?? screen.x, oy = monitor?.y ?? screen.y;
         if (visible) for (let i=0;i<taskRepeater.count;i++) {
             const button=taskRepeater.itemAt(i);
-            if(!button)continue;
+            if (!button?.windows.length) continue;
             const p=button.visual.mapToItem(QsWindow.window.contentItem,button.width/2,button.height/2);
             const edge=button.mapToItem(root,button.width/2,button.height/2);
             if ((vertical ? edge.y < 0 || edge.y > height : edge.x < 0 || edge.x > width)) continue;
@@ -223,6 +223,18 @@ Item {
         }
         onWheel:event=>{
             const task=root.raisedTaskAt(mapToItem(root,event.x,event.y));
+            const pixels = event.pixelDelta;
+            const smooth = pixels.x !== 0 || pixels.y !== 0;
+            const delta = smooth ? pixels : event.angleDelta;
+            const horizontal = Math.abs(delta.x) > Math.abs(delta.y);
+            if (taskScroll.limit > 0 && !root.draggedKey &&
+                    (horizontal || (event.modifiers & Qt.ShiftModifier) || !task?.windows?.length)) {
+                const amount = horizontal ? delta.x : delta.y;
+                taskScroll.scrollTo(taskScroll.offset - amount * (smooth ? 1 : (root.iconSize + taskRow.spacing) / 120));
+                root.taskWheel.rest = 0;
+                event.accepted = true;
+                return;
+            }
             if(!task || !task.windows?.length){event.accepted=false;return;}
             const target = WheelSteps.taskWindow(root.taskWheel, event.angleDelta, task.group, Hypr.activeToplevel);
             if (target) task.act("dock-activate", target);
@@ -500,6 +512,26 @@ Item {
 
         Flickable {
             id: taskScroll
+            readonly property real limit: root.vertical ? contentHeight - height : contentWidth - width
+            readonly property real offset: root.vertical ? contentY : contentX
+
+            function scrollTo(value: real): void {
+                cancelFlick();
+                const next = Math.max(0, Math.min(limit, value));
+                if (root.vertical) contentY = next;
+                else contentX = next;
+            }
+
+            function reveal(button: Item): void {
+                if (limit <= 0) return;
+                const point = button.mapToItem(contentItem, 0, 0);
+                const start = root.vertical ? point.y : point.x;
+                const end = start + root.iconSize;
+                const span = root.vertical ? height : width;
+                if (start < offset) scrollTo(start);
+                else if (end > offset + span) scrollTo(end - span);
+            }
+
             x:root.vertical && DockConf.position === "right" ? -root.motionPadding : 0
             y:!root.vertical && root.atBottom ? -root.motionPadding : 0
             width:parent.width+(root.vertical ? root.motionPadding : 0)
@@ -543,6 +575,7 @@ Item {
                         id: task
                         objectName: "dockTaskButton"
                         activeFocusOnTab: true
+                        onActiveFocusChanged: if (activeFocus) taskScroll.reveal(task)
                         Accessible.role: Accessible.Button
                         Accessible.name: task.entry?.name ?? task.group?.app ?? ""
                         Accessible.onPressAction: task.activate(Qt.LeftButton)
@@ -1165,6 +1198,7 @@ Item {
         id: gridButton
         objectName: "dockAppsButton"
         activeFocusOnTab: true
+        onActiveFocusChanged: if (activeFocus) taskScroll.reveal(gridButton)
         Accessible.role: Accessible.Button
         Accessible.name: Tr.tr("Applications")
         Accessible.onPressAction: gridButton.activate(Qt.LeftButton)
