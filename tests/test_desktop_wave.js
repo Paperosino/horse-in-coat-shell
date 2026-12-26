@@ -171,7 +171,9 @@ console.log("PASS weather providers, country search, coordinates and fallback or
     assert.equal(wheel.middleAction("launch", clients, a, app, true).entry, app);
     assert.equal(wheel.middleAction("close", clients, a, app, false).window, a);
     assert.equal(wheel.middleAction("close", [], null, app, false).operation, "launch");
-    assert.equal(wheel.closeAction(clients, b).window, a);
+    assert.equal(wheel.closeAction(clients, b).window, c);
+    assert.equal(wheel.middleAction("close", clients, null, app, false).window, c);
+    assert.equal(wheel.closeAction([a,{}], null).window, a);
     console.log("PASS: stable group rotation and middle-click identity");
     console.log("PASS: fractional wheel input and task group cycling");
 }

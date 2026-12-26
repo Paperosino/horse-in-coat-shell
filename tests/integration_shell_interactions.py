@@ -72,7 +72,7 @@ try:
     if os.environ.get('HICS_TEST_SWITCH_GRID'):
         switcher=shell/'modules/switcher/WindowSwitcher.qml'
         switcher.write_text(switcher.read_text().replace('id: card\n', 'id: card\n                                Component.onCompleted: console.log("switch-card-created")\n', 1))
-    if os.environ.get('HICS_TEST_PANEL_TASKS'):
+    if os.environ.get('HICS_TEST_PANEL_TASKS') or os.environ.get('HICS_TEST_PANEL_FOCUS'):
         tasks=shell/'modules/bar/components/Tasks.qml'
         marker='                    property bool popupOpen'
         tasks.write_text(tasks.read_text().replace(marker, '''
@@ -741,7 +741,8 @@ ShellRoot {
         print('PASS: panel menu and configured middle click use terminal, working directory and desktop arguments')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_PANEL_FOCUS"):
-        group=[a]+[launch(['kitty','--class','org.hics.Context','--title','Panel '+str(i),'sleep','100']) for i in range(4)]
+        group=[a]+[launch(['kitty','--class','org.hics.Context','--title','Panel '+str(i),
+                          '-o','confirm_os_window_close=0','sleep','100']) for i in range(4)]
         wait(lambda:state()['snapReady']==len(group)+1,'Missing panel focus clients')
         command('panelTasks')
         wait(lambda:(s:=state()).get('groupSize')==len(group) and s['taskBox']['visible']
@@ -775,6 +776,17 @@ ShellRoot {
              'Enter did not activate the surviving window',4)
         assert sorted(state()['taskPids'])==sorted([before[0],before[2]])
         print('PASS: closing earlier, selected and final rows preserves keyboard focus and clears the close action')
+        # Leave the group with its second window most recently focused. A
+        # background middle click should target the same window a click would open.
+        ref=json.dumps("address:"+window(b)["address"])
+        ctl("repl",'hl.dispatch(hl.dsp.focus({window=hl.get_window('+ref+')}))')
+        wait(lambda:state()['groupActive']==-1 and json.loads(ctl('-j','activewindow')).get('pid')==b.pid,
+             'The group did not lose focus')
+        box=state()['taskBox']
+        click(box['x']+box['w']/2,box['y']+box['h']/2,274)
+        wait(lambda:len(state()['taskPids'])==1,lambda:('Middle click did not close a window',state()['taskPids'],state()['taskBox'],box),4)
+        assert state()['taskPids']==[before[0]],('Closed the wrong background window',before,state()['taskPids'])
+        print('PASS: middle click closes the most recent window of an inactive task group')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_PANEL_TASKS"):
         for i in range(11):

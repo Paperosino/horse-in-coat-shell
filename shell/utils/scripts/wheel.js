@@ -54,7 +54,7 @@ function matchesAction(action) {
 
 function closeAction(windows, active) {
     if (!windows?.length) return null;
-    return captureAction("close", active && windows.includes(active) ? active : windows[0]);
+    return captureAction("close", groupTarget(windows, active, false));
 }
 
 function middleAction(mode, windows, active, entry, overview) {
