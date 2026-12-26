@@ -142,6 +142,10 @@ void DesktopFiles::refresh() {
             if (m_active && dir == m_directory && hidden == m_hidden) {
               m_entries = result.value(u"entries"_s).toList();
               m_error = result.value(u"error"_s).toString();
+            }
+            // Only a complete listing proves that a saved item was removed.
+            if (m_active && dir == m_directory && hidden == m_hidden &&
+                result.value(u"complete"_s).toBool() && !m_positions.isEmpty()) {
               QSet<QString> names;
               for (const auto &entry : m_entries)
                 names.insert(entry.toMap().value(u"fileName"_s).toString());
@@ -149,7 +153,8 @@ void DesktopFiles::refresh() {
                    ++it) {
                 auto screen = it.value().toMap();
                 for (auto item = screen.begin(); item != screen.end();)
-                  if (!names.contains(item.key()))
+                  if (!names.contains(item.key()) &&
+                      (hidden || !item.key().startsWith(u'.')))
                     item = screen.erase(item);
                   else
                     ++item;
@@ -215,7 +220,8 @@ void DesktopFiles::refresh() {
         error =
             u"Only the first 2000 desktop items are shown. Open the folder in your file manager to see everything."_s;
     }
-    return QVariantMap{{u"entries"_s, entries}, {u"error"_s, error}};
+    return QVariantMap{{u"entries"_s, entries}, {u"error"_s, error},
+                       {u"complete"_s, error.isEmpty() && QFileInfo(dir).isDir()}};
   }));
 }
 void DesktopFiles::place(const QString &output, const QString &value,
@@ -293,7 +299,8 @@ void DesktopFiles::open(const QString &value) {
       m_error =
           u"This launcher is not trusted. Review it and enable launching in your file manager."_s;
       emit changed();
-      reveal(value);
+      // Show in file manager is an explicit menu action. A second launch
+      // here can steal focus and overwrite the trust warning on failure.
       return;
     }
     launch(u"gio"_s, {u"launch"_s, info.absoluteFilePath()});
