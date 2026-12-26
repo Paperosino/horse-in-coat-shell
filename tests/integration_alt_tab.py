@@ -135,6 +135,13 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             if hold: time.sleep(hold)
             send(alt,0);send(15,0)
         def active():return json.loads(ctl('-j','activewindow')).get('address')
+        # A late menu request must never retarget the client that took focus.
+        original_focus = active()
+        assert original_focus in addresses
+        for address, identity in [('0xdeadbeef', None), (original_focus, 'invalid')]:
+            ctl('eval',f'hyprstack_layouts.action("minimize","{address}",{json.dumps(identity) if identity else "nil"})')
+            assert active() == original_focus, 'Stale request minimized the active window'
+        print('PASS: stale addresses and mismatched identities leave focus intact',flush=True)
         def check_switcher_keys():
             for alt in (56,100):
                 previous=active();send(alt,1);send(15,1);send(alt,0)

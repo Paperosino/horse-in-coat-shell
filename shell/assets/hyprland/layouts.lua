@@ -2565,7 +2565,14 @@ local function protected_shell_window(window)
 end
 
 function layouts.action(operation, address, stable_id)
-    local window = address and hl.get_window("address:" .. address) or hl.get_active_window()
+    -- Only a shortcut without an explicit target may act on the focused window.
+    local window
+    if address == nil then
+        window = hl.get_active_window()
+    else
+        if type(address) ~= "string" or not address:match("^0x%x+$") then return end
+        window = hl.get_window("address:" .. address)
+    end
     if not window or not window.mapped then return end
     if stable_id and not windowIdentity.same(stable_id, window.stable_id) then return end
     if operation == "dock-activate" then
@@ -2639,8 +2646,6 @@ function layouts.action(operation, address, stable_id)
         set_geometry(window,fit_geometry(window,box,0))
         remember_window(window)
         save()
-    elseif operation == "close" then
-        hl.dispatch(hl.dsp.window.close({ window = window }))
     elseif operation == "restore" or operation == "activate" then
         layouts.action("dock-activate", address, stable_id)
     elseif operation == "task-click" or operation == "task-minimize" then
