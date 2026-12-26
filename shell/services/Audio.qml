@@ -20,17 +20,32 @@ Singleton {
         const id=sink?.name??"";
         if(!id||id===safetyLastSink)return;
         const previous=safetyLastSink;safetyLastSink=id;
+        outputSafety.stop();
+        safetyTarget = "";
         if(previous&&GlobalConfig.utilities.comfort.safeAudioSwitch){safetyTarget=id;outputSafety.restart();}
     }
     Timer {
         id:outputSafety;interval:250
         onTriggered:{
             if(!GlobalConfig.utilities.comfort.safeAudioSwitch||root.sink?.name!==root.safetyTarget||!root.sink?.ready||!root.sink?.audio)return;
+            root.safetyTarget = "";
             const limit=Math.max(5,Math.min(100,GlobalConfig.utilities.comfort.switchVolumePercent))/100;
             if(root.sink.audio.volume>limit)root.sink.audio.volume=limit;
         }
     }
-    Connections {target:root.sink;function onReadyChanged():void{if(root.sink?.ready&&root.sink.name===root.safetyTarget)outputSafety.restart();}}
+    Connections {
+        target: root.sink
+        function onReadyChanged(): void {
+            root.updateSink();
+            if (root.sink?.ready && root.safetyTarget && root.sink.name === root.safetyTarget)
+                outputSafety.restart();
+        }
+    }
+
+    Connections {
+        target: root.source
+        function onReadyChanged(): void { root.updateSource(); }
+    }
     property string previousSinkName: ""
     property string previousSourceName: ""
 
@@ -195,7 +210,10 @@ Singleton {
         root.streams = newStreams;
     }
 
-    onSinkChanged: {
+    onSinkChanged: updateSink()
+    onSourceChanged: updateSource()
+
+    function updateSink(): void {
         protectOutputSwitch();
         if (!sink?.ready)
             return;
@@ -208,7 +226,7 @@ Singleton {
         previousSinkName = newSinkName;
     }
 
-    onSourceChanged: {
+    function updateSource(): void {
         if (!source?.ready)
             return;
 
@@ -224,8 +242,8 @@ Singleton {
     // lazily-loaded singleton is created, so onValuesChanged would never fire.
     Component.onCompleted: {
         refreshNodes();
-        previousSinkName = sink?.description || sink?.name || Tr.trCtx("Unknown device", "unknown audio device");
-        previousSourceName = source?.description || source?.name || Tr.trCtx("Unknown device", "unknown audio device");
+        updateSink();
+        updateSource();
     }
 
     Connections {
