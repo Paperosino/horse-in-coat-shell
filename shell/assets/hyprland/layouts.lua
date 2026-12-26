@@ -3588,6 +3588,27 @@ local function monitor_rectangles()
     return rectangles
 end
 local monitor_rects = monitor_rectangles()
+-- Hyprland moves live clients with their output, but it cannot translate
+-- normal rectangles kept by the shell for a later restore. Do not clamp
+-- them here: the usable area can still change before the user restores.
+local function translate_restore_boxes(window, previous)
+    local record = record_for(window)
+    if not record then return false end
+    local hidden = record.minimized
+    local name = hidden and hidden.monitor or (window.monitor and window.monitor.name)
+    local old, current = previous[name], monitor_rects[name]
+    if not old or not current or (old.x == current.x and old.y == current.y) then return false end
+    local function translate(box)
+        -- stacking_state can reference this table and has its own origin.
+        return {x=box.x + current.x - old.x, y=box.y + current.y - old.y,
+            width=box.width, height=box.height}
+    end
+    local placement = record.maximized or record.snapped
+    if placement and placement.geometry then placement.geometry = translate(placement.geometry) end
+    if hidden and hidden.geometry then hidden.geometry = translate(hidden.geometry) end
+    if record.floating_geometry then record.floating_geometry = translate(record.floating_geometry) end
+    return placement or hidden or record.floating_geometry
+end
 local function keep_visible_floats(previous)
     if layouts.mode() ~= "stacking" then return end
     for _, window in ipairs(hl.get_windows()) do
@@ -3631,7 +3652,12 @@ hl.on("monitor.layout_changed", function()
     if changing then return end
     layouts.refresh_maximized_windows()
     keep_visible_floats(previous)
-    for _, window in ipairs(hl.get_windows()) do sync_window(window) end
+    local moved = false
+    for _, window in ipairs(hl.get_windows()) do
+        if translate_restore_boxes(window, previous) then moved = true end
+        sync_window(window)
+    end
+    if moved then save() end
 end)
 hl.on("window.close", function(window)
     local recent = canvas_focus_history[1]

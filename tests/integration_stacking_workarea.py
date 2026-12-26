@@ -89,6 +89,29 @@ ShellRoot {
    def snap(zone):
     args=','.join(json.dumps(arg) for arg in (w['address'],w['stableId'],zone,'WAYLAND-1'))
     assert ctl('repl','return hyprstack_layouts.snap('+args+')')=='true'
+   if os.environ.get('HICS_TEST_RELOCATE'):
+    def relocate(x,y):
+     ctl('eval',f'hl.monitor({{output="WAYLAND-1",mode="1280x900@60",position="{x}x{y}",scale={OUTPUT_SCALE}}})')
+     wait(lambda:(monitor()['x'],monitor()['y'])==(x,y),'Output did not move')
+    for mode in ('maximize','minimize','snap','normal'):
+     if mode=='snap':snap('bottom-right')
+     if mode=='maximize':
+      action(w,'maximize-set')
+      wait(lambda:window(app.pid)['fullscreenClient']==1,'Maximize failed')
+     if mode=='minimize':
+      action(w,'minimize')
+      wait(lambda:'hyprstack-minimized-' in window(app.pid)['workspace']['name'],'Minimize failed')
+     relocate(480,240)
+     if mode=='maximize':action(w,'maximize-unset')
+     if mode=='minimize':action(w,'restore')
+     if mode=='snap':action(w,'drag-restore')
+     wait(lambda:window(app.pid)['at']==[660,420] and window(app.pid)['size']==[500,280],
+          'Lost relative position after moving output in '+mode)
+     print('PASS:',klass,mode,'keeps relative location on translated output',flush=True)
+     relocate(0,0)
+     wait(lambda:window(app.pid)['at']==[180,180],'Float did not follow returning output')
+    app.terminate();app.wait(timeout=3)
+    continue
    def snapped(output='WAYLAND-1',upper=False):
     win=window(app.pid);m=next(m for m in json.loads(ctl('monitors','-j')) if m['name']==output)
     if win['monitor']!=m['id']:return False
