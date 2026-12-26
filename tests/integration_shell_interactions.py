@@ -637,12 +637,14 @@ ShellRoot {
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_PANEL_FOCUS"):
         group=[a]+[launch(['kitty','--class','org.hics.Context','--title','Panel '+str(i),'sleep','100']) for i in range(4)]
+        wait(lambda:state()['snapReady']==len(group)+1,'Missing panel focus clients')
         command('panelTasks')
-        wait(lambda:(s:=state()).get('groupSize')==len(group) and s['taskBox']['visible'],'Missing panel tasks')
+        wait(lambda:(s:=state()).get('groupSize')==len(group) and s['taskBox']['visible']
+             and min(s['taskBox']['w'],s['taskBox']['h'])>0,'Missing panel tasks')
         box=state()['taskBox']
         x,y=box['x']+box['w']/2,box['y']+box['h']/2
         move(x,y)
-        wait(lambda:state()['captures']>0,'Missing hover on panel task',5)
+        wait(lambda:state()['captures']>0,lambda:('Missing hover on panel task',box,state()['taskBox'],ctl('-j','cursorpos')),5)
         click(x,y,273)
         wait(lambda:state()['taskOpen'],'Menu not open')
         def tap(key):
