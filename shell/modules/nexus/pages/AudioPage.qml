@@ -155,6 +155,41 @@ PageBase {
             }
         }
 
+        SettingsCard {
+            objectName: "audioIndicators"
+            title: Tr.tr("On-screen indicators")
+            icon: "tune"
+
+            ToggleRow {
+                first: true
+                text: Tr.tr("Show on-screen indicators")
+                checked: GlobalConfig.osd.enabled
+                onToggled: GlobalConfig.osd.enabled = checked
+            }
+            ToggleRow {
+                text: Tr.tr("Show brightness indicator")
+                enabled: GlobalConfig.osd.enabled
+                checked: GlobalConfig.osd.enableBrightness
+                onToggled: GlobalConfig.osd.enableBrightness = checked
+            }
+            ToggleRow {
+                text: Tr.tr("Show microphone indicator")
+                enabled: GlobalConfig.osd.enabled
+                checked: GlobalConfig.osd.enableMicrophone
+                onToggled: GlobalConfig.osd.enableMicrophone = checked
+            }
+            StepperRow {
+                last: true
+                label: Tr.tr("Hide delay (ms)")
+                enabled: GlobalConfig.osd.enabled
+                from: 250
+                to: 10000
+                stepSize: 250
+                value: GlobalConfig.osd.hideDelay
+                onMoved: v => GlobalConfig.osd.hideDelay = v
+            }
+        }
+
         FeedbackSettings { sounds: true }
 
         EqualizerSection {}

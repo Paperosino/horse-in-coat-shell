@@ -16223,3 +16223,18 @@ msgstr "Предпросмотр окон в меню дока"
 
 msgid "Hover over a window title for one second to see its preview"
 msgstr "Задержите указатель на названии окна на секунду, чтобы увидеть его миниатюру"
+
+msgid "On-screen indicators"
+msgstr "Экранные индикаторы"
+
+msgid "Show on-screen indicators"
+msgstr "Показывать экранные индикаторы"
+
+msgid "Show brightness indicator"
+msgstr "Индикатор яркости"
+
+msgid "Show microphone indicator"
+msgstr "Индикатор микрофона"
+
+msgid "Hide delay (ms)"
+msgstr "Задержка скрытия (мс)"
