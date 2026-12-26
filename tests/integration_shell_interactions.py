@@ -1242,6 +1242,37 @@ ShellRoot {
             assert reply=="true",reply
             if assist: wait(lambda:'snap-assist' in ctl('layers'),'No picker')
         wait(lambda:state()["snapReady"]==2,"No shell clients")
+        if os.environ.get("HICS_TEST_SNAP_MIXED"):
+            c=launch(['kitty','--class','org.hics.Mixed','sleep','90'])
+            wait(lambda:state()['snapReady']==3 and settled(c),'Missing third client')
+            def reset(p):
+                w=window(p)
+                ctl('eval','hyprstack_layouts.action('+','.join(json.dumps(v) for v in ('drag-restore',w['address'],w['stableId']))+')')
+            for half,corner,last in (
+                    ('left','top-right','bottom-right'), ('right','bottom-left','top-left'),
+                    ('top','bottom-right','bottom-left'), ('bottom','top-left','top-right')):
+                snap(b,corner)
+                escape()
+                wait(lambda:'snap-assist' not in ctl('layers'),'Corner popup remained open')
+                snap(a,half,False)
+                wait(lambda:'snap-assist' in ctl('layers') and state().get('snapPid')==c.pid,lambda:('No free quarter offered',half,corner,state().get('snapPanel')),3)
+                left,top,right,bottom=json.loads(ctl('monitors','-j'))[0]['reserved']
+                midx=left+(1280-left-right+1)//2
+                midy=top+(900-top-bottom+1)//2
+                x1,x2=(midx,1280-right) if last.endswith('right') else (left,midx)
+                y1,y2=(midy,900-bottom) if last.startswith('bottom') else (top,midy)
+                x,y,width,height=state()['snapPanel']
+                assert abs(2*x+width-x1-x2)<2 and abs(2*y+height-y1-y2)<2,(last,x,y,width,height)
+                fixed=window(b)['at']+window(b)['size']
+                send(keyboard,'key 28 1');send(keyboard,'key 28 0')
+                wait(lambda:'snap-assist' not in ctl('layers') and window(c)['at'][0]==x1 and
+                     window(c)['size'][0]==x2-x1 and window(c)['at'][1]+window(c)['size'][1]==y2,
+                     'Did not fill '+last,3)
+                assert window(b)['at']+window(b)['size']==fixed
+                for p in (a,b,c):reset(p)
+                wait(lambda:all(settled(p) for p in (a,b,c)),'Restored windows did not settle')
+                print('PASS: '+half+' and '+corner+' leave '+last+' available',flush=True)
+            raise SystemExit(0)
         if os.environ.get("HICS_TEST_SNAP_SWAP"):
             def act(proc,op):
                 w=window(proc)

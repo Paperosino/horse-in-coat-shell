@@ -1607,8 +1607,15 @@ local function offer_snap(window, zone, zones)
     if preferences.stackSnapAssist == false or zone == "full" then return end
     local mon, ws = window.monitor, window.workspace
     local opposite = {left="right",right="left",top="bottom",bottom="top"}
-    local slots = {opposite[zone]}
-    if not opposite[zone] then
+    -- Prefer a whole half. If a fixed window already occupies part of it,
+    -- offer only the remaining quarter, regardless of which window snapped first.
+    local half = opposite[zone]
+    local slots
+    if half == "left" or half == "right" then
+        slots = {half, "top-"..half, "bottom-"..half}
+    elseif half then
+        slots = {half, half.."-left", half.."-right"}
+    else
         local row, side = zone:match("^(%a+)%-(%a+)$")
         slots = {row.."-"..opposite[side], opposite[row].."-"..side, opposite[row].."-"..opposite[side]}
     end
