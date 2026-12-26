@@ -2862,7 +2862,6 @@ hl.on("window.active", function(window)
     local plugin = hl.plugin.hics_motion
     if not window or not window.mapped or not plugin or not plugin.focus_animation then return end
     local profile = preferences.stackFocusMotion or "expressive"
-    local appearance = read(config_dir .. "/shell.json").appearance or {}
     local overlap = false
     if previous and previous ~= window and stack_eligible(previous) and stack_eligible(window)
         and previous.workspace.name == window.workspace.name and previous.fullscreen == 0 and window.fullscreen == 0 then
@@ -2871,7 +2870,7 @@ hl.on("window.active", function(window)
             and a.y < b.y + b.height and b.y < a.y + a.height
     end
     if changing or canvas_focus_restore_pending or layouts.mode() ~= "stacking" or not known
-        or not overlap or appearance.reducedMotion or overview_active then profile = "off" end
+        or not overlap or overview_active then profile = "off" end
     plugin.focus_animation(window.address, windowIdentity.hex(window.stable_id), profile,
         previous and previous.address or "", previous and windowIdentity.hex(previous.stable_id) or "",
         theme_palette.primary or "d0bcff")

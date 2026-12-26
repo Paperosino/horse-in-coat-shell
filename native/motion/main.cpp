@@ -6,9 +6,7 @@
 #include "task-animation.hpp"
 #include "focus-animation.hpp"
 #include "drag-tilt.hpp"
-#include <fstream>
-#include <cstdlib>
-#include <nlohmann/json.hpp>
+#include "motion-settings.hpp"
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
@@ -31,28 +29,18 @@ extern "C" {
 
 namespace {
 CHyprSignalListener fullscreenListener, handoffRender, dragMove;
-bool dragMotionEnabled() {
-    const char* xdg = std::getenv("XDG_CONFIG_HOME");
-    const char* home = std::getenv("HOME");
-    if ((!xdg || !*xdg) && (!home || !*home)) return false;
-    const std::string base = xdg && *xdg ? xdg : std::string(home) + "/.config";
-    try {
-        nlohmann::json layout = nlohmann::json::object(), shell = nlohmann::json::object();
-        std::ifstream l(base + "/hics/layouts.json"), s(base + "/hics/shell.json");
-        if (l) l >> layout; if (s) s >> shell;
-        return layout.value("mode", "scrolling") == "stacking" && layout.value("stackFocusMotion", "expressive") != "off" &&
-            !shell.value("appearance", nlohmann::json::object()).value("reducedMotion", false);
-    } catch (...) { return false; }
-}
+MotionSettings motionSettings;
+bool dragMotionEnabled() { return motionSettings.enabled(); }
 void dragMotion(Vector2D position) {
-    if (!g_layoutManager) return;
+    if (!g_layoutManager || !dragMotionEnabled()) return;
     const auto drag=g_layoutManager->dragController().get();
     const auto target=drag->target();
-    const auto window=target ? target->window() : nullptr;
+    if (!target || g_pInputManager->isConstrained() || g_pSessionLockManager->isSessionLocked()) return;
+    const auto window=target->window();
     if (!Desktop::View::validMapped(window) || drag->mode()!=MBIND_MOVE || !drag->dragThresholdReached()) return;
     auto animation=CStackDragTilt::find(window);
     if (!animation) {
-        if (!dragMotionEnabled() || CExpressiveTaskAnimation::find(window)) return;
+        if (CExpressiveTaskAnimation::find(window)) return;
         CStackFocusAnimation::clear(window);
 #ifdef HICS_HYPRLAND_057
         window->effects().transformers()->emplace<CStackDragTilt>(window, position, dragMotionEnabled);
@@ -242,7 +230,7 @@ int focusAnimation(lua_State* L) {
     clearHandoff();
     handoffFrames = 0;
     for (const auto& w : Desktop::windowState()->windows()) CStackFocusAnimation::clear(w);
-    if (profile == "off" || CExpressiveTaskAnimation::find(window)) { lua_pushboolean(L, false); return 1; }
+    if (profile == "off" || !motionSettings.enabled() || CExpressiveTaskAnimation::find(window)) { lua_pushboolean(L, false); return 1; }
     double stiffness = 280, damping = .68, amplitude = .095;
     if (profile == "standard") { stiffness = 380; damping = .90; amplitude = .055; }
     else if (profile == "heavy") { stiffness = 190; damping = .78; amplitude = .070; }
@@ -282,6 +270,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     if (std::string(__hyprland_api_get_hash()) != __hyprland_api_get_client_hash()) throw std::runtime_error("hics motion: compositor ABI mismatch");
     HyprlandAPI::addLuaFunction(handle,"hics_motion","animate_window",animate);
     HyprlandAPI::addLuaFunction(handle,"hics_motion","focus_animation",focusAnimation);
+    motionSettings.start();
     handoffRender = Event::bus()->m_events.render.stage.listen(renderHandoff);
     dragMove = Event::bus()->m_events.input.mouse.move.listen([](Vector2D pos, Event::SCallbackInfo&) { dragMotion(pos); });
     fullscreenListener = Event::bus()->m_events.window.fullscreen.listen([](PHLWINDOW window) {
@@ -292,6 +281,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 APICALL EXPORT void PLUGIN_EXIT() {
     clearHandoff();
     dragMove.reset();
+    motionSettings.stop();
     handoffRender.reset();
     fullscreenListener.reset();
     for (const auto& window : Desktop::windowState()->windows()) { CExpressiveTaskAnimation::clear(window); CStackFocusAnimation::clear(window); CStackDragTilt::clear(window); }

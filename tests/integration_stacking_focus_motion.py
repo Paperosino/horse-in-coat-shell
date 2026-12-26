@@ -113,7 +113,14 @@ with tempfile.TemporaryDirectory(prefix='hics-focus-motion-') as directory:
         ctl('repl','hyprstack_layouts.configure({stackFocusMotion="off"})')
         focus(1);focus(0);time.sleep(.1);assert not state(0),state(0)
         ctl('repl','hyprstack_layouts.configure({stackFocusMotion="expressive"})')
-        (base/'config/hics/shell.json').write_text('{"appearance":{"reducedMotion":true}}')
+        # Match the shell's atomic preference update, then count actual opens
+        # on the new inode while disabled effects receive focus and motion.
+        configFile=base/'config/hics/shell.json'
+        def reduced(value):
+            staged=configFile.with_suffix('.tmp')
+            staged.write_text(json.dumps({'appearance':{'reducedMotion':value}}))
+            staged.replace(configFile)
+        reduced(True)
         focus(1);focus(0);time.sleep(.1);assert not state(0),state(0)
         print('PASS: reduced motion switches immediately',flush=True)
         (base/'config/hics/shell.json').write_text('{}')
@@ -137,10 +144,12 @@ with tempfile.TemporaryDirectory(prefix='hics-focus-motion-') as directory:
             actual=window(1); snapshot=base/('vertical-'+str(direction)+'.png')
             subprocess.run(['grim',str(snapshot)],env=appenv,check=True,capture_output=True)
             frame=Image.open(snapshot).convert('RGB'); wx,wy=actual['at']; ww,wh=actual['size']
+            # Sample the #2030a0 client, excluding the blue-grey SSD and
+            # its blended edge pixels even under a small perspective tilt.
             rows=[]
             for yy in range(max(0,wy-35),min(frame.height,wy+wh+35)):
                 matches=sum(1 for xx in range(max(0,wx+35),min(frame.width,wx+ww-35),4)
-                    if (lambda p: p[0]<65 and p[1]<85 and 100<p[2]<220)(frame.getpixel((xx,yy))))
+                    if (lambda p: abs(p[0]-32)<24 and abs(p[1]-48)<24 and abs(p[2]-160)<24)(frame.getpixel((xx,yy))))
                 if matches>max(15,(ww-70)//8):rows.append(yy)
             assert rows and abs(rows[0]-wy)<25 and abs(rows[-1]-(wy+wh-1))<25, ('vertical drag cropped or stretched the client',direction,actual,(min(rows),max(rows)) if rows else None)
         print('PASS: vertical drag keeps the full client image aligned in both directions',flush=True)
@@ -153,15 +162,32 @@ with tempfile.TemporaryDirectory(prefix='hics-focus-motion-') as directory:
         assert abs(dragstate().get('y',0))>.0001,'drag did not resume after a held pause'
         point('button',272,0)
         wait(lambda:not dragstate(),'drag spring did not settle and clean up',3)
-        (base/'config/hics/shell.json').write_text('{"appearance":{"reducedMotion":true}}')
+        reduced(True)
+        focus(0);focus(1)
+        wait(lambda:not state(0) and not state(1),'Focus animation did not settle')
+        import ctypes
+        libc=ctypes.CDLL(None,use_errno=True)
+        watch=libc.inotify_init1(os.O_NONBLOCK|os.O_CLOEXEC)
+        assert watch>=0
+        # IN_OPEN | IN_CLOSE_NOWRITE keeps consecutive open/read/close pairs distinct.
+        assert libc.inotify_add_watch(watch,os.fsencode(configFile),0x20|0x10)>=0
+        focus(0);focus(1)
         w=window(1);x,y=w['at']; startx=int(x+130);starty=int(y-15)
         point('move',startx,starty);point('button',272,1)
         for i in range(1,5):point('move',startx+i*15,starty);time.sleep(.03)
         assert not dragstate(), 'reduced motion still applied drag tilt'
         point('button',272,0)
-        (base/'config/hics/shell.json').write_text('{}')
+        try:
+            events=os.read(watch,65536)
+        except BlockingIOError:events=b''
+        finally:os.close(watch)
+        assert not events,('Repeated shell.json I/O while focusing and dragging',len(events)//32)
+        print('PASS: disabled focus and drag effects do not reopen shell.json',flush=True)
+        reduced(False)
+        focus(1);focus(0)
+        wait(lambda:state(0),'atomic preference replacement did not re-enable focus animation',2)
         print('PASS: drag tilt renders, settles and respects reduced motion',flush=True)
-        focus(1);focus(0);apps[0].terminate();apps[0].wait(timeout=5)
+        apps[0].terminate();apps[0].wait(timeout=5)
         time.sleep(1); assert compositor.poll() is None, 'compositor crashed when animated window closed'
         assert not ctl('configerrors'),ctl('configerrors')
         print('PASS: closing an animating window leaves compositor running',flush=True)

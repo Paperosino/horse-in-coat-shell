@@ -23,13 +23,10 @@ class CStackDragTilt final : public Render::IWindowTransformer {
             const auto window = m_window.lock();
             if (!Desktop::View::validMapped(window)) return;
             const auto now = Time::steadyNow();
-            if (std::chrono::duration<double>(now-m_lastPolicy).count() >= .1) {
-                m_lastPolicy = now;
-                if (!m_enabled()) {
-                    const PHLWINDOWREF weak=window; auto self=this;
-                    m_cleanup=g_pEventLoopManager->doLater([weak,self]{if(auto w=weak.lock();w && find(w)==self)clear(w);});
-                    return;
-                }
+            if (!m_enabled()) {
+                const PHLWINDOWREF weak=window; auto self=this;
+                m_cleanup=g_pEventLoopManager->doLater([weak,self]{if(auto w=weak.lock();w && find(w)==self)clear(w);});
+                return;
             }
             const auto target = g_layoutManager->dragController()->target();
             const bool dragging = target && target->window() == window && g_layoutManager->dragController()->mode() == MBIND_MOVE;
@@ -159,6 +156,6 @@ class CStackDragTilt final : public Render::IWindowTransformer {
     uint64_t m_cleanup=0;
     bool (*m_enabled)();
     Vector2D m_position;
-    Time::steady_tp m_lastInput = Time::steadyNow(), m_last, m_lastPolicy = Time::steadyNow();
+    Time::steady_tp m_lastInput = Time::steadyNow(), m_last;
     SP<CEventLoopTimer> m_timer;
 };
