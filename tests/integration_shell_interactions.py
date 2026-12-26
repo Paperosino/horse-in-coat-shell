@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Native titlebar, drawer keyboard/modal input and file drag on private data."""
-import json, os, shlex, shutil, subprocess, tempfile, time
+import json, os, sys, shlex, shutil, subprocess, tempfile, time
 from pathlib import Path
 from integration_support import require_wayland_session, resize_nested_compositor, snapshot_qml_runtime
 
@@ -8,7 +8,7 @@ require_wayland_session()
 ROOT=Path(__file__).resolve().parents[1]
 QS='/usr/share/hics/qs/bin/hics-qs'
 base=Path(tempfile.mkdtemp(prefix='hics-shell-interactions-'))
-print('Artifacts:',base,flush=True)
+print('Test profile:',base,flush=True)
 processes=[]
 def wait(check,description,timeout=12):
     deadline=time.monotonic()+timeout
@@ -1465,3 +1465,9 @@ finally:
             p.terminate()
             try:p.wait(timeout=5)
             except subprocess.TimeoutExpired:p.kill();p.wait()
+    error=sys.exception()
+    success=error is None or (isinstance(error,SystemExit) and error.code in (0,None))
+    if success and os.environ.get("HICS_KEEP_TEST_ARTIFACTS") != "1":
+        shutil.rmtree(base)
+    else:
+        print("Artifacts:",base,flush=True)
