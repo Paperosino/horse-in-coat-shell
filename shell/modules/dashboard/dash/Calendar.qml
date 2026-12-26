@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../../../utils/scripts/wheel.js" as WheelSteps
 import QtQuick.Controls
 import QtQuick.Layouts
 import M3Shapes
@@ -11,7 +12,7 @@ import qs.components.controls
 import qs.components.effects
 import qs.services
 
-CustomMouseArea {
+MouseArea {
     id: root
 
     required property ScreenState screenState
@@ -43,12 +44,16 @@ CustomMouseArea {
     property real animTranslate
     property real animOpacity: 1
 
-    function onWheel(event: WheelEvent): void {
-        if (scrollPage && !(event.modifiers & Qt.ControlModifier)) { event.accepted = false; return; }
-        if (event.angleDelta.y > 0)
-            browse(-1);
-        else if (event.angleDelta.y < 0)
-            browse(1);
+    readonly property var wheelState: ({})
+    onWheel: event => {
+        if (!event.angleDelta.y || (scrollPage && !(event.modifiers & Qt.ControlModifier))) {
+            wheelState.rest = 0;
+            event.accepted = false;
+            return;
+        }
+        const stride = event.modifiers & Qt.ShiftModifier ? 12 : 1;
+        const direction = WheelSteps.step(wheelState, event.angleDelta.y, stride);
+        if (direction) browse(-direction * stride);
     }
 
     anchors.left: parent.left
@@ -179,6 +184,8 @@ CustomMouseArea {
             objectName: "calendarWeekdays"
 
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            padding: 0
             spacing: grid.spacing
             locale: grid.locale
 
@@ -186,6 +193,7 @@ CustomMouseArea {
                 required property var model
 
                 horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
                 text: model.shortName
                 font: Tokens.font.body.builders.small.weight(Font.Medium).build()
                 color: (model.day === 0 || model.day === 6) ? Colours.palette.m3tertiary : Colours.palette.m3onSurface
@@ -194,6 +202,7 @@ CustomMouseArea {
 
         Item {
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             implicitHeight: grid.implicitHeight
 
             opacity: root.animOpacity
@@ -210,6 +219,7 @@ CustomMouseArea {
 
                 anchors.fill: parent
 
+                padding: 0
                 spacing: 3 * Tokens.scale
                 locale: Tr.locale
                 implicitHeight: root.dayHeight * 6 + spacing * 5
