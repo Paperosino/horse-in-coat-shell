@@ -205,6 +205,8 @@ h.time.time=lambda:start+95
 links.plan.return_value=None
 assert not h.process('links',context=context)['events']
 links.plan.return_value=True
+links.apply.return_value='changed'
+assert len(h.process('links',context=context)['events'])==2
 links.apply.return_value='failed'
 assert len(h.process('links',context=context)['events'])==2
 h.time.time=lambda:start+200
