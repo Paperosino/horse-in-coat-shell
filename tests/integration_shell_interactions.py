@@ -444,7 +444,7 @@ ShellRoot {
     inspecting:p.popouts.isDetached,infoLoaded:p.popouts.winfo.active,privateScreen:Presentation.privateOn(win.screen),firstPreview:fixtureGroup.windows[0]?.lastIpcObject?.address,previewClose:strip?box(find(strip,"previewClose")):null,strip:box(strip),stripX:strip?.contentX,captures:root.captureCount(strip),framesReady:root.captureCount(strip,true),panelOpen:p.popouts.hasCurrent,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
     popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
-    actions:menuActions,buttons:p.dock.motionButtons.filter(b=>b.objectName==="dockTaskButton").map(b=>({key:b.group.key,box:box(b)}))});
+    actions:menuActions,buttons:p.dock.motionButtons.filter(b=>b.objectName==="dockTaskButton").map(b=>({key:b.group.key,box:box(b),pulse:b.highlightPulse}))});
   }
  }
 }''')
@@ -1475,6 +1475,7 @@ ShellRoot {
     wait(lambda:active()==a.pid,lambda:'Hovering a dragged file did not reveal the application: '+json.dumps(state()),4)
     send(pointer,'button 272 0')
     wait(lambda:not state()['draggingFiles'],'File drag did not finish')
+    wait(lambda:all(b['pulse']==0 for b in state()['buttons']),'Drag highlight stuck after release',2)
     drag_to_dock()
     wait(lambda:state()['fileDragTarget']=='org.hics.Context','Second file drag did not enter dock')
     dest=window(a)

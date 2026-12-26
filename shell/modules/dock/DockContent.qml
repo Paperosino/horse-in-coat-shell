@@ -327,10 +327,9 @@ Item {
                         root.raisedTaskAt(fileDrag.dwellOrigin) !== task) return;
                 fileDrag.revealed = true;
                 Hypr.windowAction("dock-activate", WheelSteps.groupTarget(task.windows, Hypr.activeToplevel, false));
-                task.accentPulse=1;dragFeedback.restart();
+                task.flashDragTarget();
             }
         }
-        NumberAnimation {id:dragFeedback;target:fileDrag.task;property:"accentPulse";to:0;duration:GlobalConfig.appearance.reducedMotion?0:360}
     }
     SequentialAnimation {
         id:membraneImpulse
@@ -658,6 +657,20 @@ Item {
                         property real impulseScale: 1
                         readonly property real visualScale: (1+(DockConf.magnification-1)*wave)*(GlobalConfig.appearance.reducedMotion?1:impulseScale)*((taskMouse.pressed&&!taskMouse.dragged)||(raisedInput.pressed && root.raisedPressTask===task && !raisedInput.dragged)?0.9:1)
                         property real accentPulse: 0
+                        property real dragPulse: 0
+                        function flashDragTarget(): void {
+                            if (root.motionEnabled) dragFeedback.restart();
+                        }
+                        NumberAnimation {
+                            id: dragFeedback
+                            target: task
+                            property: "dragPulse"
+                            from: 1
+                            to: 0
+                            duration: 360
+                            easing.type: Easing.OutQuad
+                        }
+                        readonly property real highlightPulse: Math.max(accentPulse, root.motionEnabled ? dragPulse : 0)
                         readonly property bool canAbsorb: root.taskMotion && windows.length > 0
                         onCanAbsorbChanged: if (!canAbsorb) {
                             absorbDelay.stop();
@@ -751,9 +764,9 @@ Item {
 
                         Rectangle {
                             anchors.centerIn:parent
-                            width:parent.width*(1+0.45*task.accentPulse);height:width;radius:width/2
+                            width:parent.width*(1+0.45*task.highlightPulse);height:width;radius:width/2
                             color:task.active ? Colours.palette.m3onPrimary : Colours.palette.m3primary
-                            opacity:GlobalConfig.appearance.reducedMotion ? 0 : task.accentPulse*0.22+task.wave*0.06
+                            opacity:GlobalConfig.appearance.reducedMotion ? 0 : task.highlightPulse*0.22+task.wave*0.06
                         }
 
                         Rectangle {
