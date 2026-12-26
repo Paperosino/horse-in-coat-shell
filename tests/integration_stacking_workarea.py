@@ -89,15 +89,38 @@ ShellRoot {
    def snap(zone):
     args=','.join(json.dumps(arg) for arg in (w['address'],w['stableId'],zone,'WAYLAND-1'))
     assert ctl('repl','return hyprstack_layouts.snap('+args+')')=='true'
-   def snapped():
-    win=window(app.pid);m=monitor();left,top,right,bottom=m['reserved']
+   def snapped(output='WAYLAND-1',upper=False):
+    win=window(app.pid);m=next(m for m in json.loads(ctl('monitors','-j')) if m['name']==output)
+    if win['monitor']!=m['id']:return False
+    left,top,right,bottom=m['reserved']
     width=round(m['width']/m['scale'])-left-right
     height=round(m['height']/m['scale'])-top-bottom
     # The lower-right slot owns the remainder after rounding both split points.
-    expected=[m['x']+left+(width+1)//2,m['y']+top+(height+1)//2+bar,width//2,height//2-bar]
+    split=(height+1)//2
+    expected=[m['x']+left+(width+1)//2,m['y']+top+(0 if upper else split)+bar,width//2,(split if upper else height//2)-bar]
     return max(abs(a-b) for a,b in zip(win['at']+win['size'],expected))<=1 and win['fullscreenClient']==0
    snap('bottom-right')
    wait(snapped,'Initial corner snap failed')
+   if os.environ.get('HICS_TEST_SNAP_MONITOR'):
+    ctl('eval','hl.monitor({output="HICS-SIDE",mode="1600x1000@60",position="1280x0",scale=1})')
+    assert ctl('output','create','headless','HICS-SIDE')=='ok'
+    wait(lambda:len(json.loads(ctl('monitors','-j')))==2,'No second output')
+    command(w,'hl.dispatch(hl.dsp.focus({window=w}))')
+    ctl('eval','hyprstack_layouts.move_monitor("right")')
+    wait(lambda:snapped('HICS-SIDE'),'Snap did not fit second output')
+    ctl('eval','hyprstack_layouts.move_monitor("up")')
+    wait(lambda:snapped('HICS-SIDE',True),'Cannot shift a snapped corner up')
+    ctl('eval','hyprstack_layouts.move_monitor("left")')
+    wait(lambda:snapped(upper=True),'Lost new corner on return to primary output')
+    resize_nested_compositor(compositor.pid,1100,800)
+    wait(lambda:monitor()['width']==1100 and snapped(upper=True),'Resize restored stale corner')
+    action(w,'drag-restore')
+    wait(lambda:window(app.pid)['at']+window(app.pid)['size']==[180,180,500,280],'Lost original floating rectangle')
+    assert ctl('output','remove','HICS-SIDE')=='ok'
+    resize_nested_compositor(compositor.pid)
+    app.terminate();app.wait(timeout=3)
+    print('PASS:',klass,'corner and floating restore follow keyboard output moves',flush=True)
+    continue
    reserve('left',85,True)
    wait(lambda:monitor()['reserved'][0]>=85,'Left dock missing')
    wait(snapped,'Corner snap did not follow dock relocation')

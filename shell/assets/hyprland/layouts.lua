@@ -1529,6 +1529,23 @@ function layouts.move_monitor(direction)
         if layouts.mode() == "stacking" then
             local record = record_for(window)
             if record and record.maximized then return end
+            if record and record.snapped then
+                -- With no neighbouring output, move the slot as well as the
+                -- window. A later work area change must not undo the shortcut.
+                local mirror = {left={"right","left"}, right={"left","right"},
+                    up={"bottom","top"}, down={"top","bottom"}}
+                local edge = mirror[direction]
+                if not edge then return end
+                local zone = record.snapped.zone:gsub(edge[1],edge[2])
+                if zone == record.snapped.zone then return end
+                local slot = snapped_geometry(window, zone)
+                if not slot then return end
+                record.snapped.zone = zone
+                set_geometry(window, slot)
+                remember_window(window)
+                save()
+                return
+            end
             local bounds, box = maximized_geometry(window), geometry(window)
             if direction == "left" then box.x = bounds.x
             elseif direction == "right" then box.x = bounds.x + bounds.width - box.width
@@ -1542,7 +1559,8 @@ function layouts.move_monitor(direction)
     end
     local record = record_for(window)
     local column_width = window.layout and window.layout.column and window.layout.column.width
-    local normal = record and record.maximized and record.maximized.geometry or geometry(window)
+    local placement = layouts.mode() == "stacking" and record and (record.maximized or record.snapped)
+    local normal = placement and placement.geometry or geometry(window)
     local translated = { x = normal.x + target.x - source.x, y = normal.y + target.y - source.y,
         width = normal.width, height = normal.height }
     local warp = hl.get_config("cursor.no_warps")
@@ -1559,6 +1577,9 @@ function layouts.move_monitor(direction)
             if record.maximized then
                 record.maximized.geometry = fit_geometry(window, translated, 0)
                 set_maximized(window, true)
+            elseif record.snapped then
+                record.snapped.geometry = fit_geometry(window, translated, 0)
+                set_geometry(window, snapped_geometry(window, record.snapped.zone) or record.snapped.geometry)
             else
                 set_geometry(window, fit_geometry(window, translated, 0))
             end
