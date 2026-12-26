@@ -54,6 +54,12 @@ Scope {
         readonly property real cardHeight: 166 * Tokens.scale
         function movePage(direction: int): void {
             if (!WindowSwitcher.opened) return;
+            // On a single row there is no vertical neighbour. Page keys
+            // still reach both ends, just like Home and End.
+            if (WindowSwitcher.windows.length <= columns) {
+                WindowSwitcher.select(direction < 0 ? 0 : WindowSwitcher.windows.length - 1);
+                return;
+            }
             const rows = Math.max(1, Math.floor((scroller.height + grid.rowSpacing) / (cardHeight + grid.rowSpacing)));
             WindowSwitcher.moveRow(direction * rows, columns, false);
         }
