@@ -17,17 +17,20 @@ if name=='pacman':
    if (base/'shell-removed').exists():sys.exit(1)
    print('hic-shell 1.1.1-67');raise SystemExit(0)
   if len(args)>1:
+   if args[1:]==['hics-hyprland'] and os.environ.get('HICS_TEST_OLD_RELEASE') and not (base/'compositor-installed').exists():
+    print('hics-hyprland 0.57.2-5');sys.exit(0)
    # A multi-package query reports only the packages that are present.
    present=[name for name in args[1:] if (name=='hics-hyprland' and (base/'compositor-installed').exists())]
    if not present:sys.exit(1)
-   for name in present:print(name+' 0.57.2-5')
+   for name in present:print(name+' 0.57.2-6')
    raise SystemExit(0)
   if os.environ.get('HICS_TEST_NO_COMPOSITOR') and not (base/'compositor-installed').exists():sys.exit(1)
  elif args[0]=='-T':
   if 'libsecret' not in args and any(a in ('hyprwayland-scanner','glaze','hyprland-protocols','meson','cmake','xorgproto') for a in args):
    # The compositor's own build tools; already present in this fixture.
    raise SystemExit(0)
-  if args[1:]==['hics-hyprland=0.57.2']:
+  if args[1:]==['hics-hyprland=0.57.2','hics-hyprland>=0.57.2-6']:
+   if os.environ.get('HICS_TEST_OLD_RELEASE') and not (base/'compositor-installed').exists():print(args[2]);sys.exit(127)
    if os.environ.get('HICS_TEST_NO_COMPOSITOR') and not (base/'compositor-installed').exists():print(args[1]);sys.exit(127)
   elif not (base/'dependencies-installed').exists():print('rsync\\nlibsecret\\npython-numpy\\npython-onnxruntime');sys.exit(127)
  elif args[0]=='-Sp':print('libsecret 2048')
@@ -35,7 +38,7 @@ if name=='pacman':
  elif args[0]=='-R':(base/'shell-removed').touch()
  elif args[0] in ('-Q','-Qi','-Qu'):pass
  elif args[0]=='-Up':print('hic-shell 123456\\nhyprsunset 1234')
- elif args[0]=='-Qp':print('hic-shell 1.1.1-67')
+ elif args[0]=='-Qp':print('hics-hyprland 0.57.2-6' if 'hics-hyprland-' in args[-1] else 'hic-shell 1.1.1-67')
  elif args[0]=='-Qqp':print('hic-shell')
  elif args[0]=='-U':
   targets=[arg for arg in args[2:] if not arg.startswith('-')]
@@ -59,7 +62,7 @@ elif name=='rsync':
  pass
 elif name=='makepkg':
  _pkg=(Path.cwd()/'PKGBUILD');is_compositor=_pkg.is_file() and 'pkgname=hics-hyprland' in _pkg.read_text()
- target=(Path.cwd()/'hics-hyprland-0.57.2-5-x86_64.pkg.tar.zst' if is_compositor else Path(os.environ['PKGDEST'])/'hic-shell-1.1.1-67-x86_64.pkg.tar.zst')
+ target=(Path.cwd()/'hics-hyprland-0.57.2-6-x86_64.pkg.tar.zst' if is_compositor else Path(os.environ['PKGDEST'])/'hic-shell-1.1.1-67-x86_64.pkg.tar.zst')
  if '--packagelist' in args:print(target)
  else:
   assert '-i' not in args and '--install' not in args,args
@@ -118,6 +121,14 @@ elif name=='makepkg':
   # separate, explicitly requested operation.
   self.assertFalse(any('-Sy' in c for c in commands))
   self.assertFalse(any(c[0]=='makepkg' and '--noconfirm' in c for c in commands))
+ def test_rebuilds_old_compositor_revision_with_same_abi(self):
+  self.env['HICS_TEST_OLD_RELEASE']='1'
+  result,commands=self.run_script('--install')
+  self.assertEqual(result.returncode,0,result.stderr)
+  upgrade=next(c for c in commands if c[:2]==['pacman','-U'])
+  self.assertIn('hics-hyprland-0.57.2-6-',upgrade[-1])
+  self.assertNotIn('--noconfirm',upgrade)
+  self.assertFalse(any(c[:2]==['pacman','-R'] or (c[:2]==['pacman','-S'] and 'hyprland' in c) for c in commands))
  def test_replaces_official_compositor_before_building_shell(self):
   self.env['HICS_TEST_NO_COMPOSITOR']='1'
   result,commands=self.run_script('--install')

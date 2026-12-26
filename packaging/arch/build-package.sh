@@ -48,6 +48,10 @@ check_shell_dependencies() {
     fi
 }
 source "$here/review.sh"
+compositor_ready() {
+    pacman -Q hics-hyprland >/dev/null 2>&1 &&
+        pacman -T 'hics-hyprland=0.57.2' 'hics-hyprland>=0.57.2-6' >/dev/null 2>&1
+}
 show_install_plan() {
     local plan="" assets=0 tools status
     local -a targets=() build_deps=()
@@ -56,7 +60,7 @@ show_install_plan() {
     if ((install_requested)); then printf 'Install the shell with pacman. Log out if the compositor changes.\n'; fi
     printf 'No changes made.\n'
     check_shell_dependencies
-    if ! pacman -Q hics-hyprland >/dev/null 2>&1 || ! pacman -T hics-hyprland=0.57.2 >/dev/null 2>&1; then
+    if ! compositor_ready; then
         mapfile -t build_deps < <(bash -c 'source "$1"; printf "%s\n" "${makedepends[@]}"' _ "$hyprland_dir/PKGBUILD")
         if tools=$(pacman -T "${build_deps[@]}"); then :
         else
@@ -67,7 +71,7 @@ show_install_plan() {
         # Size of the checksum-pinned upstream release in hics-hyprland/PKGBUILD.
         assets=55858187
         if [[ -f ${SRCDEST:-$hyprland_dir}/Hyprland-0.57.2.tar.gz ]]; then assets=0; fi
-        printf 'Local compositor build: hics-hyprland 0.57.2\n'
+        printf 'Local compositor build: hics-hyprland 0.57.2-6\n'
     fi
     for dependency in "${missing[@]}"; do
         if [[ $dependency == hics-hyprland* || $dependency == hyprland ]]; then
@@ -86,7 +90,7 @@ while true; do
     if ((dry_run)); then exit 0; fi
     if ((!install_requested)) || review_confirm; then break; fi
 done
-if ! pacman -Q 'hics-hyprland' >/dev/null 2>&1 || ! pacman -T 'hics-hyprland=0.57.2' >/dev/null 2>&1; then
+if ! compositor_ready; then
     [[ -f $hyprland_dir/PKGBUILD ]] || { printf 'Missing hics-hyprland PKGBUILD.\n' >&2; exit 1; }
     printf 'Building the pinned hics-hyprland compositor.\n'
     # Never `makepkg -s` here: the new libraries change sonames, so installing
@@ -114,7 +118,7 @@ if ! pacman -Q 'hics-hyprland' >/dev/null 2>&1 || ! pacman -T 'hics-hyprland=0.5
         printf 'Built %s.\nSwitch the compositor with:\n  %s/upgrade-hyprland.sh\n' "${compositor_pkgs[*]}" "$here" >&2
         exit 1
     fi
-    "$here/upgrade-hyprland.sh" || {
+    HICS_HYPRLAND_PACKAGE="${compositor_pkgs[0]}" "$here/upgrade-hyprland.sh" || {
         printf 'The compositor switch did not complete; see the output above.\n' >&2
         exit 1
     }

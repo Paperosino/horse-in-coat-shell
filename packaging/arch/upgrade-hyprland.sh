@@ -34,13 +34,22 @@ if [[ -z $custom_pkg || ! -f $custom_pkg ]]; then
     exit 1
 fi
 
-# One transaction: the repository upgrades the dependants, the local file
-# replaces the official compositor. pacman resolves the whole set together.
-# -dd skips the per-package dependency check: -U installs the local file
-# without seeing the repository's versions of its own dependencies, which are
-# pulled by the same transaction and are exactly the ones we require.
-# hic-shell is rebuilt from this repository right after the move and pins the
-# old compositor, so it is removed first.
+# A package revision on the pinned ABI needs neither shell removal nor
+# a distribution-wide library migration. Keep normal pacman dependency checks.
+if [[ $(pacman -Q hics-hyprland 2>/dev/null || true) == "hics-hyprland 0.57.2-"* ]]; then
+    [[ $(pacman -Qp -- "$custom_pkg") == "hics-hyprland 0.57.2-"* ]] || {
+        printf 'Expected a local hics-hyprland 0.57.2 package.\n' >&2
+        exit 1
+    }
+    printf 'Update the pinned compositor in place: sudo pacman -U --needed -- %q\n' "$custom_pkg"
+    if ((!dry_run)); then
+        sudo -- pacman -U --needed -- "$custom_pkg"
+        printf 'Log out and back in to start the updated compositor.\n'
+    fi
+    exit 0
+fi
+
+# Migration from another compositor or ABI.
 stale_shell=()
 pacman -Q hic-shell >/dev/null 2>&1 && stale_shell=(hic-shell)
 
