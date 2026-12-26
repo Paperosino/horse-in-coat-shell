@@ -79,6 +79,7 @@ inline thread_local Render::CRenderContext* activePassContext = nullptr;
 #include <chrono>
 #include <functional>
 #include <set>
+#include <unordered_map>
 #include "overview-blur.hpp"
 #include "overview-liquid.hpp"
 #include "workspace-camera.hpp"
@@ -123,6 +124,7 @@ static Json encode(CBox b) { return {{"x", b.x}, {"y", b.y}, {"width", b.w}, {"h
 
 struct Window {
     PHLWINDOWREF window;
+    uint64_t stableId = 0;
     std::string address, identity;
     int64_t workspace = 0;
     bool original = false;
@@ -335,8 +337,8 @@ class Scene {
                         if (!contains(point)) { dispatch("overviewPointer"); return; }
                         const auto& order = Desktop::windowState()->windows();
                         for (auto it = order.rbegin(); it != order.rend(); ++it) {
-                            const auto state = std::ranges::find_if(m_windows, [&](const auto& w) { return w.window == *it; });
-                            if (state == m_windows.end() || !valid(*state) || state->address == draggedAddr) continue;
+                            const auto* state = stateFor(*it);
+                            if (!state || state->address == draggedAddr) continue;
                             if (visualFrame(*state).containsPoint(local)) {
                                 targetAddress = state->address;
                                 targetWorkspace = state->workspace;
@@ -460,8 +462,8 @@ class Scene {
 
             const auto& order = Desktop::windowState()->windows();
             for (auto it = order.rbegin(); it != order.rend(); ++it) {
-                const auto state = std::ranges::find_if(m_windows, [&](const auto& w) { return w.window == *it; });
-                if (state == m_windows.end() || !valid(*state) || !visualFrame(*state).containsPoint(local)) continue;
+                const auto* state = stateFor(*it);
+                if (!state || !visualFrame(*state).containsPoint(local)) continue;
                 if (closeBounds(*state).containsPoint(local)) {
                     if (m_pendingClose.size() < 64)
                         m_pendingClose.push_back({{"address",state->address},{"identity",state->identity},{"workspace",state->workspace}});
@@ -557,7 +559,7 @@ class Scene {
         m_blur.releaseScratch();
         m_dragActive = m_dragMoved = false;
         m_dragAddress.clear();
-        m_windows.clear(); m_closed.clear(); m_rows.clear(); m_desktops.clear(); m_input = Json::object();
+        m_windowIndex.clear(); m_windows.clear(); m_closed.clear(); m_rows.clear(); m_desktops.clear(); m_input = Json::object();
         // Retain the private blur and its commit listeners across entries.
         // Inactive wallpaper commits invalidate it without waking the output.
         // Monitor/format/scale/transform changes are checked before reuse.
@@ -682,25 +684,40 @@ class Scene {
         for (const auto& row : data.value("worldRows", Json::array()))
             m_rows.push_back({row.at("workspace"), box(row), {row.value("originX", 0.0), row.value("originY", row.value("y", 0.0))}});
         size_t departing = 0;
+        // Treat addresses as temporary lookup keys only. Keep the previous
+        // scene intact until all incoming records have been validated.
+        const auto& live = Desktop::windowState()->windows();
+        std::unordered_map<std::string, PHLWINDOW> clients;
+        clients.reserve(live.size());
+        for (const auto& w : live)
+            if (Desktop::View::validMapped(w))
+                clients.emplace(std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get())), w);
+
         std::vector<Window> next;
-        for (const auto& entry : data.at("windows")) {
-            PHLWINDOW window;
-            const auto address = entry.at("address").get<std::string>(), identity = entry.at("identity").get<std::string>();
-            for (const auto& w : Desktop::windowState()->windows())
-                if (Desktop::View::validMapped(w) && std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get())) == address && std::format("{:x}", hics::window::stableID(w)) == identity) { window = w; break; }
-            if (!window) continue;
-            auto previous = std::ranges::find_if(m_windows, [&](const auto& w) { return w.address == address && w.identity == identity; });
+        decltype(m_windowIndex) nextIndex;
+        const auto& entries = data.at("windows");
+        next.reserve(entries.size());
+        nextIndex.reserve(entries.size());
+        for (const auto& entry : entries) {
+            const auto& address = entry.at("address").get_ref<const std::string&>();
+            const auto& identity = entry.at("identity").get_ref<const std::string&>();
+            const auto it = clients.find(address);
+            if (it == clients.end()) continue;
+            const auto& window = it->second;
+            const auto stableId = hics::window::stableID(window);
+            if (std::format("{:x}", stableId) != identity || !nextIndex.emplace(stableId, next.size()).second) continue;
+            const auto* previous = stateFor(window);
             const CBox destination = box(entry.at("frame"));
             Window state;
-            if (previous != m_windows.end()) state = *previous;
+            if (previous) state = *previous;
             else {
-                state.window = window; state.address = address; state.identity = identity;
+                state.window = window; state.stableId = stableId; state.address = address; state.identity = identity;
                 state.original = entry.value("workspace", int64_t{0}) == m_originalWorkspace && !entry.value("minimized", false);
                 state.from = nativeBox(window, false); state.to = destination; state.start = Clock::now();
                 state.world = state.worldFrom = box(entry.at("world")); state.worldStart = Clock::now();
             }
             const auto nextId = entry.value("workspace", int64_t{0});
-            if (!m_reduced && state.workspace != nextId && previous != m_windows.end()) {
+            if (!m_reduced && state.workspace != nextId && previous) {
                 if (nextId == m_landId && identity == m_dragIdentity && address == m_dragAddressAtDrop) {
                     state.flightFrom = m_landFrom;
                     state.flight = Clock::now();
@@ -721,9 +738,10 @@ class Scene {
             if (m_stacking && (std::abs(state.to.x-destination.x) > .5 || std::abs(state.to.y-destination.y) > .5 || std::abs(state.to.w-destination.w) > .5 || std::abs(state.to.h-destination.h) > .5)) {
                 state.from = frame(state); state.to = destination; state.start = Clock::now();
             }
-            next.push_back(state);
+            next.push_back(std::move(state));
         }
         m_windows = std::move(next);
+        m_windowIndex = std::move(nextIndex);
         m_timer->updateTimeout(std::chrono::milliseconds(1));
         g_pHyprRenderer->damageMonitor(monitor);
     }
@@ -870,8 +888,8 @@ class Scene {
             const auto local = m_dragCurrent - monitor->m_position;
             const auto& order = Desktop::windowState()->windows();
             for (auto it = order.rbegin(); it != order.rend(); ++it) {
-                const auto state = std::ranges::find_if(m_windows, [&](const auto& w) { return w.window == *it; });
-                if (state == m_windows.end() || !valid(*state) || state->address == m_dragAddress) continue;
+                const auto* state = stateFor(*it);
+                if (!state || state->address == m_dragAddress) continue;
                 if (visualFrame(*state).containsPoint(local)) {
                     targetAddress = state->address;
                     break;
@@ -884,13 +902,13 @@ class Scene {
             while (closedIndex < m_closed.size() && m_closed[closedIndex].zIndex <= zIndex)
                 closedPass(renderer, m_closed[closedIndex++], renderCamera, monitor);
             ++zIndex;
-            const auto state = std::ranges::find_if(m_windows, [&](const auto& w) { return w.window == real; });
-            if (state == m_windows.end() || !valid(*state)) continue;
+            const auto* state = stateFor(real);
+            if (!state) continue;
             if (pendingLanding(*state) || (!m_closing && progress(state->flight)<.55)) continue;
             if (state->preview.w > 0 && state->preview.h > 0 && !(m_dragActive && m_dragMoved && state->address==m_dragAddress))
-                previews.push_back(&*state);
+                previews.push_back(state);
             if (m_dragActive && m_dragMoved && state->address == m_dragAddress) {
-                draggedState = &(*state);
+                draggedState = state;
                 continue;
             }
             auto destination = frame(*state, &renderCamera), source = nativeBox(real, false);
@@ -1086,7 +1104,16 @@ class Scene {
     }
 
   private:
-    static bool valid(const Window& state) { return state.window && Desktop::View::validMapped(state.window) && std::format("{:x}", hics::window::stableID(state.window)) == state.identity; }
+    static bool valid(const Window& state) {
+        return state.window && Desktop::View::validMapped(state.window) && hics::window::stableID(state.window) == state.stableId;
+    }
+    const Window* stateFor(const PHLWINDOW& window) const {
+        if (!Desktop::View::validMapped(window)) return nullptr;
+        const auto it = m_windowIndex.find(hics::window::stableID(window));
+        if (it == m_windowIndex.end()) return nullptr;
+        const auto& state = m_windows[it->second];
+        return state.window == window ? &state : nullptr;
+    }
     static bool sameBox(CBox a, CBox b) { return std::abs(a.x-b.x)<.5 && std::abs(a.y-b.y)<.5 && std::abs(a.w-b.w)<.5 && std::abs(a.h-b.h)<.5; }
     bool m_launcher=false;
     std::set<uint32_t> m_drawerButtons;
@@ -1150,8 +1177,8 @@ class Scene {
     void captureClosingWindow(PHLWINDOW window) {
         const auto monitor = m_monitor.lock();
         if (!m_running || m_closing || !monitor || g_pSessionLockManager->isSessionLocked()) return;
-        const auto state = std::ranges::find_if(m_windows, [&](const auto& w) { return w.window == window && valid(w); });
-        if (state == m_windows.end() || !window->wlSurface() || !window->wlSurface()->resource()) return;
+        const auto* state = stateFor(window);
+        if (!state || !window->wlSurface() || !window->wlSurface()->resource()) return;
         const auto cam = currentCamera();
         const auto source = nativeBox(window, false), destination = frame(*state, &cam);
         if (destination.intersection(CBox{{},monitor->m_size}).empty()) return;
@@ -1349,6 +1376,7 @@ class Scene {
     int64_t m_workspace=1,m_originalWorkspace=1;
     std::string m_selected;
     std::vector<Window> m_windows;
+    std::unordered_map<uint64_t, size_t> m_windowIndex;
     std::vector<ClosedWindow> m_closed;
     CBox m_add;
     Json m_pendingClose = Json::array();

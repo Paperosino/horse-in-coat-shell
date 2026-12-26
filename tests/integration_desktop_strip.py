@@ -152,6 +152,18 @@ console.log(JSON.stringify({...layout,windows,addButton:strip.addButton,desktops
      ctl('hyprstack_layouts.overview_scene("heartbeat")')
     idle=snapshot()['renderer']
     assert idle['active'] and idle['syntheticFrames']-before < 5,idle
+    # A late scene can contain a deleted client or an address now owned by
+    # another stable ID. Neither should inherit the previous animation.
+    card,=scene['windows']
+    def show_records(records):
+     payload=json.dumps(dict(scene,windows=records))
+     ctl('return hyprstack_layouts.overview_scene("show",'+json.dumps(payload)+')')
+     return [f['address'] for f in snapshot()['renderer']['frames']]
+    stale=[dict(card,identity="stale"),dict(card,address="0x0")]
+    assert show_records(stale)==[]
+    assert show_records(stale+[card,card])==[card['address']]
+    assert show_records([card])==[card['address']]
+    print('PASS: stale and duplicate overview records do not draw or replace a live client',flush=True)
    pointer(scene['addButton'])
    wait(lambda:snapshot()['workspaces']==[1,2])
    def redraw():
