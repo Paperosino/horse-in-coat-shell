@@ -14,12 +14,18 @@ Item {
     objectName:"windowMenu"
     required property ShellScreen screen
     property var request: null
+    readonly property var activeWorkspace: Hypr.monitorFor(screen)?.activeWorkspace
+    onActiveWorkspaceChanged: request = null
     readonly property var window: request && Hypr.stacking
-        ? Hypr.toplevels.values.find(w => w.lastIpcObject.address === request.address && w.lastIpcObject.stableId === request.stableId) ?? null
+        ? Hypr.toplevels.values.find(w => w.lastIpcObject?.mapped && w.lastIpcObject.address === request.address && w.lastIpcObject.stableId === request.stableId) ?? null
         : null
     visible: !!window
     focus: visible
     onWindowChanged: if (!window) request = null
+    Connections {
+        target: root.window
+        function onWorkspaceChanged(): void { root.request = null; }
+    }
     Keys.onEscapePressed: request = null
     function act(operation: string): void {
         const target = window;
@@ -37,6 +43,7 @@ Item {
             // null -> null does not emit windowChanged.
             if (!root.window) { root.request = null; return; }
             ShellState.closeDrawers();
+            viewport.cancelFlick();
             viewport.contentY = 0;
             firstAction.focusAction();
         }
