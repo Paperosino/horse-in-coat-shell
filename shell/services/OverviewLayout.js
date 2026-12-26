@@ -320,15 +320,23 @@ function acceptsClick(state, previous) {
         w.identity === identity && w.workspace === input.workspace);
 }
 
+// The native renderer consumes rectangles only. Keep the grid navigation
+// metadata and window titles in the shell's snapshot, out of the scene IPC.
+function sceneRect(rect) {
+    if (!rect) return undefined;
+    return {x:rect.x, y:rect.y, width:rect.width, height:rect.height};
+}
+
 // Selection alone doesn't change the stacking grid. Reuse its window records
 // until a new snapshot, camera projection or desktop strip replaces the inputs.
 function sceneWindows(cache, windows, layout, previews) {
     if (cache && cache.windows === windows && cache.layout === layout && cache.previews === previews)
         return cache;
-    const frames = new Map(layout.frames.map(f => [f.address, f]));
+    const frames = new Map(layout.frames.map(f => [f.address, sceneRect(f)]));
     const world = layout.worldFrames === layout.frames ? frames
-        : new Map(layout.worldFrames.map(f => [f.address, f]));
-    const items = windows.map(w => Object.assign({}, w, {
+        : new Map(layout.worldFrames.map(f => [f.address, sceneRect(f)]));
+    const items = windows.map(w => ({
+        address:w.address, identity:w.identity, workspace:w.workspace, minimized:w.minimized,
         preview: previews[w.address], frame: frames.get(w.address), world: world.get(w.address)
     }));
     return {windows, layout, previews, items};

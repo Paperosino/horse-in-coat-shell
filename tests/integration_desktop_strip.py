@@ -126,7 +126,7 @@ def run(native,mode):
 const s=JSON.parse(require('fs').readFileSync(0,'utf8'));
 const strip=desktopStrip(s,s.width,s.height);
 const layout=s.mode==='stacking'?stacking(s,s.width,s.height,s.workspace,strip.bottom):scrolling(s,s.width,s.height,'',1,strip.bottom);
-const windows=s.windows.map(w=>({...w,preview:strip.previews[w.address],frame:layout.frames.find(f=>f.address===w.address),world:layout.worldFrames.find(f=>f.address===w.address)}));
+const windows=sceneWindows(null,s.windows,layout,strip.previews).items;
 console.log(JSON.stringify({...layout,windows,addButton:strip.addButton,desktops:strip.cards,workspace:s.workspace,originalWorkspace:s.workspace,mode:s.mode,monitor:s.monitor}));
 """
    scene=json.loads(subprocess.check_output(['node','-e',js],input=json.dumps(state),text=True))

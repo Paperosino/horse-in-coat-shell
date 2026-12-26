@@ -275,13 +275,18 @@ console.log("PASS weather providers, country search, coordinates and fallback or
 
 {
     const layout = load("services/OverviewLayout.js");
-    const windows = [{address:"a",identity:"first"}];
-    const frames = [{address:"a",x:1}];
+    const windows = [{address:"a",identity:"first",workspace:4,minimized:true,title:"Private document",appId:"editor"}];
+    const frames = [{address:"a",x:1,gridRow:2}];
     const grid = {frames,worldFrames:frames};
     const previews = {a:{width:40}};
     const cached = layout.sceneWindows(null, windows, grid, previews);
     assert.equal(layout.sceneWindows(cached,windows,grid,previews),cached);
     assert.equal(cached.items[0].world,cached.items[0].frame);
+    const payload = JSON.parse(JSON.stringify(cached.items))[0];
+    assert.deepStrictEqual(payload, {address:"a",identity:"first",workspace:4,minimized:true,
+        preview:{width:40},frame:{x:1},world:{x:1}});
+    assert.equal(windows[0].title,"Private document");
+    assert.equal(frames[0].gridRow,2);
     const moved = {frames:[{address:"a",x:55}],worldFrames:frames};
     const projected = layout.sceneWindows(cached,windows,moved,previews);
     assert.equal(projected.items[0].frame.x,55);
