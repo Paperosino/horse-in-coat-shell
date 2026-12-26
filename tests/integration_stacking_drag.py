@@ -312,6 +312,16 @@ ShellRoot {
     time.sleep(.45)
     assert window(main.pid)['workspace']['name']=='special:music'
    def snap_status():return json.loads(ctl('repl','return hl.plugin.hyprbars.snap_zones("status")'))
+   def wait_preview(zone,point):
+    # wl_display_roundtrip acknowledges the input, but a client-initiated
+    # move can be reconciled on RENDER_PRE on the following frame.
+    deadline=time.monotonic()+.5
+    while True:
+     status=snap_status()
+     if status['active'] and status['zone']==zone:return status
+     if time.monotonic()>=deadline:
+      raise AssertionError((zone,point,ctl('-j','cursorpos'),status))
+     time.sleep(.015)
    width,height=monitor['width'],monitor['height']
    edges={'left':(2,height//2),'right':(width-2,height//2),'bottom':(width//2,height-2),
           'top-left':(2,2),'top-right':(width-2,2),'bottom-left':(2,height-2),
@@ -326,7 +336,7 @@ ShellRoot {
      item=next(c for c in snap_status()['choices'] if c['zone']==zone)
      point=round(item['x']+item['width']/2),round(item['y']+item['height']/2)
     send(f'move {point[0]} {point[1]}')
-    status=snap_status();assert status['zone']==zone,(zone,status)
+    status=wait_preview(zone,point)
     send('button 272 0');time.sleep(.45)
     w=window(main.pid);box=status['preview']
     if os.environ.get('HICS_TEST_SNAP_SPECIAL'):assert w['workspace']['name']=='special:music'
