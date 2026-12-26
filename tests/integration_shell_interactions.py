@@ -603,6 +603,29 @@ ShellRoot {
         assert json.loads(ctl("-j","activeworkspace"))["id"]==origin
         print("PASS: title menu workspace change, window move, Tab wrap, Page Down, Page Up and Escape")
         raise SystemExit(0)
+    if os.environ.get("HICS_TEST_OVERVIEW_ROWS"):
+        for i in range(6):
+            launch(['kitty','--class','org.hics.Grid'+str(i),'sleep','60'])
+        wait(lambda:state()["snapReady"]==8,"Missing grid clients")
+        ctl('repl','hyprstack_layouts.desktop_state(hl.get_active_monitor(), {action="add"})')
+        command('openOverview')
+        wait(lambda:state()['nativeOverview'] and len(state()['overviewFrames'])==8,"Overview not ready")
+        frames=state()['overviewFrames']
+        rows={f['address']:f['gridRow'] for f in frames}
+        assert max(rows.values())>=1
+        origin=state()['overviewWorkspace']
+        def press(code):
+            send(keyboard,f'key {code} 1');send(keyboard,f'key {code} 0')
+        for code,row in [(102,0),(108,1),(103,0),(36,1),(37,0)]:
+            press(code)
+            wait(lambda:rows.get(state()['overviewAddress'])==row,lambda:(code,state()['overviewAddress'],rows),3)
+            assert state()['overviewWorkspace']==origin
+        press(109)
+        wait(lambda:state()['overviewWorkspace']!=origin,'Page Down did not change desktops')
+        escape()
+        wait(lambda:not state()['overview'],'Overview did not close')
+        print('PASS: native arrow and J/K row selection stay local, Page Down switches desktop')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_OVERVIEW_KEYS"):
         wait(lambda:state()["snapReady"]==2,"No clients")
         ctl('repl','hyprstack_layouts.desktop_state(hl.get_active_monitor(), {action="add"})')

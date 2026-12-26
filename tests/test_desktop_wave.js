@@ -186,3 +186,19 @@ console.log("PASS weather providers, country search, coordinates and fallback or
     assert.equal(layout.acceptsClick(state,previous),false);
     console.log("PASS: stale clicks cannot activate a replacement window or removed desktop");
 }
+
+{
+    const layout = load("services/OverviewLayout.js");
+    const s = {mode:"stacking",workspaces:[1,2],windows:["a","b","c"].map(address=>({workspace:1,address}))};
+    // A centred last card must not pull horizontal selection off the first row.
+    const frames = [["a",0,0,0],["b",600,0,0],["c",300,80,1]].map(
+        ([address,x,y,gridRow])=>({address,x,y,gridRow,width:100,height:50}));
+    for (const [from,key,to] of [["a","L","b"],["b","H","a"],["a","DOWN","c"],
+                               ["c","DOWN","c"],["c","L","c"],["b","UP","b"]]) {
+        const next=layout.navigate(s,from,1,key,frames);
+        assert.equal(next.workspace,1);
+        assert.equal(next.address,to);
+    }
+    assert.equal(layout.navigate(s,"c",1,"J",frames).workspace,2);
+    console.log("PASS: overview grid edges and centred partial rows");
+}
