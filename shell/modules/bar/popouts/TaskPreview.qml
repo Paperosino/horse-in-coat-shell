@@ -12,28 +12,63 @@ import qs.utils
 
 Item {
     id: root
-    readonly property var hostWindow: QsWindow.window
 
     required property PopoutState popouts
     readonly property var task: popouts.taskButton
     readonly property var windows: task?.windows ?? []
 
-    implicitWidth: Math.min((root.hostWindow?.screen.width ?? 1000) - Tokens.padding.large * 2,
+    // The popup has both an outer screen margin and an inner viewport inset.
+    implicitWidth: Math.min(Math.max(1, popouts.screen.width - Tokens.padding.large * 4),
         previews.implicitWidth)
     implicitHeight: previews.implicitHeight
 
+    readonly property bool showing: visible && popouts.hasCurrent && popouts.currentName === "tasks"
+    function syncGroup(): void {
+        if (!showing) return;
+        strip.cancelFlick();
+        strip.contentX = 0;
+        dismissEmpty();
+    }
+    function dismissEmpty(): void {
+        if (showing && !windows.length) popouts.hasCurrent = false;
+    }
+    onTaskChanged: Qt.callLater(syncGroup)
+    onShowingChanged: if (showing) Qt.callLater(syncGroup)
+    onWindowsChanged: if (!windows.length) Qt.callLater(dismissEmpty)
+
     function act(operation: string, window: HyprlandToplevel): void {
+        if (!showing || !window || !windows.includes(window)) return;
         popouts.hasCurrent = false;
         Hypr.windowAction(operation, window);
     }
 
     Flickable {
+        id: strip
+        objectName: "panelTaskStrip"
         anchors.fill: parent
         contentWidth: previews.implicitWidth
         contentHeight: previews.implicitHeight
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+
+        MouseArea {
+            parent: strip
+            anchors.fill: parent
+            z: 2
+            acceptedButtons: Qt.NoButton
+            enabled: root.showing && strip.contentWidth > strip.width
+            onWheel: event => {
+                const delta = event.pixelDelta.x || event.pixelDelta.y ||
+                    (event.angleDelta.x || event.angleDelta.y) / 120 * (250 * Tokens.scale + previews.spacing);
+                const next = Math.max(0, Math.min(strip.contentWidth - strip.width, strip.contentX - delta));
+                event.accepted = next !== strip.contentX;
+                if (event.accepted) {
+                    strip.cancelFlick();
+                    strip.contentX = next;
+                }
+            }
+        }
 
         Row {
             id: previews
@@ -59,8 +94,10 @@ Item {
 
                         Loader {
                             id: capture
+                            objectName: "panelTaskCapture"
                             anchors.fill: parent
-                            active: root.visible && !!card.modelData?.wayland
+                            active: root.showing && !!card.modelData?.wayland && strip.width > 0
+                                && card.x + card.width > strip.contentX && card.x < strip.contentX + strip.width
                             sourceComponent: ScreencopyView {
                                 captureSource: card.modelData?.wayland ?? null
                                 live: !card.minimized

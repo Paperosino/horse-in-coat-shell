@@ -193,6 +193,12 @@ ShellRoot {
  property bool feedback:false
  Sounds.InterfaceSounds {id:sounds;options:({globalKey:root.feedback,globalClick:root.feedback})}
  FrameAnimation {running:root.checkAudio;onTriggered:{const p=ShellState.componentsFor(win.screen).panels;const a=root.box(p.osdWrapper),b=root.box(p.popoutsWrapper);if(a.w>2&&b.h>2&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h){console.error("AUDIO_OVERLAP",JSON.stringify(a),JSON.stringify(b));Qt.exit(9);}}}
+ Item { id: fixtureGroup; property var windows: [] }
+ function captureCount(item) {
+   if(!item) return 0;
+   if(item.objectName==="panelTaskCapture") return item.active ? 1 : 0;
+   let n=0;for(const child of item.children??[])n+=captureCount(child);return n;
+ }
  Switcher.WindowSwitcher {}
  Switcher.SnapAssist { id: snapPicker; blocked: false }
  Drawers.ContentWindow {id:win;targetScreen:Quickshell.screens[0]}
@@ -319,6 +325,14 @@ ShellRoot {
    if(value==="dashboard")win.screenState.dashboard=true;
    if(value==="logout")logout.visible=true;
    if(value==="session")win.screenState.session=true;
+   if(value==="showGroup"){
+    fixtureGroup.windows=Hypr.toplevels.values.slice();
+    panels.popouts.taskButton=fixtureGroup;
+    panels.popouts.currentCenter=win.width/2;
+    panels.popouts.currentName="tasks";
+    panels.popouts.hasCurrent=true;
+   }
+   if(value==="emptyGroup")fixtureGroup.windows=[];
    if(value.startsWith("popout/")){
     panels.popouts.currentCenter=win.width-180;
     panels.popouts.currentName=value.slice(7);
@@ -341,6 +355,7 @@ ShellRoot {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
    const picker=find(p.utilities,"recordingModePicker");
    const inbox=find(p.sidebar,"sidebarNotifications"),search=find(p.dock,"dockLauncherSearch");
+   const strip=p.popouts.currentName==="tasks" ? find(p.popouts.current??p.popouts,"panelTaskStrip") : null;
    const historyList=find(p.clipboard,"historyEntries");
    const snapGrid=find(snapPicker.contentItem,"snapCandidates");
    return JSON.stringify({snapIndex:snapGrid?.currentIndex,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
@@ -353,6 +368,7 @@ ShellRoot {
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
     bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:!!picker?.expanded,confirmingDelete:!!p.utilities.pendingDeletion,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,overviewAddress:Overview.selectedAddress,overviewWorkspace:Overview.selectedWorkspace,overviewWindows:Overview.snapshot.windows,overviewFrames:Overview.frames,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
+    strip:box(strip),stripX:strip?.contentX,captures:root.captureCount(strip),panelOpen:p.popouts.hasCurrent,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
     popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
     actions:menuActions,buttons:p.dock.motionButtons.filter(b=>b.objectName==="dockTaskButton").map(b=>({key:b.group.key,box:box(b)}))});
@@ -384,6 +400,24 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_PANEL_PREVIEW"):
+        for i in range(6):
+            launch(['kitty','--class','org.hics.Preview'+str(i),'sleep','90'])
+        wait(lambda:state()["snapReady"]==8,"Missing task clients")
+        command('showGroup')
+        wait(lambda:(s:=state()).get('captures',0)>0 and s['strip']['y']>20,'No panel captures')
+        s=state()
+        print('Preview strip',s['strip'],'active captures',s['captures'],flush=True)
+        assert s['captures']<8,'Offscreen windows still being captured'
+        strip=s['strip']
+        move(strip['x']+strip['w']/2,strip['y']+60)
+        wait(lambda:state().get('panelOpen'),'Panel closed on hover',2)
+        send(pointer,'wheel 0 1')
+        wait(lambda:state().get('stripX',0)>0,lambda:{k:v for k,v in state().items() if k in ['strip','panelOpen','currentPanel','stripX','captures','popout']},4)
+        command('emptyGroup')
+        wait(lambda:not state()['panelOpen'] and not state()['captures'],'Empty group kept preview open')
+        print('PASS: bounded panel captures, vertical wheel and empty group dismissal')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_HISTORY_EDIT"):
         command('clipboard')
         wait(lambda:state()['historyCount']==4 and state()['clipboard'],'Missing history')
