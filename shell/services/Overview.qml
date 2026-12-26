@@ -90,11 +90,11 @@ Singleton {
     }
 
     property string lastScenePayload: ""
+    property var windowCache: null
     function applyScene(): void {
         if (!active || !snapshot.monitor)
             return;
-        const byAddress = new Map(frames.map(f => [f.address, f]));
-        const world = stacking ? byAddress : new Map(layout.worldFrames.map(f => [f.address, f]));
+        windowCache = Layout.sceneWindows(windowCache, snapshot.windows, layout, strip.previews);
         const palette = Colours.palette;
         const rgb = c => [c.r, c.g, c.b];
         const scene = {dragMs: LayoutModes.config.overviewDragMs ?? 35, motionMs: LayoutModes.config.overviewMotionMs ?? 320, monitor: monitorName, mode: snapshot.mode, selected: selectedAddress,
@@ -106,11 +106,7 @@ Singleton {
             surface: rgb(palette.m3surfaceContainer), ink: rgb(palette.m3onSurface),
             highlight: rgb(palette.m3surfaceContainerHighest), outline: rgb(palette.m3outlineVariant),
             danger: rgb(palette.m3error), wallpaper: Wallpapers.current,
-            windows: snapshot.windows.map(w => Object.assign({}, w, {
-                preview: strip.previews[w.address],
-                frame: byAddress.get(w.address),
-                world: world.get(w.address)
-            }))};
+            windows: windowCache.items};
         const payload = JSON.stringify(scene);
         if (nativeStarted && payload === lastScenePayload) return;
         lastScenePayload = payload;
@@ -136,6 +132,7 @@ Singleton {
         preferredX = -1;
         rememberedWindows.clear();
         lastScenePayload = "";
+        windowCache = null;
         snapshot = {windows: [], workspaces: []};
         selectedAddress = "";
     }

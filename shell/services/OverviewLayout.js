@@ -306,3 +306,17 @@ function acceptsClick(state, previous) {
     return !!identity && state.windows.some(w => w.address === input.address &&
         w.identity === identity && w.workspace === input.workspace);
 }
+
+// Selection alone doesn't change the stacking grid. Reuse its window records
+// until a new snapshot, camera projection or desktop strip replaces the inputs.
+function sceneWindows(cache, windows, layout, previews) {
+    if (cache && cache.windows === windows && cache.layout === layout && cache.previews === previews)
+        return cache;
+    const frames = new Map(layout.frames.map(f => [f.address, f]));
+    const world = layout.worldFrames === layout.frames ? frames
+        : new Map(layout.worldFrames.map(f => [f.address, f]));
+    const items = windows.map(w => Object.assign({}, w, {
+        preview: previews[w.address], frame: frames.get(w.address), world: world.get(w.address)
+    }));
+    return {windows, layout, previews, items};
+}

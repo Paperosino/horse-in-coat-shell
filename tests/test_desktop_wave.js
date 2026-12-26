@@ -235,3 +235,22 @@ console.log("PASS weather providers, country search, coordinates and fallback or
     }
     console.log("PASS: nearest overview column, stable ties and empty desktops");
 }
+
+{
+    const layout = load("services/OverviewLayout.js");
+    const windows = [{address:"a",identity:"first"}];
+    const frames = [{address:"a",x:1}];
+    const grid = {frames,worldFrames:frames};
+    const previews = {a:{width:40}};
+    const cached = layout.sceneWindows(null, windows, grid, previews);
+    assert.equal(layout.sceneWindows(cached,windows,grid,previews),cached);
+    assert.equal(cached.items[0].world,cached.items[0].frame);
+    const moved = {frames:[{address:"a",x:55}],worldFrames:frames};
+    const projected = layout.sceneWindows(cached,windows,moved,previews);
+    assert.equal(projected.items[0].frame.x,55);
+    assert.equal(projected.items[0].world.x,1);
+    assert.equal(layout.sceneWindows(cached,windows,grid,{}).items[0].preview,undefined);
+    const replaced = [{address:"a",identity:"new"}];
+    assert.equal(layout.sceneWindows(cached,replaced,grid,previews).items[0].identity,"new");
+    console.log("PASS: overview window reuse and invalidation on projection, strip or client replacement");
+}

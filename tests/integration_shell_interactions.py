@@ -33,6 +33,9 @@ try:
         weather=shell/'services/Weather.qml'
         weather.write_text(weather.read_text().replace('function reload(): void {',
             'property int requests: 0\n    function reload(): void { if (GlobalConfig.services.weatherEnabled) requests++; }\n    function offlineReload(): void {'))
+    if os.environ.get('HICS_TEST_OVERVIEW_ROWS'):
+        service=shell/'services/Overview.qml'
+        service.write_text(service.read_text().replace('        windowCache = Layout.sceneWindows', '        const priorCache = windowCache;\n        windowCache = Layout.sceneWindows').replace('        const palette = Colours.palette;', '        if (windowCache === priorCache) console.log("overview-cache-hit");\n        const palette = Colours.palette;'))
     if os.environ.get('HICS_TEST_TRACE_DRAG'):
         path=shell/'modules/dock/DockContent.qml';source=path.read_text()
         source=source.replace('function updatePoint(p: point): void {','function updatePoint(p: point): void { console.log("DRAG_POINT",p.x,p.y);')
@@ -436,7 +439,7 @@ ShellRoot {
     resourcesTab:box(find(p.dashboard,"dashboardTab_2")),tab:win.screenState.dashboardTab,sidebar:win.screenState.sidebar,notices:inbox?.matches.length,clear:find(p.sidebar,"clearAllNotifications")?.visible,
     columns:search?.browser?.columns,appIndex:search?.browser?.view?.currentIndex,
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
-    bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:!!picker?.expanded,confirmingDelete:!!p.utilities.pendingDeletion,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,overviewAddress:Overview.selectedAddress,overviewWorkspace:Overview.selectedWorkspace,overviewWindows:Overview.snapshot.windows,overviewFrames:Overview.frames,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
+    bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:!!picker?.expanded,confirmingDelete:!!p.utilities.pendingDeletion,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,overviewAddress:Overview.selectedAddress,overviewWorkspace:Overview.selectedWorkspace,overviewCached:!!Overview.windowCache,overviewWindows:Overview.snapshot.windows,overviewFrames:Overview.frames,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
     taskTargets:tasks?.lastTargets ? JSON.parse(tasks.lastTargets) : [],
     panelScale:win.bar.panelScale,taskHeight:tasks?.buttonHeight,
@@ -1031,7 +1034,8 @@ ShellRoot {
                 press(103)
                 wait(lambda:rows.get(state()['overviewAddress'])==row,'Up missed row')
             assert state()['overviewAddress']==edge['address'],('Lost column',edge,state()['overviewAddress'],rows)
-        print('PASS: vertical overview navigation preserves both edges across a short row')
+        wait(lambda:'overview-cache-hit' in (base/'shell.log').read_text(),'No window cache reuse on selection change',3)
+        print('PASS: vertical overview navigation preserves both edges and reuses window records')
         press(109)
         wait(lambda:state()['overviewWorkspace']!=origin,'Page Down did not change desktops')
         escape()
@@ -1062,7 +1066,7 @@ ShellRoot {
         print('PASS: removing the empty desktop restored the previous window selection')
         escape()
         wait(lambda:not state()['overview'],'Overview failed to close')
-        assert not state()['overviewWindows'], 'Closed overview retained its window list'
+        assert not state()['overviewWindows'] and not state()['overviewCached'], 'Closed overview retained window data'
         print('PASS: native overview End, Home, Tab, Page Down, Page Up and Escape')
         command('openOverview')
         wait(lambda:state()['nativeOverview'] and len(state()['overviewWindows'])==2,'Reopen failed')
