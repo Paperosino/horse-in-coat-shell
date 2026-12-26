@@ -22,7 +22,8 @@ QByteArray command(const QString &program, const QStringList &args,
 QVariantList clipboardEntries(bool prune = true);
 bool storeClipboard(const QByteArray &bytes, const QString &mime,
                     const QString &application = {},
-                    bool explicitAction = false);
+                    bool explicitAction = false, const QString &replaceId = {},
+                    QString *storedId = nullptr);
 QString clipboardFile(const QString &id);
 QByteArray clipboardData(const QString &id);
 void alterClipboard(const QString &id, const QString &operation);

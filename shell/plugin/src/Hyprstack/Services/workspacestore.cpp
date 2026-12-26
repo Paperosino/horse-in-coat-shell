@@ -249,7 +249,8 @@ QVariantList clipboardEntries(bool prune) {
   return result;
 }
 bool storeClipboard(const QByteArray &bytes, const QString &mime,
-                    const QString &application, bool explicitAction) {
+                    const QString &application, bool explicitAction,
+                    const QString &replaceId, QString *storedId) {
   const auto config = settings("clipboard");
   const bool image = mime.startsWith("image/");
   if (bytes.isEmpty() ||
@@ -276,12 +277,23 @@ bool storeClipboard(const QByteArray &bytes, const QString &mime,
       QString::fromLatin1(QCryptographicHash::hash(mime.toUtf8() + '\0' + bytes,
                                                    QCryptographicHash::Sha256)
                               .toHex());
+  // Merge an edit and any existing identical item under the same history
+  // lock. A pin belongs to the resulting entry if either item was pinned.
   bool pinned = false;
-  for (qsizetype i = entries.size(); i-- > 0;)
-    if (entries[i].toMap().value("id") == id) {
-      pinned = entries[i].toMap().value("pinned").toBool();
-      entries.removeAt(i);
-    }
+  bool found = replaceId.isEmpty();
+  if (!found)
+    safeId(replaceId);
+  for (qsizetype i = entries.size(); i-- > 0;) {
+    const auto item = entries[i].toMap();
+    const auto key = item.value("id").toString();
+    if (key != id && (replaceId.isEmpty() || key != replaceId))
+      continue;
+    found |= key == replaceId;
+    pinned |= item.value("pinned").toBool();
+    entries.removeAt(i);
+  }
+  if (!found)
+    fail("Clipboard entry no longer exists");
   QSaveFile f(dir + "/" + id);
   if (!f.open(QIODevice::WriteOnly))
     fail("Cannot store clipboard entry");
@@ -301,6 +313,10 @@ bool storeClipboard(const QByteArray &bytes, const QString &mime,
       {"timestamp", QDateTime::currentSecsSinceEpoch()}});
   entries = pruneEntries(entries, dir);
   writeMap(dir + "/index.json", {{"entries", entries}});
+  if (!replaceId.isEmpty() && replaceId != id)
+    QFile::remove(dir + "/" + replaceId);
+  if (storedId)
+    *storedId = id;
   return true;
 }
 QString clipboardFile(const QString &id) {
@@ -316,9 +332,12 @@ QByteArray clipboardData(const QString &id) {
   if (!f.open(QIODevice::ReadOnly)) fail("Clipboard entry no longer exists");
   // Text editing is bounded separately from binary clipboard transfers.
   constexpr qint64 limit = 1024 * 1024;
-  if (f.size() > limit) fail("Clipboard entry is too large to edit");
+  const auto size = f.size();
+  if (size > limit) fail("Clipboard entry is too large to edit");
   const auto bytes = f.read(limit + 1);
   if (bytes.size() > limit) fail("Clipboard entry is too large to edit");
+  if (f.error() != QFileDevice::NoError || bytes.size() != size || bytes.isEmpty())
+    fail("Could not read the full clipboard entry");
   return bytes;
 }
 
