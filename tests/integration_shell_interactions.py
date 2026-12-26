@@ -75,7 +75,15 @@ try:
     if os.environ.get('HICS_TEST_PANEL_TASKS'):
         tasks=shell/'modules/bar/components/Tasks.qml'
         marker='                    property bool popupOpen'
-        tasks.write_text(tasks.read_text().replace(marker, '                    readonly property alias menuViewport: menuView\n                    readonly property alias menuRows: menuRows.count\n                    function firstLabel() { return menuRows.itemAt(0)?.children[0]?.text ?? ""; }\n' + marker, 1))
+        tasks.write_text(tasks.read_text().replace(marker, '''
+                    readonly property alias menuViewport: menuView
+                    readonly property alias menuRows: menuRows.count
+                    function firstLabel() { return menuRows.itemAt(0)?.children[0]?.text ?? ""; }
+                    function focusedIndex() {
+                        for(let i=0;i<menuRows.count;i++) if(menuRows.itemAt(i)?.activeFocus) return i;
+                        return -1;
+                    }
+''' + marker, 1))
     if os.environ.get('HICS_TEST_PANEL_PREVIEW'):
         if os.environ.get('HICS_TEST_EMPTY_CAPTURE'):
             preview=shell/'modules/bar/popouts/TaskPreview.qml'
@@ -454,6 +462,8 @@ ShellRoot {
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
     taskTargets:tasks?.lastTargets ? JSON.parse(tasks.lastTargets) : [],
     panelScale:win.bar.panelScale,taskHeight:tasks?.buttonHeight,
+    taskFocus:group?.focusedIndex ? group.focusedIndex() : -1,
+    taskPids:group?.windows.map(w=>w.lastIpcObject.pid),
     taskBounds:viewport?[viewport.mapToItem(win.contentItem,0,0).x,viewport.mapToItem(win.contentItem,viewport.width,0).x]:[],
     titleBox:box(title),titleText:title?.windowTitle,titleElided:title?.current?.truncated,dockEnabled:DockConf.enabled,offset:viewport?.contentX,viewportWidth:viewport?.width,taskLeft:tasks?.selectionButton?.x,taskWidth:tasks?.selectionButton?.width,menuRows:group?.menuRows,menuLabel:group?.firstLabel ? group.firstLabel() : "",taskBox:box(group),groupActive:group?.windows.indexOf(Hypr.activeToplevel),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
     inspecting:p.popouts.isDetached,infoLoaded:p.popouts.winfo.active,privateScreen:Presentation.privateOn(win.screen),firstPreview:fixtureGroup.windows[0]?.lastIpcObject?.address,previewClose:strip?box(find(strip,"previewClose")):null,strip:box(strip),stripX:strip?.contentX,captures:root.captureCount(strip),framesReady:root.captureCount(strip,true),panelOpen:p.popouts.hasCurrent,
@@ -580,6 +590,40 @@ ShellRoot {
         check_targets(state())
         print('PASS: visible and scaled panel targets')
         print('PASS: overflow navigation without changing focus and active group reveal')
+        raise SystemExit(0)
+    if os.environ.get("HICS_TEST_PANEL_FOCUS"):
+        group=[a]+[launch(['kitty','--class','org.hics.Context','--title','Panel '+str(i),'sleep','100']) for i in range(4)]
+        command('panelTasks')
+        wait(lambda:(s:=state()).get('groupSize')==len(group) and s['taskBox']['visible'],'Missing panel tasks')
+        box=state()['taskBox']
+        x,y=box['x']+box['w']/2,box['y']+box['h']/2
+        move(x,y)
+        wait(lambda:state()['captures']>0,'Missing hover on panel task',5)
+        click(x,y,273)
+        wait(lambda:state()['taskOpen'],'Menu not open')
+        def tap(key):
+            send(keyboard,f'key {key} 1')
+            send(keyboard,f'key {key} 0')
+        tap(107)
+        wait(lambda:state()['taskFocus']==4,'End did not focus the last row')
+        tap(103)
+        wait(lambda:state()['taskFocus']==3,'Up did not focus the fourth row')
+        for _ in range(4):tap(106)
+        before=state()['taskPids']
+        def remove(pid):
+            next(p for p in group if p.pid==pid).terminate()
+            wait(lambda:pid not in state()['taskPids'],'Closed window remained in list')
+        remove(before[1])
+        wait(lambda:state()['taskFocus']==2,lambda:('Earlier row',state()['taskFocus'],state()['taskPids'],state()['taskOpen']),3)
+        remove(before[3])
+        wait(lambda:state()['taskFocus']==2,'Closing the focused row lost its neighbour',3)
+        remove(before[4])
+        wait(lambda:state()['taskFocus']==1,'Closing the last row lost its predecessor',3)
+        tap(28)
+        wait(lambda:not state()['taskOpen'] and json.loads(ctl('-j','activewindow')).get('pid')==before[2],
+             'Enter did not activate the surviving window',4)
+        assert sorted(state()['taskPids'])==sorted([before[0],before[2]])
+        print('PASS: closing earlier, selected and final rows preserves keyboard focus and clears the close action')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_PANEL_TASKS"):
         for i in range(11):

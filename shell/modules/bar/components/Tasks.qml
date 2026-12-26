@@ -510,6 +510,12 @@ StyledClippingRect {
                             radius: Tokens.rounding.large
                             id: menuBody
                             focus: true
+                            property Item focusedRow: null
+                            function restoreRow(index: int): void {
+                                if (!task.popupOpen || !activeFocus || focusedRow || pinButton.activeFocus || launchButton.activeFocus) return;
+                                const next = menuRows.itemAt(Math.min(index, menuRows.count - 1));
+                                if (next) next.forceActiveFocus(Qt.TabFocusReason);
+                            }
                             function reveal(item: Item): void {
                                 menuView.cancelFlick();
                                 const top = item.mapToItem(menuColumn, 0, 0).y;
@@ -588,6 +594,7 @@ StyledClippingRect {
 
                                     TaskMenuButton {
                                         id: pinButton
+                                        onActiveFocusChanged: if (activeFocus) menuBody.focusedRow = null
                                         objectName: "taskPinButton"
                                         width: parent.width
                                         visible: !!task.entry
@@ -600,6 +607,7 @@ StyledClippingRect {
 
                                     TaskMenuButton {
                                         id: launchButton
+                                        onActiveFocusChanged: if (activeFocus) menuBody.focusedRow = null
                                         width: parent.width
                                         visible: !!task.entry
                                         text: Tr.tr("Open new window")
@@ -609,12 +617,22 @@ StyledClippingRect {
                                     Repeater {
                                         id: menuRows
                                         model: ScriptModel { values: task.popupOpen && task.menuMode ? task.windows : [] }
+                                        onItemRemoved: (index, item) => {
+                                            if (!task.popupOpen || menuBody.focusedRow !== item) return;
+                                            menuBody.focusedRow = null;
+                                            menuBody.forceActiveFocus();
+                                            // Repeater reindexes the survivors after itemRemoved.
+                                            // Restore the title only, never the previous close action.
+                                            Qt.callLater(menuBody.restoreRow, index);
+                                        }
                                         delegate: Column {
                                             id: menuWindow
                                             activeFocusOnTab: true
-                                            Component.onDestruction: if (activeFocus && task?.popupOpen && menuBody) menuBody.forceActiveFocus()
                                             onActiveFocusChanged: {
-                                                if (activeFocus) menuBody.reveal(menuWindow);
+                                                if (activeFocus) {
+                                                    menuBody.focusedRow = menuWindow;
+                                                    menuBody.reveal(menuWindow);
+                                                }
                                                 else actions.selectedAction = null;
                                             }
                                             onYChanged: if (activeFocus) menuBody.reveal(menuWindow)
