@@ -2306,6 +2306,36 @@ function layouts.configure(value)
     if canvas and layouts.mode() == "canvas" then configure_canvas() end
 end
 
+local function canvas_float(window)
+    if not window.floating or not window.monitor then return end
+    local box = geometry(window)
+    if box.width <= 0 or box.height <= 0 then return end
+    local area = maximized_geometry(window)
+    -- Preserve deliberate offscreen placements. A previously visible window
+    -- should still fit if a panel moves or the usable area shrinks.
+    box.contained = box.x >= area.x - 1 and box.y >= area.y - 1
+        and box.x + box.width <= area.x + area.width + 1
+        and box.y + box.height <= area.y + area.height + 1
+    box.monitor_x, box.monitor_y = window.monitor.x, window.monitor.y
+    return box
+end
+
+local function restore_canvas_float(window, saved, record)
+    if not saved or not window.monitor or window.fullscreen ~= 0 then return end
+    if layouts.mode() == "stacking" and record and (record.maximized or record.snapped) then
+        -- Refit once titlebars are enabled again, without an intermediate
+        -- move to a stale slot or overwriting the unsnapped rectangle.
+        return
+    end
+    local box = {x=saved.x, y=saved.y, width=saved.width, height=saved.height}
+    if saved.monitor_x and saved.monitor_y then
+        box.x = box.x + window.monitor.x - saved.monitor_x
+        box.y = box.y + window.monitor.y - saved.monitor_y
+    end
+    if saved.contained then box = fit_geometry(window, box, 0) end
+    set_geometry(window, box)
+end
+
 local function restore_canvas_workspaces()
     -- Keep workspace IDs independently of the plugin's weak workspace refs.
     -- Native workspace objects can disappear while the shared canvas is active.
@@ -2316,10 +2346,8 @@ local function restore_canvas_workspaces()
                 move_to_workspace(window, saved.workspace)
             end
             if window.floating ~= saved.floating then float(window, saved.floating) end
-            if saved.floating and saved.geometry and window.fullscreen == 0 then
-                set_geometry(window, saved.geometry)
-            end
             local record = record_for(window)
+            if saved.floating then restore_canvas_float(window, saved.geometry, record) end
             if record then record.workspace = saved.workspace end
         end
     end
@@ -2340,6 +2368,7 @@ function layouts.set_mode(mode, reopen)
     cancel_snap()
     reset_overview()
     local previous = preferences.mode
+    local decorations_ready = false
     local ok, err = pcall(function()
         if previous == "canvas" and mode ~= "canvas" then
             -- Phantomat owns a separate native-layout snapshot. Closing restores
@@ -2349,6 +2378,12 @@ function layouts.set_mode(mode, reopen)
             preferences.mode = preferences.canvasReturnMode or "scrolling"
             if preferences.mode == "canvas" then preferences.mode = "scrolling" end
             set_native_overview_hooks(true)
+            if preferences.mode == "stacking" and mode == "stacking" then
+                -- The canvas hides headers. Fit restored floats using the
+                -- actual decoration policy of the destination mode.
+                refresh_decorations(false)
+                decorations_ready = true
+            end
             preserve_focus(function()
                 restore_canvas_workspaces()
                 if preferences.mode == "scrolling" then
@@ -2367,7 +2402,7 @@ function layouts.set_mode(mode, reopen)
                 for _, window in ipairs(hl.get_windows()) do
                     if eligible(window) then
                         canvas_snapshot.windows[window.address] = {id = window.stable_id, workspace = key(window.workspace),
-                            floating = window.floating, geometry = window.floating and geometry(window) or nil}
+                            floating = window.floating, geometry = canvas_float(window)}
                     end
                     if eligible(window) and not window.floating then
                         local record = record_for(window) or {id = window.stable_id}
@@ -2382,6 +2417,7 @@ function layouts.set_mode(mode, reopen)
             changing = true
             settle_animation()
             refresh_decorations(false)
+            decorations_ready = true
             configure_canvas()
             set_native_overview_hooks(false)
             plugin_action("overview", "open all")
@@ -2415,7 +2451,8 @@ function layouts.set_mode(mode, reopen)
         save()
         error(err)
     end
-    refresh_decorations(false)
+    if not decorations_ready then refresh_decorations(false) end
+    if previous == "canvas" and mode == "stacking" then layouts.refresh_maximized_windows() end
     workspace_animation()
     refresh_mode_bindings()
     save()

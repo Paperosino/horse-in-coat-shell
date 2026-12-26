@@ -73,6 +73,9 @@ ShellRoot {
   def window(pid):return next((w for w in json.loads(ctl('clients','-j')) if w['pid']==pid),None)
   def command(window,body):return ctl('eval','local w=hl.get_window('+json.dumps('address:'+window['address'])+');'+body)
   def action(w,op):return ctl('eval','hyprstack_layouts.action('+json.dumps(op)+','+json.dumps(w['address'])+')')
+  if os.environ.get('HICS_TEST_CANVAS_WORKAREA'):
+   ctl('plugin','load',str(base/'native/libspatialoverview.so'))
+   wait(lambda:ctl('repl','return type(hl.plugin.spatialoverview)')=='table','No canvas plugin')
   with (base/'panels.log').open('w') as log:panel=subprocess.Popen(['/usr/share/hics/qs/bin/hics-qs','-p',str(base/'panels.qml')],env=env,stdout=log,stderr=subprocess.STDOUT)
   wait(lambda:monitor()['reserved'][3]>=70,'Panel did not reserve bottom edge')
   for klass in ('org.hics.WorkareaFixture','code'):
@@ -124,6 +127,52 @@ ShellRoot {
     return max(abs(a-b) for a,b in zip(win['at']+win['size'],expected))<=1 and win['fullscreenClient']==0
    snap('bottom-right')
    wait(snapped,'Initial corner snap failed')
+   if os.environ.get('HICS_TEST_CANVAS_WORKAREA'):
+    def switch(mode):
+     assert ctl('repl',f'return hyprstack_layouts.set_mode("{mode}")')=='true'
+     wait(lambda:ctl('repl','return hyprstack_layouts.mode()').strip('"')==mode,'Mode switch failed')
+    switch('canvas')
+    reserve('right',108,True)
+    wait(lambda:monitor()['reserved'][2]>=108,'No new reservation on canvas')
+    switch('stacking')
+    wait(snapped,'Corner restored using the pre-canvas work area')
+    action(w,'drag-restore')
+    wait(lambda:window(app.pid)['at']+window(app.pid)['size']==[180,180,500,280],'Lost original floating rectangle')
+    action(w,'maximize-set')
+    wait(lambda:window(app.pid)['fullscreenClient']==1,'Maximize failed')
+    switch('canvas')
+    reserve('bottom',72,True)
+    wait(lambda:monitor()['reserved'][3]>=72,'No bottom dock on canvas')
+    switch('stacking')
+    def maximized():
+     client=window(app.pid)
+     return client['fullscreenClient']==1 and client['at'][1]+client['size'][1]==round(monitor()['height']/OUTPUT_SCALE)-72
+    wait(maximized,'Maximized window under dock on canvas exit')
+    action(w,'maximize-unset')
+    wait(lambda:window(app.pid)['at']+window(app.pid)['size']==[180,180,500,280],'Canvas replaced normal size')
+    print('PASS:',klass,'snapped and maximized windows refit on canvas exit',flush=True)
+    switch('canvas')
+    ctl('eval',f'hl.monitor({{output="WAYLAND-1",mode="1280x900@60",position="480x240",scale={OUTPUT_SCALE}}})')
+    wait(lambda:monitor()['x']==480,'Output did not move on canvas')
+    switch('stacking')
+    wait(lambda:window(app.pid)['at']==[660,420],'Canvas restored a float at stale global coordinates')
+    switch('canvas')
+    ctl('eval',f'hl.monitor({{output="WAYLAND-1",mode="1280x900@60",position="0x0",scale={OUTPUT_SCALE}}})')
+    wait(lambda:monitor()['x']==0,'Output did not return')
+    reserve('top',200,True)
+    wait(lambda:monitor()['reserved'][1]>=236,'No combined top reservation on canvas')
+    switch('stacking')
+    wait(lambda:window(app.pid)['at']==[180,236+bar],'Canvas restored a float under the top dock')
+    reserve('bottom',72,True)
+    wait(lambda:monitor()['reserved'][3]>=72,'Cannot reset dock')
+    command(w,'hl.dispatch(hl.dsp.window.move({window=w,x=-80,y=180,relative=false}))')
+    wait(lambda:window(app.pid)['at']==[-80,180],'Failed to place partially outside the display')
+    switch('canvas')
+    switch('stacking')
+    wait(lambda:window(app.pid)['at']==[-80,180],'Canvas reset intentional offscreen placement')
+    print('PASS:',klass,'canvas keeps monitor-relative positions, reservations and manual placement',flush=True)
+    app.terminate();app.wait(timeout=3)
+    continue
    if os.environ.get('HICS_TEST_SNAP_MONITOR') or os.environ.get('HICS_TEST_UNPLUG'):
     ctl('eval','hl.monitor({output="HICS-SIDE",mode="1600x1000@60",position="1280x0",scale=1})')
     assert ctl('output','create','headless','HICS-SIDE')=='ok'
