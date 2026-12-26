@@ -2987,28 +2987,31 @@ local function remember_canvas_focus(window)
     end
     table.insert(canvas_focus_history, 1, { address = window.address, id = window.stable_id })
 end
-local initial_focus_history = hl.get_windows()
-table.sort(initial_focus_history, function(a, b)
-    local left, right = a.focus_history_id, b.focus_history_id
-    return (left >= 0 and left or math.huge) > (right >= 0 and right or math.huge)
-end)
-for _, window in ipairs(initial_focus_history) do
-    if window.focus_history_id >= 0 then remember_canvas_focus(window) end
-end
-remember_canvas_focus(hl.get_active_window())
--- A newly mapped window is not a switch between two existing windows. Track
--- stable identities, not addresses alone, because addresses can be recycled.
+-- Initialise both focus trackers from one snapshot. Sorting once and
+-- appending in MRU order avoids scanning and shifting the history for
+-- every client during a config reload.
 local stack_seen, stack_previous = {}, nil
-for _, window in ipairs(hl.get_windows()) do
-    if window.mapped then stack_seen[window.address] = window.stable_id end
+do
+    local active = hl.get_active_window()
+    local recent = {}
+    for _, window in ipairs(hl.get_windows()) do
+        if window.mapped then stack_seen[window.address] = window.stable_id end
+        if eligible(window) and window.focus_history_id >= 0 then
+            recent[#recent + 1] = {address = window.address, id = window.stable_id, rank = window.focus_history_id}
+        end
+    end
+    table.sort(recent, function(a, b) return a.rank < b.rank end)
+    for _, entry in ipairs(recent) do
+        canvas_focus_history[#canvas_focus_history + 1] = {address = entry.address, id = entry.id}
+    end
+    if active and active.mapped then
+        stack_previous = {address = active.address, id = active.stable_id}
+        remember_canvas_focus(active)
+    end
 end
 hl.on("window.close", function(window)
     if window and windowIdentity.same(stack_seen[window.address], window.stable_id) then stack_seen[window.address] = nil end
 end)
-local initially_active = hl.get_active_window()
-if initially_active and initially_active.mapped then
-    stack_previous = {address = initially_active.address, id = initially_active.stable_id}
-end
 hl.on("window.active", function(window)
     local previous = stack_previous and hl.get_window("address:" .. stack_previous.address) or nil
     if previous and (not previous.mapped or not windowIdentity.same(previous.stable_id, stack_previous.id)) then previous = nil end
@@ -3740,7 +3743,10 @@ hl.on("window.close", function(window)
     local restore = layouts.mode() == "canvas" and recent and recent.address == window.address
         and windowIdentity.same(recent.id, window.stable_id)
     for i = #canvas_focus_history, 1, -1 do
-        if canvas_focus_history[i].address == window.address then table.remove(canvas_focus_history, i) end
+        local entry = canvas_focus_history[i]
+        if entry.address == window.address and windowIdentity.same(entry.id, window.stable_id) then
+            table.remove(canvas_focus_history, i)
+        end
     end
     if restore then
         canvas_focus_restore_pending = true
@@ -3766,6 +3772,12 @@ hl.on("window.close", function(window)
             end
         end, { timeout = 1, type = "oneshot" })
     end
+    local saved = canvas_snapshot.windows and canvas_snapshot.windows[window.address]
+    if saved and windowIdentity.same(saved.id, window.stable_id) then
+        canvas_snapshot.windows[window.address] = nil
+    end
+    local record = records[window.address]
+    if record and not windowIdentity.same(record.id, window.stable_id) then return end
     cancel_minimize(window)
     records[window.address] = nil
     save()
@@ -3778,10 +3790,14 @@ hl.on("config.reloaded", function()
 end)
 
 -- Runtime records survive config reloads, but never another compositor session.
-local live = {}
-for _, window in ipairs(hl.get_windows()) do live[window.address] = window.stable_id end
-for address, record in pairs(records) do
-    if not windowIdentity.same(live[address], record.id) then records[address] = nil end
+do
+    local live = {}
+    for _, window in ipairs(hl.get_windows()) do live[window.address] = window.stable_id end
+    for _, entries in ipairs({records, canvas_snapshot.windows}) do
+        for address, record in pairs(entries) do
+            if not windowIdentity.same(live[address], record.id) then entries[address] = nil end
+        end
+    end
 end
 -- Reloading during an animation completes the bookkeeping without losing an
 -- application in a tiny rectangle on the visible desktop.

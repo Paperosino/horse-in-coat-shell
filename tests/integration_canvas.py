@@ -137,13 +137,21 @@ try:
  def active():return json.loads(ctl('activewindow','-j')).get('address')
  # Deliberately use an order different from creation and spatial order.
  focus(ordered[0]);focus(ordered[3]);focus(ordered[2]);focus(ordered[1])
+ if os.getenv("HICS_TEST_RELOAD_FOCUS"):
+  assert ctl('reload')=='ok'
+  time.sleep(.6)
+  assert active()==ordered[1],(active(),ordered)
  close(ordered[1]);assert active()==ordered[2],(active(),ordered)
  print('PASS: closing the focused canvas window restores the most recently active window',flush=True)
+ state=Path(env['XDG_RUNTIME_DIR'])/('hics-layouts-'+sig+'.json')
+ def saved_windows():return json.loads(state.read_text())['canvas_snapshot']['windows']
+ assert ordered[1] not in saved_windows() and ordered[2] in saved_windows(),saved_windows()
  close(ordered[2]);assert active()==ordered[3],(active(),ordered)
  print('PASS: repeated closes follow activation order without recording compositor fallback focus',flush=True)
  # A background close must never move the keyboard focus or camera.
  close(ordered[0]);assert active()==ordered[3],(active(),ordered)
  close(ordered[3]);assert not active(),active()
+ assert not saved_windows(),saved_windows()
  print('PASS: closing a background or the last canvas window preserves valid focus',flush=True)
 
 
