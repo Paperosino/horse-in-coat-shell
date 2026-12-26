@@ -164,3 +164,19 @@ console.log("PASS weather providers, country search, coordinates and fallback or
     }
     console.log("PASS: overview follows reordered desktops and skips empty groups on Tab");
 }
+
+{
+    const layout = load("services/OverviewLayout.js");
+    const previous = [{workspace:1,address:"0x1",identity:"a"}];
+    const state = {windows:previous, workspaces:[1,2], input:{workspace:1,address:"0x1"}};
+    assert.equal(layout.acceptsClick(state,previous),true);
+    state.windows = [{...previous[0],identity:"b"}];
+    assert.equal(layout.acceptsClick(state,previous),false);
+    state.input.identity = "a";
+    assert.equal(layout.acceptsClick(state,state.windows),false);
+    state.input = {workspace:2,address:""};
+    assert.equal(layout.acceptsClick(state,previous),true);
+    state.workspaces = [1];
+    assert.equal(layout.acceptsClick(state,previous),false);
+    console.log("PASS: stale clicks cannot activate a replacement window or removed desktop");
+}

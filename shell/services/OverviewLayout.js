@@ -259,3 +259,13 @@ function desktopStrip(snapshot, width, height, selected) {
     var addButton = snapshot.canAdd ? {x:last.x + w + 10, y:last.y + (h-size)/2, width:size, height:size} : undefined;
     return {cards: cards, addButton:addButton, previews: previews, bottom: top + rows * (h + gap)};
 }
+
+// Older native modules only send the address. Resolve it against the scene
+// that the user actually clicked, never solely against the latest snapshot.
+function acceptsClick(state, previous) {
+    const input = state.input;
+    if (!input.address) return state.workspaces.includes(input.workspace);
+    const identity = input.identity ?? previous.find(w => w.address === input.address)?.identity;
+    return !!identity && state.windows.some(w => w.address === input.address &&
+        w.identity === identity && w.workspace === input.workspace);
+}

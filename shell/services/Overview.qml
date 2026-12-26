@@ -121,9 +121,16 @@ Singleton {
         const activate = activateSelection
             ? `hyprstack_layouts.overview_activate(${JSON.stringify(selectedAddress)}, ${JSON.stringify(selected?.identity ?? "")}, ${selectedWorkspace}, ${JSON.stringify(monitorName)}); ` : "";
         Hypr.extras.message(`eval ${activate}hyprstack_layouts.overview_scene("close", ${activateSelection}); hyprstack_layouts.set_overview(false)`);
+        // Closing the launcher changes launcherOpen synchronously. Do not send
+        // a new "show" after the native close command.
+        nativeStarted = false;
+        refreshDelay.stop();
+        refreshPending = false;
         if (launcherOpen) ShellState.setLauncher(ShellState.forScreen(screen),false);
         active = false;
-        nativeStarted = false;
+        lastScenePayload = "";
+        snapshot = {windows: [], workspaces: []};
+        selectedAddress = "";
     }
 
     function navigate(direction: string): void {
@@ -199,6 +206,10 @@ Singleton {
                     root.error = "";
                     if (state.input?.action) {
                         if (state.input.action === "accept") {
+                            if (!Layout.acceptsClick(state, previous)) {
+                                root.applyScene();
+                                return;
+                            }
                             root.selectedAddress = state.input.address ?? "";
                             root.selectedWorkspace = state.input.workspace ?? root.selectedWorkspace;
                             root.applyScene();
@@ -221,7 +232,7 @@ Singleton {
                     } else root.applyScene();
                 } catch (e) {
                     root.error = String(e);
-                    console.warn("Overview snapshot:", text.trim(), e);
+                    console.warn("Invalid overview snapshot", e.name);
                     root.close(false);
                 } finally {
                     if (root.refreshPending) {

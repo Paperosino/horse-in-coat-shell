@@ -314,7 +314,7 @@ class Scene {
                     const auto draggedWs = m_dragWorkspace;
                     const auto draggedIdentity = m_dragIdentity;
                     if (wasDrag) {
-                        const auto state = std::ranges::find_if(m_windows, [&](const auto& w) { return w.address == draggedAddr; });
+                        const auto state = std::ranges::find_if(m_windows, [&](const auto& w) { return w.address == draggedAddr && w.identity == draggedIdentity; });
                         if (state != m_windows.end()) {
                             auto dropped = m_dragFrame;
                             dropped.x += m_dragDrawn.x-m_dragStart.x;
@@ -402,7 +402,7 @@ class Scene {
                         dispatch("overviewPointer");
                         return;
                     } else {
-                        m_input = {{"action", "accept"}, {"address", draggedAddr}, {"workspace", draggedWs}};
+                        m_input = {{"action", "accept"}, {"address", draggedAddr}, {"identity", draggedIdentity}, {"workspace", draggedWs}};
                         dispatch("overviewPointer");
                         return;
                     }
