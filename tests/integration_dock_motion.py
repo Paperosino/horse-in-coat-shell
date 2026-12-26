@@ -188,7 +188,11 @@ ShellRoot {
             assert min(s.get('scale',1) for s in samples)<.94 and max(s.get('scale',1) for s in samples)>1.03,('No icon squash/rebound',samples)
         assert windows()[0]['workspace']['name'].startswith('special:')
         send('button',272,1);send('button',272,0);time.sleep(.8)
-        assert not windows()[0]['workspace']['name'].startswith('special:')
+        restored=windows()[0]
+        assert restored['workspace']['id']==before['workspace']['id'],(
+            'Second dock click did not restore the original workspace',before['workspace'],
+            restored['workspace'],target,ui_state(),state())
+        assert json.loads(ctl('-j','activewindow')).get('address')==address,('Restored window lost focus',ui_state())
         print('PASS: left click on a raised icon minimizes/restores the real window' +
               (' (icon impulse not measured)' if os.environ.get('HICS_TEST_SKIP_IMPULSE')=='1' else ' and triggers icon absorption'),flush=True)
         # Repeat through the actual dock with an unpinned application on a
