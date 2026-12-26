@@ -16217,3 +16217,9 @@ msgstr "Анимировать переходы камеры"
 
 msgid "Disabled while reduced motion is on"
 msgstr "Отключено, пока действует режим уменьшенного движения"
+
+msgid "Window previews in the dock menu"
+msgstr "Предпросмотр окон в меню дока"
+
+msgid "Hover over a window title for one second to see its preview"
+msgstr "Задержите указатель на названии окна на секунду, чтобы увидеть его миниатюру"

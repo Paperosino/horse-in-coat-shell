@@ -9,6 +9,11 @@ Singleton {
     id: root
 
     property bool enabled: false
+    property bool windowPreviews: true
+    function setWindowPreviews(value: bool): void {
+        windowPreviews = value;
+        persist();
+    }
     property bool autoHide: false
     function setAutoHide(value: bool): void {
         autoHide = value;
@@ -80,7 +85,7 @@ Singleton {
 
     function persist(): void {
         if (loaded)
-            storage.setText(JSON.stringify({ notificationBadges: notificationBadges, badgeSource: badgeSource, enabled: enabled, autoHide: autoHide, position: position, iconSize: iconSize, menuButtonPosition: menuButtonPosition, animations: animations, windowAnimations: windowAnimations, lift: lift, magnification: magnification, spread: spread, damping: damping, animationDuration: animationDuration }));
+            storage.setText(JSON.stringify({ windowPreviews: windowPreviews, notificationBadges: notificationBadges, badgeSource: badgeSource, enabled: enabled, autoHide: autoHide, position: position, iconSize: iconSize, menuButtonPosition: menuButtonPosition, animations: animations, windowAnimations: windowAnimations, lift: lift, magnification: magnification, spread: spread, damping: damping, animationDuration: animationDuration }));
     }
 
     FileView {
@@ -93,6 +98,7 @@ Singleton {
         onLoaded: {
             try {
                 const data = JSON.parse(text());
+                root.windowPreviews = data.windowPreviews !== false;
                 root.notificationBadges = data.notificationBadges !== false;
                 root.badgeSource = ["both", "applications", "notifications"].includes(data.badgeSource) ? data.badgeSource : "both";
                 root.enabled = data.enabled === true;

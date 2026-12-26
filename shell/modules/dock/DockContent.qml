@@ -306,14 +306,23 @@ Item {
     property var previewWindow: null
     property var hoveredWindow: null
     property bool previewWarm: false
+    readonly property bool previewsAllowed: menuOpen && DockConf.windowPreviews && !Presentation.privateOn(screen)
+    onPreviewsAllowedChanged: if (!previewsAllowed) resetPreview()
+    function resetPreview(): void {
+        previewDelay.stop();
+        previewReset.stop();
+        hoveredWindow = previewWindow = null;
+        previewWarm = false;
+    }
     function hoverWindow(window): void {
+        if (!previewsAllowed || !window) return;
         hoveredWindow = window;
         previewReset.stop();
         if (previewWarm) previewWindow = window;
         else previewDelay.restart();
     }
     function leaveWindow(window): void {
-        if (hoveredWindow !== window) return;
+        if (!previewsAllowed || hoveredWindow !== window) return;
         hoveredWindow = null;
         previewDelay.stop();
         previewReset.restart();
@@ -326,7 +335,7 @@ Item {
     property var menuTask: null
     property bool menuOpen: false
     onMenuTaskChanged: if (menuOpen && !menuTask) closeMenu()
-    function closeMenu(): void { menuOpen = false; previewDelay.stop(); previewReset.stop(); hoveredWindow = previewWindow = null; previewWarm = false; }
+    function closeMenu(): void { menuOpen = false; resetPreview(); }
     function closePopups(): void { listOpen = false; closeMenu(); }
     function dismissOutside(item: Item, x: real, y: real): void {
         if (!menuOpen && !listOpen) return;
@@ -970,7 +979,7 @@ Item {
 
     Item {
         id: windowPreview
-        readonly property bool requested: root.menuOpen && !!root.previewWindow && taskMenu.visible && !Presentation.privateOn(root.screen)
+        readonly property bool requested: root.previewsAllowed && !!root.previewWindow && taskMenu.visible && fits
         property var heldWindow: null
         property var requestedWindow: root.previewWindow
         property real contentOpacity: 1
@@ -982,17 +991,20 @@ Item {
         property real reveal: requested ? 1 : 0
         Behavior on reveal { enabled: root.menuOpen; Anim { type: Anim.FastSpatial } }
         onRevealChanged: if (reveal < 0.001 && !requested) heldWindow = null
-        readonly property bool opensRight: x >= taskMenu.x
+        // Keep the shared edge and input mask inside the available viewport.
+        readonly property real seam: 14 * Tokens.scale
+        readonly property real leftSpace: root.x + taskMenu.x + seam
+        readonly property real rightSpace: root.maxWidth - root.x - taskMenu.x - taskMenu.width + seam
+        readonly property bool opensRight: rightSpace >= 320 * Tokens.scale || rightSpace >= leftSpace
+        readonly property bool fits: width >= 120 * Tokens.scale && height >= 100 * Tokens.scale
         readonly property real revealX: opensRight ? 0 : width * (1 - reveal)
         readonly property real revealWidth: width * reveal
-        visible: root.menuOpen && taskMenu.visible && !Presentation.privateOn(root.screen) && (requested || reveal > 0.001)
-        width: Math.min(320 * Tokens.scale, root.screen.width - 32 * Tokens.scale)
-        height: 200 * Tokens.scale
-        // The reveal and background grow together from the menu's shared edge.
-        x: taskMenu.x + taskMenu.width + width - 14 * Tokens.scale <= root.maxWidth - root.x
-            ? taskMenu.x + taskMenu.width - 14 * Tokens.scale : taskMenu.x - width + 14 * Tokens.scale
+        visible: root.previewsAllowed && fits && taskMenu.visible && (requested || reveal > 0.001)
+        width: Math.max(0, Math.min(320 * Tokens.scale, Math.max(leftSpace, rightSpace)))
+        height: Math.min(200 * Tokens.scale, root.viewportHeight)
+        x: opensRight ? taskMenu.x + taskMenu.width - seam : taskMenu.x - width + seam
         y: Math.max(-root.y, Math.min(root.viewportHeight - root.y - height, taskMenu.y))
-        HoverHandler { onHoveredChanged: { if (hovered) previewReset.stop(); else if (!root.hoveredWindow) previewReset.restart(); } }
+        HoverHandler { onHoveredChanged: { if (hovered) previewReset.stop(); else if (root.previewsAllowed && !root.hoveredWindow) previewReset.restart(); } }
         Item {
             x: windowPreview.revealX; width: windowPreview.revealWidth; height: windowPreview.height
             clip: true
@@ -1012,7 +1024,7 @@ Item {
                     clip: true
                     Loader {
                         anchors.fill: parent
-                        active: windowPreview.visible && !!windowPreview.heldWindow?.wayland
+                        active: windowPreview.visible && !!windowPreview.heldWindow?.wayland && !!taskMenu.selectedTask.windows?.includes(windowPreview.heldWindow)
                         sourceComponent: ScreencopyView {
                             objectName: "dockWindowCapture"
                             captureSource: windowPreview.heldWindow?.wayland ?? null
@@ -1028,7 +1040,7 @@ Item {
                             }
                         }
                     }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (windowPreview.requested && windowPreview.heldWindow) taskMenu.selectedTask.act("dock-activate", windowPreview.heldWindow); } }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (windowPreview.requested && windowPreview.heldWindow && taskMenu.selectedTask.windows?.includes(windowPreview.heldWindow)) taskMenu.selectedTask.act("dock-activate", windowPreview.heldWindow); } }
                 }
             }
         }

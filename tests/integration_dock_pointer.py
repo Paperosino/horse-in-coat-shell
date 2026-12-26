@@ -64,6 +64,8 @@ ShellRoot {
  function box(item) {const p=item.mapToItem(win.contentItem,0,0);return {x:p.x,y:p.y,w:item.width,h:item.height,text:item.text??""};}
  FileView {id:status;path:STATE;printErrors:false}
  FileView {path:CONTROL;watchChanges:true;printErrors:false;onFileChanged:reload();onLoaded:{
+  if(text()==="noPreview")DockConf.setWindowPreviews(false);
+  if(text()==="allowPreview")DockConf.setWindowPreviews(true);
   if(text()==="overview")Overview.toggle();
   if(text()==="second")Overview.selectWorkspace(2);
   if(text()==="badges")badgeEmitter.running=true;
@@ -314,6 +316,24 @@ ShellRoot {
             wait_for(lambda s:s.get('open') and len(s.get('titles',[]))==2)
             time.sleep(.7)
             return read()
+        if os.environ.get('HICS_DOCK_MENU_LIFETIME'):
+            menu=open_menu()
+            title=menu['titles'][0]
+            send('move',title['x']+30,title['y']+title['h']/2)
+            wait_for(lambda s:s.get('hasContent'),4)
+            control.write_text('noPreview')
+            wait_for(lambda s:s.get('open') and not s.get('preview') and not s.get('captureGeometry'))
+            assert not json.loads((base/'config/hics/dock.json').read_text())['windowPreviews']
+            title=read()['titles'][1]
+            send('move',title['x']+30,title['y']+title['h']/2)
+            time.sleep(1.3)
+            assert not read()['captureGeometry'] and not read()['preview']
+            control.write_text('allowPreview')
+            wait_for(lambda s:json.loads((base/'config/hics/dock.json').read_text())['windowPreviews'])
+            terminal.terminate();terminal2.terminate()
+            wait_for(lambda s:s.get('open') is False and not s.get('buttons'))
+            print('PASS: disabling previews releases capture and last client exit closes the menu')
+            raise SystemExit(0)
         # Exercise the same private workspace and state used by layouts.lua.
         records = {}
         runtime = Path(env['XDG_RUNTIME_DIR']) / ('hics-layouts-'+instance['instance']+'.json')

@@ -71,6 +71,13 @@ PageBase {
                 enabled: DockConf.enabled
                 onToggled: DockConf.setAutoHide(checked)
             }
+            ToggleRow {
+                text: Tr.tr("Window previews in the dock menu")
+                subtext: Tr.tr("Hover over a window title for one second to see its preview")
+                enabled: DockConf.enabled
+                checked: DockConf.windowPreviews
+                onToggled: DockConf.setWindowPreviews(checked)
+            }
             SelectRow {
                 label: Tr.tr("Position")
                 menuItems: root.positionItems
