@@ -66,6 +66,8 @@ ShellRoot {
  function box(item) {const p=item.mapToItem(win.contentItem,0,0);return {x:p.x,y:p.y,w:item.width,h:item.height,text:item.text??""};}
  FileView {id:status;path:STATE;printErrors:false}
  FileView {path:CONTROL;watchChanges:true;printErrors:false;onFileChanged:reload();onLoaded:{
+  if(text()==="private"){Presentation.hidePrivateContent=true;Presentation.begin(win.screen.name);}
+  if(text()==="public")Presentation.end();
   if(text()==="noPreview")DockConf.setWindowPreviews(false);
   if(text()==="allowPreview")DockConf.setWindowPreviews(true);
   if(text()==="overview")Overview.toggle();
@@ -226,6 +228,10 @@ ShellRoot {
         print('PASS: unpinned special-workspace windows remain grouped in dock',flush=True)
         control.write_text('badge-history')
         wait_for(lambda s:any(b.get('badgeCount')==1 for b in s.get('buttons',[])))
+        control.write_text('private')
+        wait_for(lambda s:any(b.get('key')=='fixture-dock' and b.get('badgeCount')==0 for b in s.get('buttons',[])))
+        control.write_text('public')
+        wait_for(lambda s:any(b.get('key')=='fixture-dock' and b.get('badgeCount')==1 for b in s.get('buttons',[])))
         control.write_text('badges')
         wait_for(lambda s:any(b.get('badgeCount')==12 for b in s.get('buttons',[])))
         wait_for(lambda s:any(b.get('badgeCount')==120 for b in s.get('buttons',[])))
@@ -340,6 +346,16 @@ ShellRoot {
             wait_for(lambda s:s.get('previewTitle')==selected['titleNames'][1],.9)
             keys([102])
             wait_for(lambda s:s.get('previewTitle')==selected['titleNames'][0],.9)
+            control.write_text('private')
+            hidden=wait_for(lambda s:s.get('open') and not s.get('captureGeometry') and not s.get('preview'),3)
+            assert hidden['titleNames'] in (['Window 1','Window 2'],['Окно 1','Окно 2']),hidden['titleNames']
+            control.write_text('public')
+            wait_for(lambda s:s.get('titleNames')==selected['titleNames'],3)
+            keys([107])
+            wait_for(lambda s:s.get('hasContent') and s.get('previewTitle')==selected['titleNames'][1],4)
+            keys([102])
+            wait_for(lambda s:s.get('previewTitle')==selected['titleNames'][0],.9)
+            print('PASS: private dock labels, capture release and restored previews',flush=True)
             victim=terminal2 if selected['titleNames'][0].endswith(' B') else terminal
             victim.terminate()
             wait_for(lambda s:s.get('open') and len(s.get('titles',[]))==1)
