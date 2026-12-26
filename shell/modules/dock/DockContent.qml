@@ -396,7 +396,6 @@ Item {
 
     readonly property real listNaturalWidth: Math.max(Tokens.sizes.launcher.itemWidth,LauncherPrefs.layout==="grid" ? LauncherPrefs.columns*96*Tokens.scale : LauncherPrefs.layout==="tiles" ? 604*Tokens.scale : 0) + Tokens.padding.large * 2
     readonly property int popupGap: Math.round(8 * Tokens.scale)
-    readonly property var appEntries: ApplicationCatalogue.applications.values
     property bool listOpen: false
 
     property string draggedKey: ""
@@ -442,44 +441,8 @@ Item {
         listOpen = false;
     }
 
-    readonly property var startupEntries: {
-        const entries = new Map();
-        for (const entry of appEntries) {
-            const key = entry.startupClass?.toLowerCase();
-            if (key && !entries.has(key)) entries.set(key, entry);
-        }
-        return entries;
-    }
-    function lookup(app: string): var {
-        return startupEntries.get(app.toLowerCase())
-            ?? ApplicationCatalogue.heuristicLookup(app)
-            ?? ApplicationCatalogue.heuristicLookup(app.replace(/-browser$/, ""))
-            ?? ApplicationCatalogue.heuristicLookup(app.replace(/\.desktop$/, "").split(".").pop());
-    }
-
-    readonly property var groups: {
-        if (!DockConf.enabled || !screen) return [];
-        const groups = new Map();
-        const windows = Hypr.taskWindows(screen).slice().sort((a, b) =>
-            a.lastIpcObject.stableId.localeCompare(b.lastIpcObject.stableId));
-        for (const window of windows) {
-            const app = window.lastIpcObject.class;
-            const entry = lookup(app);
-            const key = entry?.id ?? app.toLowerCase();
-            if (!groups.has(key))
-                groups.set(key, { app: app, key: key, entry: entry, windows: [] });
-            groups.get(key).windows.push(window);
-        }
-        for (const key of Taskbar.pinned) {
-            if (groups.has(key)) continue;
-            const entry = ApplicationCatalogue.byId(key) ?? lookup(key);
-            if (entry) groups.set(key, { app: key, key: key, entry: entry, windows: [] });
-        }
-        return Array.from(groups.values()).sort((a, b) => {
-            const ai = Taskbar.order.indexOf(a.key), bi = Taskbar.order.indexOf(b.key);
-            return (ai < 0 ? 100000 : ai) - (bi < 0 ? 100000 : bi);
-        });
-    }
+    readonly property var taskModel: DockConf.enabled ? ShellState.componentsFor(screen)?.taskModel : null
+    readonly property var groups: taskModel?.groups ?? []
 
     visible: DockConf.enabled && panelVisible
     implicitWidth: Math.min(maxWidth, dock.implicitWidth)
@@ -604,7 +567,7 @@ Item {
 
                         required property string modelData
 
-                        readonly property var group: root.groups.find(g => g.key === modelData) ?? ({key:modelData,app:modelData,windows:[],entry:null})
+                        readonly property var group: root.taskModel?.byKey.get(modelData) ?? ({key:modelData,app:modelData,windows:[],entry:null})
                         readonly property var windows: group?.windows ?? []
                         readonly property bool active: windows.some(w => w === Hypr.activeToplevel && !Hypr.isMinimized(w))
                         readonly property bool allMinimized: windows.length > 0 && windows.every(w => Hypr.isMinimized(w))

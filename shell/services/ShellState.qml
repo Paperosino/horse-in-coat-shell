@@ -164,6 +164,17 @@ Singleton {
         property var panels
         property var overview
 
+        // One task model per output, shared by the dock and task strips.
+        readonly property bool needsTasks: !!panels && (DockConf.enabled || (Hypr.stacking
+            && (bar?.content?.rowEntries?.some(item => item.entryId === "tasks")
+                || ExtraPanels.panels.some(panel => panel.screen === modelData.name))))
+        readonly property var taskInput: needsTasks ? Taskbar.inputs(modelData) : null
+        property var taskModel: null
+        onTaskInputChanged: {
+            const next = Taskbar.reconcile(taskInput, taskModel);
+            if (next !== taskModel) taskModel = next;
+        }
+
         function find(name: string, rootItem: Item): var {
             return CUtils.findChild(rootItem ?? rootWindow?.contentItem, name);
         }

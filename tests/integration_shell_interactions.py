@@ -273,6 +273,7 @@ ShellRoot {
     return true;
  }
  function box(item){if(!item)return null;const p=item.mapToItem(win.contentItem,0,0);return {x:p.x,y:p.y,w:item.width,h:item.height,visible:item.visible};}
+ property var previousGroups
  IpcHandler {
   target:"interactions"
   function wake():string {
@@ -420,6 +421,15 @@ ShellRoot {
    if(value==="micMute")panels.osd.show("sourceMuted");
    if(value==="brightness")panels.osd.show("brightness");
    if(value==="audio"){root.checkAudio=true;panels.popouts.currentName="audio";panels.popouts.currentCenter=win.width-100;panels.popouts.hasCurrent=true;panels.osd.show();}
+  }
+  function groupState():string {
+   const bar=find(win.bar,"taskbarTasks"),dock=ShellState.componentsFor(win.screen).panels.dock;
+   const groups=bar?.groups ?? [];
+   const summarize=list=>list.map(g=>[g.key,g.windows.map(w=>w.lastIpcObject.pid)]);
+   const same=root.previousGroups===groups;
+   root.previousGroups=groups;
+   return JSON.stringify({bar:summarize(groups),dock:summarize(dock.groups),same,
+       shared:groups===dock.groups,active:Hypr.activeToplevel?.lastIpcObject.pid});
   }
   function snapSerial():int {return snapPicker.offer?.serial ?? 0;}
   function desktopIds():string {
@@ -590,6 +600,40 @@ ShellRoot {
         check_targets(state())
         print('PASS: visible and scaled panel targets')
         print('PASS: overflow navigation without changing focus and active group reveal')
+        raise SystemExit(0)
+    if os.environ.get("HICS_TEST_TASK_GROUPS"):
+        command('panelTasks')
+        def groups():return json.loads(ipc('groupState'))
+        wait(lambda:len(groups()['bar'])==2,'Missing two initial groups')
+        c=launch(['kitty','--class','org.hics.Context','sleep','100'])
+        wait(lambda:len(groups()['bar'][0][1])==2,'Second window did not join the first app')
+        original=groups()
+        a.terminate()
+        wait(lambda:window(a) is None and all(a.pid not in pids for key,pids in groups()['bar']),'First client remained')
+        expected=[[original['bar'][0][0],[c.pid]],original['bar'][1]]
+        wait(lambda:groups()['bar']==expected and groups()['dock']==expected,lambda:('Reordered surviving groups',groups()),3)
+        assert groups()['shared']
+        for p in (b,c,b):
+            ctl('repl','hl.dispatch(hl.dsp.focus({window=hl.get_window('+json.dumps('address:'+window(p)['address'])+')}))')
+            wait(lambda:json.loads(ctl('-j','activewindow')).get('pid')==p.pid,'Focus failed')
+            wait(lambda:state()['groupActive']==(0 if p is c else -1),'Shell lost focus')
+            assert groups()['same'],'Focus rebuilt unchanged window groups'
+        dock=base/'config/hics/dock.json'
+        dock.write_text('{"enabled":false}')
+        wait(lambda:not groups()['dock'] and groups()['bar']==expected,'Disabling dock affected panel')
+        d=launch(['kitty','--class','org.hics.Context','sleep','60'])
+        wait(lambda:len(groups()['bar'][0][1])==2,'Panel stopped tracking new clients')
+        dock.write_text('{"enabled":true}')
+        wait(lambda:groups()['shared'] and len(groups()['dock'])==2,'Dock did not rejoin panel')
+        (base/'config/hics/taskbar.json').write_text(json.dumps({'order':[expected[1][0],expected[0][0]]}))
+        wait(lambda:groups()['bar'][0][1]==[b.pid] and groups()['shared'],'Explicit order did not win')
+        shortcut=base/'user-data/applications/org.hics.Late.desktop'
+        shortcut.write_text('[Desktop Entry]\nType=Application\nName=Late fixture\nExec=kitty\nStartupWMClass=org.hics.ContextB\n')
+        wait(lambda:any(key=='org.hics.Late' and pids==[b.pid] for key,pids in groups()['dock']),
+             'Installing an app did not refresh the startup class',5)
+        shortcut.unlink()
+        wait(lambda:groups()['bar'][0]==expected[1] and groups()['shared'],'Removing the shortcut left a stale entry')
+        print('PASS: shared groups, stable first-client exit, focus changes, disabled dock, reordering and catalogue reload')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_PANEL_FOCUS"):
         group=[a]+[launch(['kitty','--class','org.hics.Context','--title','Panel '+str(i),'sleep','100']) for i in range(4)]

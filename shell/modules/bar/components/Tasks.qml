@@ -4,7 +4,6 @@ import QtQuick
 import "../../../utils/scripts/wheel.js" as WheelSteps
 import QtQuick.Layouts
 import Quickshell
-import Hyprstack.Services
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Widgets
@@ -23,7 +22,6 @@ StyledClippingRect {
     required property real maxWidth
     required property BarPopouts.Wrapper popouts
     readonly property alias buttons: taskRepeater
-    readonly property var appEntries: ApplicationCatalogue.applications.values
     property Item coordinateRoot: parent
     property Item popupTask: null
     property string draggedKey: ""
@@ -45,13 +43,6 @@ StyledClippingRect {
         return active;
     }
 
-    function lookup(app: string): var {
-        return appEntries.find(e => !!e.startupClass && e.startupClass.toLowerCase() === app.toLowerCase())
-            ?? ApplicationCatalogue.heuristicLookup(app)
-            ?? ApplicationCatalogue.heuristicLookup(app.replace(/-browser$/, ""))
-            ?? ApplicationCatalogue.heuristicLookup(app.replace(/\.desktop$/, "").split(".").pop());
-    }
-
     function updateDrag(x: real): void {
         dragX = Math.max(0, Math.min(width - dragWidth, x - dragWidth / 2));
         dropKey = "";
@@ -71,11 +62,15 @@ StyledClippingRect {
         Qt.callLater(() => Taskbar.move(key, target, after, groups.map(g => g.key)));
     }
 
+    readonly property point monitorOrigin: {
+        const output = Hypr.monitorFor(screen)?.lastIpcObject;
+        return Qt.point(output?.x ?? screen?.x ?? 0, output?.y ?? screen?.y ?? 0);
+    }
+    onMonitorOriginChanged: Qt.callLater(reportTargets)
     function reportTargets(): void {
         if (!Hypr.stacking || !visible || !screen || !QsWindow.window) return;
         const targets = [];
-        const monitor = Hypr.monitorFor(screen)?.lastIpcObject;
-        const originX = monitor?.x ?? screen.x, originY = monitor?.y ?? screen.y;
+        const originX = monitorOrigin.x, originY = monitorOrigin.y;
         const viewport = taskFlickable;
         const content = QsWindow.window.contentItem;
         // Map the viewport once. Its row is unscaled internally, but the
@@ -126,29 +121,8 @@ StyledClippingRect {
     Connections {target:Hypr;function onConfigReloaded(){root.lastTargets="";Qt.callLater(root.reportTargets);}}
     onGroupsChanged: Qt.callLater(reportTargets)
     onWidthChanged: Qt.callLater(reportTargets)
-    readonly property var groups: {
-        if (!visible || !screen) return [];
-        const groups = new Map();
-        const windows = Hypr.taskWindows(screen).slice().sort((a, b) =>
-            a.lastIpcObject.stableId.localeCompare(b.lastIpcObject.stableId));
-        for (const window of windows) {
-            const app = window.lastIpcObject.class;
-            const entry = lookup(app);
-            const key = entry?.id ?? app.toLowerCase();
-            if (!groups.has(key))
-                groups.set(key, { app: app, key: key, entry: entry, windows: [] });
-            groups.get(key).windows.push(window);
-        }
-        for (const key of Taskbar.pinned) {
-            if (groups.has(key)) continue;
-            const entry = ApplicationCatalogue.byId(key) ?? lookup(key);
-            if (entry) groups.set(key, { app: key, key: key, entry: entry, windows: [] });
-        }
-        return Array.from(groups.values()).sort((a, b) => {
-            const ai = Taskbar.order.indexOf(a.key), bi = Taskbar.order.indexOf(b.key);
-            return (ai < 0 ? 100000 : ai) - (bi < 0 ? 100000 : bi);
-        });
-    }
+    readonly property var taskModel: visible ? ShellState.componentsFor(screen)?.taskModel : null
+    readonly property var groups: taskModel?.groups ?? []
 
     implicitWidth: Math.min(maxWidth, taskRow.implicitWidth + Tokens.padding.extraSmall * 2)
     implicitHeight: 40 * Tokens.scale
@@ -257,7 +231,7 @@ StyledClippingRect {
                     onWidthChanged: Qt.callLater(root.reportTargets)
 
                     required property string modelData
-                    readonly property var group: root.groups.find(g => g.key === modelData)
+                    readonly property var group: root.taskModel?.byKey.get(modelData)
                     readonly property var windows: group?.windows ?? []
                     readonly property bool active: windows.some(w => w === Hypr.activeToplevel && !Hypr.isMinimized(w))
                     readonly property bool minimizing: windows.some(w => Hypr.windowState(w).minimized?.animating)
