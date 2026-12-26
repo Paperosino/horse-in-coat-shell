@@ -263,6 +263,23 @@ assert h.prepare(False,{})=={}
         self.assertFalse(result['trialPending'])
         self.assertEqual(result['status']['startup'],'explicit')
 
+    def test_trials_survive_restarts_without_a_running_ui(self):
+        subprocess.run([sys.executable,'-c',"""import healing_startup as h
+for n in range(14):
+    h.request(True,'qml')
+    token=h.prepare(False,{})['HICS_CACHE_TRIAL']
+    h.complete(token,'ready')
+h.request(True,'graphics')
+h.complete(h.prepare(False,{})['HICS_CACHE_TRIAL'],'crashed')
+assert len(h.receipts())==12
+"""],env=self.env,check=True)
+        result=self.worker('trial-status')
+        self.assertEqual(len(result['events']),1)
+        self.assertEqual(result['history'][0]['state'],'crashed')
+        self.assertEqual(len(result['history']),12)
+        self.assertTrue(all(r['state']=='incomplete' for r in result['history'][1:]))
+        self.assertEqual(result['history'],self.worker('status')['history'])
+
     def test_scoped_trial_recurrence_and_followup(self):
         for scope in ('graphics','qml'):
             self.assertEqual(self.worker('trial','on',scope)['trialScope'],scope)

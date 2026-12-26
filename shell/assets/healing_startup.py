@@ -60,20 +60,36 @@ def prepare(safe,record):
     if scope!='qml' and not any(k in os.environ for k in ('QSG_RHI_PIPELINE_CACHE_LOAD','QSG_RHI_PIPELINE_CACHE_SAVE',
                                          'QSG_RHI_DISABLE_DISK_CACHE','QSG_RHI_DISABLE_SHADER_DISK_CACHE','QT_DISABLE_SHADER_DISK_CACHE')):
         overrides['QSG_RHI_DISABLE_DISK_CACHE']='1'
-    if once:
-        request(False)
+    prior=receipts()[:11]
     token=os.urandom(16).hex()
     atomic_json(RESULT,dict(id=token,stamp=int(time.time()),rule='startup',state='trial' if overrides else 'explicit',files=[],
-                            caches=list(overrides)),private=True)
+                            caches=list(overrides),prior=prior),private=True)
+    if once:
+        request(False)
     if not overrides:
         return {}
     return dict(overrides,HICS_CACHE_TRIAL=token,HICS_TRIAL_KEYS=','.join(overrides))
 
 
-def receipt():
-    row=read_json(RESULT)
+def receipt(row=None):
+    if row is None:
+        row=read_json(RESULT)
+    if not isinstance(row,dict):
+        return None
     if (row.get('rule')=='startup' and row.get('state') in ('trial','ready','unhealthy','interrupted','explicit','stable','crashed','incomplete')
             and isinstance(row.get('stamp'),int) and 0<=time.time()-row['stamp']<7*86400
             and isinstance(row.get('id'),str) and len(row['id'])==32):
-        return dict(id=row['id'],rule='startup',state=row['state'],stamp=row['stamp'],files=[],scope=mode(row.get('caches') or []))
+        caches=row.get('caches')
+        scope=mode(caches) if isinstance(caches,list) else row.get('scope')
+        if scope not in ('normal','both','graphics','qml'):
+            return None
+        return dict(id=row['id'],rule='startup',state=row['state'],stamp=row['stamp'],files=[],scope=scope)
     return None
+
+
+def receipts():
+    # Keep terminal results even if the UI did not run between launches.
+    row=read_json(RESULT)
+    prior=row.get('prior')
+    rows=[row]+(prior[:11] if isinstance(prior,list) else [])
+    return [entry for item in rows if (entry:=receipt(item))]

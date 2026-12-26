@@ -244,16 +244,20 @@ def process(op,key='',value='',context=None):
                     state='conflict'
             report(row,state)
 
-    trial=startup_trial.receipt()
-    if trial:
+    trials=startup_trial.receipts()
+    if trials:
+        trial=trials[0]
         status['startup']=trial['state']
-        current=next((r for r in history if r['id']==trial['id']),None)
-        if current:
-            current.update(trial)
-        elif not journal.get('lastTrial')==trial['id']:
-            history.append(trial)
-            history.sort(key=lambda r:r['stamp'],reverse=True)
-            journal['lastTrial']=trial['id']
+        indexed={r['id']:r for r in history}
+        for entry in trials:
+            current=indexed.get(entry['id'])
+            if current is None:
+                indexed[entry['id']]=entry
+                history.append(entry)
+            elif current['rule']=='startup':
+                current.update(entry)
+        order={r['id']:i for i,r in enumerate(trials)}
+        history.sort(key=lambda r:(-r['stamp'],order.get(r['id'],len(order))))
         if (op in ('auto','trial-status') and trial['state']!='trial'
                 and journal.get('notifiedTrial')!=[trial['id'],trial['state']]):
             events.append(trial)
