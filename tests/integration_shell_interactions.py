@@ -1242,6 +1242,44 @@ ShellRoot {
             assert reply=="true",reply
             if assist: wait(lambda:'snap-assist' in ctl('layers'),'No picker')
         wait(lambda:state()["snapReady"]==2,"No shell clients")
+        if os.environ.get("HICS_TEST_SNAP_SWAP"):
+            def act(proc,op):
+                w=window(proc)
+                ctl('eval','hyprstack_layouts.action('+','.join(json.dumps(v) for v in (op,w['address'],w['stableId']))+')')
+            def swap():
+                command('openOverview')
+                wait(lambda:state()['nativeOverview'] and len(state()['overviewFrames'])==2,'No swap candidates')
+                wait(lambda:json.loads(ctl('repl','return hyprstack_layouts.overview_scene("status")'))['progress']>.99,'Scene not ready')
+                scene=state()
+                frames=scene['overviewFrames']
+                width,height=scene['overviewSize']
+                def center(f):return (f['x']+f['width']/2)*1280/width,(f['y']+f['height']/2)*900/height
+                start,end=map(center,frames)
+                move(*start);send(pointer,'button 272 1')
+                move((start[0]+end[0])/2,(start[1]+end[1])/2);move(*end);send(pointer,'button 272 0')
+                wait(lambda:state()['overviewFrames'][0]['address']==frames[1]['address'],'Drop did not swap the two cards')
+                escape()
+                wait(lambda:not state()['overview'] and settled(a) and settled(b),'Overview did not close')
+            wait(lambda:settled(a) and settled(b),'Original windows not ready')
+            normal={p:window(p)['at']+window(p)['size'] for p in (a,b)}
+            snap(a,'left')
+            send(keyboard,'key 28 1');send(keyboard,'key 28 0')
+            wait(lambda:window(b)['at'][0]==640 and settled(a) and settled(b),'Two halves not ready')
+            swap()
+            assert window(b)['at'][0]==0 and window(a)['at'][0]==640
+            resize_nested_compositor(compositor.pid,1100,800)
+            wait(lambda:window(b)['at'][0]==0 and window(a)['at'][0]==550 and window(a)['size'][0]==550,
+                 'Resize reverted the overview swap',3)
+            act(b,'maximize-set')
+            wait(lambda:window(b)['fullscreenClient']==1 and settled(b),'Maximize failed')
+            swap()
+            wait(lambda:window(a)['fullscreenClient']==1 and window(b)['fullscreenClient']==0
+                 and window(b)['at'][0]==550 and window(b)['size'][0]==550,'Swap left stale maximize flags',3)
+            act(a,'maximize-unset');act(b,'drag-restore')
+            wait(lambda:all(window(p)['at']+window(p)['size']==normal[p] for p in (a,b)),
+                 'Swap lost a personal restore rectangle')
+            print('PASS: pointer swap transfers snapped and maximized slots but preserves each normal rectangle')
+            raise SystemExit(0)
         if os.environ.get("HICS_TEST_SNAP_RESIZE"):
             snap(a,'left')
             wait(lambda:state()['snapGrid'][0]==1,'Missing picker')

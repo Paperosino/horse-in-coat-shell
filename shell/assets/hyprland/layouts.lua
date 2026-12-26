@@ -1667,6 +1667,35 @@ function layouts.choose_snap(serial, id)
     return layouts.snap(address,id,s.slot,s.monitor)
 end
 
+-- Placement is independent of activation. A swap in overview must not raise
+-- either client, steal focus or start a second snap picker.
+local function place_stacking(window, record, zone, normal, box)
+    if zone == "full" then
+        record.maximized = {geometry=fit_geometry(window, normal, 0)}
+        set_maximized(window, true)
+        return true
+    end
+    if zone and not box then return false end
+    if record.maximized then
+        -- Skip the intermediate restore. The new placement follows below.
+        record.maximized = nil
+        set_maximized(window, false)
+    end
+    if zone then
+        record.snapped = {geometry=fit_geometry(window, normal, 0), zone=zone}
+        hl.dispatch(hl.dsp.window.fullscreen_state({window=window,internal=0,client=0,action="set"}))
+        hl.dispatch(hl.dsp.window.set_prop({window=window,prop="rounding",value="0"}))
+        set_geometry(window, box)
+    else
+        if record.snapped then
+            record.snapped = nil
+            hl.dispatch(hl.dsp.window.set_prop({window=window,prop="rounding",value="unset"}))
+        end
+        set_geometry(window, fit_geometry(window, box, 0))
+    end
+    return true
+end
+
 function layouts.snap(address, stable_id, zone, monitor_name)
     if layouts.mode() ~= "stacking" then return false end
     local window = hl.get_window("address:" .. address)
@@ -1684,20 +1713,9 @@ function layouts.snap(address, stable_id, zone, monitor_name)
         record.workspace=key(monitor.active_workspace)
         record.origin={workspace=record.workspace,monitor=monitor.name}
     end
-    if record.maximized then set_maximized(window,false) end
     record.drag_origin=nil
-    if zone == "full" then
-        record.snapped=nil
-        record.maximized={geometry=fit_geometry(window,normal,0)}
-        set_maximized(window,true)
-    else
-        local box = snapped_geometry(window, zone)
-        if not box then return false end
-        record.snapped={geometry=fit_geometry(window,normal,0),zone=zone}
-        hl.dispatch(hl.dsp.window.fullscreen_state({window=window,internal=0,client=0,action="set"}))
-        hl.dispatch(hl.dsp.window.set_prop({window=window,prop="rounding",value="0"}))
-        set_geometry(window,box)
-    end
+    local box = zone ~= "full" and snapped_geometry(window, zone)
+    if not place_stacking(window, record, zone, normal, box) then return false end
     remember_window(window)
     raise(window)
     hl.dispatch(hl.dsp.focus({window=window}))
@@ -1988,6 +2006,23 @@ local function window_by_address(addr)
     return hl.get_window(addr)
 end
 
+-- An overview slot belongs to the destination. Each window keeps its own
+-- restore rectangle and uses its own decoration height in the other slot.
+local function swap_placement(window, other)
+    local record, destination = record_for(window), record_for(other)
+    local saved = record and (record.maximized or record.snapped)
+    local zone = destination and (destination.maximized and "full" or
+        (destination.snapped and destination.snapped.zone))
+    local box
+    if zone then
+        box = snapped_geometry(window, zone)
+        if not box then return nil end
+    else
+        box = geometry(other)
+    end
+    return {zone=zone, normal=saved and saved.geometry or geometry(window), box=box}
+end
+
 function layouts.overview_drag_drop(source_address, target_address, target_workspace, name, source_identity, target_identity)
     if not overview_active then return false end
     local source, target = window_by_address(source_address), window_by_address(target_address)
@@ -2020,23 +2055,31 @@ function layouts.overview_drag_drop(source_address, target_address, target_works
         save()
         return true, origin
     end
+    local same_workspace = origin == ws_id
+    local first, second
+    if target and same_workspace and source.floating and target.floating and layouts.mode() == "stacking" then
+        if source.fullscreen == 2 or target.fullscreen == 2 then return false end
+        first, second = swap_placement(source, target), swap_placement(target, source)
+        if not first or not second then return false end
+    end
     change(function()
-        local same_workspace = source.workspace and layouts.workspace_id(source.workspace) == ws_id
         if not same_workspace then move_to_workspace(source, destination) end
-        if target then
-            if not source.floating and not target.floating then
-                hl.dispatch(hl.dsp.window.swap({ window = source, target = target }))
-            elseif source.floating and target.floating then
-                local s_geo, t_geo = geometry(source), geometry(target)
-                set_geometry(source, fit_geometry(source, t_geo, 0))
-                if same_workspace then
-                    set_geometry(target, fit_geometry(target, s_geo, 0))
-                    local sr = record_for(source) or {id = source.stable_id}
-                    local tr = record_for(target) or {id = target.stable_id}
-                    sr.overview_order, tr.overview_order = tr.overview_order or windowIdentity.order(target.stable_id), sr.overview_order or windowIdentity.order(source.stable_id)
-                    records[source.address], records[target.address] = sr, tr
-                end
-            end
+        if target and not source.floating and not target.floating then
+            hl.dispatch(hl.dsp.window.swap({ window = source, target = target }))
+        elseif first then
+            local sr = source_record or {id = source.stable_id}
+            local tr = record_for(target) or {id = target.stable_id}
+            records[source.address], records[target.address] = sr, tr
+            place_stacking(source, sr, first.zone, first.normal, first.box)
+            place_stacking(target, tr, second.zone, second.normal, second.box)
+            sr.overview_order, tr.overview_order = tr.overview_order or windowIdentity.order(target.stable_id),
+                sr.overview_order or windowIdentity.order(source.stable_id)
+            remember_window(source)
+            remember_window(target)
+        elseif target and source.floating and target.floating then
+            local original = geometry(source)
+            set_geometry(source, fit_geometry(source, geometry(target), 0))
+            if same_workspace then set_geometry(target, fit_geometry(target, original, 0)) end
         end
         for _, window in ipairs({source, target}) do
             local record = record_for(window)
