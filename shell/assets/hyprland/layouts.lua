@@ -3917,22 +3917,32 @@ do
         if not ok then error(err) end
     end
     local function group(action)
-        local active=hl.get_active_window()
+        local active = hl.get_active_window()
         if not active or protected_shell_window(active) then return end
-        local matches={}
-        for _,w in ipairs(hl.get_windows()) do
-            if w.mapped and not protected_shell_window(w) and
-                (w==active or (active.class~="" and w.class==active.class)) then
-                table.insert(matches,w)
+        local class = active.class
+        local matches = {}
+        for _, w in ipairs(hl.get_windows()) do
+            -- Avoid reading /proc for unrelated clients. Freeze identities
+            -- before closing the first window can also dismiss its dialogs.
+            if w.mapped and (w == active or (class and class ~= "" and w.class == class and not protected_shell_window(w))) then
+                table.insert(matches, {address = w.address, id = w.stable_id})
             end
         end
-        if action=="next" then
-            table.sort(matches,function(a,b) return a.address<b.address end)
-            for i,w in ipairs(matches) do
-                if w==active and #matches>1 then layouts.action("dock-activate",matches[i%#matches+1].address);return end
+        if action == "next" or action == "previous" then
+            if #matches < 2 then return end
+            table.sort(matches, function(a, b) return windowIdentity.less(a.id, b.id) end)
+            local step = action == "next" and 1 or -1
+            for i, w in ipairs(matches) do
+                if w.address == active.address then
+                    local target = matches[(i - 1 + step) % #matches + 1]
+                    layouts.action("dock-activate", target.address, target.id)
+                    return
+                end
             end
         else
-            for _,w in ipairs(matches) do layouts.action(action,w.address) end
+            batch(function()
+                for _, w in ipairs(matches) do layouts.action(action, w.address, w.id) end
+            end)
         end
     end
     if profile=="windows" then
@@ -3982,6 +3992,7 @@ do
         shortcut("SUPER + H","Windows: Hide application",function() group("minimize") end)
         shortcut("SUPER + M","Windows: Minimize window",function() layouts.action("minimize") end)
         shortcut("SUPER + grave","Windows: Next application window",function() group("next") end)
+        shortcut("SUPER + SHIFT + grave","Windows: Previous application window",function() group("previous") end)
         shortcut("SUPER + Tab","Windows: Next window",function() layouts.window_cycle(1) end)
         shortcut("SUPER + SHIFT + Tab","Windows: Previous window",function() layouts.window_cycle(-1) end)
     end

@@ -80,8 +80,8 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         def ctl(*args): return subprocess.check_output(['hyprctl','-i',instance['instance'],*args],text=True,timeout=8).strip()
         assert not ctl('configerrors'),ctl('configerrors')
         keys_only = desktop_keys or custom_cycle or bool(os.environ.get("HICS_TEST_SWITCHER_KEYS"))
-        def spawn_client(i):
-            app=subprocess.Popen(['kitty','--class','org.hics.Switcher'+str(i),'--title','Switcher '+str(i),'-o','confirm_os_window_close=0','sleep','180'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); processes.append(app)
+        def spawn_client(i, app_id=None):
+            app=subprocess.Popen(['kitty','--class',app_id or 'org.hics.Switcher'+str(i),'--title','Switcher '+str(i),'-o','confirm_os_window_close=0','sleep','180'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); processes.append(app)
         for i in range(2):spawn_client(i)
         wait(lambda:len(json.loads(ctl('-j','clients')))>=2,'Windows not mapped')
         qsenv=dict(env,QT_QPA_PLATFORM='wayland',**snapshot_qml_runtime(ROOT,base))
@@ -145,6 +145,11 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             ctl('eval',f'hyprstack_layouts.action("minimize","{address}",{json.dumps(identity) if identity else "nil"})')
             assert active() == original_focus, 'Stale request minimized the active window'
         print('PASS: stale addresses and mismatched identities leave focus intact',flush=True)
+        def profile(name, label):
+            reply=subprocess.check_output([QS,"ipc","--pid",str(qs.pid),"call","switcherTest","applyProfile",name],env=qsenv,text=True,timeout=10).strip()
+            assert reply==name,reply
+            wait(lambda:any(b["description"]==label for b in json.loads(ctl("-j","binds"))),name+" not loaded")
+            assert not ctl("configerrors"),ctl("configerrors")
         if desktop_keys:
             def meta(key=32):
                 send(125,1); send(key,1); send(key,0); send(125,0)
@@ -230,6 +235,31 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             assert locations()=={first:'1',second:'special:test'},locations()
             assert active()==second,'Scratchpad lost keyboard focus'
             print('PASS: Super+D isolates a special desktop from the underlying workspace',flush=True)
+            profile("macos","Windows: Previous application window")
+            app_id = 'org.hics.Group'
+            ctl('eval','hl.dispatch(hl.dsp.focus({workspace="3"}))')
+            for i in range(3):
+                spawn_client(i+2,app_id)
+            def group_windows():
+                return sorted((w for w in json.loads(ctl('-j','clients')) if w['class']==app_id),
+                              key=lambda w:int(w['stableId'],16))
+            wait(lambda:len(group_windows())==3, 'Application windows missing')
+            group = [w['address'] for w in group_windows()]
+            activate(group[0])
+            for step,index in ((-1,2),(1,0),(1,1),(-1,0)):
+                if step<0: send(42,1)
+                meta(41)
+                if step<0: send(42,0)
+                wait(lambda:active()==group[index], 'Wrong application cycle target',3)
+            meta(35) # Super+H
+            expect_hidden(*group)
+            activate(group[0])
+            meta(41)
+            wait(lambda:active()==group[1], 'Cycle did not restore a minimized sibling')
+            expect_hidden(group[2])
+            meta(16) # Super+Q
+            wait(lambda:set(locations())==set(addresses),'Close application affected other clients')
+            print('PASS: macOS bidirectional application cycle, hide, restore and close',flush=True)
             raise SystemExit(0)
         def check_switcher_keys():
             for alt in (56,100):
@@ -589,11 +619,6 @@ app.exec()
         subprocess.run([QS,'ipc','--pid',str(qs.pid),'call','switcherTest','accept'],env=qsenv,check=True,capture_output=True,timeout=8)
         send(56,0);wait(lambda:(s:=state()) and not s['opened'],'Pointer activation did not close switcher')
         previous=active();shortcut();wait(lambda:active()!=previous,'Switcher did not reopen after pointer activation')
-        def profile(name, label):
-            reply=subprocess.check_output([QS,"ipc","--pid",str(qs.pid),"call","switcherTest","applyProfile",name],env=qsenv,text=True,timeout=10).strip()
-            assert reply==name,reply
-            wait(lambda:any(b["description"]==label for b in json.loads(ctl("-j","binds"))),name+" not loaded")
-            assert not ctl("configerrors"),ctl("configerrors")
         settings.write_text(json.dumps({"shortcuts":{"overrides":{"Shell: Open launcher\n":{"keys":["SUPER + L"]}}}}))
         profile("windows","Windows: Show desktop")
         launcher_key(38)

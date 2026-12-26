@@ -14304,6 +14304,9 @@ msgstr "Скрыть приложение"
 msgid "Next application window"
 msgstr "Следующее окно приложения"
 
+msgid "Previous application window"
+msgstr "Предыдущее окно приложения"
+
 msgid "Minimize window"
 msgstr "Свернуть окно"
 
