@@ -841,6 +841,31 @@ ShellRoot {
         assert json.loads(ctl("-j","activeworkspace"))["id"]==origin
         print("PASS: title menu workspace change, window move, Tab wrap, Page Down, Page Up and Escape")
         raise SystemExit(0)
+    if os.environ.get("HICS_TEST_OVERVIEW_MODE"):
+        wait(lambda:state()["snapReady"]==2,"No clients")
+        for mode in ("tiling","scrolling","stacking","stacking"):
+            command('openOverview')
+            wait(lambda:state()['nativeOverview'] and len(state()['overviewWindows'])==2,"Overview not ready")
+            assert ctl("repl",'return hyprstack_layouts.set_mode("'+mode+'",true)')=='true'
+            wait(lambda:not state()['overview'] and not state()['overviewWindows'],mode+' retained a stale overview',4)
+        print('PASS: overview closes and reopens across all three window layouts')
+        import signal
+        def rendering():
+            return json.loads(ctl('repl','return hyprstack_layouts.overview_scene("status")'))['active']
+        command('openOverview')
+        wait(rendering,'No native overview')
+        qs.send_signal(signal.SIGSTOP)
+        try:
+            wait(lambda:not rendering(),'Watchdog did not reset the scene',6)
+        finally:
+            qs.send_signal(signal.SIGCONT)
+        wait(lambda:not state()['overview'] and not state()['overviewWindows'],'Stale overview after watchdog')
+        command('openOverview')
+        wait(rendering,'First reopen after watchdog failed')
+        escape()
+        wait(lambda:not state()['overview'],'Could not dismiss recovered overview')
+        print('PASS: watchdog reset, recovery and first reopen')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_OVERVIEW_ROWS"):
         for i in range(6):
             launch(['kitty','--class','org.hics.Grid'+str(i),'sleep','60'])
