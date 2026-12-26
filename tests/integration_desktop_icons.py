@@ -38,6 +38,7 @@ ShellRoot {
   if(request.op==="copy")DesktopFiles.copy(request.urls,request.cut??false);
   if(request.op==="open")DesktopFiles.open(request.url);
   if(request.op==="paste")DesktopIcons.paste();
+  if(request.op==="select")icons.select(request.url,0);
   if(request.op==="ask")icons.ask(request.action);
   if(request.op==="menu")icons.openMenu(100,100);
   if(request.op==="full"){win.visible=false;GlobalConfig.background.wallpaperEnabled=false;full.active=true;}
@@ -51,7 +52,7 @@ ShellRoot {
   color:"#202438"
   DesktopFileView {id:icons;anchors.fill:parent;anchors.margins:24;screen:win.screen}
  }
- Timer {interval:80;running:true;repeat:true;onTriggered:status.setText(JSON.stringify({changes:root.changes,entries:DesktopFiles.entries,positions:DesktopFiles.positions,error:DesktopFiles.error||DesktopIcons.error,active:DesktopFiles.active,loading:DesktopFiles.loading,selected:icons.selected,menu:icons.contextMenuOpen,editor:icons.editorOpen,cellWidth:icons.cellWidth,cellHeight:icons.cellHeight,placements:icons.placements,clipboard:DesktopFiles.clipboardFiles()}))}
+ Timer {interval:80;running:true;repeat:true;onTriggered:status.setText(JSON.stringify({changes:root.changes,entries:DesktopFiles.entries,positions:DesktopFiles.positions,error:DesktopFiles.error||DesktopIcons.error,active:DesktopFiles.active,loading:DesktopFiles.loading,selected:icons.selected,menu:icons.contextMenuOpen,editor:icons.editorOpen,cellWidth:icons.cellWidth,cellHeight:icons.cellHeight,current:icons.current,placements:icons.placements,clipboard:DesktopFiles.clipboardFiles()}))}
 }'''.replace('STATUS',json.dumps(str(base/'status.json'))).replace('COMMAND',json.dumps(str(base/'command.json')))
  (base/'shell/shell.qml').write_text(qml);(base/'command.json').write_text('{}')
  (base/'test.lua').write_text('hl.monitor({output="WAYLAND-1",mode="1280x900@60",position="0x0",scale=1})\n')
@@ -65,7 +66,10 @@ ShellRoot {
  env=dict(os.environ,HOME=str(home),AQ_BACKEND='wayland',XDG_CONFIG_HOME=str(config),XDG_STATE_HOME=str(base/'state'),XDG_DATA_HOME=str(base/'data'),XDG_CACHE_HOME=str(base/'cache'),HYPRSTACK_DATA_DIR=str(base))
  env.pop('HYPRLAND_INSTANCE_SIGNATURE',None)
  compositor=daemon=shell=pointer=client=None
- bus=subprocess.Popen(['dbus-daemon','--session','--nofork','--print-address=1'],stdout=subprocess.PIPE,text=True)
+ # Only the fixture daemon should own services. Avoid starting host portals or file managers.
+ busconf=base/'bus.conf'
+ busconf.write_text('<busconfig><type>session</type><listen>unix:path='+str(base/'bus')+'</listen><auth>EXTERNAL</auth><policy context="default"><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>')
+ bus=subprocess.Popen(['dbus-daemon','--config-file='+str(busconf),'--nofork','--print-address=1'],stdout=subprocess.PIPE,text=True)
  env.update(DBUS_SESSION_BUS_ADDRESS=bus.stdout.readline().strip(),DBUS_SYSTEM_BUS_ADDRESS='unix:path=/nonexistent/hics-private-system')
  def state():
   try:return json.loads((base/'status.json').read_text())
@@ -144,8 +148,11 @@ ShellRoot {
   send('button 273 1');send('button 273 0');wait(lambda s:s.get('menu'))
   subprocess.run(['grim','-o','WAYLAND-1',str(base/'preview.png')],env=env,check=True,capture_output=True,timeout=6);shutil.copy2(base/'preview.png','/tmp/hics-desktop-icons-preview.png')
   send('move 1100 700');send('button 272 1');send('button 272 0');wait(lambda s:not s.get('menu'))
+  # Dismissing on the background may also clear the selection.
+  first=next(url for url,cell in state()['placements'].items() if cell=={'col':0,'row':0})
   # Open each dialog against the selected private fixture, never accepting.
   for action in ('rename','trash','mkdir'):
+   command(op='select',url=first);wait(lambda s:s.get('selected')==[first])
    command(op='ask',action=action)
    wait(lambda s:s.get('editor'))
    send('move 1100 700');send('button 272 1');send('button 272 0')
@@ -165,6 +172,29 @@ ShellRoot {
   send('move 70 70');send('button 272 1')
   for point in (90,140,200,280,350):send(f'move {point} {point}')
   send('button 272 0');wait(lambda s:any(pos==[3,3] for pos in s.get('positions',{}).get('WAYLAND-1',{}).values()))
+  # Navigate to the manually moved item by its position, independent of file sort order.
+  for flag,filename in [('client-header','virtual-keyboard.h'),('private-code','virtual-keyboard.c')]:
+   subprocess.run(['wayland-scanner',flag,fixtures/'virtual-keyboard.xml',base/filename],check=True)
+  subprocess.run(['cc',fixtures/'virtual-keyboard-stream.c',base/'virtual-keyboard.c','-I',base,'-lwayland-client','-lxkbcommon','-o',base/'keyboard'],check=True)
+  def key(code):
+   subprocess.run([base/'keyboard'],env=env,input=f'key {code} 1\nkey {code} 0\n',text=True,capture_output=True,timeout=3,check=True)
+  moved=next(url for url,cell in state()['placements'].items() if cell=={'col':3,'row':3})
+  above=next(url for url,cell in state()['placements'].items() if cell=={'col':3,'row':0})
+  command(op='select',url=above)
+  key(108);wait(lambda s:s.get('selected')==[moved])
+  key(103);wait(lambda s:s.get('selected')==[above])
+  key(107);wait(lambda s:s.get('selected')==[moved])
+  key(102);wait(lambda s:s.get('placements',{}).get(s.get('current'))=={'col':0,'row':0})
+  key(1);wait(lambda s:s.get('selected')==[] and s.get('current')=='')
+  print('PASS: desktop spatial arrows after drag, Home, End and Escape')
+  hidden=(desktop/'.private').as_uri()
+  command(op='place',url=hidden)
+  wait(lambda s:s.get('positions',{}).get('WAYLAND-1',{}).get('.private')==[3,2])
+  command(op='hidden',value=False)
+  wait(lambda s:s.get('entries') and hidden not in s['placements'])
+  command(op='hidden',value=True)
+  wait(lambda s:s.get('placements',{}).get(hidden)=={'col':3,'row':2})
+  print('PASS: hidden desktop item retains its saved position')
   command(op='active',value=False);wait(lambda s:s.get('active') is False and not s.get('entries'))
   baseline=state()['changes'];(desktop/'while-disabled.txt').write_text('quiet');time.sleep(.7);assert state()['changes']==baseline,'Disabled icons still monitor files'
   command(op='active',value=True);wait(lambda s:any(e['name']=='while-disabled.txt' for e in s.get('entries',[])))

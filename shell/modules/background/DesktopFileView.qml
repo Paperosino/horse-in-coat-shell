@@ -31,6 +31,7 @@ FocusScope {
         if(mode==="type" && a.directory!==b.directory)return a.directory?-1:1;
         return a.name.localeCompare(b.name,undefined,{numeric:true});
     })
+    readonly property var entriesByUrl: new Map(entries.map(entry => [entry.url, entry]))
     readonly property var placements:{
         const positions=DesktopFiles.positions[screen.name]??{};const used={},result={};
         for(const entry of entries){const saved=positions[entry.fileName];if(saved){const col=Math.min(columns-1,Math.max(0,saved[0]));const row=Math.max(0,saved[1]);const key=col+":"+row;if(!used[key]){used[key]=true;result[entry.url]={col,row};}}}
@@ -51,7 +52,42 @@ FocusScope {
         target:root.Window.window
         function onActiveChanged():void {if(!root.Window.window?.active)menu.close();}
     }
-    Connections {target:DesktopFiles;function onChanged():void {const available=new Set(DesktopFiles.entries.map(entry=>entry.url));root.selected=root.selected.filter(url=>available.has(url));}}
+    onEntriesByUrlChanged: {
+        if (selected.some(url => !entriesByUrl.has(url)))
+            selected = selected.filter(url => entriesByUrl.has(url));
+    }
+    onSelectedChanged: if (!selected.includes(current)) current = selected[0] ?? ""
+
+    function moveSelection(key: int): void {
+        const origin = placements[current];
+        const horizontal = key === Qt.Key_Left || key === Qt.Key_Right;
+        const sign = key === Qt.Key_Left || key === Qt.Key_Up ? -1 : 1;
+        let best = Infinity;
+        let target = "";
+        for (const entry of entries) {
+            const cell = placements[entry.url];
+            let score = cell.row * columns + cell.col;
+            if (origin && key !== Qt.Key_Home && key !== Qt.Key_End) {
+                const dx = cell.col - origin.col;
+                const dy = cell.row - origin.row;
+                const forward = sign * (horizontal ? dx : dy);
+                if (forward <= 0) continue;
+                const lateral = horizontal ? dy : dx;
+                score = forward * forward + 4 * lateral * lateral;
+            } else if (key === Qt.Key_End) score = -score;
+            if (score < best) {
+                best = score;
+                target = entry.url;
+            }
+        }
+        if (!target) return;
+        selected = [target];
+        const top = placements[target].row * cellHeight;
+        view.cancelFlick();
+        if (top < view.contentY) view.contentY = top;
+        else if (top + cellHeight > view.contentY + view.height)
+            view.contentY = top + cellHeight - view.height;
+    }
     function focusDesktop():void {forceActiveFocus();}
     function select(url:string,modifiers:int):void {
         focusDesktop();current=url;
@@ -59,6 +95,7 @@ FocusScope {
         else if(!selected.includes(url))selected=[url];
     }
     function ask(action:string):void {
+        if (action === "rename" && selectedEntries.length !== 1) return;
         if(action!=="mkdir"&&!selectedEntries.length)return;
         editor.action = action;
         editor.paths = selectedEntries.map(entry => entry.path);
@@ -76,10 +113,10 @@ FocusScope {
         else if(event.key===Qt.Key_F2){ask("rename");event.accepted=true;}
         else if(event.key===Qt.Key_Delete){ask("trash");event.accepted=true;}
         else if(event.key===Qt.Key_F5){DesktopFiles.refresh();event.accepted=true;}
-        else if(event.key===Qt.Key_Return||event.key===Qt.Key_Enter){if(current)DesktopFiles.open(current);event.accepted=true;}
-        else if([Qt.Key_Left,Qt.Key_Right,Qt.Key_Up,Qt.Key_Down].includes(event.key)){
-            let index=entries.findIndex(entry=>entry.url===current);index=Math.max(0,Math.min(entries.length-1,index+(event.key===Qt.Key_Left?-1:event.key===Qt.Key_Right?1:event.key===Qt.Key_Up?-columns:columns)));
-            if(entries[index]){current=entries[index].url;selected=[current];}event.accepted=true;
+        else if(event.key===Qt.Key_Return||event.key===Qt.Key_Enter){if(current && selectionSet.has(current) && entriesByUrl.has(current))DesktopFiles.open(current);event.accepted=true;}
+        else if ([Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End].includes(event.key)) {
+            moveSelection(event.key);
+            event.accepted = true;
         }
     }
     MouseArea {
@@ -91,14 +128,15 @@ FocusScope {
     Flickable {
         id:view
         anchors.fill:parent;clip:true
-        contentHeight:Math.max(height,...root.entries.map(entry=>((root.placements[entry.url]?.row??0)+1)*root.cellHeight))
+        contentHeight: Math.max(height, root.entries.reduce((rows, entry) =>
+            Math.max(rows, (root.placements[entry.url]?.row ?? 0) + 1), 0) * root.cellHeight)
         boundsBehavior:Flickable.StopAtBounds
         Repeater {
             model:ScriptModel {values:root.visibleEntries.map(entry=>entry.url)}
             delegate:Item {
                 id:tile
                 required property string modelData
-                readonly property var entry:root.entries.find(entry=>entry.url===modelData)??({name:"",icon:"text-x-generic"})
+                readonly property var entry:root.entriesByUrl.get(modelData)??({name:"",icon:"text-x-generic"})
                 readonly property bool selected:root.selectionSet.has(modelData)
                 readonly property var placement:root.placements[modelData]??({col:0,row:0})
                 x:placement.col*root.cellWidth;y:placement.row*root.cellHeight
