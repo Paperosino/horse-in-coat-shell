@@ -323,6 +323,7 @@ ShellRoot {
  }
 }''')
     qsenv=dict(env,QT_QPA_PLATFORM='wayland',**snapshot_qml_runtime(ROOT,base))
+    qsenv.setdefault("QS_DISABLE_DMABUF", "1")  # nested hics-shell launcher policy
     with (base/'shell.log').open('w') as log:qs=subprocess.Popen([QS,'-p',str(shell)],env=qsenv,stdout=log,stderr=subprocess.STDOUT)
     processes.append(qs)
     def ipc(method,*args):
@@ -698,7 +699,16 @@ ShellRoot {
     command('switch')
     wait(lambda:state()['switchIndex']!=selected,'Switcher did not advance')
     time.sleep(.45)
-    subprocess.run(['grim',str(base/'switcher.png')],env=env,check=True)
+    from PIL import Image
+    def switch_previews():
+        path = base/'switcher.png'
+        subprocess.run(['grim',str(path)],env=env,check=True)
+        with Image.open(path) as image:
+            colors = [image.getpixel((image.width//2 + dx, image.height//2 + 30))[:3]
+                      for dx in (-116, 116)]
+            return (any(r > 120 and g < 95 and b < 95 for r,g,b in colors)
+                    and any(b > 120 and r < 85 and g < 110 for r,g,b in colors))
+    wait(switch_previews, 'Alt+Tab did not capture both external windows', 3)
     command('cancelSwitch')
     wait(lambda:not state()['switching'],'Switcher did not dismiss')
     s=menu();time.sleep(.4);subprocess.run(['grim',str(base/'window-menu.png')],env=env,check=True,capture_output=True)

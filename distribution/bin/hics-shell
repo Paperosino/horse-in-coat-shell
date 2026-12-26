@@ -33,6 +33,11 @@ migration_script="$data_dir/shell/assets/migrate_branding.py"
 if [[ ${HICS_SAFE_MODE:-0} != 1 ]] && [[ ! "$migration_marker" -nt "$migration_script" || "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua" -nt "$migration_marker" ]]; then
     python3 "$migration_script"
 fi
+# Nested Wayland can import unrelated textures into concurrent previews.
+# Keep direct GPU buffers on native sessions and respect explicit overrides.
+if [[ ${AQ_BACKEND:-} == wayland && ! -v QS_DISABLE_DMABUF ]]; then
+    export QS_DISABLE_DMABUF=1
+fi
 qs_bin=$data_dir/qs/bin/hics-qs
 if [[ -x $qs_bin ]]; then
     export LD_LIBRARY_PATH="$data_dir/qs/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
