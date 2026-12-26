@@ -120,3 +120,26 @@ assert.equal(met.current.weatherCode,71);
 assert.equal(met.hourly[0].precipChance,null);
 assert.throws(()=>weather.parse("met.no",{properties:{timeseries:[]}},new Date()));
 console.log("PASS weather providers, country search, coordinates and fallback ordering");
+
+{
+    const wheel = load("utils/scripts/wheel.js");
+    const state = {};
+    assert.equal(wheel.step(state, 90, "a", 0), 0);
+    assert.equal(wheel.step(state, 40, "a", 10), 1);
+    assert.equal(wheel.step(state, 110, "a", 20), 1);
+    assert.equal(wheel.step(state, 90, "a", 30), 0);
+    assert.equal(wheel.step(state, 60, "b", 40), 0);
+    assert.equal(wheel.step(state, 60, "b", 500), 0);
+    assert.equal(wheel.step(state, -60, "b", 510), 0);
+    assert.equal(wheel.step(state, -60, "b", 520), -1);
+    const group = {key:"a", windows:["a","b","c"]};
+    const pick = (x,y,active) => wheel.taskWindow(state, {x,y}, group, active);
+    assert.equal(pick(0,0,"a"), null);
+    assert.equal(pick(0,-120,"other"), "c");
+    assert.equal(pick(120,0,"other"), "a");
+    assert.equal(pick(0,120,"c"), "a");
+    assert.equal(pick(0,-120,"a"), "c");
+    group.windows = ["a"];
+    assert.equal(pick(0,120,"a"), null);
+    console.log("PASS: fractional wheel input and task group cycling");
+}

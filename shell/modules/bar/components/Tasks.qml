@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../../../utils/scripts/wheel.js" as WheelSteps
 import QtQuick.Layouts
 import Quickshell
 import Hyprstack.Services
@@ -16,6 +17,7 @@ import qs.modules.bar.popouts as BarPopouts
 
 StyledClippingRect {
     id: root
+    readonly property var taskWheel: ({})
 
     required property ShellScreen screen
     required property real maxWidth
@@ -419,9 +421,8 @@ StyledClippingRect {
                         }
                         onWheel: event => {
                             if (task.windows.length === 0) return;
-                            const current = task.windows.findIndex(w => w === Hypr.activeToplevel);
-                            const next = (current + (event.angleDelta.y > 0 ? 1 : -1) + task.windows.length) % task.windows.length;
-                            task.act("activate", task.windows[next]);
+                            const target = WheelSteps.taskWindow(root.taskWheel, event.angleDelta, task.group, Hypr.activeToplevel);
+                            if (target) task.act("activate", target);
                             event.accepted = true;
                         }
                     }

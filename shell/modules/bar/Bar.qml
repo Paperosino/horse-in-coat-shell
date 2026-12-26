@@ -5,6 +5,7 @@ import "popouts" as BarPopouts
 import "components"
 import "components/workspaces"
 import QtQuick
+import "../../utils/scripts/wheel.js" as WheelSteps
 import QtQuick.Layouts
 import Quickshell
 import Hyprstack.Config
@@ -143,25 +144,17 @@ Item {
         }
     }
 
-    property real wheelRemainder: 0
-    property double lastWheelTime: 0
+    readonly property var workspaceWheel: ({})
     function handleWheel(x: real, angleDelta: point): void {
         const ch = entryAt(x) as EntryWrapper;
         if (ch?.entryId !== "workspaces" || !Config.bar.scrollActions.workspaces) {
-            wheelRemainder = 0;
+            workspaceWheel.rest = 0;
             return;
         }
         const mon = Hypr.monitorFor(screen);
         const delta = Math.abs(angleDelta.x) > Math.abs(angleDelta.y) ? angleDelta.x : angleDelta.y;
         if (!mon || !delta) return;
-        // A wheel notch is 120 units. High-resolution wheels send it in parts.
-        const now = Date.now();
-        if (now - lastWheelTime > 300 || now < lastWheelTime || delta * wheelRemainder < 0)
-            wheelRemainder = 0;
-        lastWheelTime = now;
-        wheelRemainder += delta;
-        if (Math.abs(wheelRemainder) < 120) return;
-        wheelRemainder %= 120;
+        if (!WheelSteps.step(workspaceWheel, delta, mon.name)) return;
         const special = mon.lastIpcObject.specialWorkspace?.name;
         if (special)
             Hypr.toggleSpecial(Hypr.trimWsName(special));

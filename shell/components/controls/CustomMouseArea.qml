@@ -1,21 +1,14 @@
 import QtQuick
+import "../../utils/scripts/wheel.js" as WheelSteps
 
 MouseArea {
-    property int scrollAccumulatedY: 0
+    readonly property var wheelState: ({})
 
     function onWheel(event: WheelEvent): void {
     }
 
     onWheel: event => {
-        // Update accumulated scroll
-        if (Math.sign(event.angleDelta.y) !== Math.sign(scrollAccumulatedY))
-            scrollAccumulatedY = 0;
-        scrollAccumulatedY += event.angleDelta.y;
-
-        // Trigger handler and reset if above threshold
-        if (Math.abs(scrollAccumulatedY) >= 120) {
+        if (WheelSteps.step(wheelState, event.angleDelta.y, "vertical"))
             onWheel(event);
-            scrollAccumulatedY = 0;
-        }
     }
 }

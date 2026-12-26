@@ -9,7 +9,7 @@ import qs.components.controls
 import qs.modules.bar as Bar
 import qs.modules.bar.popouts as BarPopouts
 
-CustomMouseArea {
+MouseArea {
     id: root
 
     required property ShellScreen screen
@@ -128,7 +128,8 @@ CustomMouseArea {
         return panels.utilities.atBottom ? inBottomPanel(panels.utilities, x, y, true) : inTopPanel(panels.utilities, x, y);
     }
 
-    function onWheel(event: WheelEvent): void {
+    // The panel accumulates partial notches itself, including horizontal input.
+    onWheel: event => {
         if (fullscreen)
             return;
         if (inBar(event.x, event.y)) {
