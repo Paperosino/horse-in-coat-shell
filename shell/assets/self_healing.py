@@ -193,7 +193,7 @@ def process(op,key='',value='',context=None):
                 import healing_links
                 target=healing_links.plan(rule,context or {})
                 if not target:
-                    status[rule]='empty' if rule=='dns' else 'ok'
+                    status[rule]=('noResolver' if target is None else 'empty') if rule=='dns' else 'ok'
                     continue
             elif rule in units.UNITS:
                 action=units.plan(rule)
@@ -220,12 +220,21 @@ def process(op,key='',value='',context=None):
                 continue
             if auto and not policy.enabled(rule):
                 continue
+            previous_attempt=attempts.get(rule)
             successful.pop(rule,None)
             attempts[rule]=now
             history.insert(0,row)
             if rule in LINKS:
                 save()
                 outcome=healing_links.apply(rule,context or {},target)
+                if rule=='dns' and outcome in ('noResolver','empty'):
+                    # A manual no-op must neither consume nor reset the daily budget.
+                    if previous_attempt is None:attempts.pop(rule,None)
+                    else:attempts[rule]=previous_attempt
+                    history.remove(row)
+                    status[rule]=outcome
+                    save()
+                    continue
                 if outcome in ('ok','changed') and rule in LINKS[:2]:
                     # The target changed before activation. No command was sent.
                     attempts.pop(rule,None)

@@ -90,6 +90,10 @@ class LinkRecovery(unittest.TestCase):
         proxy=interface.return_value
         proxy.Get.return_value=(0,5,7)
         self.assertFalse(links.dns())
+        self.assertEqual(links.apply('dns',{},True),'empty')
+        with patch.object(links,'resolver',return_value=None):
+            self.assertIsNone(links.dns())
+            self.assertEqual(links.apply('dns',{},True),'noResolver')
         proxy.FlushCaches.assert_not_called()
         proxy.Get.return_value=(3,5,7)
         self.assertEqual(links.apply('dns',{},True),'fixed')

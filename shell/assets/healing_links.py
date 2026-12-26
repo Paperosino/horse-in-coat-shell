@@ -85,12 +85,14 @@ def resolver():
     return bus.get_object(RESOLVED,'/org/freedesktop/resolve1',introspect=False)
 
 
-def dns():
-    manager=resolver()
-    if manager is None:
-        return False
+def has_cache(manager):
     stats=dbus.Interface(manager,'org.freedesktop.DBus.Properties').Get(RESOLVED+'.Manager','CacheStatistics',timeout=3)
     return int(stats[0])>0
+
+
+def dns():
+    manager=resolver()
+    return None if manager is None else has_cache(manager)
 
 
 def plan(rule,context):
@@ -152,8 +154,10 @@ def apply(rule,context,expected):
             return 'partial'
     else:
         manager=resolver()
-        if manager is None or not dns():
-            return 'changed'
+        if manager is None:
+            return 'noResolver'
+        if not has_cache(manager):
+            return 'empty'
         # Applications can immediately repopulate the cache. Only claim the
         # acknowledged flush, never a successful lookup for an unknown host.
         dbus.Interface(manager,RESOLVED+'.Manager').FlushCaches(timeout=4)

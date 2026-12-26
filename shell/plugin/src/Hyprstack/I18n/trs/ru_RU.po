@@ -16184,3 +16184,9 @@ msgstr "Изменено параметров верхнего уровня: %1"
 
 msgid "Main shell settings"
 msgstr "Основные настройки оболочки"
+
+msgid "The DNS cache is already empty."
+msgstr "Кэш DNS уже пуст."
+
+msgid "systemd-resolved is unavailable. Check which DNS service your connection uses."
+msgstr "Служба systemd-resolved недоступна. Проверьте, какая служба DNS используется для этого подключения."

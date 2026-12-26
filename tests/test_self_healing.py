@@ -200,6 +200,11 @@ assert len(h.process('lookup')['events'])==1
 assert not h.process('links',context=context)['events']
 assert not h.process('lookup')['events']
 assert links.apply.call_count==3
+links.apply.return_value='empty'
+assert not h.process('fix','dns')['events']
+assert h.process('status')['status']['dns']=='empty'
+assert not h.process('lookup')['events']
+assert links.apply.call_count==4
 start=h.time.time()
 h.time.time=lambda:start+95
 links.plan.return_value=None
