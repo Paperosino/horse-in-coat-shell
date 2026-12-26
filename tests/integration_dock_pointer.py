@@ -107,7 +107,11 @@ ShellRoot {
     subprocess.run(['cc',str(fixtures/'virtual-pointer.c'),str(base/'virtual-pointer-protocol.c'),'-I',str(base),*flags,'-o',str(base/'pointer')],check=True)
     config=base/'test.lua'
     config.write_text('hl.monitor({output="WAYLAND-1",mode="1280x900@60",position="0x0",scale=1})\n')
-    env=dict(os.environ,AQ_BACKEND='wayland',XDG_CONFIG_HOME=str(base/'config'),XDG_STATE_HOME=str(base/'state'),XDG_DATA_HOME=str(base/'data'),XDG_CACHE_HOME=str(base/'cache'))
+    (base/'home').mkdir()
+    env=dict(os.environ,HOME=str(base/'home'),AQ_BACKEND='wayland',XDG_CONFIG_HOME=str(base/'config'),
+             XDG_STATE_HOME=str(base/'state'),XDG_DATA_HOME=str(base/'data'),XDG_CACHE_HOME=str(base/'cache'),
+             DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(base/'absent-system'),GTK_A11Y='none',
+             PIPEWIRE_REMOTE='hics-dock-absent',PULSE_SERVER='unix:'+str(base/'absent-pulse'))
     env.pop('HYPRLAND_INSTANCE_SIGNATURE',None)
     if check_overview or os.environ.get('HICS_DOCK_CLOSE_RACE'):
         native=base/'data/native'
@@ -117,6 +121,16 @@ ShellRoot {
         config.write_text(config.read_text()+'package.path='+json.dumps(str(ROOT/'shell/assets/hyprland/config/?.lua')+';')+'..package.path\npackage.preload["scheme.current"]=function()return require("scheme.default")end\ndofile('+json.dumps(str(ROOT/'shell/assets/hyprland/layouts.lua'))+')\n')
     processes=[];pointer=None
     try:
+        # Keep the whole nested desktop on one private bus without host service activation.
+        busconf=base/'bus.conf'
+        busconf.write_text('<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><auth>EXTERNAL</auth>'
+                           '<policy context="default"><allow own="*"/><allow send_destination="*"/>'
+                           '<allow receive_sender="*"/></policy></busconfig>')
+        bus=subprocess.Popen(['dbus-daemon','--nofork','--print-address=1','--config-file='+str(busconf)],
+                             stdout=subprocess.PIPE,text=True)
+        processes.append(bus)
+        env['DBUS_SESSION_BUS_ADDRESS']=bus.stdout.readline().strip()
+        assert env['DBUS_SESSION_BUS_ADDRESS'],'No private session bus'
         compositor_log=(base/'compositor.log').open('w')
         compositor=subprocess.Popen(['Hyprland','--config',str(config)],env=env,stdout=compositor_log,stderr=subprocess.STDOUT);processes.append(compositor)
         instance=None
@@ -131,9 +145,8 @@ ShellRoot {
         terminal=subprocess.Popen(['kitty','--class','org.hics.DockPointerFixture','--title','Dock preview fixture','-o','background=#d02040','-o','confirm_os_window_close=0','sleep','600'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);processes.append(terminal)
         terminal2=subprocess.Popen(['kitty','--class','org.hics.DockPointerFixture','--title','Dock preview fixture B','-o','background=#d02040','-o','confirm_os_window_close=0','sleep','600'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);processes.append(terminal2)
         time.sleep(1)
-        runner=base/'run.py';runner.write_text('import os,sys\nos.environ["DBUS_SYSTEM_BUS_ADDRESS"]=os.environ["DBUS_SESSION_BUS_ADDRESS"]\nos.execvp(sys.argv[1],sys.argv[1:])\n')
         shell_log=(base/'shell.log').open('w')
-        shell_process=subprocess.Popen(['dbus-run-session','--','python3',str(runner),os.environ.get('HICS_DOCK_TEST_QS','/usr/share/hics/qs/bin/hics-qs'),'-p',str(shell)],env=env,stdout=shell_log,stderr=subprocess.STDOUT);processes.append(shell_process)
+        shell_process=subprocess.Popen([os.environ.get('HICS_DOCK_TEST_QS','/usr/share/hics/qs/bin/hics-qs'),'-p',str(shell)],env=env,stdout=shell_log,stderr=subprocess.STDOUT);processes.append(shell_process)
         def read():
             try:return json.loads(state.read_text())
             except (FileNotFoundError,json.JSONDecodeError):return {}
@@ -158,7 +171,7 @@ ShellRoot {
             reopened=wait_for(lambda s:any(b['key']=='fixture-dock' and b['windowCount']==1 for b in s.get('buttons',[])))
             assert next(b for b in reopened['buttons'] if b['key']=='fixture-dock')['identity']==pinned['identity'],'Reopening an app replaced its pinned dock delegate'
             print('PASS: pinned app keeps one dock delegate through close and reopen',flush=True)
-        wait_for(lambda s:len(s.get('buttons',[]))==1)
+        wait_for(lambda s:len(s.get('buttons',[]))==1,20)
         def keyboard_sender():
             for flag,filename in [('client-header','virtual-keyboard.h'),('private-code','virtual-keyboard.c')]:
                 subprocess.run(['wayland-scanner',flag,fixtures/'virtual-keyboard.xml',base/filename],check=True)
