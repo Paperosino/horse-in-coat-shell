@@ -21,11 +21,24 @@ StyledWindow {
     property var offer: null
     readonly property real unit: Tokens.scale
     property var windows: []
-    readonly property var eligible: !offer ? [] : Hypr.toplevels.values.filter(w => {
-        const ipc = w?.lastIpcObject;
-        return ipc?.mapped && offer.candidates[ipc.stableId] === ipc.address &&
-               (offer.workspaceName !== undefined ? ipc.workspace?.name === offer.workspaceName : ipc.workspace?.id === offer.workspace);
-    })
+    readonly property var eligible: {
+        if (!offer) return [];
+        const monitor = Hypr.monitorFor(screen);
+        if (!monitor || monitor.name !== offer.monitor) return [];
+        let sourcePresent = false;
+        const matches = [];
+        for (const w of Hypr.toplevels.values) {
+            const ipc = w?.lastIpcObject;
+            if (!ipc?.mapped || ipc.pinned || ipc.fullscreen === 2 || ipc.monitor !== monitor.id) continue;
+            if (offer.workspaceName !== undefined ? ipc.workspace?.name !== offer.workspaceName
+                                                 : ipc.workspace?.id !== offer.workspace) continue;
+            if (ipc.stableId === offer.source && ipc.address === offer.origin) sourcePresent = true;
+            else if (offer.candidates[ipc.stableId] === ipc.address) matches.push(w);
+        }
+        // Silent moves need not emit a workspace change. Release the exclusive
+        // keyboard layer as soon as its original window leaves the offer.
+        return sourcePresent ? matches : [];
+    }
     // Keep card positions stable when Hyprland republishes focus history.
     onEligibleChanged: {
         if (!offer || !windows.length) return;
@@ -82,7 +95,7 @@ StyledWindow {
                     grid.forceActiveFocus();
                     grid.positionViewAtBeginning();
                 } catch (error) { root.dismiss(); }
-            } else if (root.offer && (["workspace", "focusedmon", "configreloaded", "monitorremoved"].includes(event.name)
+            } else if (root.offer && (["workspace", "focusedmon", "configreloaded"].includes(event.name)
                        || (event.name === "closewindow" && "0x"+event.data === root.offer.origin))) root.dismiss();
         }
     }
