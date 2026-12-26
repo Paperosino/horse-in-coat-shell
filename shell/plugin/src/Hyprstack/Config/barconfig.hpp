@@ -34,29 +34,20 @@ class BarWorkspaces : public settings::ObjectNode {
 
     CONFIG_PROPERTY(int, shown, 5)
     CONFIG_PROPERTY(bool, activeIndicator, true)
-    CONFIG_PROPERTY(QString, activeClick, u"special"_s)
+    CONFIG_PROPERTY(QString, activeClick, u"overview"_s)
     CONFIG_PROPERTY(bool, occupiedBg, false)
     CONFIG_PROPERTY(bool, showUnoccupied, true)
     CONFIG_PROPERTY(bool, hideEmpty, false)
     CONFIG_PROPERTY(bool, perMonitor, true)
     CONFIG_PROPERTY(bool, showWindows, true)
-    CONFIG_PROPERTY(bool, showWindowsOnSpecialWorkspaces, true)
     CONFIG_PROPERTY(int, maxWindowIcons, 5)
     CONFIG_PROPERTY(bool, activeTrail, true)
     CONFIG_ENUM_PROPERTY(BarWorkspaceDisplay, displayType, BarWorkspaceDisplay::Shapes)
-    CONFIG_ENUM_PROPERTY(BarWorkspaceDisplay, specialDisplayType, BarWorkspaceDisplay::Icons)
     CONFIG_PROPERTY(QString, label, u"  "_s)
     CONFIG_PROPERTY(QString, occupiedLabel, u"󰮯"_s)
     CONFIG_PROPERTY(QString, activeLabel, u"󰮯"_s)
     CONFIG_ENUM_PROPERTY(BarWorkspaceCapitalisation, capitalisation, BarWorkspaceCapitalisation::Preserve)
     CONFIG_GLOBAL_LIST(IconRuleList, workspaceIcons, {})
-    CONFIG_GLOBAL_LIST(IconRuleList, specialWorkspaceIcons,
-        DEFAULT_ARG({
-            ICON_RULE_EXACT("special", "star"),
-            ICON_RULE_EXACT("music", "music_cast"),
-            ICON_RULE_EXACT("todo", "checklist"),
-            ICON_RULE_EXACT("sysmon", "monitor_heart"),
-        }))
     CONFIG_GLOBAL_PROPERTY(QStringList, ignoredTags,
         DEFAULT_ARG({
             u"hide_in_bar"_s,

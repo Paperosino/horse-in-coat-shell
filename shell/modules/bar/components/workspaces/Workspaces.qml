@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import Hyprstack
@@ -17,7 +16,6 @@ StyledClippingRect {
     required property bool fullscreen
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
-    readonly property bool onSpecial: !!monitor?.lastIpcObject?.specialWorkspace?.name
     readonly property int activeWsId: Hypr.workspaceId(monitor?.activeWorkspace)
     readonly property int activeWsIdx: workspaceIndex(activeWsId)
     readonly property var wsIds: {
@@ -36,9 +34,6 @@ StyledClippingRect {
             if (hidden ? Number(hidden.workspace) > 0 : !t.workspace.name.startsWith("special:"))
                 ids.add(Hypr.homeId(t));
         }
-        // The special list overlays the ordinary strip and needs a slot even
-        // when all mapped windows belong to the special desktop.
-        if (onSpecial && !ids.size) ids.add(activeWsId);
         const rank = id => order.includes(id) ? order.indexOf(id) : Infinity;
         return Array.from(ids).sort((a,b) => {
             const left = parents[a] ?? a, right = parents[b] ?? b;
@@ -52,8 +47,6 @@ StyledClippingRect {
         return wsIds.map(id => workspaces.itemAtIndex(workspaceIndex(id)));
     }
 
-    property real blur: onSpecial ? 1 : 0
-
     function workspaceIndex(id: int): int {
         return wsIds.indexOf(id);
     }
@@ -66,17 +59,7 @@ StyledClippingRect {
 
     Item {
         anchors.fill: parent
-        scale: root.onSpecial ? 0.8 : 1
-        opacity: root.onSpecial ? 0 : 1
-        enabled: !root.onSpecial
         visible: !root.fullscreen
-
-        layer.enabled: root.blur > 0
-        layer.effect: MultiEffect {
-            blurEnabled: true
-            blur: root.blur
-            blurMax: 32
-        }
 
         Loader {
             asynchronous: true
@@ -152,64 +135,9 @@ StyledClippingRect {
                     return;
                 if (root.activeWsId !== ws || Hypr.focusedMonitor !== root.monitor)
                     Hypr.focusWorkspace(ws, root.monitor);
-                else if (Config.bar.workspaces.activeClick === "overview")
-                    Overview.toggle();
                 else if (Config.bar.workspaces.activeClick !== "none")
-                    Hypr.toggleSpecial("special");
+                    Overview.toggle();
             }
-        }
-
-        Behavior on scale {
-            Anim {}
-        }
-
-        Behavior on opacity {
-            Anim {
-                type: Anim.DefaultEffects
-            }
-        }
-    }
-
-    Loader {
-        id: specialWs
-
-        anchors.fill: parent
-
-        asynchronous: true
-        active: opacity > 0
-        opacity: root.onSpecial ? 1 : 0
-
-        sourceComponent: Item {
-            StyledRect {
-                anchors.fill: parent
-                radius: Tokens.rounding.full
-                color: Qt.alpha(Colours.palette.m3scrim, Colours.light ? 0 : 0.2)
-            }
-
-            SpecialWorkspaces {
-                anchors.fill: parent
-                anchors.margins: Tokens.padding.extraSmall
-                monitor: root.monitor
-
-                scale: 0.5
-                Component.onCompleted: scale = Qt.binding(() => root.onSpecial ? 1 : 0.5)
-
-                Behavior on scale {
-                    Anim {}
-                }
-            }
-        }
-
-        Behavior on opacity {
-            Anim {
-                type: Anim.DefaultEffects
-            }
-        }
-    }
-
-    Behavior on blur {
-        Anim {
-            type: Anim.StandardSmall
         }
     }
 

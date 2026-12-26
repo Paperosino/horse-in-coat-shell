@@ -150,11 +150,7 @@ Item {
         const delta = Math.abs(angleDelta.x) > Math.abs(angleDelta.y) ? angleDelta.x : angleDelta.y;
         if (!mon || !delta) return;
         if (!WheelSteps.step(workspaceWheel, delta, mon.name)) return;
-        const special = mon.lastIpcObject.specialWorkspace?.name;
-        if (special)
-            Hypr.toggleSpecial(Hypr.trimWsName(special));
-        else
-            Hypr.stepWorkspace(delta > 0 ? -1 : 1, mon);
+        Hypr.stepWorkspace(delta > 0 ? -1 : 1, mon);
     }
 
     // Geometry follows actual delegates, including dynamically sized trays.

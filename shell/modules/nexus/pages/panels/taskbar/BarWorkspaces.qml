@@ -15,7 +15,6 @@ PageBase {
     isSubPage: true
 
     readonly property list<MenuItem> clickActions: [
-        MenuItem { text: Tr.tr("Toggle special workspace"); icon: "star"; value: "special" },
         MenuItem { text: Tr.tr("Toggle window overview"); icon: "grid_view"; value: "overview" },
         MenuItem { text: Tr.tr("Do nothing"); icon: "block"; value: "none" }
     ]
@@ -114,12 +113,6 @@ PageBase {
                 subtext: Tr.tr("Show icons of open windows on each workspace")
                 checked: Config.bar.workspaces.showWindows
                 onToggled: GlobalConfig.bar.workspaces.showWindows = checked
-            }
-
-            ToggleRow {
-                text: Tr.trCtx("Windows on special workspaces", "bar workspaces")
-                checked: Config.bar.workspaces.showWindowsOnSpecialWorkspaces
-                onToggled: GlobalConfig.bar.workspaces.showWindowsOnSpecialWorkspaces = checked
             }
 
             StepperRow {

@@ -91,7 +91,6 @@ Singleton {
     readonly property alias options: extras.options
     readonly property alias devices: extras.devices
 
-    property string lastSpecialWorkspace: ""
     property string layoutMode: "scrolling"
     property bool switcherCurrentWorkspace: false
     readonly property bool stacking: layoutMode === "stacking"
@@ -250,48 +249,6 @@ Singleton {
         }
     }
 
-    function toggleSpecial(name: string): void {
-        dispatch(usingLua ? `hl.dsp.workspace.toggle_special(${luaJsonText(name)})` : `togglespecialworkspace ${name}`);
-    }
-
-    function publicSpecials(): var {
-        return workspaces.values.filter(w => w.name.startsWith("special:") && !w.name.startsWith("special:hyprstack-minimized-") && w.lastIpcObject?.windows > 0);
-    }
-
-    function cycleSpecialWorkspace(direction: string): void {
-        if (!focusedMonitor) return;
-        const openSpecials = publicSpecials();
-
-        if (openSpecials.length === 0)
-            return;
-
-        const activeSpecial = focusedMonitor?.lastIpcObject?.specialWorkspace?.name ?? "";
-
-        if (!activeSpecial) {
-            if (lastSpecialWorkspace) {
-                const workspace = openSpecials.find(w => w.name === lastSpecialWorkspace);
-                if (workspace) {
-                    focusWorkspace(lastSpecialWorkspace);
-                    return;
-                }
-            }
-            focusWorkspace(openSpecials[direction === "next" ? 0 : openSpecials.length - 1].name);
-            return;
-        }
-
-        const currentIndex = openSpecials.findIndex(w => w.name === activeSpecial);
-        let nextIndex = 0;
-
-        if (currentIndex !== -1) {
-            if (direction === "next")
-                nextIndex = (currentIndex + 1) % openSpecials.length;
-            else
-                nextIndex = (currentIndex - 1 + openSpecials.length) % openSpecials.length;
-        }
-
-        focusWorkspace(openSpecials[nextIndex].name);
-    }
-
     function monitorNames(): list<string> {
         return monitors.values.map(e => e.name);
     }
@@ -400,18 +357,6 @@ Singleton {
         target: Hyprland
     }
 
-    Connections {
-        function onLastIpcObjectChanged(): void {
-            const specialName = root.focusedMonitor?.lastIpcObject?.specialWorkspace?.name;
-
-            if (specialName?.startsWith("special:") && !specialName.startsWith("special:hyprstack-minimized-")) {
-                root.lastSpecialWorkspace = specialName;
-            }
-        }
-
-        target: root.focusedMonitor
-    }
-
     FileView {
         path: `${Quickshell.env("XDG_RUNTIME_DIR")}/hics-layouts-${Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")}.json`
         watchChanges: true
@@ -464,14 +409,6 @@ Singleton {
     IpcHandler {
         function refreshDevices(): void {
             extras.refreshDevices();
-        }
-
-        function cycleSpecialWorkspace(direction: string): void {
-            root.cycleSpecialWorkspace(direction);
-        }
-
-        function listSpecialWorkspaces(): string {
-            return root.publicSpecials().map(w => w.name).join("\n");
         }
 
         function toggleLayoutAll(): void {
