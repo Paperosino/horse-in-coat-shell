@@ -30,6 +30,15 @@ Singleton {
     property int generation: 0
     readonly property bool stacking: snapshot.mode === "stacking"
     readonly property var screen: Screens.screens.find(s => s.name === monitorName) ?? null
+    // Output geometry may change without a workspace or monitor hotplug event.
+    readonly property rect outputGeometry: active && screen
+        ? Qt.rect(screen.x, screen.y, screen.width, screen.height) : Qt.rect(0, 0, 0, 0)
+    onOutputGeometryChanged: {
+        if (active && screen && outputGeometry.width > 0 && outputGeometry.height > 0) {
+            preferredX = -1;
+            if (!refreshDelay.running) refreshDelay.start();
+        }
+    }
     readonly property var strip: Layout.desktopStrip(snapshot, screen?.width ?? 1280, screen?.height ?? 720, selectedWorkspace)
     readonly property var layout: stacking
         ? Layout.stacking(snapshot, screen?.width ?? 1280, screen?.height ?? 720, selectedWorkspace, strip.bottom)
@@ -68,6 +77,8 @@ Singleton {
     function refresh(): void {
         if (!active)
             return;
+        // An immediate pointer/config request also covers queued geometry events.
+        refreshDelay.stop();
         if (queryRunning) {
             refreshPending = true;
             return;

@@ -439,7 +439,7 @@ ShellRoot {
     resourcesTab:box(find(p.dashboard,"dashboardTab_2")),tab:win.screenState.dashboardTab,sidebar:win.screenState.sidebar,notices:inbox?.matches.length,clear:find(p.sidebar,"clearAllNotifications")?.visible,
     columns:search?.browser?.columns,appIndex:search?.browser?.view?.currentIndex,
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
-    bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:!!picker?.expanded,confirmingDelete:!!p.utilities.pendingDeletion,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,overviewAddress:Overview.selectedAddress,overviewWorkspace:Overview.selectedWorkspace,overviewCached:!!Overview.windowCache,overviewWindows:Overview.snapshot.windows,overviewFrames:Overview.frames,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
+    bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:!!picker?.expanded,confirmingDelete:!!p.utilities.pendingDeletion,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,overviewAddress:Overview.selectedAddress,overviewSize:[Overview.snapshot.width,Overview.snapshot.height],overviewWorkspace:Overview.selectedWorkspace,overviewCached:!!Overview.windowCache,overviewWindows:Overview.snapshot.windows,overviewFrames:Overview.frames,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
     taskTargets:tasks?.lastTargets ? JSON.parse(tasks.lastTargets) : [],
     panelScale:win.bar.panelScale,taskHeight:tasks?.buttonHeight,
@@ -974,6 +974,21 @@ ShellRoot {
         wait(lambda:not state()["menu"],"Menu still controls a window on another desktop")
         assert json.loads(ctl("-j","activeworkspace"))["id"]==origin
         print("PASS: title menu workspace change, window move, Tab wrap, Page Down, Page Up and Escape")
+        raise SystemExit(0)
+    if os.environ.get("HICS_TEST_OVERVIEW_RESIZE"):
+        wait(lambda:state()["snapReady"]==2,"No clients")
+        command('openOverview')
+        wait(lambda:state()['nativeOverview'] and len(state()['overviewWindows'])==2,"Overview not ready")
+        selected=state()['overviewAddress']
+        time.sleep(.65)
+        for width,height in [(960,720),(1280,900)]:
+            resize_nested_compositor(compositor.pid,width,height)
+            wait(lambda:json.loads(ctl('-j','monitors'))[0]['width']==width,'Nested resize failed',3)
+            wait(lambda:state()['overviewSize']==[width,height],lambda:('Stale overview geometry',state()['overviewSize']),3)
+            assert state()['overviewAddress']==selected and state()['nativeOverview']
+        escape()
+        wait(lambda:not state()['overview'],'Overview did not close')
+        print('PASS: overview tracks output resize and preserves selected client')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_OVERVIEW_MODE"):
         wait(lambda:state()["snapReady"]==2,"No clients")
