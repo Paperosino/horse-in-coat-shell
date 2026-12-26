@@ -89,7 +89,7 @@ ShellRoot {
   status.setText(JSON.stringify({scans:dock.targetScans,shown:dock.visible,hidden:dock.hiddenFraction,edge:root.box(dock.parent.dockEdge),choice:choice ? root.box(choice) : null,query:browsers[0]?.search.text,overview:Overview.active,started:Overview.nativeStarted,selected:Overview.selectedWorkspace,screenSize:{w:win.width,h:win.height},key:dock.testKey,clicks:dock.testClicks,presses:dock.testPresses,cancels:dock.testCancels,dockWidth:dock.width,wavePosition:dock.wavePosition,hoverAmount:dock.hoverAmount,dockBox:root.box(dock),membraneShapes:dock.membraneShapes,membraneBounds:dock.membraneBounds,clipboard:win.screenState.clipboard,clipboardBox:root.box(ShellState.componentsFor(win.screen).panels.clipboard),listOpen:dock.listOpen,open:dock.menuOpen,warm:dock.previewWarm,hover:!!dock.hoveredWindow,preview:dock.previewSurface.visible,
    captureGeometry:captures[0]?root.box(captures[0]):null,hasContent:captures[0]?.hasContent??false,sourceSize:captures[0]?.sourceSize??null,source:!!dock.previewWindow?.wayland,previewReveal:dock.previewSurface.reveal,previewTitle:dock.previewWindow?.title??"",clocks:clocks.map(c=>root.box(c)),previewBox:root.box(dock.previewSurface),menu:root.box(dock.menuSurface),
    appsButtons:appsButtons.map(b=>Object.assign(root.box(b),{wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),
-   buttons:buttons.map(b=>Object.assign(root.box(b),{visualInfo:root.visualInfo(b),badgeCount:b.badgeCount,key:b.modelData,identity:b.testIdentity,windowCount:b.windows.length,wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),titles:titles.map(t=>root.box(t))}));
+   buttons:buttons.map(b=>Object.assign(root.box(b),{visualInfo:root.visualInfo(b),badgeCount:b.badgeCount,key:b.modelData,identity:b.testIdentity,windowCount:b.windows.length,wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),focusedTitle:titles.findIndex(t=>t.keyFocused),titleNames:titles.map(t=>t.text),titles:titles.map(t=>root.box(t))}));
  }}
 }'''.replace('STATE',json.dumps(str(state))).replace('CONTROL',json.dumps(str(control))).replace('BADGE_EMITTER',json.dumps(str(base/'badge-emitter'))))
     fixtures = ROOT/'tests/fixtures'
@@ -150,6 +150,14 @@ ShellRoot {
             assert next(b for b in reopened['buttons'] if b['key']=='fixture-dock')['identity']==pinned['identity'],'Reopening an app replaced its pinned dock delegate'
             print('PASS: pinned app keeps one dock delegate through close and reopen',flush=True)
         wait_for(lambda s:len(s.get('buttons',[]))==1)
+        def keyboard_sender():
+            for flag,filename in [('client-header','virtual-keyboard.h'),('private-code','virtual-keyboard.c')]:
+                subprocess.run(['wayland-scanner',flag,fixtures/'virtual-keyboard.xml',base/filename],check=True)
+            subprocess.run(['cc',fixtures/'virtual-keyboard-stream.c',base/'virtual-keyboard.c','-I',base,'-lwayland-client','-lxkbcommon','-o',base/'keyboard'],check=True)
+            def keys(codes):
+                events="".join(f"key {k} 1\nkey {k} 0\n" for k in codes)
+                subprocess.run([base/'keyboard'],env=env,input=events,text=True,capture_output=True,timeout=3,check=True)
+            return keys
         if check_overview:
             def ctl(lua):
                 return subprocess.check_output(['hyprctl','-i',instance['instance'],'repl',lua],text=True).strip()
@@ -185,12 +193,7 @@ ShellRoot {
             press('appsButtons')
             wait_for(lambda s:s.get('listOpen') and s.get('overview'))
             assert read()['selected']==2
-            for flag,filename in [('client-header','virtual-keyboard.h'),('private-code','virtual-keyboard.c')]:
-                subprocess.run(['wayland-scanner',flag,fixtures/'virtual-keyboard.xml',base/filename],check=True)
-            subprocess.run(['cc',fixtures/'virtual-keyboard-stream.c',base/'virtual-keyboard.c','-I',base,'-lwayland-client','-lxkbcommon','-o',base/'keyboard'],check=True)
-            def keys(codes):
-                events="".join(f"key {k} 1\nkey {k} 0\n" for k in codes)
-                subprocess.run([base/'keyboard'],env=env,input=events,text=True,capture_output=True,timeout=3,check=True)
+            keys=keyboard_sender()
             keys([33,23,45,20,22,19,18])
             wait_for(lambda s:s.get("query")=="fixture" and s["choice"])
             time.sleep(.5)
@@ -323,6 +326,23 @@ ShellRoot {
             wait_for(lambda s:s.get('open') and len(s.get('titles',[]))==2)
             time.sleep(.7)
             return read()
+        if os.environ.get('HICS_DOCK_MENU_KEYS'):
+            keys=keyboard_sender()
+            open_menu()
+            for code,index in ((108,0),(108,1),(108,0),(103,1),(102,0),(107,1),(15,-1)):
+                keys([code])
+                wait_for(lambda s:s.get('open') and s.get('focusedTitle')==index,3)
+            keys([102])
+            selected=wait_for(lambda s:s.get('focusedTitle')==0)
+            victim=terminal2 if selected['titleNames'][0].endswith(' B') else terminal
+            victim.terminate()
+            wait_for(lambda s:s.get('open') and len(s.get('titles',[]))==1)
+            keys([108])
+            wait_for(lambda s:s.get('focusedTitle')==0)
+            keys([1])
+            wait_for(lambda s:not s.get('open'))
+            print('PASS: dock window arrows, wrap, Home, End, Tab and Escape')
+            raise SystemExit(0)
         if os.environ.get('HICS_DOCK_MENU_LIFETIME'):
             menu=open_menu()
             title=menu['titles'][0]

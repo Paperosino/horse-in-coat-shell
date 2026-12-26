@@ -621,7 +621,7 @@ Item {
                             menuScroll.contentY = 0;
                             root.menuTask = task;
                             root.menuOpen = true;
-                            taskMenu.forceActiveFocus();
+                            menuStart.forceActiveFocus();
                         }
 
                         function act(operation: string, window: HyprlandToplevel): void {
@@ -874,8 +874,11 @@ Item {
         }
     }
 
-    Item {
+    // Keep key handling inside the menu when a focused window delegate disappears.
+    FocusScope {
         id: taskMenu
+        // Never reopen with a previously focused destructive action selected.
+        Item { id: menuStart; focus: true }
         readonly property var selectedTask: root.menuTask ?? ({ entry: null, windows: [], group: {key: ""}, pinned: false })
         readonly property point buttonPoint: root.menuTask ? root.menuTask.mapToItem(root, 0, 0) : Qt.point(0, 0)
         readonly property real naturalWidth: Math.min(root.screen.width - 32 * Tokens.scale, 300 * Tokens.scale)
@@ -893,6 +896,32 @@ Item {
         clip: true
         focus: root.menuOpen
         Keys.onEscapePressed: root.closeMenu()
+        Keys.onPressed: event => {
+            const key = event.key;
+            const tab = key === Qt.Key_Tab || key === Qt.Key_Backtab;
+            if (!tab && ![Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End].includes(key)) return;
+            event.accepted = true;
+            const buttons = [];
+            function collect(item) {
+                if (!item.visible || !item.enabled) return;
+                if (item instanceof TaskMenuButton) buttons.push(item);
+                else for (const child of item.children) collect(child);
+            }
+            collect(menuColumn);
+            if (!buttons.length) return;
+            const titlesOnly = !tab && buttons.some(b => b.objectName === "dockWindowTitle");
+            const back = key === Qt.Key_Up || key === Qt.Key_End || key === Qt.Key_Backtab
+                || (tab && (event.modifiers & Qt.ShiftModifier));
+            if (back) buttons.reverse();
+            const edge = key === Qt.Key_Home || key === Qt.Key_End;
+            const start = edge ? 0 : buttons.findIndex(b => b.keyFocused) + 1;
+            for (let i = 0; i < buttons.length; ++i) {
+                const button = buttons[(start + i) % buttons.length];
+                if (titlesOnly && button.objectName !== "dockWindowTitle") continue;
+                button.focusButton();
+                break;
+            }
+        }
         Behavior on progress { Anim { type: Anim.Emphasized } }
         Flickable {
             id: menuScroll
@@ -1143,6 +1172,15 @@ Item {
 
         signal clicked
         readonly property bool hovered: click.containsMouse
+        readonly property bool keyFocused: click.activeFocus
+        function focusButton(): void {
+            click.forceActiveFocus(Qt.TabFocusReason);
+            menuScroll.cancelFlick();
+            const top = mapToItem(menuScroll.contentItem, 0, 0).y;
+            if (top < menuScroll.contentY) menuScroll.contentY = top;
+            else if (top + height > menuScroll.contentY + menuScroll.height)
+                menuScroll.contentY = top + height - menuScroll.height;
+        }
 
         property bool destructive: false
         property bool wrapAction: false
