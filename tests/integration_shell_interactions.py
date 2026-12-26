@@ -55,7 +55,7 @@ try:
     if os.environ.get('HICS_TEST_PANEL_TASKS'):
         tasks=shell/'modules/bar/components/Tasks.qml'
         marker='                    property bool popupOpen'
-        tasks.write_text(tasks.read_text().replace(marker, '                    readonly property alias menuViewport: menuView\n                    readonly property alias menuRows: menuRows.count\n' + marker, 1))
+        tasks.write_text(tasks.read_text().replace(marker, '                    readonly property alias menuViewport: menuView\n                    readonly property alias menuRows: menuRows.count\n                    function firstLabel() { return menuRows.itemAt(0)?.children[0]?.text ?? ""; }\n' + marker, 1))
     if os.environ.get('HICS_TEST_PANEL_PREVIEW'):
         action=shell/'modules/bar/popouts/WindowActions.qml'
         action.write_text(action.read_text().replace('icon: "close"', 'objectName: "previewClose"; icon: "close"'))
@@ -359,6 +359,9 @@ ShellRoot {
     panels.popouts.currentName="tasks";
     panels.popouts.hasCurrent=true;
    }
+   if(value==="inspectWindow")panels.popouts.detach("winfo");
+   if(value==="privateScreen"){Presentation.hidePrivateContent=true;Presentation.begin(win.screen.name);}
+   if(value==="publicScreen")Presentation.end();
    if(value==="emptyGroup")fixtureGroup.windows=[];
    if(value.startsWith("popout/")){
     panels.popouts.currentCenter=win.width-180;
@@ -400,8 +403,8 @@ ShellRoot {
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
     bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:!!picker?.expanded,confirmingDelete:!!p.utilities.pendingDeletion,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,overviewAddress:Overview.selectedAddress,overviewWorkspace:Overview.selectedWorkspace,overviewWindows:Overview.snapshot.windows,overviewFrames:Overview.frames,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
-    titleBox:box(title),titleText:title?.windowTitle,titleElided:title?.current?.truncated,dockEnabled:DockConf.enabled,offset:viewport?.contentX,viewportWidth:viewport?.width,taskLeft:tasks?.selectionButton?.x,taskWidth:tasks?.selectionButton?.width,menuRows:group?.menuRows,taskBox:box(group),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
-    previewClose:strip?box(find(strip,"previewClose")):null,strip:box(strip),stripX:strip?.contentX,captures:root.captureCount(strip),framesReady:root.captureCount(strip,true),panelOpen:p.popouts.hasCurrent,
+    titleBox:box(title),titleText:title?.windowTitle,titleElided:title?.current?.truncated,dockEnabled:DockConf.enabled,offset:viewport?.contentX,viewportWidth:viewport?.width,taskLeft:tasks?.selectionButton?.x,taskWidth:tasks?.selectionButton?.width,menuRows:group?.menuRows,menuLabel:group?.firstLabel ? group.firstLabel() : "",taskBox:box(group),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
+    inspecting:p.popouts.isDetached,infoLoaded:p.popouts.winfo.active,privateScreen:Presentation.privateOn(win.screen),previewClose:strip?box(find(strip,"previewClose")):null,strip:box(strip),stripX:strip?.contentX,captures:root.captureCount(strip),framesReady:root.captureCount(strip,true),panelOpen:p.popouts.hasCurrent,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
     popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
     actions:menuActions,buttons:p.dock.motionButtons.filter(b=>b.objectName==="dockTaskButton").map(b=>({key:b.group.key,box:box(b)}))});
@@ -433,6 +436,27 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_WINDOW_PRIVACY"):
+        wait(lambda:state()["snapReady"]==2,"Missing clients")
+        def inspect(proc):
+            ctl('repl','hl.dispatch(hl.dsp.focus({window=hl.get_window('+json.dumps('address:'+window(proc)['address'])+')}))')
+            command('popout/activewindow')
+            wait(lambda:state()['panelOpen'],'Missing title preview')
+            command('inspectWindow')
+            wait(lambda:state()['infoLoaded'],'Missing window information',4)
+        inspect(a)
+        command('privateScreen')
+        wait(lambda:state()['privateScreen'],'Missing presentation mode')
+        wait(lambda:not state()['inspecting'] and not state()['infoLoaded'] and not state()['panelOpen'],'Private screen retained window inspector',3)
+        command('inspectWindow')
+        assert not state()['inspecting']
+        command('publicScreen')
+        inspect(b)
+        b.terminate()
+        wait(lambda:not state()['inspecting'] and not state()['infoLoaded'],'Closed window retained focus grab',4)
+        assert 'Binding loop' not in (base/'shell.log').read_text()
+        print('PASS: presentation dismisses inspector, blocks reopening and client exit releases it')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_PANEL_TITLE"):
         wait(lambda:state()["snapReady"]==2,"Missing clients")
         command('panelTitle')
@@ -496,6 +520,12 @@ ShellRoot {
         wait(lambda:state()['captures']>0,'Hover failed',4)
         click(x,y,273)
         wait(lambda:state()['taskOpen'],'Right click did not open window list',4)
+        wait(lambda:state().get('menuLabel'),'Missing title')
+        original=state()['menuLabel']
+        command('privateScreen')
+        wait(lambda:state().get('menuLabel') in ('Окно 1','Window 1'),lambda:state().get('menuLabel'),3)
+        command('publicScreen')
+        wait(lambda:state().get('menuLabel')==original,'Title not restored')
         print('Menu',state()['taskScroll'],flush=True)
         wait(lambda:(g:=state()['taskScroll']) and 0<g[0]<g[1],'Menu not scrollable',3)
         move(x,300)
