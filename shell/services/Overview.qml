@@ -20,6 +20,8 @@ Singleton {
     property string monitorName: ""
     property string selectedAddress: ""
     property int selectedWorkspace: 1
+    property real preferredX: -1
+    onSelectedWorkspaceChanged: preferredX = -1
     // Scoped to one overview session. Never keep window objects alive.
     property var rememberedWindows: new Map()
     property int originalWorkspace: 1
@@ -131,6 +133,7 @@ Singleton {
         refreshPending = false;
         if (launcherOpen) ShellState.setLauncher(ShellState.forScreen(screen),false);
         active = false;
+        preferredX = -1;
         rememberedWindows.clear();
         lastScenePayload = "";
         snapshot = {windows: [], workspaces: []};
@@ -145,7 +148,14 @@ Singleton {
     function navigate(direction: string): void {
         if (!active)
             return;
-        const next = Layout.navigate(snapshot, selectedAddress, selectedWorkspace, direction, frames);
+        if (stacking && (direction === "UP" || direction === "DOWN")) {
+            if (preferredX < 0) {
+                const frame = frames.find(f => f.address === selectedAddress);
+                if (frame) preferredX = frame.x + frame.width / 2;
+            }
+        } else preferredX = -1;
+        const next = Layout.navigate(snapshot, selectedAddress, selectedWorkspace, direction, frames,
+            preferredX >= 0 ? preferredX : undefined);
         if (next.workspace === selectedWorkspace && next.address === selectedAddress) return;
         rememberBeforeLeaving(next.workspace);
         const saved = next.workspace !== selectedWorkspace ? rememberedWindows.get(next.workspace) : "";
@@ -158,6 +168,7 @@ Singleton {
         const window = snapshot.windows?.find(w => w.address === address);
         if (!active || !window)
             return;
+        preferredX = -1;
         rememberBeforeLeaving(window.workspace);
         selectedAddress = address;
         selectedWorkspace = window.workspace;

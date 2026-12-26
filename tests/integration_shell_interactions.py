@@ -997,12 +997,12 @@ ShellRoot {
         print('PASS: watchdog reset, recovery and first reopen')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_OVERVIEW_ROWS"):
-        for i in range(6):
+        for i in range(5):
             launch(['kitty','--class','org.hics.Grid'+str(i),'sleep','60'])
-        wait(lambda:state()["snapReady"]==8,"Missing grid clients")
+        wait(lambda:state()["snapReady"]==7,"Missing grid clients")
         ctl('repl','hyprstack_layouts.desktop_state(hl.get_active_monitor(), {action="add"})')
         command('openOverview')
-        wait(lambda:state()['nativeOverview'] and len(state()['overviewFrames'])==8,"Overview not ready")
+        wait(lambda:state()['nativeOverview'] and len(state()['overviewFrames'])==7,"Overview not ready")
         frames=state()['overviewFrames']
         rows={f['address']:f['gridRow'] for f in frames}
         assert max(rows.values())>=1
@@ -1013,6 +1013,24 @@ ShellRoot {
             press(code)
             wait(lambda:rows.get(state()['overviewAddress'])==row,lambda:(code,state()['overviewAddress'],rows),3)
             assert state()['overviewWorkspace']==origin
+        first_row=[f for f in frames if f['gridRow']==0]
+        last_row=max(rows.values())
+        assert len(first_row)>list(rows.values()).count(last_row),rows
+        for edge in (first_row[0],first_row[-1]):
+            press(102)
+            wait(lambda:state()['overviewAddress']==first_row[0]['address'],'Home missed first window')
+            if edge!=first_row[0]:
+                for item in first_row[1:]:
+                    press(106)
+                    wait(lambda:state()['overviewAddress']==item['address'],'Right missed window')
+            for row in range(1,last_row+1):
+                press(108)
+                wait(lambda:rows.get(state()['overviewAddress'])==row,'Down missed row')
+            for row in reversed(range(last_row)):
+                press(103)
+                wait(lambda:rows.get(state()['overviewAddress'])==row,'Up missed row')
+            assert state()['overviewAddress']==edge['address'],('Lost column',edge,state()['overviewAddress'],rows)
+        print('PASS: vertical overview navigation preserves both edges across a short row')
         press(109)
         wait(lambda:state()['overviewWorkspace']!=origin,'Page Down did not change desktops')
         escape()

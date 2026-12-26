@@ -145,10 +145,13 @@ function scrolling(snapshot, width, height, selected, workspace, inset) {
         originCamera: {zoom: 1, x: portrait ? -origin * stride : 0, y: portrait ? 0 : -origin * stride}};
 }
 
-function neighbor(frames, index, dx, dy) {
+function neighbor(frames, index, dx, dy, preferredX) {
     if (!frames.length) return -1;
     if (index < 0 || index >= frames.length) return 0;
     var from = frames[index], fx = from.x + from.width / 2, fy = from.y + from.height / 2;
+    // A centred short row shifts every card sideways. Keep the starting
+    // horizontal position until the user deliberately changes columns.
+    if (dy && Number.isFinite(preferredX)) fx = preferredX;
     var best = index, score = Infinity;
     frames.forEach(function(frame, i) {
         if (i === index) return;
@@ -191,7 +194,7 @@ function groupWindows(snapshot) {
     return groups;
 }
 
-function navigate(snapshot, selected, workspace, direction, frames) {
+function navigate(snapshot, selected, workspace, direction, frames, preferredX) {
     var windows = snapshot.windows || [];
     if (direction === "HOME" || direction === "END") {
         const group = windows.filter(w => w.workspace === workspace);
@@ -212,7 +215,7 @@ function navigate(snapshot, selected, workspace, direction, frames) {
         var vectors = {H: [-1, 0], L: [1, 0], UP: [0, -1], DOWN: [0, 1]};
         var vector = vectors[direction];
         if (!vector) return {address: selected, workspace: workspace};
-        var index = neighbor(frames, frames.findIndex(function(f) { return f.address === selected; }), vector[0], vector[1]);
+        var index = neighbor(frames, frames.findIndex(function(f) { return f.address === selected; }), vector[0], vector[1], preferredX);
         return {address: index < 0 ? "" : frames[index].address, workspace: workspace};
     }
     var local = windows.filter(function(w) { return w.workspace === workspace; });
