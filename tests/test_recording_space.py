@@ -1,6 +1,7 @@
 """Exercise recorder backpressure without filling a real filesystem."""
 import json
 import os
+import socket
 from pathlib import Path
 import sys
 import tempfile
@@ -47,6 +48,32 @@ class RecorderSpace(unittest.TestCase):
             usage.return_value.free = 1024 << 20
             self.assertEqual(cli.recording_output('1950,0 100x100'), 'B')
 
+    def test_recorder_info_can_arrive_in_short_reads(self):
+        reader, writer = os.pipe()
+        with os.fdopen(reader, 'rb'), os.fdopen(writer, 'wb') as out:
+            out.write(b'{\n    "child-pid": 123456,\n    "mnt-namespace": 42\n}\n')
+            out.close()
+            read = os.read
+            with patch.object(cli.os, 'read', side_effect=lambda fd, size: read(fd, min(size, 3))):
+                self.assertEqual(cli.recorder_child_pid(reader), 123456)
+
+    def test_recorder_info_rejects_bad_responses_and_stalled_writer(self):
+        for payload in (b'', b'{"child-pid":12', b'[]', b'{}', b'{"child-pid":true}',
+                        b'{"child-pid":-1}', b'{"child-pid":42}' + b' ' * 4096):
+            with self.subTest(length=len(payload)):
+                reader, writer = socket.socketpair()
+                with reader, writer:
+                    writer.sendall(payload)
+                    writer.shutdown(socket.SHUT_WR)
+                    with self.assertRaises(ValueError):
+                        cli.recorder_child_pid(reader.fileno())
+        reader, writer = os.pipe()
+        with os.fdopen(reader, 'rb'), os.fdopen(writer, 'wb') as out:
+            out.write(b'{"child-pid":123')
+            out.flush()
+            with self.assertRaisesRegex(ValueError, 'Timed out'):
+                cli.recorder_child_pid(reader, timeout=0.05)
+
     def test_low_space_finalizes_worker(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(cli, 'STATE', Path(folder)), \
                 patch.dict(os.environ, HYPRLAND_INSTANCE_SIGNATURE=''), \
@@ -58,12 +85,14 @@ class RecorderSpace(unittest.TestCase):
                       'signal.alarm(5);signal.pause();pathlib.Path(sys.argv[-1]).touch()')
             mask = os.umask(0o077)
             try:
-                self.assertEqual(cli.record_worker([sys.executable, '-c', script, '-f', str(target)]), 0)
+                result = cli.record_worker([sys.executable, '-c', script, '-f', str(target)])
+                log = (cli.STATE/'record/recorder.log').read_text()
+                self.assertEqual(result, 0, log)
             finally:
                 os.umask(mask)
             self.assertTrue(target.exists())
             self.assertFalse(cli.recording_status()['running'])
-            self.assertIn('/tmp', (cli.STATE/'record/recorder.log').read_text())
+            self.assertIn('/tmp', log)
 
 class SystemAudio(unittest.TestCase):
     def test_uses_monitor_of_default_output(self):

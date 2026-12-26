@@ -11,7 +11,6 @@ import os
 from pathlib import Path
 import random
 import re
-import select
 import selectors
 import shutil
 import signal
@@ -495,6 +494,33 @@ def start_recording(args):
                 signal.signal(sig, handler)
 
 
+def recorder_child_pid(fd, timeout=2):
+    # bwrap emits --info-fd as several writes, then closes the writer.
+    # A readable pipe may contain only the first field of the JSON object.
+    deadline = time.monotonic() + timeout
+    payload = bytearray()
+    with selectors.DefaultSelector() as selector:
+        selector.register(fd, selectors.EVENT_READ)
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not selector.select(remaining):
+                raise ValueError("Timed out preparing private recorder buffers")
+            chunk = os.read(fd, 4097 - len(payload))
+            if not chunk:
+                break
+            payload.extend(chunk)
+            if len(payload) > 4096:
+                raise ValueError("Recorder startup response too large")
+    try:
+        info = json.loads(payload)
+    except (ValueError, RecursionError) as error:
+        raise ValueError("Incomplete recorder startup response") from error
+    pid = info.get("child-pid") if isinstance(info, dict) else None
+    if type(pid) is not int or not 1 < pid <= 2**31 - 1:
+        raise ValueError("Invalid recorder process ID")
+    return pid
+
+
 def isolated_recorder(command, log):
     """Only replace /tmp in the capture process. Keep the real output visible."""
     args = list(command)
@@ -517,9 +543,7 @@ def isolated_recorder(command, log):
                                    stdout=log, stderr=log)
         os.close(writefd)
         writefd = None
-        if not select.select([readfd], [], [], 2)[0]:
-            raise ValueError("Timed out preparing private recorder buffers")
-        pid = int(json.loads(os.read(readfd, 4096))["child-pid"])
+        pid = recorder_child_pid(readfd)
         identity = proc_identity(pid)
         if not identity or process.poll() is not None:
             raise ValueError("Recorder exited during setup")
