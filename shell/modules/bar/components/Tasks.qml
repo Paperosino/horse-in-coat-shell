@@ -76,15 +76,30 @@ StyledClippingRect {
         const targets = [];
         const monitor = Hypr.monitorFor(screen)?.lastIpcObject;
         const originX = monitor?.x ?? screen.x, originY = monitor?.y ?? screen.y;
-        const barTop = originY + mapToItem(QsWindow.window.contentItem, 0, 0).y;
-        for (let i = 0; i < taskRepeater.count; i++) {
+        const viewport = taskFlickable;
+        const content = QsWindow.window.contentItem;
+        // Map the viewport once. Its row is unscaled internally, but the
+        // panel can be scaled and a button can straddle the clipped edge.
+        const start = viewport.mapToItem(content, 0, buttonInset);
+        const end = viewport.mapToItem(content, viewport.width, buttonInset + buttonHeight);
+        const scaleX = viewport.width > 0 ? (end.x - start.x) / viewport.width : 0;
+        const y = Math.round(originY + start.y);
+        const h = Math.round(originY + end.y) - y;
+        const barTop = Math.round(originY + mapToItem(content, 0, 0).y);
+        for (let i = 0; i < taskRepeater.count && h > 0 && scaleX > 0; i++) {
             const button = taskRepeater.itemAt(i);
-            if (!button) continue;
-            const p = button.mapToItem(QsWindow.window.contentItem, 0, buttonInset);
-            for (const window of button.windows)
-                targets.push({ address: window.lastIpcObject.address, id: window.lastIpcObject.stableId,
-                    x: Math.round(originX + p.x), y: Math.round(originY + p.y),
-                    w: Math.round(button.width), h: buttonHeight, barTop: Math.round(barTop) });
+            if (!button || !button.windows.length) continue;
+            const left = button.x - viewport.contentX;
+            const right = Math.min(viewport.width, left + button.width);
+            if (right <= 0 || left >= viewport.width) continue;
+            const x = Math.round(originX + start.x + Math.max(0, left) * scaleX);
+            const w = Math.round(originX + start.x + right * scaleX) - x;
+            if (w < 1) continue;
+            for (const window of button.windows) {
+                const ipc = window?.lastIpcObject;
+                if (ipc?.address && ipc.stableId)
+                    targets.push({ address: ipc.address, id: ipc.stableId, x, y, w, h, barTop });
+            }
         }
         const data = JSON.stringify(targets);
         if (data !== lastTargets) {

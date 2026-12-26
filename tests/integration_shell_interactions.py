@@ -372,6 +372,8 @@ ShellRoot {
     list.clear();
     for(const id of ["logo","spacer","activeWindow","tasks","spacer","clock"]) list.insert({id,enabled:id!=="activeWindow"||value==="panelTitle"});
    }
+   if(value==="compactTasks")GlobalConfig.bar.height=32;
+   if(value==="largeTasks")GlobalConfig.bar.height=96;
    if(value==="panelTasks"){
     const list=GlobalConfig.bar.entries;
     list.clear();
@@ -435,6 +437,9 @@ ShellRoot {
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
     bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:!!picker?.expanded,confirmingDelete:!!p.utilities.pendingDeletion,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,overviewAddress:Overview.selectedAddress,overviewWorkspace:Overview.selectedWorkspace,overviewWindows:Overview.snapshot.windows,overviewFrames:Overview.frames,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
+    taskTargets:tasks?.lastTargets ? JSON.parse(tasks.lastTargets) : [],
+    panelScale:win.bar.panelScale,taskHeight:tasks?.buttonHeight,
+    taskBounds:viewport?[viewport.mapToItem(win.contentItem,0,0).x,viewport.mapToItem(win.contentItem,viewport.width,0).x]:[],
     titleBox:box(title),titleText:title?.windowTitle,titleElided:title?.current?.truncated,dockEnabled:DockConf.enabled,offset:viewport?.contentX,viewportWidth:viewport?.width,taskLeft:tasks?.selectionButton?.x,taskWidth:tasks?.selectionButton?.width,menuRows:group?.menuRows,menuLabel:group?.firstLabel ? group.firstLabel() : "",taskBox:box(group),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
     inspecting:p.popouts.isDetached,infoLoaded:p.popouts.winfo.active,privateScreen:Presentation.privateOn(win.screen),firstPreview:fixtureGroup.windows[0]?.lastIpcObject?.address,previewClose:strip?box(find(strip,"previewClose")):null,strip:box(strip),stripX:strip?.contentX,captures:root.captureCount(strip),framesReady:root.captureCount(strip,true),panelOpen:p.popouts.hasCurrent,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
@@ -521,6 +526,16 @@ ShellRoot {
         s=state()
         print('Overflow',s['offset'],s['viewportWidth'],s['taskLeft'],s['taskWidth'],flush=True)
         assert s['offset']<=s['taskLeft']<=s['offset']+s['viewportWidth']-s['taskWidth']+1
+        def check_targets(s):
+            left,right=s['taskBounds']
+            targets=s['taskTargets']
+            assert 0<len(targets)<=11,(len(targets),left,right)
+            for t in targets:
+                assert left-1<=t['x']<t['x']+t['w']<=right+1,t
+                assert abs(t['h']-s['taskHeight']*s['panelScale'])<=1,t
+            assert abs(max(t['w'] for t in targets)-s['taskWidth']*s['panelScale'])<=1
+        assert len(s['taskTargets'])<11
+        check_targets(s)
         box=s['taskBox']
         y=box['y']+box['h']/2
         move(box['x']+s['taskLeft']+s['taskWidth']/2,y)
@@ -535,6 +550,15 @@ ShellRoot {
         assert state()['taskLeft']==s['taskLeft']
         command('firstTask')
         wait(lambda:state()['offset']==0 and state()['taskLeft']==0,'First group hidden')
+        command('compactTasks')
+        wait(lambda:state()['panelScale']<1,'Panel did not shrink')
+        wait(lambda:(v:=state())['taskTargets'] and abs(v['taskTargets'][0]['h']-v['taskHeight']*v['panelScale'])<=1,'Unscaled target')
+        check_targets(state())
+        command('largeTasks')
+        wait(lambda:state()['panelScale']>1,'Panel did not grow')
+        wait(lambda:(v:=state())['taskTargets'] and abs(v['taskTargets'][0]['h']-v['taskHeight']*v['panelScale'])<=1,'Unscaled enlarged target')
+        check_targets(state())
+        print('PASS: visible and scaled panel targets')
         print('PASS: overflow navigation without changing focus and active group reveal')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_PANEL_TASKS"):

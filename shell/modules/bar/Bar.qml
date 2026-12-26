@@ -231,8 +231,13 @@ Item {
                         Layout.minimumWidth: 0
                         Layout.maximumWidth: root.width * 0.45
                         onXChanged: Qt.callLater(taskList.reportTargets)
+                        onYChanged: Qt.callLater(taskList.reportTargets)
                         Tasks {
                             id: taskList
+                            Connections {
+                                target: root
+                                function onScaleChanged(): void { Qt.callLater(taskList.reportTargets); }
+                            }
                             objectName: "taskbarTasks"
                             coordinateRoot: root.parent
                             anchors.fill: parent
