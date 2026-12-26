@@ -26,8 +26,8 @@ Scope {
     }
     CustomShortcut { name: "switcherUp"; description: "Previous window row"; onPressed: WindowSwitcher.moveRow(-1, popup.columns) }
     CustomShortcut { name: "switcherDown"; description: "Next window row"; onPressed: WindowSwitcher.moveRow(1, popup.columns) }
-    CustomShortcut { name: "switcherFirst"; description: "First window"; onPressed: if (WindowSwitcher.opened) WindowSwitcher.index = 0 }
-    CustomShortcut { name: "switcherLast"; description: "Last window"; onPressed: if (WindowSwitcher.opened) WindowSwitcher.index = WindowSwitcher.windows.length - 1 }
+    CustomShortcut { name: "switcherFirst"; description: "First window"; onPressed: if (WindowSwitcher.opened) WindowSwitcher.select(0) }
+    CustomShortcut { name: "switcherLast"; description: "Last window"; onPressed: if (WindowSwitcher.opened) WindowSwitcher.select(WindowSwitcher.windows.length - 1) }
     CustomShortcut { name: "switcherCancel"; description: "Cancel window switching"; onPressed: WindowSwitcher.close(false) }
 
     StyledWindow {
@@ -168,7 +168,7 @@ Scope {
                                     id: previewHit
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: { WindowSwitcher.index = card.index; WindowSwitcher.accept(); }
+                                    onClicked: { WindowSwitcher.select(card.index); WindowSwitcher.accept(); }
                                 }
                                 function reveal(): void {
                                     if (!selected || !popup.visible || scroller.height <= 0) return;

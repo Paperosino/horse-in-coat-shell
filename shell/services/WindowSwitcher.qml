@@ -13,6 +13,11 @@ Singleton {
     property var windows: []
     property var history: []
     property int index
+    property int preferredColumn: -1
+    function select(position: int): void {
+        preferredColumn = -1;
+        index = position;
+    }
     property ShellScreen screen
     readonly property var selected: windows[index] ?? null
     readonly property var candidates: opened ? taskList() : []
@@ -44,7 +49,7 @@ Singleton {
             if (index < 0) index = direction > 0 ? -1 : 0;
             opened = true;
         }
-        index = (index + direction + windows.length) % windows.length;
+        select((index + direction + windows.length) % windows.length);
     }
 
     function moveRow(direction: int, columns: int): void {
@@ -52,7 +57,10 @@ Singleton {
         const rows = Math.ceil(windows.length / columns);
         if (rows < 2) return;
         const row = (Math.floor(index / columns) + direction + rows) % rows;
-        index = Math.min(row * columns + index % columns, windows.length - 1);
+        // Preserve the intended column across a short final row.
+        if (preferredColumn < 0 || preferredColumn >= columns)
+            preferredColumn = index % columns;
+        index = Math.min(row * columns + preferredColumn, windows.length - 1);
     }
 
     function close(notifyCompositor = true): void {
@@ -77,7 +85,7 @@ Singleton {
         windows = kept;
         if (!windows.length) { close(); return; }
         const next = windows.indexOf(current);
-        index = next >= 0 ? next : Math.min(index, windows.length - 1);
+        select(next >= 0 ? next : Math.min(index, windows.length - 1));
     }
 
     Connections {

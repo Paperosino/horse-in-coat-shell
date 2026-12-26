@@ -327,7 +327,7 @@ ShellRoot {
    const picker=find(p.utilities,"recordingModePicker");
    const inbox=find(p.sidebar,"sidebarNotifications"),search=find(p.dock,"dockLauncherSearch");
    return JSON.stringify({indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
-    confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,
+    confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,switchCount:WindowSwitcher.windows.length,switchPid:WindowSwitcher.selected?.lastIpcObject?.pid,
     focusedAction:menuActions.find(row=>row.focused)?.name??"",authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
     canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
     aligned:win.screenState.dashboard && calendarAligned(p.dashboard),
@@ -596,16 +596,22 @@ ShellRoot {
         print('PASS: reopen, selected client exit and click on the remaining window')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_SWITCH_GRID"):
-        for i in range(4):
-            launch(['kitty','--class','org.hics.Grid'+str(i),'sleep','60'])
+        grid_clients=[a,b]+[launch(["kitty","--class","org.hics.Grid"+str(i),"sleep","60"]) for i in range(4)]
         wait(lambda:state()["snapReady"]==6,'Missing grid clients')
         send(keyboard,'key 56 1')
         ctl('repl','hyprstack_layouts.window_cycle(1)')
         wait(lambda:state()['switching'],'Alt+Tab was not opened')
-        for key,index in ((102,0),(108,4),(103,0),(107,5),(103,1),(102,0)):
+        for key,index in ((102,0),(108,4),(103,0),(107,5),(103,1),(106,2),(106,3),(108,5),(103,3),(108,5),(107,5),(103,1),(102,0)):
             send(keyboard,f'key {key} 1')
             send(keyboard,f'key {key} 0')
             wait(lambda:state()['switchIndex']==index,lambda:(key,index,state()['switchIndex']),3)
+        send(keyboard,'key 106 1');send(keyboard,'key 106 0')
+        wait(lambda:state()['switchIndex']==1,'Could not select background client')
+        victim=state()['switchPid']
+        client=next(proc for proc in grid_clients if proc.pid==victim)
+        client.terminate()
+        wait(lambda:state()['switchCount']==5,'Closed client remained in Alt+Tab')
+        assert state()['switchIndex']==1 and state()['switchPid']!=victim
         send(keyboard,'key 1 1');send(keyboard,'key 1 0');send(keyboard,'key 56 0')
         wait(lambda:not state()['switching'],'Switcher remained open after Escape')
         print('PASS: six-window Alt+Tab row navigation, Home, End and Escape')
