@@ -151,11 +151,9 @@ Singleton {
     }
 
     function cycle(backwards: bool): void {
-        const windows = snapshot.windows ?? [];
-        if (!active || !windows.length)
-            return;
-        const index = windows.findIndex(w => w.address === selectedAddress);
-        select(windows[(index + (backwards ? windows.length - 1 : 1)) % windows.length].address);
+        if (!active) return;
+        const address = Layout.cycle(snapshot, selectedAddress, selectedWorkspace, backwards);
+        if (address && address !== selectedAddress) select(address);
     }
 
     function closeSelected(): void {
@@ -255,6 +253,10 @@ Singleton {
     CustomShortcut { name: "overviewJ"; description: "Overview down"; onPressed: root.navigate("J") }
     CustomShortcut { name: "overviewK"; description: "Overview up"; onPressed: root.navigate("K") }
     CustomShortcut { name: "overviewL"; description: "Overview right"; onPressed: root.navigate("L") }
+    CustomShortcut { name: "overviewFirst"; description: "First window on desktop"; onPressed: root.navigate("HOME") }
+    CustomShortcut { name: "overviewLast"; description: "Last window on desktop"; onPressed: root.navigate("END") }
+    CustomShortcut { name: "overviewPreviousDesktop"; description: "Previous desktop in overview"; onPressed: root.navigate("K") }
+    CustomShortcut { name: "overviewNextDesktop"; description: "Next desktop in overview"; onPressed: root.navigate("J") }
     CustomShortcut { name: "overviewCancel"; description: "Cancel overview"; onPressed: root.close(false) }
     CustomShortcut { name: "overviewAccept"; description: "Activate overview selection"; onPressed: root.close(true) }
     CustomShortcut { name: "overviewCycle"; description: "Next overview window"; onPressed: root.cycle(false) }

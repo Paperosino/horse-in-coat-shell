@@ -139,8 +139,42 @@ function neighbor(frames, index, dx, dy) {
     return best;
 }
 
+// Walk desktops in strip order, retaining the compositor's order inside
+// each group. Empty desktops are valid starting points in both directions.
+function cycle(snapshot, selected, workspace, backwards) {
+    const ids = snapshot.workspaces || [];
+    const groups = groupWindows(snapshot);
+    const local = groups.get(workspace) || [];
+    const index = local.findIndex(w => w.address === selected);
+    const step = backwards ? -1 : 1;
+    const adjacent = index < 0 ? (backwards ? local.length - 1 : 0) : index + step;
+    if (local[adjacent]) return local[adjacent].address;
+    const start = ids.indexOf(workspace);
+    for (let n = 1; n <= ids.length; ++n) {
+        const group = groups.get(ids[(start + n * step + ids.length) % ids.length]);
+        if (group?.length) return group[backwards ? group.length - 1 : 0].address;
+    }
+    return "";
+}
+
+function groupWindows(snapshot) {
+    const groups = new Map();
+    for (const w of snapshot.windows || []) {
+        if (!groups.has(w.workspace)) groups.set(w.workspace, []);
+        groups.get(w.workspace).push(w);
+    }
+    return groups;
+}
+
 function navigate(snapshot, selected, workspace, direction, frames) {
     var windows = snapshot.windows || [];
+    if (direction === "HOME" || direction === "END") {
+        const group = windows.filter(w => w.workspace === workspace);
+        const edge = group[direction === "HOME" ? 0 : group.length - 1];
+        return {address: edge?.address ?? "", workspace: workspace};
+    }
+    if (!["H", "J", "K", "L"].includes(direction))
+        return {address: selected, workspace: workspace};
     if (snapshot.mode === "stacking") {
         if (direction === "J" || direction === "K") {
             var bank = snapshot.workspaces || [workspace], i = bank.indexOf(workspace);

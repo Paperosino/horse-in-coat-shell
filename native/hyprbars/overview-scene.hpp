@@ -220,6 +220,10 @@ class Scene {
             std::string action;
             switch (event.keycode) {
                 case 1: action = "overviewCancel"; break;
+                case 102: if (!mods) action = "overviewFirst"; break;
+                case 107: if (!mods) action = "overviewLast"; break;
+                case 104: if (!mods) action = "overviewPreviousDesktop"; break;
+                case 109: if (!mods) action = "overviewNextDesktop"; break;
                 case 28: case 96: action = "overviewAccept"; break;
                 case 15: action = mods & static_cast<uint32_t>(Input::HL_MODIFIER_SHIFT) ? "overviewBackcycle" : "overviewCycle"; break;
                 case 35: case 105: action = "overviewH"; break;

@@ -143,3 +143,24 @@ console.log("PASS weather providers, country search, coordinates and fallback or
     assert.equal(pick(0,120,"a"), null);
     console.log("PASS: fractional wheel input and task group cycling");
 }
+
+{
+    const layout = load("services/OverviewLayout.js");
+    const s = {workspaces:[3,2,1,4],dynamicDesktops:true,windows:[
+        {workspace:1,address:"a"},{workspace:1,address:"b",minimized:true},
+        {workspace:3,address:"c"},{workspace:4,address:"d"}]};
+    assert.equal(layout.cycle(s,"c",3,false),"a");
+    assert.equal(layout.cycle(s,"a",1,true),"c");
+    assert.equal(layout.cycle(s,"",2,true),"c");
+    assert.equal(layout.cycle(s,"",2,false),"a");
+    assert.equal(layout.cycle(s,"c",3,true),"d");
+    assert.equal(layout.cycle(s,"a",1,false),"b");
+    for (const mode of ["stacking","scrolling","tiling"]) {
+        s.mode = mode;
+        assert.equal(layout.navigate(s,"a",1,"END",[]).address,"b");
+        assert.equal(layout.navigate(s,"b",1,"HOME",[]).address,"a");
+        assert.equal(layout.navigate(s,"a",1,"bogus",[]).address,"a");
+        assert.equal(layout.navigate(s,"c",3,"J",[]).workspace,2);
+    }
+    console.log("PASS: overview follows reordered desktops and skips empty groups on Tab");
+}

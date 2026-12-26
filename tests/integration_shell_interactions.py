@@ -288,6 +288,7 @@ ShellRoot {
    if(value==="launcher")ShellState.setLauncher(win.screenState,true);
    if(value==="grid")find(panels.dock,"dockAppsButton").activate(Qt.LeftButton);
    if(value==="close"){root.checkAudio=false;ShellState.closeDrawers();}
+   if(value==="openOverview")Overview.toggle();
    if(value==="dashboard")win.screenState.dashboard=true;
    if(value==="logout")logout.visible=true;
    if(value==="session")win.screenState.session=true;
@@ -316,7 +317,7 @@ ShellRoot {
     resourcesTab:box(find(p.dashboard,"dashboardTab_2")),tab:win.screenState.dashboardTab,sidebar:win.screenState.sidebar,notices:inbox?.matches.length,clear:find(p.sidebar,"clearAllNotifications")?.visible,
     columns:search?.browser?.columns,appIndex:search?.browser?.view?.currentIndex,
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
-    bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
+    bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:picker?.expanded,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,overviewAddress:Overview.selectedAddress,overviewWorkspace:Overview.selectedWorkspace,overviewWindows:Overview.snapshot.windows,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
     popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
@@ -508,6 +509,23 @@ ShellRoot {
         for app,title,expected_float in (('steam','Friends List',True),('PortProton','Загрузка',True),('steam','Steam',False)):
             probe=launch(['kitty','--class',app,'--title',title,'sleep','60'])
             wait(lambda:window(probe)['floating']==expected_float,lambda:(app,title,window(probe)))
+        raise SystemExit(0)
+    if os.environ.get("HICS_TEST_OVERVIEW_KEYS"):
+        wait(lambda:state()["snapReady"]==2,"No clients")
+        ctl('repl','hyprstack_layouts.desktop_state(hl.get_active_monitor(), {action="add"})')
+        command('openOverview')
+        wait(lambda:state()['nativeOverview'] and len(state()['overviewWindows'])==2,"Overview not ready")
+        first,last=[w['address'] for w in state()['overviewWindows']]
+        for code,address in [(107,last),(102,first),(15,last)]:
+            send(keyboard,f'key {code} 1');send(keyboard,f'key {code} 0')
+            wait(lambda:state()['overviewAddress']==address,lambda:(code,state()['overviewAddress'],address),3)
+        origin=state()['overviewWorkspace']
+        for code in (109,104):
+            send(keyboard,f'key {code} 1');send(keyboard,f'key {code} 0')
+            wait(lambda:(state()['overviewWorkspace']==origin)==(code==104),'Desktop navigation failed',3)
+        escape()
+        wait(lambda:not state()['overview'],'Overview failed to close')
+        print('PASS: native overview End, Home, Tab, Page Down, Page Up and Escape')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_SWITCH_GRID"):
         for i in range(4):
