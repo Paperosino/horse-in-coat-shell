@@ -46,6 +46,13 @@ try:
         identity=str(i+1).zfill(64)
         (history/identity).write_text(text)
         entries.append(dict(id=identity,timestamp=int(time.time()),mime="text/plain",text=text,isBinary=False,application="Editor",pinned=i==2))
+    if os.environ.get('HICS_TEST_HISTORY_EDIT'):
+        import hashlib
+        payload=b'Pinned duplicate'
+        duplicate=hashlib.sha256(b'text/plain;charset=utf-8\0'+payload).hexdigest()
+        entries.append(dict(entries[2],id=duplicate,text=payload.decode(),mime='text/plain;charset=utf-8'))
+        (history/duplicate).write_bytes(payload)
+        (history/entries[0]['id']).write_bytes(b'x'*(1024*1024+1))
     (history/'index.json').write_text(json.dumps(dict(entries=entries)))
     (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
     (base/'config/hics/dock.json').write_text('{"enabled":true,"position":"bottom","iconSize":44}')
@@ -281,6 +288,8 @@ ShellRoot {
    if(value==="browse") win.screenState.dashboardMonth=2027*12+4;
    if(value==="today") win.screenState.dashboardMonth=-1;
    const panels=ShellState.componentsFor(win.screen).panels;
+   if(value.startsWith("editHistory:"))find(panels.clipboard,"historyContent").startEditing(Clipboard.entries.find(e=>e.id===value.slice(12)));
+   if(value==="duplicateText")find(panels.clipboard,"historyEditor").text="Pinned duplicate";
    if(value==="searchHistory")Clipboard.query="Example";
    if(value==="clipboard")win.screenState.clipboard=true;
    if(value==="switch")WindowSwitcher.step(1);
@@ -335,7 +344,7 @@ ShellRoot {
    const historyList=find(p.clipboard,"historyEntries");
    const snapGrid=find(snapPicker.contentItem,"snapCandidates");
    return JSON.stringify({snapIndex:snapGrid?.currentIndex,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
-    historyBusy:Clipboard.busy,historyError:Clipboard.lastError,historyIndex:historyList?.currentIndex,historyId:historyList?.currentItem?.modelData?.id,confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,switchCount:WindowSwitcher.windows.length,switchPid:WindowSwitcher.selected?.lastIpcObject?.pid,
+    draftLength:find(p.clipboard,"historyEditor")?.text.length,historyBusy:Clipboard.busy,historyError:Clipboard.lastError,historyIndex:historyList?.currentIndex,historyId:historyList?.currentItem?.modelData?.id,confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,switchCount:WindowSwitcher.windows.length,switchPid:WindowSwitcher.selected?.lastIpcObject?.pid,
     focusedAction:menuActions.find(row=>row.focused)?.name??"",authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
     canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
     aligned:win.screenState.dashboard && calendarAligned(p.dashboard),
@@ -375,6 +384,44 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_HISTORY_EDIT"):
+        command('clipboard')
+        wait(lambda:state()['historyCount']==4 and state()['clipboard'],'Missing history')
+        command('editHistory:'+entries[0]['id'])
+        wait(lambda:'too large' in state()['historyError'],'No editor limit warning')
+        assert state()['draftLength']==0
+        command('editHistory:'+entries[2]['id'])
+        wait(lambda:state()['draftLength']==len(entries[2]['text']),'Cannot edit pinned text')
+        escape()
+        wait(lambda:state()['draftLength']==0 and state()['clipboard'],'Draft not cleared')
+        command('editHistory:'+entries[2]['id'])
+        command('duplicateText')
+        send(keyboard,'modifiers 4')
+        send(keyboard,'key 28 1');send(keyboard,'key 28 0')
+        send(keyboard,'modifiers 0')
+        wait(lambda:not state()['clipboard'] and state()['draftLength']==0,'Save and copy did not close')
+        assert subprocess.check_output(['wl-paste','--no-newline'],env=env,timeout=4)==payload
+        result=json.loads((history/'index.json').read_text())['entries']
+        assert len(result)==3 and result[0]['id']==duplicate and result[0]['pinned']
+        assert not (history/entries[2]['id']).exists()
+        print('PASS: oversized text rejected, cancel clears draft, Ctrl+Enter copies and merges pinned entries')
+        command('clipboard')
+        wait(lambda:state()['clipboard'] and state()['historyCount']==3,'History not refreshed after edit')
+        command('editHistory:'+entries[1]['id'])
+        wait(lambda:state()['draftLength']==len(entries[1]['text']),'Cannot edit remaining entry')
+        remaining=[e for e in result if e['id']!=entries[1]['id']]
+        (history/'next.json').write_text(json.dumps(dict(entries=remaining)))
+        (history/'next.json').replace(history/'index.json')
+        wait(lambda:state()['historyCount']==2,'Deletion did not reach history')
+        send(keyboard,'modifiers 4')
+        send(keyboard,'key 28 1');send(keyboard,'key 28 0')
+        send(keyboard,'modifiers 0')
+        wait(lambda:'no longer exists' in state()['historyError'],'Stale edit was not rejected')
+        assert state()['draftLength']==len(entries[1]['text'])
+        assert json.loads((history/'index.json').read_text())['entries']==remaining
+        assert subprocess.check_output(['wl-paste','--no-newline'],env=env,timeout=4)==payload
+        print('PASS: deleting an entry during editing preserves the draft and leaves the clipboard unchanged')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_HISTORY_KEYS"):
         command('clipboard')
         wait(lambda:state().get('historyIndex')==0 and state()['historyCount']==3,'Private history missing')
