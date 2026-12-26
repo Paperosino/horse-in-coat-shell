@@ -360,6 +360,7 @@ ShellRoot {
    if(value==="close"){root.checkAudio=false;ShellState.closeDrawers();}
    if(value==="staleTitle")Hypr.titlebarMenuRequested({address:"0x0",stableId:"dead",monitor:Hypr.focusedMonitor.name});
    if(value==="openOverview")Overview.toggle();
+   if(value==="refreshOverview")Overview.refresh();
    if(value==="dashboard")win.screenState.dashboard=true;
    if(value==="logout")logout.visible=true;
    if(value==="session")win.screenState.session=true;
@@ -1051,6 +1052,14 @@ ShellRoot {
             send(keyboard,f'key {code} 1');send(keyboard,f'key {code} 0')
             wait(lambda:(state()['overviewWorkspace']==origin)==(code==104),'Desktop navigation failed',3)
         assert state()["overviewAddress"]==last, "Returning through an empty desktop lost the selected window"
+        send(keyboard,'key 109 1');send(keyboard,'key 109 0')
+        wait(lambda:state()['overviewWorkspace']!=origin,'Could not revisit empty desktop')
+        empty=state()['overviewWorkspace']
+        assert ctl('repl',f'return hyprstack_layouts.merge_desktop(hl.get_active_monitor(),{empty},{origin})')=='true'
+        command('refreshOverview')
+        wait(lambda:state()['overviewWorkspace']==origin,'Removed desktop remained selected')
+        assert state()['overviewAddress']==last,('Lost selection on desktop removal',last,state()['overviewAddress'])
+        print('PASS: removing the empty desktop restored the previous window selection')
         escape()
         wait(lambda:not state()['overview'],'Overview failed to close')
         assert not state()['overviewWindows'], 'Closed overview retained its window list'

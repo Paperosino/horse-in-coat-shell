@@ -145,6 +145,12 @@ Singleton {
             rememberedWindows.set(selectedWorkspace, selected.identity);
     }
 
+    function rememberedAddress(workspace: int): string {
+        const saved = rememberedWindows.get(workspace);
+        if (!saved) return "";
+        return snapshot.windows.find(w => w.workspace === workspace && w.identity === saved)?.address ?? "";
+    }
+
     function navigate(direction: string): void {
         if (!active)
             return;
@@ -158,8 +164,8 @@ Singleton {
             preferredX >= 0 ? preferredX : undefined);
         if (next.workspace === selectedWorkspace && next.address === selectedAddress) return;
         rememberBeforeLeaving(next.workspace);
-        const saved = next.workspace !== selectedWorkspace ? rememberedWindows.get(next.workspace) : "";
-        selectedAddress = (saved && snapshot.windows.find(w => w.workspace === next.workspace && w.identity === saved)?.address) || next.address;
+        const saved = next.workspace !== selectedWorkspace ? rememberedAddress(next.workspace) : "";
+        selectedAddress = saved || next.address;
         selectedWorkspace = next.workspace;
         applyScene();
     }
@@ -177,8 +183,10 @@ Singleton {
 
     function selectWorkspace(workspace: int): void {
         rememberBeforeLeaving(workspace);
-        selectedWorkspace = workspace;
-        selectedAddress = snapshot.windows?.find(w => w.workspace === workspace)?.address ?? "";
+        if (workspace !== selectedWorkspace || selected?.workspace !== workspace) {
+            selectedWorkspace = workspace;
+            selectedAddress = rememberedAddress(workspace) || snapshot.windows.find(w => w.workspace === workspace)?.address || "";
+        }
         applyScene();
     }
 
@@ -219,7 +227,6 @@ Singleton {
                         root.selectedWorkspace = root.originalWorkspace = state.workspace;
                     const previousDesktops = root.snapshot.workspaces ?? [];
                     const previous = root.snapshot.windows ?? [];
-                    const previousIndex = previous.findIndex(w => w.address === root.selectedAddress);
                     if (root.rememberedWindows.size) {
                         const retained = new Map();
                         for (const w of state.windows)
@@ -230,7 +237,12 @@ Singleton {
                     }
                     root.snapshot = state;
                     const ids = root.stacking ? state.workspaces : Layout.workspaceIds(state);
-                    root.selectedWorkspace = Layout.survivingDesktop(previousDesktops, ids, root.selectedWorkspace, state.workspace);
+                    const destination = Layout.survivingDesktop(previousDesktops, ids, root.selectedWorkspace, state.workspace);
+                    if (destination !== root.selectedWorkspace) {
+                        root.selectedWorkspace = destination;
+                        root.selectedAddress = root.rememberedAddress(destination);
+                    }
+                    const previousIndex = previous.findIndex(w => w.address === root.selectedAddress);
                     const current = root.selected;
                     if (!current || current.workspace !== root.selectedWorkspace || (previousIndex >= 0 &&
                             current.identity !== previous[previousIndex].identity)) {
@@ -319,7 +331,13 @@ Singleton {
         target: "overview"
         function toggle(): void { root.toggle(); }
         function close(): void { root.close(false); }
-        function navigate(direction: string): void { root.navigate(direction.toUpperCase()); }
+        function rememberedAddress(workspace: int): string {
+        const saved = rememberedWindows.get(workspace);
+        if (!saved) return "";
+        return snapshot.windows.find(w => w.workspace === workspace && w.identity === saved)?.address ?? "";
+    }
+
+    function navigate(direction: string): void { root.navigate(direction.toUpperCase()); }
         function activate(): void { root.close(true); }
         function closeSelected(): void { root.closeSelected(); }
         function state(): string {
