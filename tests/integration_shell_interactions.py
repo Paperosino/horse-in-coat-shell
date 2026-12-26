@@ -196,6 +196,8 @@ ShellRoot {
     const headers=row.contentItem.children, dates=grid.contentItem.children;
     for (let i=0;i<42;i++) {
         const date=dates[i], header=headers[i%7];
+        // Async loaders can display implicit sizes before Qt lays out the row.
+        if (date && header && Math.abs(date.implicitWidth-header.implicitWidth)>1) return false;
         if (!date || !header || date.width<=0 || header.width<=0) return false;
         const center=date.mapToItem(header,date.width/2,0).x;
         if (Math.abs(center-header.width/2)>1) return false;

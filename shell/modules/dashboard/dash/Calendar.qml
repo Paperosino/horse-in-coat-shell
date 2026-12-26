@@ -33,6 +33,7 @@ MouseArea {
             screenState.dashboardMonth = -1;
     }
 
+    readonly property real columnWidth: Math.max(0, (grid.availableWidth - 6 * grid.spacing) / 7)
     readonly property real dayHeight: dayMetrics.height + Tokens.padding.small
 
     FontMetrics {
@@ -189,14 +190,24 @@ MouseArea {
             spacing: grid.spacing
             locale: grid.locale
 
-            delegate: StyledText {
+            // Asynchronous creation can leave delegates at implicit size.
+            // Keep the same seven equal columns even before Qt resizes them.
+            delegate: Item {
+                id: weekday
                 required property var model
+                implicitWidth: root.columnWidth
+                implicitHeight: label.implicitHeight
 
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
-                text: model.shortName
-                font: Tokens.font.body.builders.small.weight(Font.Medium).build()
-                color: (model.day === 0 || model.day === 6) ? Colours.palette.m3tertiary : Colours.palette.m3onSurface
+                StyledText {
+                    id: label
+                    anchors.fill: parent
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    text: weekday.model.shortName
+                    font: Tokens.font.body.builders.small.weight(Font.Medium).build()
+                    color: (weekday.model.day === 0 || weekday.model.day === 6) ? Colours.palette.m3tertiary : Colours.palette.m3onSurface
+                }
             }
         }
 
@@ -230,7 +241,7 @@ MouseArea {
                     required property var model
                     readonly property bool isToday: model.year * 12 + model.month === root.systemMonth && model.day === root.today
 
-                    implicitWidth: (grid.availableWidth - 6 * grid.spacing) / 7
+                    implicitWidth: root.columnWidth
                     implicitHeight: root.dayHeight
 
                     StyledText {
