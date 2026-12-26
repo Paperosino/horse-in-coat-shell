@@ -576,6 +576,14 @@ def configuration_event_relevant(data,watch_paths):
  return offset!=len(data)
 
 
+def unix_endpoint(operation,path):
+ # Linux limits sockaddr_un.sun_path to 108 bytes including the terminator.
+ if len(os.fsencode(path))<108:
+  return operation(str(path))
+ directory=os.open(path.parent,os.O_PATH|os.O_DIRECTORY|os.O_CLOEXEC)
+ try:return operation(f'/proc/self/fd/{directory}/{path.name}')
+ finally:os.close(directory)
+
 def watch():
  root=runtime();CONFIG.mkdir(parents=True,exist_ok=True);STATE.mkdir(parents=True,exist_ok=True)
  with (root/'watch.lock').open('a+') as lock:
@@ -590,7 +598,7 @@ def watch():
     report_rollback_failure(error);rollback_failures=1;rollback_retry_at=time.monotonic()+2
   endpoint=root/'control.sock';endpoint.unlink(missing_ok=True)
   with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as server:
-   server.bind(str(endpoint));os.chmod(endpoint,0o600);server.listen(8)
+   unix_endpoint(server.bind,endpoint);os.chmod(endpoint,0o600);server.listen(8)
    libc=ctypes.CDLL(None,use_errno=True);fd=libc.inotify_init1(os.O_NONBLOCK|os.O_CLOEXEC)
    if fd<0:raise OSError(ctypes.get_errno(),'Cannot watch configuration')
    watch_paths={}
@@ -634,7 +642,7 @@ def watch():
    events=None
    signature=os.environ.get('HYPRLAND_INSTANCE_SIGNATURE','')
    if signature and '/' not in signature:
-    events=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);events.connect(str(Path(os.environ['XDG_RUNTIME_DIR'])/'hypr'/signature/'.socket2.sock'))
+    events=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);unix_endpoint(events.connect,Path(os.environ['XDG_RUNTIME_DIR'])/'hypr'/signature/'.socket2.sock')
    with selectors.DefaultSelector() as select:
     if events:select.register(events,selectors.EVENT_READ)
     select.register(server,selectors.EVENT_READ);select.register(fd,selectors.EVENT_READ)
@@ -696,7 +704,7 @@ def request(op,p):
  endpoint=runtime()/'control.sock'
  def send():
   with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as c:
-   c.settimeout(45);c.connect(str(endpoint));pid=os.getppid();comm=Path('/proc')/str(pid)/'comm';shell_pid=pid if comm.exists() and comm.read_text().strip() in ('hics-qs','quickshell') else None;c.sendall((json.dumps({'operation':op,'value':p,'shellPid':shell_pid})+'\n').encode());data=b''
+   c.settimeout(45);unix_endpoint(c.connect,endpoint);pid=os.getppid();comm=Path('/proc')/str(pid)/'comm';shell_pid=pid if comm.exists() and comm.read_text().strip() in ('hics-qs','quickshell') else None;c.sendall((json.dumps({'operation':op,'value':p,'shellPid':shell_pid})+'\n').encode());data=b''
    while b'\n' not in data:
     part=c.recv(65536)
     if not part:raise ValueError('Configuration service disconnected')

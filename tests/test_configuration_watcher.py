@@ -3,6 +3,24 @@ import json,os,socket,subprocess,sys,tempfile,time,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 class Watcher(unittest.TestCase):
+ def test_long_runtime_path(self):
+  with tempfile.TemporaryDirectory() as directory:
+   root=Path(directory);runtime=root/('r'*104);runtime.mkdir(mode=0o700)
+   env=dict(os.environ,XDG_CONFIG_HOME=str(root/'config'),XDG_STATE_HOME=str(root/'state'),XDG_DATA_HOME=str(root/'data'),XDG_CACHE_HOME=str(root/'cache'),XDG_RUNTIME_DIR=str(runtime),HICS_CONFIG_NO_SYSTEMD='1',HYPRLAND_INSTANCE_SIGNATURE='test')
+   folder=runtime/'hypr/test';folder.mkdir(parents=True)
+   script=ROOT/'shell/assets/configuration_manager.py'
+   with socket.socket(socket.AF_UNIX) as server:
+    server.bind(str(root/'event'));server.listen(1);server.settimeout(5)
+    (folder/'.socket2.sock').symlink_to(root/'event')
+    process=subprocess.Popen([sys.executable,script,'watch'],env=env)
+    try:
+     with server.accept()[0]:
+      result=subprocess.check_output([sys.executable,script,'status'],env=env,timeout=5)
+      self.assertIn('startupCheckpoint',json.loads(result))
+     self.assertEqual(process.wait(timeout=5),0)
+    finally:
+     if process.poll() is None:process.terminate();process.wait(timeout=5)
+
  def test_bad_startup_and_later_plugin_fifo_do_not_stop_ipc(self):
   with tempfile.TemporaryDirectory(prefix='hics-watcher-fault-') as directory:
    root=Path(directory);config=root/'config/hics';config.mkdir(parents=True);runtime=root/'run';runtime.mkdir(mode=0o700)
