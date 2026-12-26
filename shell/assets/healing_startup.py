@@ -28,7 +28,9 @@ def complete(token,state):
         return
     row=read_json(RESULT)
     allowed={'trial':('ready','unhealthy','interrupted','crashed'),
-             'ready':('stable','unhealthy','crashed')}
+             'ready':('stable','unhealthy','crashed','incomplete')}
+    if state=='interrupted' and row.get('state')=='ready':
+        state='incomplete'
     if row.get('id')==token and state in allowed.get(row.get('state'),()):
         row['state']=state
         atomic_json(RESULT,row,private=True)
@@ -38,7 +40,7 @@ def prepare(safe,record):
     if os.getenv('HYPRSTACK_NESTED'):
         return {}
     previous=read_json(RESULT)
-    if previous.get('state')=='trial':
+    if previous.get('state') in ('trial','ready'):
         complete(previous.get('id'),'interrupted')
     if safe:
         return {}
@@ -70,7 +72,7 @@ def prepare(safe,record):
 
 def receipt():
     row=read_json(RESULT)
-    if (row.get('rule')=='startup' and row.get('state') in ('trial','ready','unhealthy','interrupted','explicit','stable','crashed')
+    if (row.get('rule')=='startup' and row.get('state') in ('trial','ready','unhealthy','interrupted','explicit','stable','crashed','incomplete')
             and isinstance(row.get('stamp'),int) and 0<=time.time()-row['stamp']<7*86400
             and isinstance(row.get('id'),str) and len(row['id'])==32):
         return dict(id=row['id'],rule='startup',state=row['state'],stamp=row['stamp'],files=[],scope=mode(row.get('caches') or []))

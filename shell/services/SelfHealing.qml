@@ -86,6 +86,7 @@ Singleton {
         trial: Tr.tr("Waiting for the desktop readiness check"),
         ready: Tr.tr("The desktop responded during the trial. The cause of the crash is still unknown."),
         unhealthy: Tr.tr("The desktop did not confirm readiness during the trial."),
+        incomplete: Tr.tr("The desktop responded once. The session ended before the five-minute check."),
         interrupted: Tr.tr("The trial ended before readiness could be confirmed."),
         partial: Tr.tr("Only some devices reconnected. Check Bluetooth settings."),
         empty: Tr.tr("The cache is empty or systemd-resolved is unavailable."),

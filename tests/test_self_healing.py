@@ -217,7 +217,9 @@ assert trial['QML_DISABLE_DISK_CACHE']==trial['QSG_RHI_DISABLE_DISK_CACHE']=='1'
 assert not application_environment(trial)
 h.complete(trial['HICS_CACHE_TRIAL'],'ready')
 h.complete(trial['HICS_CACHE_TRIAL'],'interrupted')
-assert h.receipt()['state']=='ready'
+assert h.receipt()['state']=='incomplete'
+h.complete(trial['HICS_CACHE_TRIAL'],'stable')
+assert h.receipt()['state']=='incomplete'
 assert not h.prepare(False,record)
 r.finish(-11,13)
 assert r.begin(14)

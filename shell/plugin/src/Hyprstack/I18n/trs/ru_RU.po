@@ -16148,3 +16148,6 @@ msgstr "Счётчик объединяет сбои на одном этапе 
 
 msgid "%1 seconds"
 msgstr "%1 с"
+
+msgid "The desktop responded once. The session ended before the five-minute check."
+msgstr "Оболочка ответила при первой проверке. Сеанс завершился до повторной проверки через пять минут."
