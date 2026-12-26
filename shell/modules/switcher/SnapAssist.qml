@@ -125,6 +125,7 @@ StyledWindow {
             }
             GridView {
                 id: grid
+                objectName: "snapCandidates"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -137,7 +138,11 @@ StyledWindow {
                     if (!count) return;
                     if (event.key === Qt.Key_Home) currentIndex = 0;
                     else if (event.key === Qt.Key_End) currentIndex = count - 1;
-                    else if (event.key === Qt.Key_Backtab) currentIndex = (currentIndex + count - 1) % count;
+                    else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
+                        const page = columns * Math.max(1, Math.floor(height / cellHeight));
+                        const delta = event.key === Qt.Key_PageUp ? -page : page;
+                        currentIndex = Math.max(0, Math.min(count - 1, currentIndex + delta));
+                    } else if (event.key === Qt.Key_Backtab || (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) currentIndex = (currentIndex + count - 1) % count;
                     else if (event.key === Qt.Key_Tab) currentIndex = (currentIndex + 1) % count;
                     else return;
                     event.accepted = true;

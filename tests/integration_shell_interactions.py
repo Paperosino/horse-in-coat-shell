@@ -181,7 +181,7 @@ ShellRoot {
  Sounds.InterfaceSounds {id:sounds;options:({globalKey:root.feedback,globalClick:root.feedback})}
  FrameAnimation {running:root.checkAudio;onTriggered:{const p=ShellState.componentsFor(win.screen).panels;const a=root.box(p.osdWrapper),b=root.box(p.popoutsWrapper);if(a.w>2&&b.h>2&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h){console.error("AUDIO_OVERLAP",JSON.stringify(a),JSON.stringify(b));Qt.exit(9);}}}
  Switcher.WindowSwitcher {}
- Switcher.SnapAssist { blocked: false }
+ Switcher.SnapAssist { id: snapPicker; blocked: false }
  Drawers.ContentWindow {id:win;targetScreen:Quickshell.screens[0]}
  Drawers.Exclusions {screen:Quickshell.screens[0];bar:win.bar}
  Session.LogoutBlockersWindow {id:logout;visible:false;blockers:[{name:"Private editor",reason:"Unsaved data"}];onCancelRequested:visible=false}
@@ -326,7 +326,8 @@ ShellRoot {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
    const picker=find(p.utilities,"recordingModePicker");
    const inbox=find(p.sidebar,"sidebarNotifications"),search=find(p.dock,"dockLauncherSearch");
-   return JSON.stringify({indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
+   const snapGrid=find(snapPicker.contentItem,"snapCandidates");
+   return JSON.stringify({snapIndex:snapGrid?.currentIndex,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
     confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,switchCount:WindowSwitcher.windows.length,switchPid:WindowSwitcher.selected?.lastIpcObject?.pid,
     focusedAction:menuActions.find(row=>row.focused)?.name??"",authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
     canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
@@ -677,6 +678,13 @@ ShellRoot {
         c,d=[launch(['kitty','--class','org.hics.'+name,'--title',name,'sleep','60']) for name in ('Third','Fourth')]
         wait(lambda:state()["snapReady"]==4,'Missing extra clients')
         snap(a,'top-left')
+        wait(lambda:state()["snapGrid"] and state()["snapGrid"][0]>=2,"Missing snap candidates")
+        count,columns,height,cell=state()["snapGrid"]
+        page=min(count-1,columns*max(1,int(height/cell)))
+        for key,index in ((102,0),(109,page),(104,0),(107,count-1),(109,count-1),(102,0)):
+            send(keyboard,f'key {key} 1')
+            send(keyboard,f'key {key} 0')
+            wait(lambda:state().get('snapIndex')==index,lambda:(key,index,state().get('snapIndex')),3)
         for count in (3,4):
             time.sleep(.35)
             send(keyboard,'key 28 1');send(keyboard,'key 28 0')
