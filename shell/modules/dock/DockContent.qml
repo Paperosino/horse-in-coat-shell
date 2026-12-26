@@ -310,7 +310,8 @@ Item {
     property var previewWindow: null
     property var hoveredWindow: null
     property bool previewWarm: false
-    readonly property bool previewsAllowed: menuOpen && DockConf.windowPreviews && !Presentation.privateOn(screen)
+    readonly property bool privateScreen: Presentation.privateOn(screen)
+    readonly property bool previewsAllowed: menuOpen && DockConf.windowPreviews && !privateScreen
     onPreviewsAllowedChanged: if (!previewsAllowed) resetPreview()
     function resetPreview(): void {
         previewDelay.stop();
@@ -558,25 +559,24 @@ Item {
                         readonly property var entry: group?.entry
                         readonly property string iconSource: entry?.icon ? Icons.themeIcon(entry.icon, "image-missing") : ""
                         readonly property string badgeId: ApplicationBadges.canonicalId(entry?.id || group?.key || "")
-                        readonly property var appBadge: ApplicationBadges.entries[badgeId]
-                        // Standalone Telegram exposes its total in the main window
-                        // title even on builds without LauncherEntry support.
-                        readonly property int titleCount: {
-                            if (badgeId !== "org.telegram.desktop") return -1;
-                            for (const w of windows) {
-                                const title = (w.title ?? "").replace(/[\u200e\u200f\u2066-\u2069]/g, "");
-                                const match = title.match(/(?:^|\s[–—-]\s)\(([0-9]+)\)(?:\s|$)/);
-                                if (match) return Math.min(Number(match[1]), 999999);
-                            }
-                            return -1;
-                        }
-                        readonly property int notificationCount: Notifs.unreadByApplication[badgeId] ?? 0
                         readonly property real badgeScale: root.iconSize / 44
-                        readonly property int badgeCount: !DockConf.notificationBadges || Presentation.privateOn(root.screen) ? 0
-                            : DockConf.badgeSource !== "notifications" && appBadge !== undefined
-                                ? (appBadge.visible ? appBadge.count : 0)
-                                : DockConf.badgeSource !== "notifications" && titleCount >= 0 ? titleCount
-                                : DockConf.badgeSource !== "applications" ? notificationCount : 0
+                        readonly property int badgeCount: {
+                            if (!DockConf.notificationBadges || root.privateScreen) return 0;
+                            const source = DockConf.badgeSource;
+                            if (source !== "notifications") {
+                                const badge = ApplicationBadges.entries[badgeId];
+                                if (badge !== undefined) return badge.visible ? badge.count : 0;
+                                // Standalone Telegram can publish its total only in the title.
+                                if (badgeId === "org.telegram.desktop") {
+                                    for (const w of windows) {
+                                        const title = (w?.title ?? "").replace(/[\u200e\u200f\u2066-\u2069]/g, "");
+                                        const match = title.match(/(?:^|\s[–—-]\s)\(([0-9]+)\)(?:\s|$)/);
+                                        if (match) return Math.min(Number(match[1]), 999999);
+                                    }
+                                }
+                            }
+                            return source === "applications" ? 0 : (Notifs.unreadByApplication[badgeId] ?? 0);
+                        }
                         Accessible.description: badgeCount > 0 ? Tr.tr("Unread notifications: %1").arg(badgeCount) : ""
                         readonly property bool hovered: taskMouse.containsMouse || popupOpen
                         readonly property bool popupOpen: root.menuOpen && root.menuTask === task
@@ -1019,13 +1019,15 @@ Item {
 
                 delegate: Column {
                     id: menuWindow
+                    required property int index
                     required property HyprlandToplevel modelData
                     width: menuColumn.width
                     spacing: 2 * Tokens.scale
                     TaskMenuButton {
                         width: parent.width
                         objectName: "dockWindowTitle"
-                        text: menuWindow.modelData?.title ?? ""
+                        text: root.privateScreen ? Tr.tr("Window %1").arg(menuWindow.index + 1)
+                                                 : menuWindow.modelData?.title ?? ""
                         onClicked: taskMenu.selectedTask.act("dock-activate", menuWindow.modelData)
                         onKeyFocusedChanged: {
                             if (keyFocused) root.hoverWindow(menuWindow.modelData);
