@@ -142,16 +142,12 @@ StyledClippingRect {
 
     GroupBackground {}
 
-    Timer {
-        interval: 250
-        repeat: true
-        triggeredOnStart: true
-        running: root.visible && Hypr.stacking
-        onTriggered: root.reportTargets()
-    }
+    onHeightChanged: Qt.callLater(reportTargets)
+    Component.onDestruction: if (visible && screen) Hypr.setTaskTargets(screen.name, [], "bar")
 
     Flickable {
         id: taskFlickable
+        onContentXChanged: Qt.callLater(root.reportTargets)
         anchors.fill: parent
         anchors.leftMargin: Tokens.padding.extraSmall
         anchors.rightMargin: Tokens.padding.extraSmall
@@ -212,6 +208,8 @@ StyledClippingRect {
 
                 delegate: Item {
                     id: task
+                    onXChanged: Qt.callLater(root.reportTargets)
+                    onWidthChanged: Qt.callLater(root.reportTargets)
 
                     required property string modelData
                     readonly property var group: root.groups.find(g => g.app === modelData)
@@ -455,7 +453,7 @@ StyledClippingRect {
                         onVisibleChanged: if (!visible) task.popupOpen = false
                         color: "transparent"
                         implicitWidth: Math.min(root.screen.width - 24 * Tokens.scale, 300 * Tokens.scale)
-                        implicitHeight: menuColumn.implicitHeight + 24 * Tokens.scale
+                        implicitHeight: Math.min(root.screen.height * 0.75, menuColumn.implicitHeight + 24 * Tokens.scale)
 
                         Rectangle {
                             anchors.fill: parent
@@ -474,60 +472,69 @@ StyledClippingRect {
                                 }
                             }
 
-                            Column {
-                                id: menuColumn
-                                anchors.top: parent.top
-                                anchors.left: parent.left
-                                anchors.right: parent.right
+                            Flickable {
+                                id: menuView
+                                anchors.fill: parent
                                 anchors.margins: 12 * Tokens.scale
-                                visible: task.menuMode
-                                spacing: 4 * Tokens.scale
+                                contentWidth: width
+                                contentHeight: menuColumn.implicitHeight
+                                clip: true
+                                boundsBehavior: Flickable.StopAtBounds
+                                onVisibleChanged: if (!visible) { cancelFlick(); contentY = 0; }
 
-                                StyledText {
-                                    width: parent.width
-                                    text: task.entry?.name ?? task.modelData
-                                    elide: Text.ElideRight
-                                    font: Tokens.font.body.medium
-                                }
+                                Column {
+                                    id: menuColumn
+                                    width: menuView.width
+                                    visible: task.menuMode
+                                    spacing: 4 * Tokens.scale
 
-                                TaskMenuButton {
-                                    id: pinButton
-                                    objectName: "taskPinButton"
-                                    width: parent.width
-                                    visible: !!task.entry
-                                    text: task.pinned ? Tr.tr("Unpin from taskbar") : Tr.tr("Pin to taskbar")
-                                    onClicked: {
-                                        root.closePopup();
-                                        Taskbar.togglePin(task.group.key);
+                                    StyledText {
+                                        width: parent.width
+                                        text: task.entry?.name ?? task.modelData
+                                        elide: Text.ElideRight
+                                        font: Tokens.font.body.medium
                                     }
-                                }
 
-                                TaskMenuButton {
-                                    width: parent.width
-                                    visible: !!task.entry
-                                    text: Tr.tr("Open new window")
-                                    onClicked: task.launch()
-                                }
-
-                                Repeater {
-                                    model: ScriptModel { values: task.windows }
-                                    delegate: Column {
-                                        id: menuWindow
-                                        required property HyprlandToplevel modelData
-                                        width: menuColumn.width
-                                        spacing: 4 * Tokens.scale
-                                        StyledText {
-                                            width: parent.width
-                                            text: menuWindow.modelData?.title ?? ""
-                                            elide: Text.ElideRight
-                                            font: Tokens.font.body.small
-                                            color: Colours.palette.m3onSurfaceVariant
+                                    TaskMenuButton {
+                                        id: pinButton
+                                        objectName: "taskPinButton"
+                                        width: parent.width
+                                        visible: !!task.entry
+                                        text: task.pinned ? Tr.tr("Unpin from taskbar") : Tr.tr("Pin to taskbar")
+                                        onClicked: {
+                                            root.closePopup();
+                                            Taskbar.togglePin(task.group.key);
                                         }
-                                        BarPopouts.WindowActions {
-                                            window: menuWindow.modelData
-                                            showActivate: true
-                                            spacing: 6 * Tokens.scale
-                                            onRequested: operation => task.act(operation, menuWindow.modelData)
+                                    }
+
+                                    TaskMenuButton {
+                                        width: parent.width
+                                        visible: !!task.entry
+                                        text: Tr.tr("Open new window")
+                                        onClicked: task.launch()
+                                    }
+
+                                    Repeater {
+                                        id: menuRows
+                                        model: ScriptModel { values: task.popupOpen && task.menuMode ? task.windows : [] }
+                                        delegate: Column {
+                                            id: menuWindow
+                                            required property HyprlandToplevel modelData
+                                            width: menuColumn.width
+                                            spacing: 4 * Tokens.scale
+                                            StyledText {
+                                                width: parent.width
+                                                text: menuWindow.modelData?.title ?? ""
+                                                elide: Text.ElideRight
+                                                font: Tokens.font.body.small
+                                                color: Colours.palette.m3onSurfaceVariant
+                                            }
+                                            BarPopouts.WindowActions {
+                                                window: menuWindow.modelData
+                                                showActivate: true
+                                                spacing: 6 * Tokens.scale
+                                                onRequested: operation => task.act(operation, menuWindow.modelData)
+                                            }
                                         }
                                     }
                                 }
