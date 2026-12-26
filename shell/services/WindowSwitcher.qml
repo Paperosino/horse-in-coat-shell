@@ -15,33 +15,44 @@ Singleton {
     property int index
     property ShellScreen screen
     readonly property var selected: windows[index] ?? null
-    readonly property var candidates: Hypr.toplevels.values.filter(w => Hypr.taskCandidate(w))
+    readonly property var candidates: opened ? taskList() : []
+    function taskList(): var {
+        return Hypr.toplevels.values.filter(w => Hypr.taskCandidate(w));
+    }
 
     // A newly focused client can receive its IPC identity after activation.
     readonly property string activeId: Hypr.activeToplevel?.lastIpcObject?.stableId ?? ""
     onActiveIdChanged: remember()
     function remember(): void {
         const id = activeId;
-        if (id) history = [id, ...history.filter(value => value !== id)].slice(0, 200);
+        if (id && history[0] !== id) history = [id, ...history.filter(value => value !== id)].slice(0, 200);
     }
 
     function step(direction: int): void {
         if (!Hypr.stacking) return;
         if (!opened) {
-            windows = candidates.slice().sort((a, b) => {
-                const rank = w => {
-                    const known = history.indexOf(w.lastIpcObject.stableId);
-                    return known >= 0 ? known : 200 + (w.lastIpcObject.focusHistoryID < 0 ? 10000 : w.lastIpcObject.focusHistoryID);
-                };
-                return rank(a) - rank(b);
-            });
+            screen = Screens.screens.find(s => s.name === Hypr.focusedMonitor?.name) ?? Screens.screens[0] ?? null;
+            if (!screen) { close(); return; }
+            const ranks = new Map(history.map((id, position) => [id, position]));
+            const rank = w => {
+                const ipc = w.lastIpcObject;
+                return ranks.get(ipc.stableId) ?? (ipc.focusHistoryID >= 0 ? 200 + ipc.focusHistoryID : Infinity);
+            };
+            windows = taskList().sort((a, b) => rank(a) - rank(b));
             if (!windows.length) { close(); return; }
-            screen = Screens.screens.find(s => s.name === Hypr.focusedMonitor?.name) ?? Screens.screens[0];
             index = windows.indexOf(Hypr.activeToplevel);
             if (index < 0) index = direction > 0 ? -1 : 0;
             opened = true;
         }
         index = (index + direction + windows.length) % windows.length;
+    }
+
+    function moveRow(direction: int, columns: int): void {
+        if (!opened || !windows.length || columns < 1) return;
+        const rows = Math.ceil(windows.length / columns);
+        if (rows < 2) return;
+        const row = (Math.floor(index / columns) + direction + rows) % rows;
+        index = Math.min(row * columns + index % columns, windows.length - 1);
     }
 
     function close(notifyCompositor = true): void {
@@ -54,18 +65,27 @@ Singleton {
     function accept(notifyCompositor = true): void {
         const window = selected;
         close(notifyCompositor);
-        if (window?.lastIpcObject.mapped) Hypr.windowAction("activate", window);
+        if (window?.lastIpcObject?.mapped) Hypr.windowAction("activate", window);
     }
 
     onCandidatesChanged: {
         if (!opened) return;
         const current = selected;
-        windows = windows.filter(w => candidates.includes(w));
+        const remaining = new Set(candidates);
+        const kept = windows.filter(w => remaining.has(w));
+        if (kept.length === windows.length) return;
+        windows = kept;
         if (!windows.length) { close(); return; }
         const next = windows.indexOf(current);
         index = next >= 0 ? next : Math.min(index, windows.length - 1);
     }
 
+    Connections {
+        target: Screens
+        function onScreensChanged(): void {
+            if (root.opened && !Screens.screens.includes(root.screen)) root.close();
+        }
+    }
     Component.onCompleted: remember()
     Connections {
         target: Hypr

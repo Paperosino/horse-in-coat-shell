@@ -24,6 +24,10 @@ Scope {
         // state: releasing Alt emits released, whereas Enter emits pressed.
         onReleased: WindowSwitcher.accept(false)
     }
+    CustomShortcut { name: "switcherUp"; description: "Previous window row"; onPressed: WindowSwitcher.moveRow(-1, popup.columns) }
+    CustomShortcut { name: "switcherDown"; description: "Next window row"; onPressed: WindowSwitcher.moveRow(1, popup.columns) }
+    CustomShortcut { name: "switcherFirst"; description: "First window"; onPressed: if (WindowSwitcher.opened) WindowSwitcher.index = 0 }
+    CustomShortcut { name: "switcherLast"; description: "Last window"; onPressed: if (WindowSwitcher.opened) WindowSwitcher.index = WindowSwitcher.windows.length - 1 }
     CustomShortcut { name: "switcherCancel"; description: "Cancel window switching"; onPressed: WindowSwitcher.close(false) }
 
     StyledWindow {
@@ -110,12 +114,12 @@ Scope {
                                         spacing: 8 * Tokens.scale
                                         IconImage {
                                             implicitSize: 20 * Tokens.scale
-                                            source: Icons.getAppIcon(card.modelData?.lastIpcObject.class ?? "", "application-x-executable")
+                                            source: Icons.getAppIcon(card.modelData?.lastIpcObject?.class ?? "", "application-x-executable")
                                         }
                                         StyledText {
                                             Layout.fillWidth: true
                                             textFormat: Text.PlainText
-                                            text: card.modelData?.title || card.modelData?.lastIpcObject.class || ""
+                                            text: card.modelData?.title || card.modelData?.lastIpcObject?.class || ""
                                             color: card.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                                             elide: Text.ElideRight
                                             font: Tokens.font.body.small
@@ -130,7 +134,9 @@ Scope {
                                         Loader {
                                             anchors.fill: parent
                                             id: previewLoader
-                                            active: popup.visible && !!card.modelData?.wayland
+                                            active: popup.visible && !!card.modelData?.wayland && scroller.height > 0
+                                                && card.y + card.height > scroller.contentY
+                                                && card.y < scroller.contentY + scroller.height
                                             sourceComponent: ScreencopyView {
                                                 captureSource: card.modelData?.wayland ?? null
                                                 live: false
@@ -144,7 +150,7 @@ Scope {
                                             IconImage {
                                                 anchors.horizontalCenter: parent.horizontalCenter
                                                 implicitSize: 40 * Tokens.scale
-                                                source: Icons.getAppIcon(card.modelData?.lastIpcObject.class ?? "", "application-x-executable")
+                                                source: Icons.getAppIcon(card.modelData?.lastIpcObject?.class ?? "", "application-x-executable")
                                             }
                                             StyledText { visible: card.minimized; text: Tr.tr("Minimized") }
                                         }

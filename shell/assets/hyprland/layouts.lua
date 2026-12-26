@@ -2788,6 +2788,11 @@ hl.define_submap("hyprstack-switcher", function()
         { repeating = true, ignore_mods = true, description = "Windows: Next window" })
     hl.bind("Left", function() layouts.window_cycle(-1) end,
         { repeating = true, ignore_mods = true, description = "Windows: Previous window" })
+    for key, action in pairs({Up="Up", Down="Down", Home="First", End="Last"}) do
+        hl.bind(key, function()
+            if switcher_active then hl.dispatch(hl.dsp.global("hyprstack:switcher" .. action)) end
+        end, { repeating = true, ignore_mods = true, description = "Windows: Switcher " .. action })
+    end
     hl.bind("Return", function() layouts.end_switcher("Accept") end,
         { ignore_mods = true, description = "Windows: Activate selected window" })
     hl.bind("Escape", function() layouts.end_switcher("Cancel") end,

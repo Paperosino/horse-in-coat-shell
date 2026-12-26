@@ -498,6 +498,21 @@ ShellRoot {
             probe=launch(['kitty','--class',app,'--title',title,'sleep','60'])
             wait(lambda:window(probe)['floating']==expected_float,lambda:(app,title,window(probe)))
         raise SystemExit(0)
+    if os.environ.get("HICS_TEST_SWITCH_GRID"):
+        for i in range(4):
+            launch(['kitty','--class','org.hics.Grid'+str(i),'sleep','60'])
+        wait(lambda:state()["snapReady"]==6,'Missing grid clients')
+        send(keyboard,'key 56 1')
+        ctl('repl','hyprstack_layouts.window_cycle(1)')
+        wait(lambda:state()['switching'],'Alt+Tab was not opened')
+        for key,index in ((102,0),(108,4),(103,0),(107,5),(103,1),(102,0)):
+            send(keyboard,f'key {key} 1')
+            send(keyboard,f'key {key} 0')
+            wait(lambda:state()['switchIndex']==index,lambda:(key,index,state()['switchIndex']),3)
+        send(keyboard,'key 1 1');send(keyboard,'key 1 0');send(keyboard,'key 56 0')
+        wait(lambda:not state()['switching'],'Switcher remained open after Escape')
+        print('PASS: six-window Alt+Tab row navigation, Home, End and Escape')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_SNAP_ASSIST"):
         def snap(source,zone):
             w=window(source)
