@@ -3321,6 +3321,7 @@ local function pip_geometry(window)
     local box = geometry(window)
     if box.width < 2 or box.height < 2 then return end
     box.x, box.y, box.monitor = box.x - mon.x, box.y - mon.y, mon.name
+    box.screenWidth, box.screenHeight = monitor_size(mon)
     return box
 end
 local function same_pip(a, b)
@@ -3337,7 +3338,7 @@ local function remember_pip(entry)
         if not ok then print("hics: PiP save failed", err); return end
         pip_saved = box
     end
-    entry.last = box
+    entry.last, entry.preferred = box, box
 end
 
 -- Some clients move PiP directly without starting a compositor drag.
@@ -3354,16 +3355,58 @@ local function watch_pip()
     end, {timeout = 1000, type = "oneshot"})
 end
 
-local function restore_pip(window)
-    for _, field in ipairs({"x","y","width","height"}) do
-        if type(pip_saved[field]) ~= "number" or math.abs(pip_saved[field]) > 1000000 then return end
+-- Keep the margins to the nearer edges in logical pixels. Old files only
+-- contain monitor-relative x/y and continue to use those coordinates.
+local function pip_offset(offset, size, old_extent, extent, new_size)
+    if type(old_extent) == "number" and old_extent > 0 and old_extent <= 1000000 then
+        local far = old_extent - offset - size
+        if far < offset then return extent - new_size - far end
     end
-    if pip_saved.width <= 1 or pip_saved.height <= 1 then return end
+    return offset
+end
+local function restore_pip(entry, box, existing)
+    local window = entry.window
     local mon = window.monitor
-    if not mon then return end
-    local target = fit_geometry(window, {x=mon.x+pip_saved.x, y=mon.y+pip_saved.y,
-        width=pip_saved.width, height=pip_saved.height}, 0)
-    set_geometry(window, target)
+    if not mon or not box then return end
+    for _, field in ipairs({"x","y","width","height"}) do
+        if type(box[field]) ~= "number" or math.abs(box[field]) > 1000000 then return end
+    end
+    local bounds = maximized_geometry(window)
+    if box.width <= 1 or box.height <= 1 or bounds.width < 2 or bounds.height < 2 then return end
+    local sw, sh = monitor_size(mon)
+    local scale = math.min(1, bounds.width / box.width, bounds.height / box.height)
+    local width, height = math.max(1, math.floor(box.width * scale)), math.max(1, math.floor(box.height * scale))
+    local target = fit_geometry(window, {
+        x=mon.x + pip_offset(box.x, box.width, box.screenWidth, sw, width),
+        y=mon.y + pip_offset(box.y, box.height, box.screenHeight, sh, height),
+        width=width, height=height}, 0)
+    -- On config reload, recover the original preference only for a window
+    -- already at that position. Never move a different live PiP onto it.
+    if not same_pip(geometry(window), target) then
+        if existing then return end
+        set_geometry(window, target)
+    end
+    entry.last, entry.preferred = pip_geometry(window), box
+end
+local function reflow_pips(previous, current)
+    for _, entry in pairs(picture_in_picture_windows) do
+        local window = entry.window
+        local box = window.mapped and window.pinned and pip_geometry(window)
+        if box then
+            local old, new = previous[box.monitor], current[box.monitor]
+            local disconnected = entry.last and not current[entry.last.monitor]
+            if new and (disconnected or (old and (old.width ~= new.width or old.height ~= new.height
+                or old.x ~= new.x or old.y ~= new.y))) then
+                local preferred = entry.preferred or entry.last
+                if old and not disconnected and not same_pip(box, entry.last) then
+                    -- A drag may have finished between the last sample and resize.
+                    box.screenWidth, box.screenHeight = old.width, old.height
+                    preferred = box
+                end
+                restore_pip(entry, preferred)
+            end
+        end
+    end
 end
 local function place_picture_in_picture(window, existing)
     if not window or not window.mapped then return false end
@@ -3375,7 +3418,8 @@ local function place_picture_in_picture(window, existing)
     if not entry or entry.window ~= window then
         entry = {window = window}
         picture_in_picture_windows[window.address] = entry
-        if existing then entry.last = pip_geometry(window) else restore_pip(window) end
+        if existing then entry.last = pip_geometry(window) end
+        restore_pip(entry, pip_saved, existing)
         watch_pip()
     end
     raise(window)
@@ -3583,6 +3627,7 @@ hl.on("monitor.layout_changed", function()
     local previous = monitor_rects
     monitor_rects = monitor_rectangles()
     layouts.monitor_directions()
+    reflow_pips(previous, monitor_rects)
     if changing then return end
     layouts.refresh_maximized_windows()
     keep_visible_floats(previous)

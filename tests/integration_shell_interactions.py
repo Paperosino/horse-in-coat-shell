@@ -1053,6 +1053,40 @@ ShellRoot {
             wait(lambda:not window(p),'First PiP still mapped')
             assert saved()['x']==65,"Closing unchanged PiP overwrote newer position"
             print("PASS: stationary PiPs keep independent positions across reload without idle writes")
+            def resize_output(width,height):
+                resize_nested_compositor(compositor.pid,width,height)
+                wait(lambda:json.loads(ctl('-j','monitors'))[0]['width']==width,'Nested resize failed',3)
+            move_pip(other)
+            wait(lambda:saved().get("x")==710,"PiP move wasn't saved")
+            stamp=path.stat().st_mtime_ns
+            small=([390,250],[420,280])
+            resize_output(960,720)
+            wait(lambda:rect(other)==small,lambda:("Lost PiP corner after shrink",rect(other)),3)
+            time.sleep(1.2)
+            assert stamp==path.stat().st_mtime_ns,"Temporary screen change replaced PiP preference"
+            other.terminate();other.wait(timeout=4)
+            wait(lambda:not window(other),'Second PiP still mapped')
+            other=pip()
+            wait(lambda:rect(other)==small,lambda:("New PiP lost corner on smaller screen",rect(other)),3)
+            resize_output(1280,900)
+            wait(lambda:rect(other)==first,lambda:("Lost PiP corner after grow",rect(other)),3)
+            print("PASS: PiP follows the nearest edges on resize and reopen")
+            ctl("repl",'hyprstack_layouts.set_mode("tiling",false)')
+            move_pip(other,80,100,1120,700)
+            wait(lambda:saved().get("width")==1120,"Large PiP wasn't saved")
+            resize_output(960,720)
+            def scaled_to_fit():
+                left,top,right,bottom=json.loads(ctl('-j','monitors'))[0]['reserved']
+                (x,y),(width,height)=rect(other)
+                return (x>=left and y>=top and x+width<=960-right and y+height<=720-bottom
+                        and abs(width-min(960-left-right,(720-top-bottom)*1.6))<=2
+                        and abs(height-width/1.6)<=1)
+            wait(scaled_to_fit,lambda:("PiP aspect ratio or work area changed",rect(other)),3)
+            time.sleep(1.2)
+            assert saved()['width']==1120,"Shrinking the display discarded preferred size"
+            resize_output(1280,900)
+            wait(lambda:rect(other)==([80,100],[1120,700]),lambda:("Lost large PiP size",rect(other)),3)
+            print("PASS: oversized PiP scales proportionally and restores in tiling mode")
             raise SystemExit(0)
         if os.environ.get("HICS_TEST_PIP_SWITCH"):
             def special():
