@@ -8,6 +8,7 @@ with tempfile.TemporaryDirectory() as directory:
     shutil.copytree(ROOT/"shell",shell,ignore=shutil.ignore_patterns("plugin","plugins","extras","__pycache__"))
     (shell/"shell.qml").write_text("""import QtQuick
 import Quickshell
+import Hyprstack.Config
 import qs.modules.nexus
 import qs.modules.nexus.pages
 ShellRoot {
@@ -24,6 +25,8 @@ ShellRoot {
     }
     FloatingWindow {
         visible:true;implicitWidth:780;implicitHeight:600
+        contentItem.Config.screen: screen.name
+        contentItem.Tokens.screen: screen.name
         ShortcutEditorPage {id:page;anchors.fill:parent;nState:root.nav;backend:root.fake}
     }
     function find(item) {

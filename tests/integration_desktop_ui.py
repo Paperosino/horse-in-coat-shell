@@ -54,7 +54,12 @@ ShellRoot {
  property var current: null
  property NexusState state: NexusState {}
  Component { id: areaPickerProbe; AreaPickerModule.AreaPicker {} }
- FloatingWindow { visible: true; implicitWidth: 1000; implicitHeight: 900;color:Colours.palette.m3surface; Item { id: host; anchors.fill: parent } }
+ FloatingWindow {
+  visible: true; implicitWidth: 1000; implicitHeight: 900; color:Colours.palette.m3surface
+  contentItem.Config.screen: screen.name
+  contentItem.Tokens.screen: screen.name
+  Item { id: host; anchors.fill: parent }
+ }
  Bar.ExtraPanel {id:extraTop;screen:Quickshell.screens[0];spec:({id:"11111111-1111-1111-1111-111111111111",edge:"top",thickness:48,hideDelay:500,autoHide:false});edgeOffset:0}
  Bar.ExtraPanel {id:extraBottom;screen:Quickshell.screens[0];spec:({id:"22222222-2222-2222-2222-222222222222",edge:"bottom",thickness:52,hideDelay:500,autoHide:true});edgeOffset:0}
  Displays.Confirmation {}
@@ -102,7 +107,7 @@ ShellRoot {
   running:root.expansionPhase===1 || root.expansionPhase===2
   onTriggered:{
    const value=expansionCard.expansionExtent;
-   if(!root.check(value>=-0.1 && value<=700+Tokens.spacing.medium+0.1,"expansion extent bounds: "+value))return;
+   if(!root.check(value>=-0.1 && value<=700+expansionCard.Tokens.spacing.medium+0.1,"expansion extent bounds: "+value))return;
    if(root.expansionPhase===1 && !root.check(value>=root.lastExpansion-0.1,"monotonic expansion"))return;
    if(root.expansionPhase===2 && !root.check(value<=root.lastExpansion+0.1,"monotonic collapse"))return;
    if(root.expansionPhase===2 && value>80 && value<400 && !root.check(expansionPage.settledContentHeight<root.expandedPageHeight-40,"scroll extent follows collapse"))return;
