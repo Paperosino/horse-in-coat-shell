@@ -23,6 +23,8 @@ Item {
 
     property bool confirmingClear: false
     property bool copyPending: false
+    property bool editPending: false
+    objectName: "historyContent"
     function requestCopy(entry: var): void {
         if (!entry?.id || Clipboard.busy) return;
         Clipboard.copy(entry);
@@ -30,6 +32,13 @@ Item {
     }
     Connections {
         target: ClipboardHistory
+        function onEditFinished(id: string, error: string): void {
+            if (!root.editPending) return;
+            root.editPending = false;
+            if (error || !id || !root.editingEntry) return;
+            root.editingEntry = {id, raw: id};
+            root.requestCopy(root.editingEntry);
+        }
         function onCopyFinished(success: bool): void {
             if (!root.copyPending) return;
             root.copyPending = false;
@@ -56,33 +65,31 @@ Item {
     implicitHeight: Math.min(520 * Tokens.scale, screenState.modelData.height * 0.8)
 
     function startEditing(entry: var): void {
-        if (!entry || !entry.raw) return;
+        if (!entry?.raw || Clipboard.busy) return;
+        // The list contains only a short preview. Never save it as the full text.
+        const text = ClipboardHistory.decode(entry.raw);
+        if (Clipboard.lastError || !text) return;
         root.editingEntry = entry;
-        editTextEdit.text = entry.text || "";
+        editTextEdit.text = text;
         editTextEdit.forceActiveFocus();
-        editTextEdit.cursorPosition = editTextEdit.text.length;
-
-        Clipboard.decodeEntry(entry.raw, (fullText) => {
-            if (root.editingEntry && root.editingEntry.id === entry.id) {
-                if (fullText && fullText.length > 0) {
-                    editTextEdit.text = fullText;
-                    editTextEdit.cursorPosition = fullText.length;
-                }
-            }
-        });
+        editTextEdit.cursorPosition = text.length;
+        Qt.callLater(editTextEdit.revealCursor);
     }
 
     function saveEditing(): void {
-        if (!root.editingEntry) return;
-        const newText = editTextEdit.text;
-        Clipboard.saveEditedText(root.editingEntry.raw, newText, (success) => {
-            if (success) root.cancelEditing();
-        });
+        if (!editingEntry || Clipboard.busy || !editTextEdit.text.length) return;
+        ClipboardHistory.edit(editingEntry.raw, editTextEdit.text);
+        editPending = Clipboard.busy;
     }
 
     function cancelEditing(): void {
-        root.editingEntry = null;
-        searchField.forceActiveFocus();
+        editPending = false;
+        copyPending = false;
+        editingEntry = null;
+        editTextEdit.clear();
+        editFlickable.cancelFlick();
+        editFlickable.contentY = 0;
+        if (screenState.clipboard) searchField.forceActiveFocus();
     }
 
     Component.onCompleted: if (screenState.clipboard) {
@@ -95,9 +102,11 @@ Item {
         function onClipboardChanged(): void {
             root.copyPending = false;
             root.confirmingClear = false;
-            if (root.screenState.clipboard) {
-                root.editingEntry = null;
-                root.previewingEntry = null;
+            root.previewingEntry = null;
+            if (!root.screenState.clipboard) {
+                root.cancelEditing();
+                searchField.text = "";
+            } else {
                 Clipboard.query = "";
                 Clipboard.reload();
                 searchField.text = "";
@@ -556,6 +565,24 @@ Item {
                 TextEdit {
                     renderType: FontRendering.nativeRendering ? TextEdit.NativeRendering : TextEdit.CurveRendering
                     id: editTextEdit
+                    objectName: "historyEditor"
+                    readOnly: root.editPending || root.copyPending
+                    function revealCursor(): void {
+                        if (!root.editingEntry || editFlickable.height <= 0) return;
+                        const top = y + cursorRectangle.y;
+                        const bottom = top + cursorRectangle.height;
+                        if (top < editFlickable.contentY) editFlickable.contentY = top;
+                        else if (bottom > editFlickable.contentY + editFlickable.height)
+                            editFlickable.contentY = bottom - editFlickable.height;
+                    }
+                    onCursorRectangleChanged: revealCursor()
+                    Keys.onPressed: event => {
+                        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                                && (event.modifiers & Qt.ControlModifier)) {
+                            event.accepted = true;
+                            root.saveEditing();
+                        }
+                    }
                     width: editFlickable.width - Tokens.padding.large * 2
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top
@@ -590,6 +617,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 icon: "save"
+                disabled: Clipboard.busy || !editTextEdit.text.length
                 text: Tr.tr("Save & Copy")
                 onClicked: root.saveEditing()
             }

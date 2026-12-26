@@ -2,7 +2,6 @@
 #include "workspacestore.hpp"
 #include "util/applicationenv.hpp"
 #include "util/applicationlaunch.hpp"
-#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
@@ -424,6 +423,9 @@ void ClipboardHistory::copy(const QString &id) {
         mime = e.toMap().value("mime").toString();
         break;
       }
+    // The editor can request a copy before the asynchronous index refresh.
+    if (mime.isEmpty() && !id.isEmpty() && id == m_lastEdit)
+      mime = QStringLiteral("text/plain;charset=utf-8");
     if (mime.isEmpty())
       fail("Clipboard entry no longer exists");
     const auto path = W::clipboardFile(id);
@@ -509,28 +511,37 @@ QString ClipboardHistory::decode(const QString &id) {
   return out;
 }
 void ClipboardHistory::edit(const QString &id, const QString &value) {
-  perform([&] {
-    if (W::storeClipboard(value.toUtf8(), "text/plain;charset=utf-8", {},
-                          true)) {
-      const auto replacement = QString::fromLatin1(
-          QCryptographicHash::hash(QByteArray("text/plain;charset=utf-8") +
-                                       '\0' + value.toUtf8(),
-                                   QCryptographicHash::Sha256)
-              .toHex());
-      bool wasPinned = false;
-      for (const auto &entry : m_entries)
-        if (entry.toMap().value("id") == id)
-          wasPinned = entry.toMap().value("pinned").toBool();
-      if (replacement != id) {
-        if (wasPinned)
-          W::alterClipboard(replacement, "pin");
-        W::alterClipboard(id, "delete");
-      }
+  if (busy() || m_locked || id.isEmpty())
+    return;
+  m_editing = true;
+  m_error.clear();
+  emit changed();
+  auto *watcher = new QFutureWatcher<QPair<QString, QString>>(this);
+  connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
+    const auto result = watcher->result();
+    watcher->deleteLater();
+    m_editing = false;
+    m_lastEdit = result.first;
+    m_error = result.second;
+    emit changed();
+    emit editFinished(result.first, result.second);
+    if (!result.first.isEmpty())
       refresh();
-    } else
-      fail("The edited content was excluded or exceeded the clipboard size "
-           "limit");
   });
+  watcher->setFuture(QtConcurrent::run([id, value]() -> QPair<QString, QString> {
+    try {
+      QString saved;
+      const auto bytes = value.toUtf8();
+      if (bytes.size() > 1024 * 1024)
+        return {{}, QStringLiteral("Clipboard entry is too large to edit")};
+      if (!W::storeClipboard(bytes, "text/plain;charset=utf-8", {},
+                             true, id, &saved))
+        return {{}, QStringLiteral("The edited content was excluded or exceeded the clipboard size limit")};
+      return {saved, {}};
+    } catch (const std::exception &e) {
+      return {{}, QString::fromUtf8(e.what())};
+    }
+  }));
 }
 void ClipboardHistory::remove(const QString &id) {
   perform([&] {

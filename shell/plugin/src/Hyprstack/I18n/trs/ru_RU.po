@@ -9057,6 +9057,12 @@ msgstr "Укажите имя сочетания и команду"
 msgid "Unsupported shortcut key"
 msgstr "Неподдерживаемая клавиша"
 
+msgid "Clipboard entry is too large to edit"
+msgstr "Редактор поддерживает текст размером до 1 МиБ. Сократите текст или используйте внешний редактор."
+
+msgid "Could not read the full clipboard entry"
+msgstr "Не удалось полностью прочитать запись буфера обмена."
+
 msgid "Clipboard entry no longer exists"
 msgstr "Запись буфера обмена больше не существует"
 

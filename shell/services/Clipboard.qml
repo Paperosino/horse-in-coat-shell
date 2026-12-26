@@ -20,7 +20,5 @@ Singleton {
     function deleteEntry(entry):void {if(entry?.id)ClipboardHistory.remove(entry.id)}
     function pin(entry):void {if(entry?.id)ClipboardHistory.pin(entry.id)}
     function clearAll():void {ClipboardHistory.clear(true)}
-    function decodeEntry(id,callback):void {callback(ClipboardHistory.decode(id))}
-    function saveEditedText(id,text,callback):void {ClipboardHistory.edit(id,text);callback(!ClipboardHistory.error)}
     function closeDrawer():void {for(const screen of Quickshell.screens){const s=ShellState.forScreen(screen);if(s)s.clipboard=false}}
 }

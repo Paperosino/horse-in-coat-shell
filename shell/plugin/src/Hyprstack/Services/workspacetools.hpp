@@ -28,7 +28,7 @@ public:
   QVariantMap settings() const { return m_settings; }
   QVariantList entries() const { return m_entries; }
   QString error() const { return m_error; }
-  bool busy() const { return m_importing || m_copying; }
+  bool busy() const { return m_importing || m_copying || m_editing; }
   bool capturing() const {
     return m_text->running() || m_image->running();
   }
@@ -48,9 +48,12 @@ signals:
   void changed();
   void entriesChanged();
   void copyFinished(bool success);
+  void editFinished(const QString &id, const QString &error);
 
 private:
   void watchers();
+  QString m_lastEdit;
+  bool m_editing = false;
   void perform(const std::function<void()> &action);
   QVariantMap m_settings;
   QVariantList m_entries;
