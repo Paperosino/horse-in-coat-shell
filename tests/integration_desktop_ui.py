@@ -529,6 +529,25 @@ ShellRoot {
    if (component.status !== Component.Ready) { console.error(component.errorString()); Qt.quit(); return; }
    root.current = component.createObject(host, {nState: root.state, width: 1000, height: 900});
    if (!root.current) { console.error("PAGE_CREATION_FAILED", path); Qt.quit(); return; }
+   if(path==="wallandstyle/ColourSelect.qml"){
+    const catalogue=ThemeSchemes.themes;
+    function theme(mode,surface){
+     return {id:mode,name:mode,aliases:[],variants:[{mode,accent:"default",accentLabel:"Default",flavour:"default",
+       colours:{surface,onSurface:"888888",primary:"558844"}}]};
+    }
+    try {
+     ThemeSchemes.themes=[theme("dark","121212"),theme("light","eeeeee")];
+     root.current.beginCreate();
+     if(!root.check(root.current.showEditor && root.current.draft.dark.background==="#121212"
+           && root.current.draft.light.background==="#eeeeee","complete a one-mode colour scheme from the catalogue"))return;
+     ThemeSchemes.themes=[theme("light","ffffff")];
+     root.current.beginCreate();
+     if(!root.check(root.current.draft.dark.background==="#ffffff","start from the only available colour variant"))return;
+    } finally {
+     root.current.showEditor=false;
+     ThemeSchemes.themes=catalogue;
+    }
+   }
    if(path==="LiveWallpapersPage.qml"){
     const page=root.current, initial=page.contentChild.implicitHeight, previous=page.draft;
     const rotation=root.findNamed(page,"wallpaperRotation");

@@ -31,10 +31,17 @@ PageBase {
             return;
         const data = {};
         for (const mode of ["dark", "light"]) {
-            const variant = theme.variants.find(v => v.mode === mode && v.accent === Colours.accent)
-                ?? theme.variants.find(v => v.mode === mode)
-                ?? ThemeSchemes.themes.flatMap(t => t.variants).find(v => v.mode === mode)
-                ?? theme.variants[0];
+            let variant = theme.variants.find(v => v.mode === mode && v.accent === Colours.accent)
+                ?? theme.variants.find(v => v.mode === mode);
+            if (!variant) {
+                // Imported palettes may supply only one mode. Stop at the
+                // first matching variant without flattening the catalogue.
+                for (const other of ThemeSchemes.themes) {
+                    variant = other.variants.find(v => v.mode === mode);
+                    if (variant) break;
+                }
+                variant = variant ?? theme.variants[0];
+            }
             if (!variant?.colours) return;
             const colours = variant.colours;
             data[mode] = {background: "#" + colours.surface, foreground: "#" + colours.onSurface, accent: "#" + colours.primary};
@@ -42,7 +49,7 @@ PageBase {
         draft = data;
         showEditor = true;
         Qt.callLater(() => {
-            themeName.forceActiveFocus();
+            if (root.showEditor && root.visible) themeName.forceActiveFocus();
         });
     }
 
