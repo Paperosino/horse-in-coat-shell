@@ -16157,3 +16157,30 @@ msgstr "Диспетчер сеанса не записал завершение
 
 msgid "Detected at %1. The exit code and cause are unknown."
 msgstr "Обнаружено %1. Код завершения и причина неизвестны."
+
+msgid "Shell style tokens"
+msgstr "Оформление оболочки"
+
+msgid "The startup checkpoint is damaged."
+msgstr "Резервная копия настроек запуска повреждена."
+
+msgid "No working startup checkpoint is available."
+msgstr "Нет сохранённой рабочей конфигурации."
+
+msgid "Choose which settings to try for 30 seconds."
+msgstr "Выберите настройки для проверки на 30 секунд."
+
+msgid "Settings changed. Review the updated selection before trying again."
+msgstr "Настройки изменились. Проверьте обновлённый список и выберите разделы заново."
+
+msgid "Startup settings already match"
+msgstr "Настройки запуска уже совпадают с копией"
+
+msgid "Only selected sections will change. Without confirmation, the previous settings return after 30 seconds."
+msgstr "Изменятся только выбранные разделы. Без подтверждения прежние настройки вернутся через 30 секунд."
+
+msgid "Changed top-level settings: %1"
+msgstr "Изменено параметров верхнего уровня: %1"
+
+msgid "Main shell settings"
+msgstr "Основные настройки оболочки"

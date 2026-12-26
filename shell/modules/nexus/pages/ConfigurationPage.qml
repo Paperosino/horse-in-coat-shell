@@ -46,7 +46,7 @@ PageBase {
    title:Tr.tr("Startup protection");icon:"health_and_safety"
    description:Tr.tr("A separate recovery interface can start even when the normal shell fails. Restoring a startup checkpoint uses a timed preview.")
    RowButton {text:Tr.tr("Mark current startup settings as working");icon:"verified";disabled:DesktopConfiguration.busy||!!DesktopConfiguration.pending;onClicked:DesktopConfiguration.call("mark-startup")}
-   RowButton {text:Tr.tr("Try working startup settings");icon:"restore";disabled:DesktopConfiguration.busy||!!DesktopConfiguration.pending||!DesktopConfiguration.data.startupCheckpoint?.available;onClicked:DesktopConfiguration.call("restore-startup")}
+   StartupRestoreRow {}
    ConfirmRow {confirmText:Tr.tr("Enter safe mode");text:Tr.tr("Enter safe mode");icon:"shield";subtext:Tr.tr("Restarts only the shell; applications remain open");onConfirmed:root.recoveryHelper.running=true}
    FeatureError {error:root.recoveryError}
   }

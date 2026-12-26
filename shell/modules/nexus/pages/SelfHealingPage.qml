@@ -15,6 +15,7 @@ PageBase {
     Component.onCompleted: {
         SelfHealing.request(["status"]);
         LaunchIssues.refresh();
+        DesktopConfiguration.refresh();
     }
     SettingsColumn {
         width: root.cappedWidth
@@ -57,6 +58,7 @@ PageBase {
                 }
             }
         }
+        StartupRestoreRow {}
         SettingsForm {
             title: SelfHealing.labels.startup
             icon: "restart_alt"
