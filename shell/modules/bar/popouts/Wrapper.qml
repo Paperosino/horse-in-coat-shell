@@ -39,10 +39,14 @@ Item {
         if (invalidInspector) close();
     }
     onInvalidInspectorChanged: if (invalidInspector) Qt.callLater(dismissInvalidInspector)
-    onPrivateScreenChanged: {
-        if (privateScreen && !isDetached && (currentName === "activewindow" || currentName === "tasks"))
-            close();
+    // Drop late requests as well as an already open preview. Otherwise an
+    // invisible popup remains current and reappears when the presentation ends.
+    readonly property bool blockedPreview: privateScreen && hasCurrent && !isDetached
+        && (currentName === "activewindow" || currentName === "tasks")
+    function dismissBlockedPreview(): void {
+        if (blockedPreview) hasCurrent = false;
     }
+    onBlockedPreviewChanged: if (blockedPreview) Qt.callLater(dismissBlockedPreview)
     property string detachedMode
     property string queuedMode
 

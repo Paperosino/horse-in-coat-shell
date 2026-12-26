@@ -78,7 +78,7 @@ Item {
                     topPadding: Tokens.padding.small
                     bottomPadding: Tokens.padding.small
                     textFormat: Text.PlainText
-                    text: root.window?.title ?? ""
+                    text: Presentation.privateOn(root.screen) ? Tr.tr("Presentation mode") : root.window?.title ?? ""
                     elide: Text.ElideRight
                     font: Tokens.font.title.small
                     color: Colours.palette.m3primary

@@ -459,6 +459,7 @@ ShellRoot {
     inspecting:p.popouts.isDetached,infoLoaded:p.popouts.winfo.active,privateScreen:Presentation.privateOn(win.screen),firstPreview:fixtureGroup.windows[0]?.lastIpcObject?.address,previewClose:strip?box(find(strip,"previewClose")):null,strip:box(strip),stripX:strip?.contentX,captures:root.captureCount(strip),framesReady:root.captureCount(strip,true),panelOpen:p.popouts.hasCurrent,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
     popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
+    menuTitle:find(m,"windowAction_keep-above")?.parent.children[0]?.text,
     actions:menuActions,buttons:p.dock.motionButtons.filter(b=>b.objectName==="dockTaskButton").map(b=>({key:b.group.key,box:box(b),pulse:b.highlightPulse}))});
   }
  }
@@ -502,6 +503,10 @@ ShellRoot {
         wait(lambda:not state()['inspecting'] and not state()['infoLoaded'] and not state()['panelOpen'],'Private screen retained window inspector',3)
         command('inspectWindow')
         assert not state()['inspecting']
+        for request in ('showGroup','popout/activewindow'):
+            command(request)
+            wait(lambda:not state()['panelOpen'] and not state()['captures'],
+                 'Private screen allowed a window preview via '+request,2)
         command('publicScreen')
         inspect(b)
         b.terminate()
@@ -1013,6 +1018,22 @@ ShellRoot {
             click(x+100,y-16,273)
             wait(lambda:state()["menu"],"Title menu did not open")
         open_title_menu()
+        if os.environ.get("HICS_TEST_MENU_PRIVACY"):
+            wait(lambda:state().get('menuTitle')=='Context A','Could not read the public title')
+            command('privateScreen')
+            wait(lambda:(s:=state())['privateScreen'] and s['menu'] and s['menuTitle'] not in ('','Context A'),
+                 lambda:('Unmasked title on private screen',state().get('menuTitle')),2)
+            private=state()['menuTitle']
+            escape()
+            wait(lambda:not state()['menu'],'Menu did not close')
+            open_title_menu()
+            assert state()['menuTitle']==private
+            command('publicScreen')
+            wait(lambda:state()['menuTitle']=='Context A','Title did not return after presentation')
+            escape()
+            wait(lambda:not state()['menu'],'Escape failed')
+            print('PASS: title menu masks the title live and on reopen, preserving its actions')
+            raise SystemExit(0)
         if os.environ.get("HICS_TEST_MENU_SPECIAL"):
             ctl("repl",'hl.dispatch(hl.dsp.focus({workspace="special:music"}))')
             wait(lambda:json.loads(ctl('-j','monitors'))[0]['specialWorkspace']['name']=='special:music','Special workspace missing')
