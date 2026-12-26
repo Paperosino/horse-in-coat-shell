@@ -12,6 +12,17 @@ Singleton {
     id: root
     property var rules: ({})
     property var status: ({})
+    property var crashes: []
+    property string trialScope: "both"
+    readonly property var scopes: ({
+        normal: Tr.tr("Normal launch"), qml: Tr.tr("QML cache only"),
+        graphics: Tr.tr("Graphics cache only"), both: Tr.tr("Both caches")
+    })
+    readonly property var phases: ({
+        prepare: Tr.tr("Session preparation"), loading: Tr.tr("Before the readiness check"),
+        ready: Tr.tr("After the readiness check"), unhealthy: Tr.tr("No readiness response"),
+        safe: Tr.tr("Safe mode")
+    })
     property bool trialPending: false
     property var history: []
     property string pending: ""
@@ -29,7 +40,8 @@ Singleton {
     function label(key: string): string { return labels[key] ?? key; }
     function explain(event: var): string {
         if (event.state === "fixed") return details[event.rule] ?? Tr.tr("The failed service was started and its active state was verified.");
-        return (states[event.state] ?? event.state) + (event.reason ? " · " + event.reason : "");
+        const scope = event.scope && event.scope !== "normal" ? scopes[event.scope] + " · " : "";
+        return scope + (states[event.state] ?? event.state) + (event.reason ? " · " + event.reason : "");
     }
     readonly property var labels: ({
         startup: Tr.tr("Trial launch without disk caches"),
@@ -68,7 +80,9 @@ Singleton {
         cursor: Tr.tr("Reapplied the saved cursor theme and size after a mismatch."),
     })
     readonly property var states: ({
-        explicit: Tr.tr("Trial skipped because both caches are explicitly configured."),
+        explicit: Tr.tr("The selected cache settings were explicitly overridden. Trial skipped."),
+        stable: Tr.tr("The desktop responded at 45 seconds and again after five minutes."),
+        crashed: Tr.tr("The shell crashed during the trial. Review the crash history."),
         trial: Tr.tr("Waiting for the desktop readiness check"),
         ready: Tr.tr("The desktop responded during the trial. The cause of the crash is still unknown."),
         unhealthy: Tr.tr("The desktop did not confirm readiness during the trial."),
@@ -97,13 +111,15 @@ Singleton {
                 root.refreshPending = false;
                 if (result.active && result.rules.widgets) root.refreshWidgets();
             }
+            root.crashes = result.crashes ?? [];
+            root.trialScope = result.trialScope ?? "both";
             root.trialPending = !!result.trialPending;
             root.rules = result.rules;
             root.history = result.history;
             root.status = result.status;
             for (const event of result.events) {
                 if (root.locked) break;
-                const success = ["fixed", "undone", "ready"].includes(event.state);
+                const success = ["fixed", "undone", "ready", "stable"].includes(event.state);
                 Toaster.toast(root.label(event.rule), root.explain(event),
                     "build", success ? Toast.Success : Toast.Warning, 15000,
                     {name:"hics", key:"recovery", detail:event.rule, stamp:Date.now()*1000,
@@ -114,6 +130,12 @@ Singleton {
     Timer {
         id: trialCheck
         interval: 50000
+        running: !!Quickshell.env("HICS_CACHE_TRIAL") && !Quickshell.env("HYPRSTACK_NESTED")
+        onTriggered: if (!root.locked) root.request(["trial-status"])
+    }
+    Timer {
+        id: followup
+        interval: 310000
         running: !!Quickshell.env("HICS_CACHE_TRIAL") && !Quickshell.env("HYPRSTACK_NESTED")
         onTriggered: if (!root.locked) root.request(["trial-status"])
     }
@@ -134,7 +156,7 @@ Singleton {
         if (!locked) delay.restart();
     }
     onLockedChanged: {
-        if (!locked && status.startup === "trial" && !trialCheck.running) request(["trial-status"]);
+        if (!locked && ["ready","trial"].includes(status.startup) && !trialCheck.running) request(["trial-status"]);
         if (!locked && beforeSleep?.resumed) linksDelay.restart();
         if (!locked && dnsPending) failuresDelay.restart();
         if (locked) delay.stop();

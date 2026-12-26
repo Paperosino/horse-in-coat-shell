@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
@@ -59,7 +60,7 @@ PageBase {
         SettingsForm {
             title: SelfHealing.labels.startup
             icon: "restart_alt"
-            description: SelfHealing.trialPending ? Tr.tr("Scheduled for the next desktop session")
+            description: SelfHealing.trialPending ? Tr.tr("Scheduled for the next desktop session") + " · " + SelfHealing.scopes[SelfHealing.trialScope]
                 : (SelfHealing.states[SelfHealing.status.startup] ?? Tr.tr("Diagnose a crash without deleting cached files"))
             StyledText {
                 Layout.fillWidth: true
@@ -73,11 +74,45 @@ PageBase {
                 enabled: !SelfHealing.busy && LaunchIssues.automatic
                 onToggled: SelfHealing.request(["set","startup",checked ? "on" : "off"])
             }
+            Repeater {
+                model: SelfHealing.trialPending ? [] : ["qml", "graphics", "both"]
+                delegate: RowButton {
+                    required property string modelData
+                    text: SelfHealing.scopes[modelData]
+                    subtext: Tr.tr("Schedule one trial launch")
+                    icon: "restart_alt"
+                    disabled: SelfHealing.busy
+                    onClicked: SelfHealing.request(["trial","on",modelData])
+                }
+            }
             RowButton {
-                text: SelfHealing.trialPending ? Tr.tr("Cancel scheduled trial") : Tr.tr("Schedule one trial launch")
-                icon: SelfHealing.trialPending ? "close" : "restart_alt"
+                visible: SelfHealing.trialPending
+                text: Tr.tr("Cancel scheduled trial")
+                subtext: SelfHealing.scopes[SelfHealing.trialScope]
+                icon: "close"
                 disabled: SelfHealing.busy
-                onClicked: SelfHealing.request(["trial",SelfHealing.trialPending ? "off" : "on"])
+                onClicked: SelfHealing.request(["trial","off"])
+            }
+        }
+        SettingsForm {
+            title: Tr.tr("Shell crash history") + " · " + SelfHealing.crashes.length
+            description: SelfHealing.crashes.length ? Tr.tr("Last seven days. Select a record to copy its details.") : Tr.tr("No shell crashes recorded in the last seven days.")
+            icon: "monitor_heart"
+            StyledText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: Tr.tr("Matches share a phase and exit code. This does not establish a common cause.")
+            }
+            Repeater {
+                model: SelfHealing.crashes
+                delegate: RowButton {
+                    required property var modelData
+                    text: SelfHealing.phases[modelData.phase] + " · " + modelData.cause + " × " + modelData.repeats
+                    subtext: Qt.formatDateTime(new Date(modelData.stamp*1000),"dd.MM hh:mm:ss") + " · "
+                        + Tr.tr("%1 seconds").arg(modelData.seconds) + " · " + SelfHealing.scopes[modelData.mode]
+                    icon: "content_copy"
+                    onClicked: Quickshell.clipboardText = "hics · " + text + "\n" + subtext + "\nexit = " + modelData.code
+                }
             }
         }
         Repeater {

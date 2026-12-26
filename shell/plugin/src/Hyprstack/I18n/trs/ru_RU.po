@@ -16097,3 +16097,54 @@ msgstr "Запланировать один пробный запуск"
 
 msgid "Trial skipped because both caches are explicitly configured."
 msgstr "Пробный запуск пропущен. Для обоих кэшей заданы явные настройки."
+
+msgid "Normal launch"
+msgstr "Обычный запуск"
+
+msgid "QML cache only"
+msgstr "Только кэш QML"
+
+msgid "Graphics cache only"
+msgstr "Только кэш графики"
+
+msgid "Both caches"
+msgstr "Оба кэша"
+
+msgid "Session preparation"
+msgstr "Подготовка сеанса"
+
+msgid "Before the readiness check"
+msgstr "До проверки готовности"
+
+msgid "After the readiness check"
+msgstr "После проверки готовности"
+
+msgid "No readiness response"
+msgstr "Нет ответа о готовности"
+
+msgid "Safe mode"
+msgstr "Безопасный режим"
+
+msgid "The selected cache settings were explicitly overridden. Trial skipped."
+msgstr "Пробный запуск пропущен. Для выбранного кэша заданы явные настройки."
+
+msgid "The desktop responded at 45 seconds and again after five minutes."
+msgstr "Оболочка ответила через 45 секунд и повторно через пять минут."
+
+msgid "The shell crashed during the trial. Review the crash history."
+msgstr "Оболочка упала при пробном запуске. Проверьте историю сбоев."
+
+msgid "Shell crash history"
+msgstr "История сбоев оболочки"
+
+msgid "Last seven days. Select a record to copy its details."
+msgstr "За последние семь дней. Нажмите на запись, чтобы скопировать подробности."
+
+msgid "No shell crashes recorded in the last seven days."
+msgstr "За последние семь дней сбои оболочки не зарегистрированы."
+
+msgid "Matches share a phase and exit code. This does not establish a common cause."
+msgstr "Счётчик объединяет сбои на одном этапе с одинаковым кодом выхода. Причины могут различаться."
+
+msgid "%1 seconds"
+msgstr "%1 с"
