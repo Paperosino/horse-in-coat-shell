@@ -147,6 +147,33 @@ StyledClippingRect {
 
     Flickable {
         id: taskFlickable
+        readonly property bool overflow: contentWidth > width + 1
+        WheelHandler {
+            enabled: taskFlickable.overflow && !root.draggedKey
+            target: null
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => {
+                const horizontal = Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y);
+                const delta = horizontal ? event.angleDelta.x : event.angleDelta.y;
+                const pixels = horizontal ? event.pixelDelta.x : event.pixelDelta.y;
+                const step = (taskRepeater.itemAt(0)?.width ?? 0) + taskRow.spacing;
+                root.closePopup();
+                taskFlickable.cancelFlick();
+                taskFlickable.contentX = Math.max(0, Math.min(taskFlickable.contentWidth - taskFlickable.width,
+                    taskFlickable.contentX - (pixels || delta / 120 * step)));
+                event.accepted = true;
+            }
+        }
+        function revealActive(): void {
+            const button = root.selectionButton;
+            if (!button || root.draggedKey || root.popupTask || width <= 0) return;
+            if (button.x < contentX || button.x + button.width > contentX + width) {
+                cancelFlick();
+                contentX = Math.max(0, Math.min(contentWidth - width,
+                    button.x - (width - button.width) / 2));
+            }
+        }
+        onWidthChanged: Qt.callLater(revealActive)
         onContentXChanged: Qt.callLater(root.reportTargets)
         anchors.fill: parent
         anchors.leftMargin: Tokens.padding.extraSmall
@@ -188,14 +215,17 @@ StyledClippingRect {
             Anim on end { id: endAnim }
             Connections {
                 target: root
-                function onSelectionButtonChanged(): void { Qt.callLater(selection.runAnim); }
+                function onSelectionButtonChanged(): void {
+                    Qt.callLater(selection.runAnim);
+                    Qt.callLater(taskFlickable.revealActive);
+                }
             }
             Connections {
                 target: root.selectionButton
                 function onXChanged(): void { selection.runAnim(); }
                 function onWidthChanged(): void { selection.runAnim(); }
             }
-            Component.onCompleted: Qt.callLater(runAnim)
+            Component.onCompleted: { Qt.callLater(runAnim); Qt.callLater(taskFlickable.revealActive); }
         }
 
         Row {
@@ -420,7 +450,11 @@ StyledClippingRect {
                             pressedAction = null;
                         }
                         onWheel: event => {
-                            if (task.windows.length === 0) return;
+                            if (taskFlickable.overflow) {
+                                event.accepted = false;
+                                return;
+                            }
+                            if (!task.group || task.windows.length === 0) return;
                             const target = WheelSteps.taskWindow(root.taskWheel, event.angleDelta, task.group, Hypr.activeToplevel);
                             if (target) task.act("activate", target);
                             event.accepted = true;

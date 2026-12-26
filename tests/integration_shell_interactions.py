@@ -332,6 +332,10 @@ ShellRoot {
    if(value==="dashboard")win.screenState.dashboard=true;
    if(value==="logout")logout.visible=true;
    if(value==="session")win.screenState.session=true;
+   if(value==="lastTask"||value==="firstTask"){
+    const buttons=find(win.bar,"taskbarTasks").buttons;
+    Hypr.windowAction("activate",buttons.itemAt(value==="lastTask"?buttons.count-1:0).windows[0]);
+   }
    if(value==="panelTasks"){
     const list=GlobalConfig.bar.entries;
     list.clear();
@@ -370,6 +374,7 @@ ShellRoot {
    const strip=p.popouts.currentName==="tasks" ? find(p.popouts.current??p.popouts,"panelTaskStrip") : null;
    const tasks=find(win.bar,"taskbarTasks");
    const group=tasks?.buttons?.itemAt(0);
+   const viewport=group?.parent?.parent?.parent;
    const taskScroll=group?.menuViewport;
    const historyList=find(p.clipboard,"historyEntries");
    const snapGrid=find(snapPicker.contentItem,"snapCandidates");
@@ -383,7 +388,7 @@ ShellRoot {
     resultActions:box(find(p.dock,"launcherResultActions")),choosing:search?.browser?.choosing,
     bottomBar:win.bar.atBottom,powerIcon:box(powerIcon(win.bar)),withVitals:win.screenState.withVitals,centerBox:box(p.session),dockBox:box(p.dock),quick:box(find(p.session,"quick-keepAwake")),centerPower:box(find(p.session,"centerPower")),powerAction:box(find(p.session,"hold-shutdown")),detail:find(p.session,"unifiedCenter")?.expandedTile,recordPicker:box(picker),recordOpen:!!picker?.expanded,confirmingDelete:!!p.utilities.pendingDeletion,popupFocus:win.popupFocus,form:form.visible,expanded:split.expanded,cursor:split.menu.cursorIndex,selected:form.selected,menuFocus:split.menu.activeFocus,connected:sounds.feedbackConnected,keys:sounds.keyTicks,buttonsReceived:sounds.buttonTicks,overview:Overview.active,overviewAddress:Overview.selectedAddress,overviewWorkspace:Overview.selectedWorkspace,overviewWindows:Overview.snapshot.windows,overviewFrames:Overview.frames,nativeOverview:Overview.nativeStarted,dashboard:win.screenState.dashboard,session:win.screenState.session,suspend:box(find(p.session,"sessionSuspendButton")),logout:logout.visible,
     launcher:win.screenState.launcher,listOpen:p.dock.listOpen,list:box(p.dock.listSurface),normalLauncher:p.launcher.visible,draggingFiles:p.dock.draggingFiles,fileDragTarget:p.dock.fileDragTarget,
-    menuRows:group?.menuRows,taskBox:box(group),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
+    offset:viewport?.contentX,viewportWidth:viewport?.width,taskLeft:tasks?.selectionButton?.x,taskWidth:tasks?.selectionButton?.width,menuRows:group?.menuRows,taskBox:box(group),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
     previewClose:strip?box(find(strip,"previewClose")):null,strip:box(strip),stripX:strip?.contentX,captures:root.captureCount(strip),framesReady:root.captureCount(strip,true),panelOpen:p.popouts.hasCurrent,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
     popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
@@ -416,6 +421,33 @@ ShellRoot {
     def move(x,y):send(pointer,f'move {int(x)} {int(y)}')
     def click(x,y,button=272):move(x,y);send(pointer,f'button {button} 1');send(pointer,f'button {button} 0')
     def escape():send(keyboard,'key 1 1');send(keyboard,'key 1 0')
+    if os.environ.get("HICS_TEST_TASK_OVERFLOW"):
+        for i in range(9):
+            launch(['kitty','--class','org.hics.Overflow'+str(i),'sleep','90'])
+        wait(lambda:state()["snapReady"]==11,"Missing clients")
+        command('panelTasks')
+        wait(lambda:state().get('taskBox'),'No task widget')
+        command('lastTask')
+        wait(lambda:state().get('offset',0)>0,lambda:[state().get(k) for k in ('offset','viewportWidth','taskLeft','taskWidth','taskBox')],5)
+        s=state()
+        print('Overflow',s['offset'],s['viewportWidth'],s['taskLeft'],s['taskWidth'],flush=True)
+        assert s['offset']<=s['taskLeft']<=s['offset']+s['viewportWidth']-s['taskWidth']+1
+        box=s['taskBox']
+        y=box['y']+box['h']/2
+        move(box['x']+s['taskLeft']+s['taskWidth']/2,y)
+        send(pointer,'wheel 0 -1')
+        wait(lambda:state()['offset']<s['offset'],'Wheel ignored',3)
+        assert state()['taskLeft']==s['taskLeft']
+        before=state()
+        stride=s['taskLeft']/10
+        move(before['taskBox']['x']+8*stride+(stride+s['taskWidth'])/2,y)
+        send(pointer,'wheel 0 -1')
+        wait(lambda:state()['offset']<before['offset'],'Wheel ignored between buttons',3)
+        assert state()['taskLeft']==s['taskLeft']
+        command('firstTask')
+        wait(lambda:state()['offset']==0 and state()['taskLeft']==0,'First group hidden')
+        print('PASS: overflow navigation without changing focus and active group reveal')
+        raise SystemExit(0)
     if os.environ.get("HICS_TEST_PANEL_TASKS"):
         for i in range(11):
             launch(['kitty','--class','org.hics.Context','--title','Panel '+str(i),'sleep','120'])
