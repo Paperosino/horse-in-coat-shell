@@ -2042,10 +2042,15 @@ function layouts.canvas_action(action)
     return plugin_action("canvas", action)
 end
 
+function layouts.canvas_motion(reduced)
+    if not hl.plugin.spatialoverview then return end
+    hl.plugin.spatialoverview.configure({animation = {enabled = preferences.canvasAnimate ~= false and not reduced, speed = 8.0}})
+end
+
 local function configure_canvas()
     if not hl.plugin.spatialoverview then return end
+    layouts.canvas_motion((read(config_dir .. "/shell.json").appearance or {}).reducedMotion)
     hl.plugin.spatialoverview.configure({
-        animation = {enabled = true, speed = 8.0},
         distortion = {enabled = false},
         canvas = {enabled = true, desktop_mode = true, persistent = true,
             initial_zoom = preferences.canvasZoom or .72, min_zoom = preferences.canvasMinZoom or .1,
@@ -2069,7 +2074,7 @@ local function configure_canvas()
 end
 
 function layouts.configure(value)
-    for _, key in ipairs({"canvasSticky", "canvasZoom", "canvasMinZoom", "canvasMaxZoom", "canvasZoomStep", "canvasPanSpeed", "canvasGap", "canvasGrid", "canvasSnap", "canvasSnapSize", "canvasMinimap", "canvasRemember", "canvasHoverFocus", "overviewDragMs", "overviewMotionMs", "stackFocusMotion", "stackSnapAssist"}) do
+    for _, key in ipairs({"canvasSticky", "canvasZoom", "canvasMinZoom", "canvasMaxZoom", "canvasZoomStep", "canvasPanSpeed", "canvasGap", "canvasGrid", "canvasSnap", "canvasSnapSize", "canvasMinimap", "canvasRemember", "canvasHoverFocus", "overviewDragMs", "overviewMotionMs", "stackFocusMotion", "stackSnapAssist", "canvasAnimate"}) do
         if value[key] ~= nil then preferences[key] = value[key] end
     end
     configure_canvas()

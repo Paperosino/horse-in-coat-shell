@@ -113,6 +113,15 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
   time.sleep(1)
   canvas=json.loads(ctl('spatialoverview'));print('CANVAS_STATE',json.dumps(canvas),flush=True)
   assert canvas['screens'],canvas
+  for enabled in ('false','true'):
+   response=json.loads(subprocess.check_output([sys.executable,data/'shell/assets/layout_controls.py','save'],
+      input='{"canvasAnimate":'+enabled+'}',env=env,text=True,timeout=20))
+   assert response['canvasAnimate']==(enabled=='true'),response
+   value=ctl('repl','return hl.get_config("plugin.spatialoverview.animation.enabled")')
+   assert value==enabled,(enabled,value)
+  for reduced,expected in [('true','false'),('false','true')]:
+   assert ctl('repl','hyprstack_layouts.canvas_motion('+reduced+'); return hl.get_config("plugin.spatialoverview.animation.enabled")')==expected
+  print('PASS: native camera animation preference and reduced motion')
   assert subprocess.check_output([str(qs),'ipc','-p',str(data/'shell'),'call','sessionHealth','ready'],env=qenv,text=True,timeout=10).strip()=='true'
   print('CANVAS_BACK',ctl('repl','return hyprstack_layouts.set_mode("scrolling")'),flush=True)
   assert shell.poll() is None and comp.poll() is None

@@ -105,6 +105,14 @@ PageBase {
             title: Tr.tr("Camera")
             icon: "videocam"
 
+            ToggleRow {
+                text: Tr.tr("Animate camera transitions")
+                subtext: LayoutModes.reducedMotion ? Tr.tr("Disabled while reduced motion is on") : ""
+                enabled: !LayoutModes.reducedMotion
+                checked: !LayoutModes.reducedMotion && LayoutModes.config.canvasAnimate !== false
+                onToggled: LayoutModes.save("canvasAnimate", checked)
+            }
+
             GenericSettingRow {
                 spec: ({
                         "label": "Overview zoom",

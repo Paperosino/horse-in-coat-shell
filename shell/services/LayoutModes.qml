@@ -19,6 +19,11 @@ Singleton {
         {id:"stacking",label:Tr.tr("Stacking"),icon:"select_window"},
         {id:"canvas",label:Tr.tr("Infinite canvas"),icon:"gesture"}
     ]
+    readonly property bool reducedMotion: GlobalConfig.appearance.reducedMotion
+    onReducedMotionChanged: {
+        if (mode === "canvas" && Hypr.usingLua)
+            Hypr.extras.message("eval if hyprstack_layouts and hyprstack_layouts.canvas_motion then hyprstack_layouts.canvas_motion(" + reducedMotion + ") end");
+    }
     function reload(): void { backend.call(["config"], null, accept); }
     function accept(data: var): void { if (!data.error) config = data; }
     function select(id: string): void { backend.call(["mode",id],null,accept); }

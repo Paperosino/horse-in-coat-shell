@@ -16211,3 +16211,9 @@ msgstr "Щелчок по активному рабочему столу"
 
 msgid "Suggest other windows after snapping in stacking mode"
 msgstr "Предлагать соседние окна после привязки в стакинге"
+
+msgid "Animate camera transitions"
+msgstr "Анимировать переходы камеры"
+
+msgid "Disabled while reduced motion is on"
+msgstr "Отключено, пока действует режим уменьшенного движения"
