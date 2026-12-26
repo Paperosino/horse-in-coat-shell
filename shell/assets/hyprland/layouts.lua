@@ -1882,6 +1882,23 @@ function layouts.merge_desktop(monitor, source, destination)
     return complete
 end
 
+-- Snapshot and drop validation must agree on the return desktop of a
+-- minimized client. Its live workspace is private compositor storage.
+local function overview_workspace(window, hidden, monitor)
+    if not hidden then
+        local ws = window.workspace
+        if not layout_workspace(ws) then return nil end
+        return layouts.workspace_id(ws), ws
+    end
+    local original = tostring(hidden.workspace):match("^name:(special:.*)$")
+    if original then
+        local ws = {special = true, name = original}
+        return layouts.workspace_id(ws), ws
+    end
+    local ws = monitor.active_workspace
+    return tonumber(hidden.workspace) or (ws and layouts.workspace_id(ws)), ws
+end
+
 function layouts.overview_snapshot(name)
     local monitor = hl.get_monitor(name)
     if not monitor or not monitor.active_workspace then return json.encode({}) end
@@ -1894,7 +1911,8 @@ function layouts.overview_snapshot(name)
         input.applied = layouts.merge_desktop(monitor,input.source,input.target)
     elseif input and input.action == "drag_drop" then
         local origin
-        input.applied, origin = layouts.overview_drag_drop(input.source, input.target, input.workspace, name, input.sourceIdentity, input.targetIdentity)
+        input.applied, origin = layouts.overview_drag_drop(input.source, input.target, input.workspace, name,
+            input.sourceIdentity, input.targetIdentity, input.sourceWorkspace)
         -- Keep an emptied desktop available even when the overview is browsing
         -- a different desktop from the compositor's active one.
         if input.applied and origin and origin > 0 and origin ~= input.workspace and not manual[tostring(origin)] then
@@ -1924,18 +1942,7 @@ function layouts.overview_snapshot(name)
         if window.mapped and window.workspace and not window.pinned
             and ((not hidden and layout_workspace(window.workspace) and window.monitor == monitor)
                 or (layouts.mode() == "stacking" and hidden and hidden.monitor == name)) then
-            local ws = window.workspace
-            local id = layouts.workspace_id(ws)
-            if hidden then
-                local original = tostring(hidden.workspace):match("^name:(special:.*)$")
-                if original then
-                    ws = {special = true, name = original}
-                    id = layouts.workspace_id(ws)
-                else
-                    ws = monitor.active_workspace
-                    id = tonumber(hidden.workspace) or result.workspace
-                end
-            end
+            local id, ws = overview_workspace(window, hidden, monitor)
             if ws.special and layout_workspace(ws) then
                 specials[id] = ws.name
             end
@@ -2023,15 +2030,19 @@ local function swap_placement(window, other)
     return {zone=zone, normal=saved and saved.geometry or geometry(window), box=box}
 end
 
-function layouts.overview_drag_drop(source_address, target_address, target_workspace, name, source_identity, target_identity)
+function layouts.overview_drag_drop(source_address, target_address, target_workspace, name, source_identity, target_identity, expected_origin)
     if not overview_active then return false end
     local source, target = window_by_address(source_address), window_by_address(target_address)
     local monitor = hl.get_monitor(name)
     if not source or not source.mapped or not monitor or source.pinned then return false end
     local source_record = record_for(source)
-    if source.monitor ~= monitor and not (source_record and source_record.minimized and source_record.minimized.monitor == name) then return false end
+    local hidden = source_record and source_record.minimized
+    if (hidden and hidden.monitor ~= name) or (not hidden and source.monitor ~= monitor) then return false end
     if source_identity and not windowIdentity.same(source_identity, source.stable_id) then return false end
-    if target == source then target = nil end
+    local origin = overview_workspace(source, hidden, monitor)
+    if not origin or (expected_origin ~= nil and tonumber(expected_origin) ~= origin) then return false end
+    -- An explicit window target that disappeared is not an empty card.
+    if target == source or (target_address and target_address ~= "" and not target) then return false end
     if target and (not target.mapped or target.monitor ~= monitor or target.pinned
         or (target_identity and not windowIdentity.same(target_identity, target.stable_id))) then return false end
     local ws_id = tonumber(target_workspace) or (target and target.workspace and target.workspace.id)
@@ -2040,14 +2051,17 @@ function layouts.overview_drag_drop(source_address, target_address, target_works
     local destination = special and special.name or tostring(ws_id)
     local base = layouts.workspace_base(monitor)
     local valid_destination = special ~= nil or manual[tostring(ws_id)] == name or (ws_id > base and ws_id <= base + workspace_count)
-    for _, window in ipairs(hl.get_windows()) do
-        if window.monitor == monitor and window.workspace and not window.workspace.special and window.workspace.id == ws_id then valid_destination = true end
+    if not valid_destination then
+        for _, window in ipairs(hl.get_windows()) do
+            if window.monitor == monitor and window.workspace and not window.workspace.special and window.workspace.id == ws_id then
+                valid_destination = true
+                break
+            end
+        end
     end
     if not valid_destination then return false end
     if target and (not target.workspace or layouts.workspace_id(target.workspace) ~= ws_id) then return false end
-    local origin = source_record and source_record.minimized and tonumber(source_record.minimized.workspace)
-        or (source.workspace and layouts.workspace_id(source.workspace))
-    if source_record and source_record.minimized then
+    if hidden then
         -- Move the return address only. The compositor keeps the private surface hidden.
         source_record.minimized.workspace = special and key(special) or destination
         source_record.workspace = source_record.minimized.workspace

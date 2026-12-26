@@ -217,14 +217,6 @@ Singleton {
         Hypr.extras.message(`eval hyprstack_layouts.overview_close(${JSON.stringify(selectedAddress)}, ${JSON.stringify(selected.identity)}, ${JSON.stringify(monitorName)})`);
     }
 
-    function handleDragDrop(input: var): void {
-        const source = input.source;
-        const target = input.target ?? "";
-        const ws = input.workspace;
-        Hypr.extras.message(`eval if hyprstack_layouts and hyprstack_layouts.overview_drag_drop then hyprstack_layouts.overview_drag_drop(${JSON.stringify(source)}, ${JSON.stringify(target)}, ${JSON.stringify(ws)}, ${JSON.stringify(monitorName)}) end`);
-        refresh();
-    }
-
     Component.onCompleted: Hypr.extras.message('eval hyprstack_layouts.overview_scene("reset"); hyprstack_layouts.set_overview(false)')
     onScreenChanged: if (active && !screen) close(false)
 

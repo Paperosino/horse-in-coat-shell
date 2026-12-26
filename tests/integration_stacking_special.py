@@ -99,13 +99,36 @@ with tempfile.TemporaryDirectory(prefix='hics-special-stacking-') as directory:
         wait(lambda:not special_open(),'could not hide special layer after activation')
         print('PASS: card and switcher activation across both layers',flush=True)
         ctl('eval','hyprstack_layouts.set_overview(true)')
-        for destination in (scene['workspace'],wid):
-            command=f'hyprstack_layouts.overview_drag_drop("{target["address"]}","",{destination},"WAYLAND-1","{target["stableId"]}")'
-            assert ctl('repl','return ('+command+')')=='true'
+        def drop(destination, origin, other=None):
+            address,identity=(other['address'],other['stableId']) if other else ('','')
+            command=f'hyprstack_layouts.overview_drag_drop("{target["address"]}","{address}",{destination},"WAYLAND-1","{target["stableId"]}","{identity}",{origin})'
+            return ctl('repl','return ('+command+')')
+        desktop=scene['workspace']
+        assert drop(desktop,desktop)=='false','stale source workspace was accepted'
+        assert drop(desktop,wid,{'address':'0x1','stableId':'1'})=='false','missing target treated as a desktop drop'
+        assert window(apps[0].pid)['workspace']['name']=='special:music'
+        print('PASS: stale drop requests cannot move a window',flush=True)
+        for destination,origin in ((desktop,wid),(wid,desktop)):
+            assert drop(destination,origin)=='true'
             wait(lambda:any(w['address']==target['address'] and w['workspace']==destination for w in snapshot()['windows']),'drop did not reach card')
             assert not special_open(),'dragging a window revealed the target'
+        action('minimize')
+        def minimized_on(workspace):
+            return any(w['address']==target['address'] and w['minimized'] and w['workspace']==workspace
+                       for w in snapshot()['windows'])
+        wait(lambda:minimized_on(wid),'special window was not hidden')
+        assert drop(desktop,wid)=='true' and minimized_on(desktop)
+        assert drop(desktop,wid)=='false','old special card still owned the minimized window'
+        assert drop(wid,desktop)=='true' and minimized_on(wid)
+        assert not special_open(),'drop revealed a hidden special workspace'
+        print('PASS: minimized drops use the return desktop and keep clients hidden',flush=True)
         ctl('eval','hyprstack_layouts.set_overview(false)')
         print('PASS: moving between special and numbered cards preserves the selected desktop',flush=True)
+        action('dock-activate')
+        wait(floating,'moved minimized client did not restore to the special workspace')
+        if special_open():
+            ctl('eval','hl.dispatch(hl.dsp.workspace.toggle_special("music"))')
+            wait(lambda:not special_open(),'could not hide the restored special workspace')
         ctl('reload')
         time.sleep(.5)
         assert not special_open(),'reload reopened a hidden special workspace'
