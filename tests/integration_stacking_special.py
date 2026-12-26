@@ -129,6 +129,8 @@ with tempfile.TemporaryDirectory(prefix='hics-special-stacking-') as directory:
             command=f'hyprstack_layouts.overview_drag_drop("{target["address"]}","{address}",{destination},"WAYLAND-1","{target["stableId"]}","{identity}",{origin})'
             return ctl('repl','return ('+command+')')
         desktop=scene['workspace']
+        def pick(ws,identity=target['stableId']):
+            ctl('eval',f'hyprstack_layouts.overview_activate("{target["address"]}","{identity}",{ws},"WAYLAND-1")')
         assert drop(desktop,desktop)=='false','stale source workspace was accepted'
         assert drop(desktop,wid,{'address':'0x1','stableId':'1'})=='false','missing target treated as a desktop drop'
         assert window(apps[0].pid)['workspace']['name']=='special:music'
@@ -172,6 +174,16 @@ with tempfile.TemporaryDirectory(prefix='hics-special-stacking-') as directory:
         assert drop(wid,desktop)=='true' and minimized_on(wid)
         assert not special_open(),'drop revealed a hidden special workspace'
         print('PASS: minimized drops use the return desktop and keep clients hidden',flush=True)
+        wait(lambda:window(apps[0].pid)['workspace']['name'].startswith('special:hyprstack-minimized-'),'client still animating')
+        pick(wid)
+        wait(lambda:special_open() and minimized_on(wid),'minimized selection lost its special desktop')
+        assert drop(desktop,wid)=='true'
+        pick(desktop)
+        wait(lambda:not special_open() and minimized_on(desktop),'minimized selection left the special desktop over the ordinary one')
+        assert drop(wid,desktop)=='true'
+        pick(wid,'0')
+        assert not special_open(),'a stale identity was treated as a desktop click'
+        print('PASS: minimized selections switch layers without restoring the window',flush=True)
         ctl('eval','hyprstack_layouts.set_overview(false)')
         print('PASS: moving between special and numbered cards preserves the selected desktop',flush=True)
         action('dock-activate')
@@ -179,6 +191,12 @@ with tempfile.TemporaryDirectory(prefix='hics-special-stacking-') as directory:
         if special_open():
             ctl('eval','hl.dispatch(hl.dsp.workspace.toggle_special("music"))')
             wait(lambda:not special_open(),'could not hide the restored special workspace')
+        ctl('eval','hyprstack_layouts.set_overview(true)')
+        pick(desktop)
+        assert not special_open(),'a stale selection followed a window to another desktop'
+        assert ctl('repl',f'return hyprstack_layouts.overview_close("{target["address"]}","{target["stableId"]}","WAYLAND-1",{desktop})')=='false'
+        ctl('eval','hyprstack_layouts.set_overview(false)')
+        print('PASS: a stale overview selection cannot activate or close a moved client',flush=True)
         ctl('reload')
         time.sleep(.5)
         assert not special_open(),'reload reopened a hidden special workspace'
@@ -186,11 +204,29 @@ with tempfile.TemporaryDirectory(prefix='hics-special-stacking-') as directory:
         wait(floating,'reload left special windows tiled')
         print('PASS: reload preserves the special workspace and stacking state',flush=True)
         scene,items,wid=special_scene()
+        action('minimize')
+        other=window(apps[1].pid)
+        ctl('eval',f'hyprstack_layouts.action("minimize","{other["address"]}","{other["stableId"]}")')
+        wait(lambda:all(window(p.pid)['workspace']['name'].startswith('special:hyprstack-minimized-') for p in apps),
+             'both windows did not reach minimized storage')
+        if special_open():
+            ctl('eval','hl.dispatch(hl.dsp.workspace.toggle_special("music"))')
+        wait(lambda:not special_open(),'empty special desktop stayed open')
+        assert all(w['minimized'] for w in special_scene()[1])
+        pick(wid)
+        wait(lambda:special_open() and snapshot()['workspace']==wid,'empty special desktop could not reopen')
+        assert all(w['minimized'] for w in special_scene()[1])
+        print('PASS: overview can reopen an entirely minimized special desktop',flush=True)
         request={'monitor':'WAYLAND-1','workspace':wid,'argv':['kitty','--class','hics.scratch.launch','sleep','6']}
         assert ctl('repl','return hyprstack_layouts.overview_launch('+json.dumps(json.dumps(request))+')')=='true'
         wait(lambda:any(w["class"]=="hics.scratch.launch" and w["workspace"]["name"]=="special:music"
                         for w in json.loads(ctl('-j','clients'))),'launch missed the special workspace')
         print('PASS: application launch on selected special workspace',flush=True)
+        ctl('eval','hyprstack_layouts.set_overview(true)')
+        assert ctl('repl',f'return hyprstack_layouts.overview_close("{target["address"]}","{target["stableId"]}","WAYLAND-1",{wid})')=='true'
+        wait(lambda:not window(apps[0].pid),'valid close did not reach the minimized client')
+        assert window(apps[1].pid)['workspace']['name'].startswith('special:hyprstack-minimized-')
+        print('PASS: closing one minimized preview leaves its neighbour hidden',flush=True)
     finally:
         for p in reversed(processes):
             if p.poll() is None:

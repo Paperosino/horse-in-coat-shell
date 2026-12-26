@@ -1819,13 +1819,41 @@ function layouts.overview_scene(action, value)
     return renderer(action, value)
 end
 
+-- Snapshot and drop validation must agree on the return desktop of a
+-- minimized client. Its live workspace is private compositor storage.
+local function overview_workspace(window, hidden, monitor)
+    if not hidden then
+        local ws = window.workspace
+        if not layout_workspace(ws) then return nil end
+        return layouts.workspace_id(ws), ws
+    end
+    local original = tostring(hidden.workspace):match("^name:(special:.*)$")
+    if original then
+        local ws = {special = true, name = original}
+        return layouts.workspace_id(ws), ws
+    end
+    local ws = monitor.active_workspace
+    return tonumber(hidden.workspace) or (ws and layouts.workspace_id(ws)), ws
+end
+
 -- Keep scratchpads out of numbered desktop allocation and merging.
 -- Resolve the live workspace again before acting on a card from a snapshot.
 function layouts.overview_special(monitor, id)
     if not monitor or not id or id >= 0 then return end
     for _, ws in ipairs(hl.get_workspaces()) do
-        if ws.monitor == monitor and ws.special and layout_workspace(ws) and layouts.workspace_id(ws) == id then
-            return ws
+        if ws.special and layout_workspace(ws) and layouts.workspace_id(ws) == id then
+            if ws.monitor == monitor then return ws end
+            return -- Never recreate a scratchpad that moved to another output.
+        end
+    end
+    -- Hyprland can release an empty special workspace. Its name is still
+    -- owned by mapped clients that will return there when restored.
+    for _, window in ipairs(hl.get_windows()) do
+        local record = window.mapped and record_for(window)
+        local hidden = record and record.minimized
+        if hidden and hidden.monitor == monitor.name then
+            local home, ws = overview_workspace(window, hidden, monitor)
+            if home == id and ws and ws.special and layout_workspace(ws) then return ws, true end
         end
     end
 end
@@ -1941,30 +1969,13 @@ function layouts.merge_desktop(monitor, source, destination)
     return complete
 end
 
--- Snapshot and drop validation must agree on the return desktop of a
--- minimized client. Its live workspace is private compositor storage.
-local function overview_workspace(window, hidden, monitor)
-    if not hidden then
-        local ws = window.workspace
-        if not layout_workspace(ws) then return nil end
-        return layouts.workspace_id(ws), ws
-    end
-    local original = tostring(hidden.workspace):match("^name:(special:.*)$")
-    if original then
-        local ws = {special = true, name = original}
-        return layouts.workspace_id(ws), ws
-    end
-    local ws = monitor.active_workspace
-    return tonumber(hidden.workspace) or (ws and layouts.workspace_id(ws)), ws
-end
-
 function layouts.overview_snapshot(name)
     local monitor = hl.get_monitor(name)
     if not monitor or not monitor.active_workspace then return json.encode({}) end
     local width, height = monitor_size(monitor)
     local input = json.decode(layouts.overview_scene("input"))
     for _,target in ipairs(input.closeWindows or {}) do
-        layouts.overview_close(target.address, target.identity, name)
+        layouts.overview_close(target.address, target.identity, name, target.workspace)
     end
     if input and input.action == "remove" then
         input.applied = layouts.merge_desktop(monitor,input.source,input.target)
@@ -2033,37 +2044,63 @@ function layouts.overview_snapshot(name)
     return json.encode(result)
 end
 
-function layouts.overview_close(address, identity, name)
-    if not overview_active then return end
-    local window = address and hl.get_window("address:" .. address)
-    local monitor = hl.get_monitor(name)
-    if not window or not window.mapped or not monitor or not windowIdentity.same(identity, window.stable_id) then return end
+-- A native click or keyboard request can arrive after the next move. Validate
+-- the workspace that owned the thumbnail, including a minimized return address.
+local function overview_client(address, identity, monitor, expected)
+    if not monitor or not address or address == "" then return end
+    local window = hl.get_window("address:" .. address)
+    if not window or not window.mapped or not windowIdentity.same(identity, window.stable_id) then return end
     local record = record_for(window)
-    if window.monitor ~= monitor and not (record and record.minimized and record.minimized.monitor == name) then return end
+    local hidden = record and record.minimized
+    if hidden then
+        if hidden.monitor ~= monitor.name then return end
+    elseif window.monitor ~= monitor then
+        return
+    end
+    if not window.pinned then
+        local id = overview_workspace(window, hidden, monitor)
+        if not id or (expected ~= nil and id ~= tonumber(expected)) then return end
+    end
+    return window, hidden
+end
+
+function layouts.overview_close(address, identity, name, workspace)
+    if not overview_active then return false end
+    local window = overview_client(address, identity, hl.get_monitor(name), workspace)
+    if not window or window.pinned then return false end
     hl.dispatch(hl.dsp.window.close({ window = window }))
+    return true
 end
 
 function layouts.overview_activate(address, identity, workspace, name)
-    local window = address ~= "" and hl.get_window("address:" .. address) or nil
-    if window and window.mapped and windowIdentity.same(identity, window.stable_id) then
-        layouts.focus_window_layer(window)
-        if layouts.mode() == "stacking" then
-            local record = record_for(window)
-            local destination = record and record.minimized and tonumber(record.minimized.workspace) or (window.workspace and window.workspace.id)
-            if not window.pinned and destination and destination > 0 then hl.dispatch(hl.dsp.focus({ workspace = tostring(destination) })) end
-            if not (record and record.minimized) then layouts.action("activate", address, identity) end
-        else
-            hl.dispatch(hl.dsp.focus({ window = window }))
-        end
-    else
-        local monitor = hl.get_monitor(name)
-        if monitor then hl.dispatch(hl.dsp.focus({ monitor = monitor })) end
-        if tonumber(workspace) then
-            local special = layouts.overview_special(monitor, tonumber(workspace))
-            if monitor then layouts.focus_layer(monitor, special or monitor.active_workspace) end
-            if not special then layouts.focus_id(tonumber(workspace), monitor) end
+    local monitor, id = hl.get_monitor(name), tonumber(workspace)
+    if not monitor or not id then return false end
+    if address ~= "" then
+        local window, hidden = overview_client(address, identity, monitor, id)
+        if not window then return false end
+        if not hidden then
+            layouts.focus_window_layer(window)
+            if layouts.mode() == "stacking" then
+                if not window.pinned and id > 0 then layouts.focus_id(id, monitor) end
+                layouts.action("activate", address, identity)
+            else
+                hl.dispatch(hl.dsp.focus({ window = window }))
+            end
+            return true
         end
     end
+
+    -- Selecting a minimized preview is a desktop selection. Never focus its
+    -- storage workspace, even while the minimize animation is still running.
+    hl.dispatch(hl.dsp.focus({ monitor = monitor }))
+    local special, recreate = layouts.overview_special(monitor, id)
+    if recreate then
+        hl.dispatch(hl.dsp.focus({ workspace = special.name }))
+        return true
+    end
+    layouts.focus_layer(monitor, special or monitor.active_workspace)
+    if not special then layouts.focus_id(id, monitor) end
+    return true
 end
 
 local function window_by_address(addr)

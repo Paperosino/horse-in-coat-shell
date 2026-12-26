@@ -464,7 +464,7 @@ class Scene {
                 if (state == m_windows.end() || !valid(*state) || !visualFrame(*state).containsPoint(local)) continue;
                 if (closeBounds(*state).containsPoint(local)) {
                     if (m_pendingClose.size() < 64)
-                        m_pendingClose.push_back({{"address",state->address},{"identity",state->identity}});
+                        m_pendingClose.push_back({{"address",state->address},{"identity",state->identity},{"workspace",state->workspace}});
                     dispatch("overviewPointer");
                     return;
                 }
