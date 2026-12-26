@@ -3,6 +3,40 @@ import json,os,socket,subprocess,sys,tempfile,time,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 class Watcher(unittest.TestCase):
+ @unittest.skipIf(os.geteuid()==0,'Requires ordinary file permissions')
+ def test_startup_retries_unreadable_section_before_old_deadline(self):
+  with tempfile.TemporaryDirectory() as directory:
+   root=Path(directory);runtime=root/'run';runtime.mkdir(mode=0o700)
+   env=dict(os.environ,XDG_CONFIG_HOME=str(root/'config'),XDG_STATE_HOME=str(root/'state'),XDG_DATA_HOME=str(root/'data'),XDG_CACHE_HOME=str(root/'cache'),XDG_RUNTIME_DIR=str(runtime),HICS_CONFIG_NO_SYSTEMD='1')
+   env.pop('HYPRLAND_INSTANCE_SIGNATURE',None)
+   config=root/'config/hics';config.mkdir(parents=True)
+   journal=root/'state/hics/configuration-preview.json';journal.parent.mkdir(parents=True)
+   dock=config/'dock.json';panel=config/'panels.json'
+   before={p.name:'{"original":true}' for p in (dock,panel)}
+   applied={p.name:'{"trial":true}' for p in (dock,panel)}
+   for p in (dock,panel):p.write_text(applied[p.name])
+   dock.chmod(0)
+   journal.write_text(json.dumps(dict(token='interrupted',name='Test',before=before,applied=applied,
+                                     deadline=time.time()+3600,deadlineMonotonic=time.monotonic()+3600)))
+   process=subprocess.Popen([sys.executable,ROOT/'shell/assets/configuration_manager.py','watch'],env=env)
+   try:
+    def wait_for(check):
+     end=time.monotonic()+6
+     while time.monotonic()<end:
+      self.assertIsNone(process.poll())
+      if check():return
+      time.sleep(.05)
+     self.fail('Rollback did not make progress')
+    wait_for(lambda:json.loads(panel.read_text()).get('original'))
+    self.assertTrue(journal.exists())
+    panel.write_text('{"original":true,"edit":42}')
+    dock.chmod(0o600)
+    wait_for(lambda:not journal.exists())
+    self.assertEqual(json.loads(dock.read_text()),{'original':True})
+    self.assertEqual(json.loads(panel.read_text())['edit'],42)
+   finally:
+    if process.poll() is None:process.terminate();process.wait(timeout=5)
+
  def test_control_socket_recovers_without_restarting_daemon(self):
   with tempfile.TemporaryDirectory() as directory:
    root=Path(directory);runtime=root/'run';runtime.mkdir(mode=0o700)

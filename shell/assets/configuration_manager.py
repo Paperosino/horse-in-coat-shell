@@ -301,7 +301,7 @@ def read_preview():
  return d
 
 def preview_expired(pending):
- if pending['deadlineMonotonic']<=time.monotonic():return True
+ if pending['token']==ROLLBACK_TOKEN or pending['deadlineMonotonic']<=time.monotonic():return True
  pid=pending.get('shellPid')
  return pid is not None and (not pending.get('shellStart') or process_start(pid)!=pending['shellStart'])
 
@@ -334,6 +334,7 @@ def persist_warning(message,source):
 def warn_preview():persist_warning(PREVIEW_WARNING,'Preview diagnostics write failed')
 
 
+ROLLBACK_TOKEN=None
 ROLLBACK_FAILURE=''
 
 def report_rollback_failure(error):
@@ -345,13 +346,16 @@ def report_rollback_failure(error):
 
 
 def rollback(runtime_apply=True):
- global ROLLBACK_FAILURE
+ global ROLLBACK_FAILURE,ROLLBACK_TOKEN
  d=read_preview()
+ # Once rollback starts, a partially restored preview must never be confirmed.
+ # Bind retries to this token even across a reboot with a new monotonic clock.
+ ROLLBACK_TOKEN=d.get('token')
  if not d:
   ROLLBACK_FAILURE=''
   return
  from shell_recovery import read_text as bounded_text, strict_object
- restored={};remove_defaults=set();warnings=[]
+ restored={};remove_defaults=set();warnings=[];read_failure=None
  absent=d.get('absent',[])
  if not isinstance(absent,list):absent=[]
  for name,applied in d['applied'].items():
@@ -362,7 +366,10 @@ def rollback(runtime_apply=True):
     try:current=bounded_text(p,1048576)
     except FileNotFoundError:current=None
    if current is not None and name.endswith('.json'):strict_object(current)
-  except (OSError,ValueError):
+  except OSError as error:
+   read_failure=error
+   continue
+  except ValueError:
    warnings.append(name+': Changed section could not be read safely; left untouched')
    continue
   default=before if before is not None else '{}' if name.endswith('.json') else '-- Restored defaults by hics\n' if name.endswith('.lua') else ''
@@ -388,9 +395,11 @@ def rollback(runtime_apply=True):
  for name in remove_defaults:
   path=target(name)
   try:current=bounded_text(path,1048576)
-  except (OSError,ValueError):continue
+  except (FileNotFoundError,ValueError):continue
   if current==restored[name]:path.unlink(missing_ok=True)
+ if read_failure is not None:raise read_failure
  JOURNAL.unlink(missing_ok=True)
+ ROLLBACK_TOKEN=None
  ROLLBACK_FAILURE=''
 
 def presets():
@@ -698,6 +707,8 @@ def watch():
       pending={}
       if not preview_broken:warn_preview()
       preview_broken=True
+     if not pending or pending['token']!=ROLLBACK_TOKEN:
+      rollback_retry_at=0;rollback_failures=0
      if pending and time.monotonic()>=rollback_retry_at and preview_expired(pending):
       try:rollback()
       except (OSError,ValueError) as error:
