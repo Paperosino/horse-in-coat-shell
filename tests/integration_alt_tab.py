@@ -57,7 +57,10 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             'hl.bind("SUPER + SUPER_L",hl.dsp.global("hyprstack:launcher"),{release=true,description="Shell: Open launcher"})\n'
             'dofile(' + json.dumps(str(ROOT/'shell/assets/hyprland/layouts.lua'))))
         switcher = shell/'modules/switcher/WindowSwitcher.qml'
-        switcher.write_text(switcher.read_text().replace('live: false','live: false\n                                                onHasContentChanged: if (hasContent && card.minimized) console.log("minimized frame received")'))
+        marker = 'captureSource: card.modelData?.wayland ?? null'
+        source = switcher.read_text()
+        assert source.count(marker) == 1, 'Missing Alt+Tab preview source'
+        switcher.write_text(source.replace(marker, marker + '\n                                                onHasContentChanged: if (hasContent && card.minimized) console.log("minimized frame received")'))
         busconf=base/'bus.conf'; busconf.write_text('<busconfig><type>session</type><listen>unix:path='+str(base/'bus')+'</listen><auth>EXTERNAL</auth><policy context="default"><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>')
         env=dict(os.environ, HOME=str(base/'home'), XDG_CONFIG_HOME=str(base/'config'), XDG_DATA_HOME=str(base/'user-data'), XDG_STATE_HOME=str(base/'state'), XDG_CACHE_HOME=str(base/'cache'), HYPRSTACK_DATA_DIR=str(base/'data'), HICS_DATA_DIR=str(base/'data'), AQ_BACKEND='wayland', HYPRSTACK_NESTED='1', HICS_NO_ONBOARDING='1', DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(base/'absent'), PIPEWIRE_REMOTE='hics-test-absent', PULSE_SERVER='unix:'+str(base/'absent-pulse'))
         env.pop('HYPRLAND_INSTANCE_SIGNATURE',None)
@@ -163,6 +166,18 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             send(56,0)
         if keys_only:
             check_switcher_keys()
+            original=active()
+            ctl('eval','hyprstack_layouts.action("minimize")')
+            wait(lambda:any(w['address']==original and w['workspace']['name'].startswith('special:hyprstack-minimized-')
+                            for w in json.loads(ctl('-j','clients'))),'Minimize failed')
+            send(56,1);send(15,1);send(15,0)
+            wait(lambda:'minimized frame received' in (base/'shell.log').read_text(),'No minimized preview')
+            if state()['selection'] != original:
+                send(15,1);send(15,0)
+            wait(lambda:state()['selection']==original,'Minimized window not selected')
+            send(56,0)
+            wait(lambda:active()==original and not state()['opened'],'Minimized window not restored')
+            print('PASS: minimized preview and restore on Alt release',flush=True)
             total=18
             for i in range(2,total):spawn_client(i)
             wait(lambda:state()['candidates']==total,'Missing multi-page clients')
