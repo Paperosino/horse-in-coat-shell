@@ -54,15 +54,17 @@ Singleton {
         select((index + direction + windows.length) % windows.length);
     }
 
-    function moveRow(direction: int, columns: int): void {
+    function moveRow(direction: int, columns: int, wrap = true): void {
         if (!opened || !windows.length || columns < 1) return;
         const rows = Math.ceil(windows.length / columns);
-        if (rows < 2) return;
-        const row = (Math.floor(index / columns) + direction + rows) % rows;
+        const target = Math.floor(index / columns) + direction;
+        const row = wrap ? (target + rows) % rows : Math.max(0, Math.min(rows - 1, target));
         // Preserve the intended column across a short final row.
         if (preferredColumn < 0 || preferredColumn >= columns)
             preferredColumn = index % columns;
-        index = Math.min(row * columns + preferredColumn, windows.length - 1);
+        const next = Math.min(row * columns + preferredColumn, windows.length - 1);
+        if (next === index) reselected();
+        else index = next;
     }
 
     function close(notifyCompositor = true): void {

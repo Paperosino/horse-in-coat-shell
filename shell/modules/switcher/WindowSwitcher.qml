@@ -50,12 +50,12 @@ Scope {
 
         readonly property int columns: Math.max(1, Math.min(4, WindowSwitcher.windows.length,
             Math.floor((screen.width - 80 * Tokens.scale) / (232 * Tokens.scale))))
+        onColumnsChanged: WindowSwitcher.preferredColumn = -1
         readonly property real cardHeight: 166 * Tokens.scale
         function movePage(direction: int): void {
             if (!WindowSwitcher.opened) return;
             const rows = Math.max(1, Math.floor((scroller.height + grid.rowSpacing) / (cardHeight + grid.rowSpacing)));
-            WindowSwitcher.select(Math.max(0, Math.min(WindowSwitcher.windows.length - 1,
-                WindowSwitcher.index + direction * rows * columns)));
+            WindowSwitcher.moveRow(direction * rows, columns, false);
         }
         readonly property real cardWidth: Math.max(1, Math.min(220 * Tokens.scale, screen.width - 64 * Tokens.scale))
         implicitWidth: grid.columns * cardWidth + (grid.columns - 1) * grid.columnSpacing + 40 * Tokens.scale

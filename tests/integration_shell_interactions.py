@@ -1068,7 +1068,7 @@ ShellRoot {
         send(keyboard,'key 56 1')
         ctl('repl','hyprstack_layouts.window_cycle(1)')
         wait(lambda:state()['switching'],'Alt+Tab was not opened')
-        for key,index in ((102,0),(108,4),(103,0),(107,5),(103,1),(106,2),(106,3),(108,5),(103,3),(108,5),(107,5),(103,1),(102,0)):
+        for key,index in ((102,0),(108,4),(103,0),(107,5),(103,1),(106,2),(106,3),(109,5),(104,3),(108,5),(103,3),(108,5),(107,5),(103,1),(102,0)):
             send(keyboard,f'key {key} 1')
             send(keyboard,f'key {key} 0')
             wait(lambda:state()['switchIndex']==index,lambda:(key,index,state()['switchIndex']),3)
