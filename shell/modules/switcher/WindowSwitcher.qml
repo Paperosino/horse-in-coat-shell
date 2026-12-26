@@ -26,6 +26,8 @@ Scope {
     }
     CustomShortcut { name: "switcherUp"; description: "Previous window row"; onPressed: WindowSwitcher.moveRow(-1, popup.columns) }
     CustomShortcut { name: "switcherDown"; description: "Next window row"; onPressed: WindowSwitcher.moveRow(1, popup.columns) }
+    CustomShortcut { name: "switcherPageUp"; description: "Previous window page"; onPressed: popup.movePage(-1) }
+    CustomShortcut { name: "switcherPageDown"; description: "Next window page"; onPressed: popup.movePage(1) }
     CustomShortcut { name: "switcherFirst"; description: "First window"; onPressed: if (WindowSwitcher.opened) WindowSwitcher.select(0) }
     CustomShortcut { name: "switcherLast"; description: "Last window"; onPressed: if (WindowSwitcher.opened) WindowSwitcher.select(WindowSwitcher.windows.length - 1) }
     CustomShortcut { name: "switcherCancel"; description: "Cancel window switching"; onPressed: WindowSwitcher.close(false) }
@@ -47,6 +49,13 @@ Scope {
 
         readonly property int columns: Math.max(1, Math.min(4, WindowSwitcher.windows.length,
             Math.floor((screen.width - 80 * Tokens.scale) / (232 * Tokens.scale))))
+        readonly property real cardHeight: 166 * Tokens.scale
+        function movePage(direction: int): void {
+            if (!WindowSwitcher.opened) return;
+            const rows = Math.max(1, Math.floor((scroller.height + grid.rowSpacing) / (cardHeight + grid.rowSpacing)));
+            WindowSwitcher.select(Math.max(0, Math.min(WindowSwitcher.windows.length - 1,
+                WindowSwitcher.index + direction * rows * columns)));
+        }
         readonly property real cardWidth: Math.max(1, Math.min(220 * Tokens.scale, screen.width - 64 * Tokens.scale))
         implicitWidth: grid.columns * cardWidth + (grid.columns - 1) * grid.columnSpacing + 40 * Tokens.scale
         implicitHeight: Math.min(screen.height * .75, grid.implicitHeight + heading.implicitHeight + 52 * Tokens.scale)
@@ -90,6 +99,21 @@ Scope {
                     contentHeight: grid.implicitHeight
                     boundsBehavior: Flickable.StopAtBounds
 
+                    function reveal(): void {
+                        if (!popup.visible || height <= 0) return;
+                        const card = cards.itemAt(WindowSwitcher.index);
+                        if (!card) return;
+                        cancelFlick();
+                        if (card.y < contentY || card.height > height) contentY = card.y;
+                        else if (card.y + card.height > contentY + height)
+                            contentY = card.y + card.height - height;
+                    }
+                    onHeightChanged: Qt.callLater(reveal)
+                    Connections {
+                        target: WindowSwitcher
+                        function onReselected(): void { Qt.callLater(scroller.reveal); }
+                    }
+
                     GridLayout {
                         id: grid
                         columns: popup.columns
@@ -97,6 +121,7 @@ Scope {
                         rowSpacing: 12 * Tokens.scale
 
                         Repeater {
+                            id: cards
                             model: WindowSwitcher.windows
                             delegate: StyledRect {
                                 id: card
@@ -105,7 +130,7 @@ Scope {
                                 readonly property bool selected: index === WindowSwitcher.index
                                 readonly property bool minimized: Hypr.isMinimized(modelData)
                                 implicitWidth: popup.cardWidth
-                                implicitHeight: 166 * Tokens.scale
+                                implicitHeight: popup.cardHeight
                                 radius: Tokens.rounding.medium
                                 color: selected ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainerHigh
                                 border.width: selected ? 3 * Tokens.scale : 0
@@ -170,18 +195,8 @@ Scope {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: { WindowSwitcher.select(card.index); WindowSwitcher.accept(); }
                                 }
-                                function reveal(): void {
-                                    if (!selected || !popup.visible || scroller.height <= 0) return;
-                                    if (y < scroller.contentY) scroller.contentY = y;
-                                    else if (y + height > scroller.contentY + scroller.height)
-                                        scroller.contentY = y + height - scroller.height;
-                                }
-                                onSelectedChanged: if (selected) Qt.callLater(reveal)
-                                onYChanged: if (selected) Qt.callLater(reveal)
-                                Connections {
-                                    target: scroller
-                                    function onHeightChanged(): void { if (card.selected) Qt.callLater(card.reveal); }
-                                }
+                                onSelectedChanged: if (selected) Qt.callLater(scroller.reveal)
+                                onYChanged: if (selected) Qt.callLater(scroller.reveal)
                             }
                         }
                     }

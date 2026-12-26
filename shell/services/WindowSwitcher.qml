@@ -14,9 +14,11 @@ Singleton {
     property var history: []
     property int index
     property int preferredColumn: -1
+    signal reselected()
     function select(position: int): void {
         preferredColumn = -1;
-        index = position;
+        if (index === position) reselected();
+        else index = position;
     }
     property ShellScreen screen
     readonly property var selected: windows[index] ?? null
