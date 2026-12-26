@@ -916,7 +916,8 @@ Item {
         Keys.onPressed: event => {
             const key = event.key;
             const tab = key === Qt.Key_Tab || key === Qt.Key_Backtab;
-            if (!tab && ![Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End].includes(key)) return;
+            const page = key === Qt.Key_PageUp || key === Qt.Key_PageDown;
+            if (!tab && !page && ![Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End].includes(key)) return;
             event.accepted = true;
             const buttons = [];
             function collect(item) {
@@ -927,9 +928,27 @@ Item {
             collect(menuColumn);
             if (!buttons.length) return;
             const titlesOnly = !tab && buttons.some(b => b.objectName === "dockWindowTitle");
-            const back = key === Qt.Key_Up || key === Qt.Key_End || key === Qt.Key_Backtab
+            const back = key === Qt.Key_Up || key === Qt.Key_PageUp || key === Qt.Key_End || key === Qt.Key_Backtab
                 || (tab && (event.modifiers & Qt.ShiftModifier));
             if (back) buttons.reverse();
+            if (page) {
+                const targets = titlesOnly ? buttons.filter(b => b.objectName === "dockWindowTitle") : buttons;
+                const current = buttons.find(b => b.keyFocused);
+                if (!current) {
+                    targets[0].focusButton();
+                    return;
+                }
+                const y = current.mapToItem(menuScroll.contentItem, 0, 0).y;
+                let target = null;
+                for (const candidate of targets) {
+                    const distance = (candidate.mapToItem(menuScroll.contentItem, 0, 0).y - y) * (back ? -1 : 1);
+                    if (distance <= 0) continue;
+                    if (target && distance > menuScroll.height) break;
+                    target = candidate;
+                }
+                (target ?? targets[targets.length - 1]).focusButton();
+                return;
+            }
             const edge = key === Qt.Key_Home || key === Qt.Key_End;
             const start = edge ? 0 : buttons.findIndex(b => b.keyFocused) + 1;
             for (let i = 0; i < buttons.length; ++i) {

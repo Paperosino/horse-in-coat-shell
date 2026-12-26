@@ -349,6 +349,24 @@ ShellRoot {
             keys([1])
             wait_for(lambda s:not s.get('open'))
             wait_for(lambda s:not s.get('ownsMenu') and not s.get('titles'),3)
+            for i in range(11):
+                processes.append(subprocess.Popen(['kitty','--class','org.hics.DockPointerFixture','--title',f'Page {i}',
+                    '-o','confirm_os_window_close=0','sleep','60'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
+            wait_for(lambda s:len(json.loads(subprocess.check_output(['hyprctl','-i',instance['instance'],'clients','-j'])))==12,15)
+            button=read()['buttons'][0]
+            click(button['x']+button['w']/2,button['y']+button['h']/2,273)
+            wait_for(lambda s:s.get('open') and len(s.get('titles',[]))==12)
+            keys([102])
+            wait_for(lambda s:s.get('focusedTitle')==0)
+            keys([109])
+            wait_for(lambda s:1<s.get('focusedTitle',-1)<11)
+            keys([104])
+            wait_for(lambda s:s.get('focusedTitle')==0)
+            keys([107,109])
+            wait_for(lambda s:s.get('focusedTitle')==11)
+            keys([1])
+            wait_for(lambda s:not s.get('ownsMenu') and not s.get('titles'))
+            print('PASS: dock menu paging, boundary clamp and delegate cleanup',flush=True)
             print('PASS: dock window arrows, wrap, Home, End, Tab and Escape')
             raise SystemExit(0)
         if os.environ.get('HICS_DOCK_MENU_LIFETIME'):
