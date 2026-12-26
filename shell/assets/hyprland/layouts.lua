@@ -1623,7 +1623,7 @@ local function offer_snap(window, zone, zones)
                 monitor=mon.name, workspace=key(ws), candidates=candidates, slot=slot}
             hl.dispatch(hl.dsp.event("hics-snap:"..json.encode({serial=assistSerial, monitor=mon.name,
                 workspace=ws.id, workspaceName=ws.name, origin=window.address, source=windowIdentity.hex(window.stable_id), candidates=candidates,
-                x=r.left+f[1]*bounds.width, y=r.top+f[2]*h,
+                fraction=f, x=r.left+f[1]*bounds.width, y=r.top+f[2]*h,
                 width=(f[3]-f[1])*bounds.width, height=(f[4]-f[2])*h})))
             return
         end

@@ -113,10 +113,28 @@ StyledWindow {
     StyledRect {
         id: panel
         readonly property real gap: 12 * root.unit
-        x: (root.offer?.x ?? 0) + gap
-        y: (root.offer?.y ?? 0) + gap
-        width: Math.max(0,(root.offer?.width ?? 0) - 2*gap)
-        height: Math.max(0,(root.offer?.height ?? 0) - 2*gap)
+        // Keep the offer and selection alive across output and dock changes.
+        // Older compositor sessions only supply the original pixel rectangle.
+        readonly property rect slot: {
+            const offer = root.offer;
+            if (!offer) return Qt.rect(0, 0, 0, 0);
+            const f = offer.fraction;
+            if (!Array.isArray(f) || f.length !== 4 || !f.every(v => Number.isFinite(v) && v >= 0 && v <= 1)
+                    || f[0] >= f[2] || f[1] >= f[3])
+                return Qt.rect(offer.x, offer.y, offer.width, offer.height);
+            const reserved = Hypr.monitorFor(root.screen)?.lastIpcObject.reserved;
+            if (!reserved || reserved.length !== 4)
+                return Qt.rect(offer.x, offer.y, offer.width, offer.height);
+            const w = Math.max(0, root.width - reserved[0] - reserved[2]);
+            const h = Math.max(0, root.height - reserved[1] - reserved[3]);
+            const left = Math.round(w * f[0]), top = Math.round(h * f[1]);
+            return Qt.rect(reserved[0] + left, reserved[1] + top,
+                           Math.round(w * f[2]) - left, Math.round(h * f[3]) - top);
+        }
+        x: slot.x + gap
+        y: slot.y + gap
+        width: Math.max(0, slot.width - 2 * gap)
+        height: Math.max(0, slot.height - 2 * gap)
         radius: Tokens.rounding.large
         color: Colours.palette.m3surfaceContainer
         clip: true

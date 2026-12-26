@@ -425,13 +425,14 @@ ShellRoot {
    const taskScroll=group?.menuViewport;
    const historyList=find(p.clipboard,"historyEntries");
    const snapGrid=find(snapPicker.contentItem,"snapCandidates");
+   const snapPanel=snapGrid?.parent?.parent;
    const grid=("testCards" in switchPicker) ? (WindowSwitcher.opened ? switchPicker.testCards : snapGrid) : null;
    const cards=[];
    for(let i=0;i<(grid?.count??0);i++){
     const c=WindowSwitcher.opened ? grid.itemAt(i) : grid.itemAtIndex(i);
     if(c)cards.push([c.caption,c.capturing]);
    }
-   return JSON.stringify({cards,privateOther:Presentation.active && Presentation.screenName==="HICS-SNAP",snapIndex:snapGrid?.currentIndex,snapPid:snapGrid?.currentItem?.modelData?.lastIpcObject?.pid,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
+   return JSON.stringify({cards,privateOther:Presentation.active && Presentation.screenName==="HICS-SNAP",snapPanel:snapPanel ? [snapPanel.x,snapPanel.y,snapPanel.width,snapPanel.height] : [],snapIndex:snapGrid?.currentIndex,snapPid:snapGrid?.currentItem?.modelData?.lastIpcObject?.pid,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
     draftLength:find(p.clipboard,"historyEditor")?.text.length,historyBusy:Clipboard.busy,historyError:Clipboard.lastError,historyIndex:historyList?.currentIndex,historyId:historyList?.currentItem?.modelData?.id,confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,switchCount:WindowSwitcher.windows.length,switchPid:WindowSwitcher.selected?.lastIpcObject?.pid,
     focusedAction:menuActions.find(row=>row.focused)?.name??"",authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
     canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
@@ -1200,6 +1201,38 @@ ShellRoot {
             assert reply=="true",reply
             if assist: wait(lambda:'snap-assist' in ctl('layers'),'No picker')
         wait(lambda:state()["snapReady"]==2,"No shell clients")
+        if os.environ.get("HICS_TEST_SNAP_RESIZE"):
+            snap(a,'left')
+            wait(lambda:state()['snapGrid'][0]==1,'Missing picker')
+            resize_nested_compositor(compositor.pid,960,720)
+            wait(lambda:window(a)['size'][0]==480 and settled(a),'Left snap did not shrink')
+            def aligned(start):
+                left,top,right,bottom=json.loads(ctl('monitors','-j'))[0]['reserved']
+                x,y,width,height=state()['snapPanel']
+                gap=x-start
+                return (left+(960-left-right+1)//2==start and 0<gap<30
+                        and abs(y-top-gap)<=1 and abs(x+width+gap+right-960)<=1
+                        and abs(y+height+gap+bottom-720)<=1)
+            wait(lambda:aligned(480),lambda:('Picker escaped resized output',state()['snapPanel']),4)
+            dock=base/'dock.qml'
+            dock.write_text('''import Quickshell
+import Quickshell.Wayland
+PanelWindow {
+    anchors.left: true
+    implicitWidth: 85
+    implicitHeight: 180
+    exclusiveZone: 85
+    color: "#364064"
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+}''')
+            processes.append(subprocess.Popen([QS,'-p',str(dock)],env=qsenv))
+            wait(lambda:aligned(523) and window(a)['at'][0]==85 and settled(a),
+                 lambda:('Picker ignored late dock',state()['snapPanel']),4)
+            subprocess.run(['grim',str(base/'snap-resized.png')],env=env,check=True)
+            send(keyboard,'key 28 1');send(keyboard,'key 28 0')
+            wait(lambda:window(b)['at'][0]==523 and window(b)['size'][0]==437,'Selection missed the resized slot')
+            print("PASS: snap picker and chosen window follow the resized work area")
+            raise SystemExit(0)
         if os.environ.get("HICS_TEST_SNAP_MENU"):
             def action(op):
                 w=window(a)
