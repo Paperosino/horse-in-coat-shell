@@ -156,22 +156,21 @@ StyledWindow {
                 onColumnsChanged: preferredColumn = -1
                 Keys.onPressed: event => {
                     if (!count) return;
-                    const vertical = event.key === Qt.Key_Up || event.key === Qt.Key_Down;
+                    const paging = event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown;
+                    const vertical = paging || event.key === Qt.Key_Up || event.key === Qt.Key_Down;
                     if (vertical) {
                         if (preferredColumn < 0) preferredColumn = currentIndex % columns;
-                        const row = Math.floor(currentIndex / columns) + (event.key === Qt.Key_Up ? -1 : 1);
-                        if (row >= 0 && row * columns < count)
-                            currentIndex = Math.min(row * columns + preferredColumn, count - 1);
+                        const distance = paging ? Math.max(1, Math.floor(height / cellHeight)) : 1;
+                        const up = event.key === Qt.Key_Up || event.key === Qt.Key_PageUp;
+                        const target = Math.floor(currentIndex / columns) + (up ? -distance : distance);
+                        const row = Math.max(0, Math.min(Math.ceil(count / columns) - 1, target));
+                        currentIndex = Math.min(row * columns + preferredColumn, count - 1);
                     } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
                         preferredColumn = -1;
                         return; // Keep GridView's native horizontal and RTL navigation.
                     } else if (event.key === Qt.Key_Home) currentIndex = 0;
                     else if (event.key === Qt.Key_End) currentIndex = count - 1;
-                    else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
-                        const page = columns * Math.max(1, Math.floor(height / cellHeight));
-                        const delta = event.key === Qt.Key_PageUp ? -page : page;
-                        currentIndex = Math.max(0, Math.min(count - 1, currentIndex + delta));
-                    } else if (event.key === Qt.Key_Backtab || (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) currentIndex = (currentIndex + count - 1) % count;
+                    else if (event.key === Qt.Key_Backtab || (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) currentIndex = (currentIndex + count - 1) % count;
                     else if (event.key === Qt.Key_Tab) currentIndex = (currentIndex + 1) % count;
                     else return;
                     if (!vertical) preferredColumn = -1;

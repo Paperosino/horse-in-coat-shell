@@ -1172,6 +1172,10 @@ ShellRoot {
             check_private_cards(4,"snapPid")
             next(p for p in candidates if p.pid==victim).terminate()
             wait(lambda:state()['snapGrid'][0]==3 and state()['snapIndex']==2,'Stale selection')
+            key(104)
+            wait(lambda:state()['snapPid']==target,'Page Up lost the preferred column after close',3)
+            key(109)
+            wait(lambda:state()['snapIndex']==2,'Page Down missed the short row',3)
             key(103)
             wait(lambda:state()['snapPid']==target,lambda:(state()['snapIndex'],before,creations()),3)
             assert creations()==before,(before,creations())
@@ -1259,7 +1263,7 @@ ShellRoot {
         snap(a,'top-left')
         wait(lambda:state()["snapGrid"] and state()["snapGrid"][0]>=2,"Missing snap candidates")
         count,columns,height,cell=state()["snapGrid"]
-        page=min(count-1,columns*max(1,int(height/cell)))
+        page=columns*min((count-1)//columns,max(1,int(height/cell)))
         for key,index in ((102,0),(109,page),(104,0),(107,count-1),(109,count-1),(102,0)):
             send(keyboard,f'key {key} 1')
             send(keyboard,f'key {key} 0')
