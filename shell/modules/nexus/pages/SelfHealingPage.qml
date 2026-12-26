@@ -27,6 +27,7 @@ PageBase {
             icon: "build"
             description: Tr.tr("File repairs can be undone for seven days unless you edit the files. Session changes have no undo.")
             ToggleRow {
+                objectName: "automaticRepairs"
                 text: Tr.tr("Automatic repairs")
                 enabled: !LaunchIssues.busy
                 checked: LaunchIssues.automatic

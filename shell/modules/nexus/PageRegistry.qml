@@ -99,6 +99,7 @@ QtObject {
         "passwords": ["accounts", "backup"],
         "backup": ["storage", "configuration-history"],
         "desktop-health": ["services", "configuration-history"],
+        "self-healing": ["desktop-health", "configuration-history"],
         "first-steps": ["shortcuts", "daily"],
         "firmware": ["about", "power"],
         "services": ["autostart", "desktop-health"],

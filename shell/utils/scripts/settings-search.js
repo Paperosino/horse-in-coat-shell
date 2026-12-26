@@ -4405,6 +4405,8 @@ catalogue.push({"page": 38, "subpages": [], "path": ["First steps"], "label": "F
 
 // Targets are stable even when the UI language changes.
 catalogue.push(
+    {page:52, subpages:[], path:["Self-healing"], label:"Self-healing", context:"", target:"", match:"", keywords:"самовосстановление журнал исправлений откат история сбоев оболочки repair history undo crash log"},
+    {page:52, subpages:[], path:["Self-healing"], label:"Automatic repairs", context:"", target:"automaticRepairs", match:"", keywords:"самовосстановление автоматические исправления автоисправления automatic fixes"},
     {page:0, subpages:[], path:["Customisation"], label:"Desktop widget layout", context:"", target:"desktopWidgets", match:"", keywords:"виджеты рабочего стола часы дата ресурсы cpu ram desktop widgets"},
     {page:6, subpages:[], path:["Keyboard"], label:"Show shortcut hints", context:"", target:"shortcutHints", match:"", keywords:"нажатые сочетания клавиш Super F2 показ клавиш keycast"},
     {page:8, subpages:[], path:["Dock"], label:"Automatically hide the dock", context:"", target:"dockAutoHide", match:"", keywords:"автоскрытие дока скрывать док auto hide"},
