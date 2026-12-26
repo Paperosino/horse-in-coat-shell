@@ -14,10 +14,13 @@ Item {
     objectName:"windowMenu"
     required property ShellScreen screen
     property var request: null
-    readonly property var activeWorkspace: Hypr.monitorFor(screen)?.activeWorkspace
+    readonly property var monitor: Hypr.monitorFor(screen)
+    readonly property var activeWorkspace: monitor?.activeWorkspace
+    readonly property string specialWorkspace: monitor?.lastIpcObject?.specialWorkspace?.name ?? ""
+    onSpecialWorkspaceChanged: request = null
     onActiveWorkspaceChanged: request = null
     readonly property var window: request && Hypr.stacking
-        ? Hypr.toplevels.values.find(w => w.lastIpcObject?.mapped && w.lastIpcObject.address === request.address && w.lastIpcObject.stableId === request.stableId) ?? null
+        ? Hypr.toplevels.values.find(w => w.lastIpcObject?.mapped && w.lastIpcObject.monitor === monitor?.id && w.lastIpcObject.address === request.address && w.lastIpcObject.stableId === request.stableId) ?? null
         : null
     visible: !!window
     focus: visible
@@ -37,7 +40,7 @@ Item {
     Connections {
         target: Hypr
         function onTitlebarMenuRequested(data): void {
-            if (!data?.address || !data.stableId || data.monitor !== Hypr.monitorFor(root.screen)?.name || !Hypr.stacking) { root.request=null; return; }
+            if (!data?.address || !data.stableId || data.monitor !== root.monitor?.name || !Hypr.stacking) { root.request=null; return; }
             root.request=data;
             // A late event can arrive when the client has already disappeared.
             // null -> null does not emit windowChanged.
@@ -52,8 +55,8 @@ Item {
     StyledRect {
         id: menu
         objectName: "titlebarContextMenu"
-        x: Math.max(0,Math.min(root.width-width,(root.request?.x??0)-(Hypr.monitorFor(root.screen)?.lastIpcObject.x??0)))
-        y: Math.max(0,Math.min(root.height-height,(root.request?.y??0)-(Hypr.monitorFor(root.screen)?.lastIpcObject.y??0)))
+        x: Math.max(0,Math.min(root.width-width,(root.request?.x??0)-(root.monitor?.lastIpcObject?.x??0)))
+        y: Math.max(0,Math.min(root.height-height,(root.request?.y??0)-(root.monitor?.lastIpcObject?.y??0)))
         width: Math.min(root.width,340*Tokens.scale)
         height: Math.min(root.height,rows.implicitHeight+Tokens.padding.small*2)
         radius:Tokens.rounding.large
@@ -82,7 +85,12 @@ Item {
                 }
                 Action {id:firstAction;text:Hypr.windowState(root.window).keep_above?Tr.tr("Allow other windows above"):Tr.tr("Keep above other windows");icon:"keep";trailingIcon:Hypr.windowState(root.window).keep_above?"check":"";operation:"keep-above"}
                 Action {text:Tr.tr("Minimize");icon:"minimize";operation:"minimize"}
-                Action {text:Tr.tr("Maximize or restore");icon:"crop_square";operation:"maximize"}
+                Action {
+                    readonly property bool maximized: Hypr.isMaximized(root.window)
+                    text: maximized ? Tr.tr("Restore") : Tr.tr("Maximize")
+                    icon: maximized ? "filter_none" : "crop_square"
+                    operation: "maximize"
+                }
                 Action {text:Tr.tr("Fullscreen");icon:"fullscreen";operation:"fullscreen"}
                 Action {text:Tr.tr("Decrease window size");icon:"zoom_out";operation:"size-down"}
                 Action {text:Tr.tr("Restore window size");icon:"restart_alt";operation:"size-reset"}

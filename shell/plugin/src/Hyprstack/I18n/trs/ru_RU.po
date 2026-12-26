@@ -15264,6 +15264,9 @@ msgstr "Окна и рамки"
 msgid "Network name"
 msgstr "Название сети"
 
+msgid "Restore"
+msgstr "Восстановить"
+
 msgid "Maximize"
 msgstr "Развернуть"
 
