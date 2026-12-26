@@ -20,6 +20,8 @@ Singleton {
     property string monitorName: ""
     property string selectedAddress: ""
     property int selectedWorkspace: 1
+    // Scoped to one overview session. Never keep window objects alive.
+    property var rememberedWindows: new Map()
     property int originalWorkspace: 1
     property var snapshot: ({windows: [], workspaces: []})
     property string error: ""
@@ -129,16 +131,25 @@ Singleton {
         refreshPending = false;
         if (launcherOpen) ShellState.setLauncher(ShellState.forScreen(screen),false);
         active = false;
+        rememberedWindows.clear();
         lastScenePayload = "";
         snapshot = {windows: [], workspaces: []};
         selectedAddress = "";
+    }
+
+    function rememberBeforeLeaving(destination: int): void {
+        if (destination !== selectedWorkspace && selected?.identity && selected.workspace === selectedWorkspace)
+            rememberedWindows.set(selectedWorkspace, selected.identity);
     }
 
     function navigate(direction: string): void {
         if (!active)
             return;
         const next = Layout.navigate(snapshot, selectedAddress, selectedWorkspace, direction, frames);
-        selectedAddress = next.address;
+        if (next.workspace === selectedWorkspace && next.address === selectedAddress) return;
+        rememberBeforeLeaving(next.workspace);
+        const saved = next.workspace !== selectedWorkspace ? rememberedWindows.get(next.workspace) : "";
+        selectedAddress = (saved && snapshot.windows.find(w => w.workspace === next.workspace && w.identity === saved)?.address) || next.address;
         selectedWorkspace = next.workspace;
         applyScene();
     }
@@ -147,12 +158,14 @@ Singleton {
         const window = snapshot.windows?.find(w => w.address === address);
         if (!active || !window)
             return;
+        rememberBeforeLeaving(window.workspace);
         selectedAddress = address;
         selectedWorkspace = window.workspace;
         applyScene();
     }
 
     function selectWorkspace(workspace: int): void {
+        rememberBeforeLeaving(workspace);
         selectedWorkspace = workspace;
         selectedAddress = snapshot.windows?.find(w => w.workspace === workspace)?.address ?? "";
         applyScene();
@@ -195,6 +208,14 @@ Singleton {
                         root.selectedWorkspace = root.originalWorkspace = state.workspace;
                     const previous = root.snapshot.windows ?? [];
                     const previousIndex = previous.findIndex(w => w.address === root.selectedAddress);
+                    if (root.rememberedWindows.size) {
+                        const retained = new Map();
+                        for (const w of state.windows)
+                            if (w.identity && root.rememberedWindows.get(w.workspace) === w.identity)
+                                retained.set(w.workspace, w.identity);
+                        if (retained.size !== root.rememberedWindows.size)
+                            root.rememberedWindows = retained;
+                    }
                     root.snapshot = state;
                     const ids = root.stacking ? state.workspaces : Layout.workspaceIds(state);
                     if (ids.length && !ids.includes(root.selectedWorkspace))

@@ -580,6 +580,7 @@ ShellRoot {
         for code in (109,104):
             send(keyboard,f'key {code} 1');send(keyboard,f'key {code} 0')
             wait(lambda:(state()['overviewWorkspace']==origin)==(code==104),'Desktop navigation failed',3)
+        assert state()["overviewAddress"]==last, "Returning through an empty desktop lost the selected window"
         escape()
         wait(lambda:not state()['overview'],'Overview failed to close')
         assert not state()['overviewWindows'], 'Closed overview retained its window list'
