@@ -41,6 +41,14 @@ with tempfile.TemporaryDirectory(prefix='hics-configuration-test-') as directory
   (cfg/'shell.json').write_text('{"appearance":{"scale":1.25}}')
   wait(lambda:len(call('configuration_manager.py','status')['history'])>=2)
   state=call('configuration_manager.py','preview-profile',{'id':profile['id'],'sections':['shell.json']});assert json.loads((cfg/'shell.json').read_text())['appearance']['scale']==1
+  # Recreating the IPC socket must not restart the guard or extend the preview.
+  endpoint=Path(state['statePath']).with_name('control.sock')
+  assert endpoint.parent.name.startswith('hics-configuration-')
+  endpoint.unlink()
+  wait(endpoint.is_socket)
+  assert worker.poll() is None
+  assert call('configuration_manager.py','status')['pending']==state['pending']
+  print('PASS: replaced configuration socket preserves active preview and deadline',flush=True)
   # Crash the guard, then verify the durable journal restores the previous config.
   worker.kill();worker.wait();worker=start();wait(lambda:not call('configuration_manager.py','status')['pending']);assert json.loads((cfg/'shell.json').read_text())['appearance']['scale']==1.25
   print('PASS: automatic capture, real preview and guard crash recovery',flush=True)
