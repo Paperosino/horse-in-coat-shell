@@ -25,7 +25,7 @@ Scope {
             Notifs.lastError = Tr.tr("Text recognition is already running");
             return;
         }
-        if (root.active || clipboardCopy.running)
+        if (root.active || clipboardCopy.pending)
             return;
         root.selection = null;
         root.sound = mode === "areaAudio";
@@ -38,31 +38,54 @@ Scope {
         root.activeAsync = true;
     }
 
-    // This process outlives the picker windows and finishes copying before
-    // opening the editor or reporting that the screenshot is ready.
+    // The capture is already on disk. A clipboard failure must not discard
+    // the editor request or claim that the clipboard contains the new PNG.
     Process {
         id: clipboardCopy
 
         property string imagePath
         property bool clipboardOnly
+        property bool pending: false
         stdout: StdioCollector { id: copyOutput }
-        onExited: (code, status) => {
-            if (code !== 0) {
-                try {
-                    Notifs.lastError = JSON.parse(copyOutput.text).error;
-                } catch (_) {
-                    Notifs.lastError = "Unable to copy screenshot to clipboard";
-                }
+
+        function finish(copied: bool): void {
+            if (!pending)
                 return;
-            }
+            pending = false;
             Notifs.screenshotTaken();
+            const errors = [];
+            if (!copied)
+                errors.push(Tr.tr("Unable to copy the screenshot. Try copying it from the notification."));
             if (!clipboardOnly && !CUtils.execDetached(["pig-stump", "-f", imagePath])
                     && !CUtils.execDetached([`${Paths.home}/.local/bin/pig-stump`, "-f", imagePath]))
-                Notifs.lastError = Tr.tr("Unable to open the screenshot editor. Install pig-stump and try again.");
+                errors.push(Tr.tr("Unable to open the screenshot editor. Install pig-stump and try again."));
+            if (errors.length)
+                Notifs.lastError = errors.join(" ");
+            const message = copied ? [Tr.tr("Screenshot copied to clipboard"), ...errors] : errors;
             CUtils.execDetached(["notify-send", "-a", "hyprstack", "-i", "image-x-generic-symbolic",
                 "-h", "string:image-path:" + imagePath, "-h", "boolean:x-hyprstack-screenshot:true",
-                Tr.tr("Screenshot taken"), Tr.tr("Screenshot copied to clipboard")]);
+                Tr.tr("Screenshot taken"), message.join(" ")]);
         }
+
+        // FailedToStart does not emit exited. Defer so a normal exit wins.
+        onRunningChanged: if (!running && pending) copyStartupFailure.restart()
+        onExited: (code, status) => {
+            copyStartupFailure.stop();
+            let copied = false;
+            if (code === 0 && status === 0) {
+                try {
+                    const result = JSON.parse(copyOutput.text);
+                    copied = result.action === "copy" && result.path === imagePath;
+                } catch (_) {}
+            }
+            finish(copied);
+        }
+    }
+
+    Timer {
+        id: copyStartupFailure
+        interval: 0
+        onTriggered: if (!clipboardCopy.running) clipboardCopy.finish(false)
     }
 
     Process {
@@ -142,7 +165,9 @@ Scope {
             clipboardCopy.imagePath = path;
             clipboardCopy.clipboardOnly = clipboardOnly;
             clipboardCopy.command = ["python3", Notifs.imageHelper, "action", "copy", path, path];
+            clipboardCopy.pending = true;
             clipboardCopy.running = true;
+            if (!clipboardCopy.running) copyStartupFailure.restart();
         }
 
         Variants {

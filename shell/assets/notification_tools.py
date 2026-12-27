@@ -77,7 +77,7 @@ def resolve_image(primary: str, fallback: str) -> tuple[Path, bytes, str]:
 def screenshot_action(action: str, primary: str, fallback: str) -> dict:
     path, data, kind = resolve_image(primary, fallback)
     if action == "copy":
-        subprocess.run(["wl-copy", "--type", "image/" + kind], input=data, check=True)
+        subprocess.run(["wl-copy", "--type", "image/" + kind], input=data, check=True, timeout=8)
     elif action == "open":
         subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True, env=application_environment())
