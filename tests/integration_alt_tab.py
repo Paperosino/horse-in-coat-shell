@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         path=shell/"modules/launcher/Content.qml"
         path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property var tool: list.currentList?.currentItem?.modelData?.key ?? \"\"\n    readonly property bool searchFocused: searchObject.activeFocus",1))
         path = shell/'shell.qml'; source = path.read_text().replace("Chalk { blocked:", "Chalk { id: chalk; blocked:").replace('ShortcutHelp { authenticationActive:', 'ShortcutHelp { id: hints; authenticationActive:').replace('SwitcherModule.WindowSwitcher {}', '''SwitcherModule.WindowSwitcher {}
-    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({tasks:ShellState.componentsFor(Quickshell.screens[0]).panels.dock.motionButtons.filter(b=>b.visible && b.objectName==="dockTaskButton").map(b=>{const p=b.mapToItem(null,b.width/2,b.height/2);return {x:p.x,y:p.y,ids:b.windows.map(w=>w.lastIpcObject.address)}}),interactive:chalk.interactive,tool:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.tool,ink:chalk.count,colour:chalk.colour,drawing:chalk.drawing,ready:StartupPerformance.firstFrame,focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.taskList().length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
+    IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({tasks:ShellState.componentsFor(Quickshell.screens[0]).panels.dock.motionButtons.filter(b=>b.visible && b.objectName==="dockTaskButton").map(b=>{const p=b.mapToItem(null,b.width/2,b.height/2);return {x:p.x,y:p.y,ids:b.windows.map(w=>w.lastIpcObject.address)}}),interactive:chalk.interactive,tool:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.tool,ink:chalk.count,colour:chalk.colour,drawing:chalk.drawing,ready:StartupPerformance.firstFrame,focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, offset: WindowSwitcher.testScroller?.contentY, moving: WindowSwitcher.testScroller?.moving, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.taskList().length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
         function privacy(enabled: bool): bool {
             if (enabled) {
                 Presentation.hidePrivateContent = true;
@@ -76,6 +76,9 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         marker = 'captureSource: card.modelData?.wayland ?? null'
         source = switcher.read_text()
         assert source.count(marker) == 1, 'Missing Alt+Tab preview source'
+        service=shell/'services/WindowSwitcher.qml'
+        service.write_text(service.read_text().replace('property bool opened', 'property var testScroller\n    property bool opened'))
+        source=source.replace('id: scroller', 'id: scroller\n                    Component.onCompleted: WindowSwitcher.testScroller = scroller')
         switcher.write_text(source.replace(marker, marker + '\n                                                onHasContentChanged: if (hasContent && card.minimized) console.log("minimized frame received")'))
         busconf=base/'bus.conf'; busconf.write_text('<busconfig><type>session</type><listen>unix:path='+str(base/'bus')+'</listen><auth>EXTERNAL</auth><policy context="default"><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>')
         env=dict(os.environ, HOME=str(base/'home'), XDG_CONFIG_HOME=str(base/'config'), XDG_DATA_HOME=str(base/'user-data'), XDG_STATE_HOME=str(base/'state'), XDG_CACHE_HOME=str(base/'cache'), HYPRSTACK_DATA_DIR=str(base/'data'), HICS_DATA_DIR=str(base/'data'), AQ_BACKEND='wayland', HYPRSTACK_NESTED='1', HICS_NO_ONBOARDING='1', DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(base/'absent'), PIPEWIRE_REMOTE='hics-test-absent', PULSE_SERVER='unix:'+str(base/'absent-pulse'))
@@ -342,6 +345,15 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             wait(lambda:ctl('submap')!='hics-record','Escape did not release repeated recording',3)
             print('PASS: single-key cycle, Escape and unrelated shortcut submap ownership',flush=True)
             raise SystemExit(0)
+        for flag,suffix in [('client-header','.h'),('private-code','.c')]:
+            subprocess.run(['wayland-scanner',flag,str(fixture/'wlr-virtual-pointer-unstable-v1.xml'),str(base/('virtual-pointer'+suffix))],check=True)
+        subprocess.run(['cc',str(fixture/'virtual-pointer.c'),str(base/'virtual-pointer.c'),'-I',str(base),*flags,'-o',str(base/'pointer')],check=True)
+        pointer=subprocess.Popen([str(base/'pointer')],env=dict(env,HYPRSTACK_POINTER_HEIGHT='900'),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
+        processes.append(pointer)
+        assert pointer.stdout.readline().strip()=='ready'
+        def point(op,x,y):
+            pointer.stdin.write(f'{op} {x} {y}\n');pointer.stdin.flush()
+            assert pointer.stdout.readline().strip()=='ok'
         if keys_only:
             check_switcher_keys()
             original=active()
@@ -384,18 +396,22 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             assert state()['count']==total-1 and active()==page['active'], 'Delete repeated or closed the active client'
             send(104,1);send(104,0)
             wait(lambda:state()['index']==0,'Page Up did not return to first window')
+            wait(lambda:state()['offset']<1,'Home row not visible')
+            selected=state()['selection']
+            point('move',520,450)
+            point('wheel',0,12)
+            wait(lambda:state()['offset']>180,'Could not scroll past selected row',4)
+            wait(lambda:not state()['moving'],'Wheel scroll did not settle')
+            send(111,1);send(111,0)  # Do not close a selected window hidden above the viewport.
+            point('button',274,1);point('button',274,0)
+            wait(lambda:state()['count']==total-2,'Middle click did not close the hovered card',5)
+            assert state()['selection']==selected
+            assert state()['offset']>10,'Closing hovered card snapped back to keyboard selection'
+            send(102,1);send(102,0)
+            wait(lambda:state()['offset']<1,'Keyboard did not resume tracking the selected window')
             send(1,1);send(1,0);send(56,0)
-            print('PASS: keypad Enter, multi-page navigation and closing the selected client',flush=True)
+            print('PASS: keypad Enter, paging, off-screen Delete guard and middle-click scroll retention',flush=True)
             raise SystemExit(0)
-        for flag,suffix in [('client-header','.h'),('private-code','.c')]:
-            subprocess.run(['wayland-scanner',flag,str(fixture/'wlr-virtual-pointer-unstable-v1.xml'),str(base/('virtual-pointer'+suffix))],check=True)
-        subprocess.run(['cc',str(fixture/'virtual-pointer.c'),str(base/'virtual-pointer.c'),'-I',str(base),*flags,'-o',str(base/'pointer')],check=True)
-        pointer=subprocess.Popen([str(base/'pointer')],env=dict(env,HYPRSTACK_POINTER_HEIGHT='900'),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
-        processes.append(pointer)
-        assert pointer.stdout.readline().strip()=='ready'
-        def point(op,x,y):
-            pointer.stdin.write(f'{op} {x} {y}\n');pointer.stdin.flush()
-            assert pointer.stdout.readline().strip()=='ok'
         point("move",220,330)
         send(125,1);send(56,1);point("button",272,1)
         wait(lambda:state()["drawing"],lambda:"chalk missing "+str(state())+(base/"shell.log").read_text()[-900:],3)

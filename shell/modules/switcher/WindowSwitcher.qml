@@ -35,7 +35,12 @@ Scope {
     CustomShortcut {
         name: "switcherCloseWindow"
         description: "Close selected window"
-        onPressed: popup.requestClose(WindowSwitcher.selected)
+        onPressed: {
+            // Never close an off-screen keyboard selection while browsing with the mouse.
+            const card = cards.itemAt(WindowSwitcher.index);
+            if (card && card.y + card.height > scroller.contentY && card.y < scroller.contentY + scroller.height)
+                popup.requestClose(WindowSwitcher.selected);
+        }
     }
 
     StyledWindow {
@@ -126,8 +131,12 @@ Scope {
                     contentHeight: grid.implicitHeight
                     boundsBehavior: Flickable.StopAtBounds
 
+                    // A row can move when another client closes. Keep the viewport
+                    // under the pointer until the user navigates with the keyboard.
+                    property bool browsing: false
+                    onMovementStarted: browsing = true
                     function reveal(): void {
-                        if (!popup.visible || height <= 0) return;
+                        if (browsing || !popup.visible || height <= 0) return;
                         const card = cards.itemAt(WindowSwitcher.index);
                         if (!card) return;
                         cancelFlick();
@@ -138,7 +147,10 @@ Scope {
                     onHeightChanged: Qt.callLater(reveal)
                     Connections {
                         target: WindowSwitcher
-                        function onReselected(): void { Qt.callLater(scroller.reveal); }
+                        function onNavigated(): void {
+                            scroller.browsing = false;
+                            Qt.callLater(scroller.reveal);
+                        }
                     }
 
                     GridLayout {

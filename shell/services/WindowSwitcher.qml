@@ -14,11 +14,11 @@ Singleton {
     property var history: []
     property int index
     property int preferredColumn: -1
-    signal reselected()
+    signal navigated()
     function select(position: int): void {
         preferredColumn = -1;
-        if (index === position) reselected();
-        else index = position;
+        index = position;
+        navigated();
     }
     property ShellScreen screen
     readonly property var selected: windows[index] ?? null
@@ -78,8 +78,8 @@ Singleton {
         if (preferredColumn < 0 || preferredColumn >= columns)
             preferredColumn = index % columns;
         const next = Math.min(row * columns + preferredColumn, windows.length - 1);
-        if (next === index) reselected();
-        else index = next;
+        index = next;
+        navigated();
     }
 
     function close(notifyCompositor = true): void {
@@ -106,7 +106,7 @@ Singleton {
         const next = windows.indexOf(current);
         // Removing a client is not a horizontal navigation command.
         index = next >= 0 ? next : Math.min(index, windows.length - 1);
-        reselected();
+        if (next < 0) navigated();
     }
 
     Connections {
