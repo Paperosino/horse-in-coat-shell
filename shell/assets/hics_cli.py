@@ -319,6 +319,7 @@ def recording_status():
             duration = data.get("pause_duration", 0)
             if not all(type(t) in (float, int) and 0 <= t < 1e12 for t in (start, end, duration)):
                 raise ValueError("Invalid recorder clock")
+            data.setdefault("paused", False)
             data["elapsed"] = max(0, end - start - duration)
             data["state"] = "paused" if data.get("paused") else "recording"
             return data
@@ -686,13 +687,20 @@ def record_command(args):
         if args.start:
             return
         if args.pause:
-            signal_recording(data, signal.SIGCONT if data["paused"] else signal.SIGSTOP)
-            if data["paused"]:
-                data["pause_duration"] += time.time() - data.pop("paused_at")
+            # Prepare the new state before signaling. A failed atomic write
+            # must not leave the recorder and the shell in opposite modes.
+            was_paused = data.get("paused", False)
+            updated = dict(data, paused=not was_paused)
+            if was_paused:
+                updated["pause_duration"] = data.get("pause_duration", 0) + max(0, time.time() - updated.pop("paused_at"))
             else:
-                data["paused_at"] = time.time()
-            data["paused"] = not data["paused"]
-            themes.atomic_json(STATE / "record/status.json", data)
+                updated["paused_at"] = time.time()
+            signal_recording(data, signal.SIGCONT if was_paused else signal.SIGSTOP)
+            try:
+                themes.atomic_json(STATE / "record/status.json", updated)
+            except OSError:
+                signal_recording(data, signal.SIGSTOP if was_paused else signal.SIGCONT)
+                raise
         else:
             if data["paused"]:
                 signal_recording(data, signal.SIGCONT)

@@ -76,6 +76,7 @@ Singleton {
     function stop(): void {
         if (root.controlBusy)
             return;
+        root.lastError = root.commandError = "";
         root.cancelRequested = true;
         props.state = "stopping";
         if (startProc.running)
@@ -87,7 +88,7 @@ Singleton {
     function togglePause(): void {
         if (!props.running || root.controlBusy)
             return;
-        root.commandError = "";
+        root.lastError = root.commandError = "";
         controlProc.exec(["hics", "record", "--pause"]);
     }
 
@@ -158,8 +159,10 @@ Singleton {
             onStreamFinished: root.commandError = text.trim()
         }
         onExited: code => {
-            if (code !== 0)
+            if (code !== 0) {
                 root.lastError = root.commandError;
+                if (root.lastError) Notifs.lastError = root.lastError;
+            }
             root.cancelRequested = false;
             root.refresh();
         }

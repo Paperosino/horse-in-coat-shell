@@ -34,6 +34,18 @@ class RecorderSpace(unittest.TestCase):
             cli.record_command(cli.parser().parse_args(["record", "--stop"]))
             send.assert_called_once_with(first, cli.signal.SIGINT)
 
+    def test_pause_write_failure_restores_process_state(self):
+        for paused in (False, True):
+            with self.subTest(paused=paused):
+                data = dict(running=True, paused=paused, paused_at=100, started=50)
+                with patch.object(cli, "recording_status", return_value=data), patch.object(cli, "signal_recording") as send, \
+                     patch.object(cli.themes, "atomic_json", side_effect=OSError("disk full")):
+                    with self.assertRaisesRegex(OSError, "disk full"):
+                        cli.record_command(cli.parser().parse_args(["record", "--pause"]))
+                    expected = [cli.signal.SIGSTOP, cli.signal.SIGCONT]
+                    self.assertEqual([call.args[1] for call in send.call_args_list], expected[::-1] if paused else expected)
+                    self.assertEqual(data["paused"], paused)
+
     def test_status_ignores_invalid_records_and_checks_pending_owner(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(cli, "STATE", Path(tmp)):
             folder = Path(tmp) / "record"
