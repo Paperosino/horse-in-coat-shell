@@ -32,6 +32,12 @@ Scope {
     CustomShortcut { name: "switcherLast"; description: "Last window"; onPressed: if (WindowSwitcher.opened) WindowSwitcher.select(WindowSwitcher.windows.length - 1) }
     CustomShortcut { name: "switcherCancel"; description: "Cancel window switching"; onPressed: WindowSwitcher.close(false) }
 
+    CustomShortcut {
+        name: "switcherCloseWindow"
+        description: "Close selected window"
+        onPressed: popup.requestClose(WindowSwitcher.selected)
+    }
+
     StyledWindow {
         id: popup
         name: "window-switcher"
@@ -41,6 +47,12 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+        function requestClose(client: var): void {
+            if (!visible || privateScreen || !WindowSwitcher.opened || !client?.lastIpcObject?.mapped
+                    || !WindowSwitcher.windows.includes(client)) return;
+            Hypr.windowAction("close", client);
+        }
 
         Timer { id: handoff; interval: 400 }
         onVisibleChanged: {
@@ -88,6 +100,14 @@ Scope {
                         elide: Text.ElideRight
                         font: Tokens.font.title.medium
                         layer.enabled: popup.visible
+                    }
+                    StyledText {
+                        visible: !popup.privateScreen && heading.width > 480 * Tokens.scale
+                        Layout.maximumWidth: heading.width * .48
+                        elide: Text.ElideRight
+                        text: "Alt+Del  ·  " + Tr.tr("Close window")
+                        font: Tokens.font.label.medium
+                        color: Colours.palette.m3onSurfaceVariant
                     }
                     StyledText {
                         text: (WindowSwitcher.index + 1) + " / " + WindowSwitcher.windows.length
@@ -201,9 +221,14 @@ Scope {
                                     id: previewHit
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
+                                    acceptedButtons: popup.privateScreen ? Qt.LeftButton : Qt.LeftButton | Qt.MiddleButton
+                                    onClicked: mouse => {
                                         if (!WindowSwitcher.opened || !card.modelData
                                                 || WindowSwitcher.windows[card.index] !== card.modelData) return;
+                                        if (mouse.button === Qt.MiddleButton) {
+                                            popup.requestClose(card.modelData);
+                                            return;
+                                        }
                                         WindowSwitcher.select(card.index);
                                         WindowSwitcher.accept();
                                     }

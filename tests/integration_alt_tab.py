@@ -357,9 +357,12 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             wait(lambda:state()['index']==0,'Home did not select the first window')
             send(109,1);send(109,0)
             page=wait(lambda:(s:=state()) and 0<s['index']<total-1 and s,lambda:'Page Down failed '+str(state()['index']))
-            ctl('eval','hl.dispatch(hl.dsp.window.close({window=hl.get_window('+json.dumps('address:'+page['selection'])+')}))')
+            send(111,1)  # Alt+Delete, held past keyboard repeat delay
             wait(lambda:(s:=state()) and s['count']==total-1 and s['selection'] and s['selection']!=page['selection'],
                  'Closed client remained selected')
+            time.sleep(.85)
+            send(111,0)
+            assert state()['count']==total-1 and active()==page['active'], 'Delete repeated or closed the active client'
             send(104,1);send(104,0)
             wait(lambda:state()['index']==0,'Page Up did not return to first window')
             send(1,1);send(1,0);send(56,0)

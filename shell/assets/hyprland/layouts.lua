@@ -3126,6 +3126,11 @@ hl.define_submap("hyprstack-switcher", function()
             if switcher_hold then hl.dispatch(hl.dsp.global("hyprstack:switcher" .. action)) end
         end, { repeating = true, ignore_mods = true, description = "Windows: Switcher " .. action })
     end
+    -- Exact modifiers and no key repeat: never consume Ctrl+Alt+Delete
+    -- or close another client when the selected card disappears.
+    hl.bind("ALT + Delete", function()
+        if switcher_hold == "Alt" then hl.dispatch(hl.dsp.global("hyprstack:switcherCloseWindow")) end
+    end, { description = "Windows: Close selected window" })
     for _, key in ipairs({"Return", "KP_Enter"}) do
         hl.bind(key, function() layouts.end_switcher("Accept") end,
             { ignore_mods = true, description = "Windows: Activate selected window" })
