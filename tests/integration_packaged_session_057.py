@@ -136,6 +136,20 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
           if any(name in line for name in ('ControlCenter.qml','ControlEditor.qml','Vitals.qml','HoldAction.qml','ControlLayout.qml','session/Wrapper.qml')) and ('WARN' in line or 'ERROR' in line)]
   assert not issues,issues
   print('PASS: packaged runtime session reports first frame ready',flush=True)
+  if os.environ.get('HICS_TEST_FREEZE'):
+   subprocess.run([str(root/'usr/bin/hics'),'screenshot','--freeze'],
+                  env=dict(env,HICS_DATA_DIR=str(data)),timeout=12,check=True)
+   deadline=time.monotonic()+5
+   while 'hyprstack-area-picker' not in ctl('layers'):
+    assert time.monotonic()<deadline,'frozen picker did not map'
+    time.sleep(.05)
+   # Qt can request the frame again after mapping at the output scale.
+   for _ in range(10):
+    time.sleep(.1)
+    assert 'hyprstack-area-picker' in ctl('layers'),'frozen picker disappeared'
+   assert 'Cannot open: file://' + env['XDG_RUNTIME_DIR'] + '/hics-freeze-' not in (b/'shell.log').read_text(errors='replace')
+   print('PASS: frozen screenshot remains mapped after first frame')
+
  except Exception:
   for log in b.glob('*.log'):print(log.name,log.read_text(errors='replace')[-8000:],flush=True)
   raise
@@ -145,3 +159,6 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
   for p in reversed(processes):
    try:p.wait(timeout=5)
    except subprocess.TimeoutExpired:p.kill();p.wait()
+  if os.environ.get('HICS_TEST_FREEZE') and 'shell' in locals():
+   for frame in Path(env['XDG_RUNTIME_DIR']).glob(f'hics-freeze-{shell.pid}-*.png'):
+    frame.unlink(missing_ok=True)

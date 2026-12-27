@@ -22,7 +22,10 @@ MouseArea {
     property bool dragging: false
     property bool onClient
     property bool saving: false
-    readonly property bool frameReady:loader.freeze ? screencopy.status===Image.Ready : !saving
+    // Mapping the picker can reload the image at the output scale. Keep the
+    // window mapped and its source available until this picker is destroyed.
+    property bool frozenFrameLoaded: false
+    readonly property bool frameReady: loader.freeze ? frozenFrameLoaded : !saving
     property string framePath:""
     function releaseFrame() {
         if (!framePath) return;
@@ -398,11 +401,19 @@ MouseArea {
     }
     Image {
         id:screencopy
+        retainWhileLoading: true
         anchors.fill:parent
         asynchronous:true
         cache:false
         fillMode:Image.Stretch
-        onStatusChanged:if (status===Image.Ready || status===Image.Error) root.releaseFrame()
+        onStatusChanged: {
+            if (status === Image.Ready)
+                root.frozenFrameLoaded = true;
+            else if (status === Image.Error) {
+                Notifs.lastError = Tr.tr("Unable to save screenshot");
+                root.loader.activeAsync = false;
+            }
+        }
     }
 
     Canvas {
