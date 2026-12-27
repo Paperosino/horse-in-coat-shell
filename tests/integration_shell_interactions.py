@@ -108,7 +108,8 @@ try:
         (history/entries[0]['id']).write_bytes(b'x'*(1024*1024+1))
     (history/'index.json').write_text(json.dumps(dict(entries=entries)))
     if os.environ.get('HICS_TEST_INSPECTOR_SLOTS'):
-        (base/'config/hics/workspaces.json').write_text(json.dumps({'count':10,'per_monitor':True,'monitor_bases':{'WAYLAND-1':0}}))
+        separate = os.environ['HICS_TEST_INSPECTOR_SLOTS'] != 'shared'
+        (base/'config/hics/workspaces.json').write_text(json.dumps({'count':10,'per_monitor':separate,'monitor_bases':{'WAYLAND-1':0}}))
     (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
     (base/'config/hics/dock.json').write_text('{"enabled":true,"position":"bottom","iconSize":44}')
     (base/'config/hics/shell.json').write_text('{"bar":{"statusIcons":[{"id":"audio","enabled":true}]}}')
@@ -673,8 +674,9 @@ ShellRoot {
             command('inspectWindow')
             wait(lambda:state()['infoLoaded'] and state()['inspectorFrame'],'Missing window information or frame',4)
         if os.environ.get('HICS_TEST_INSPECTOR_SLOTS'):
+            last = 1000001 if separate else 12
             ctl('repl','for i=1,11 do hyprstack_layouts.desktop_state(hl.get_active_monitor(),{action="add"}) end')
-            ctl('repl','hyprstack_layouts.desktop_state(hl.get_active_monitor(),{action="reorder",source=1000001,target=1000000})')
+            ctl('repl',f'hyprstack_layouts.desktop_state(hl.get_active_monitor(),{{action="reorder",source={last},target={last-1}}})')
             ctl('repl','hyprstack_layouts.configure({followWorkspaceMove=false})')
             inspect(a)
             def press(name):
@@ -685,9 +687,15 @@ ShellRoot {
             assert press('Next')
             assert not press('Slot13')
             assert press('Slot11')
-            wait(lambda:window(a)['workspace']['id']==1000001,'Wrong physical desktop after reorder',4)
+            wait(lambda:window(a)['workspace']['id']==last,'Wrong physical desktop after reorder',4)
             assert json.loads(ctl('-j','activeworkspace'))['id']==1
+            def panel_ids():
+                return json.loads(ipc('desktopIds')).get('ordinary')
+            wait(lambda:panel_ids()==[1,last],lambda:('Wrong occupied slots',panel_ids()),4)
+            ctl('repl',f'hyprstack_layouts.desktop_state(hl.get_active_monitor(),{{action="reorder",source={last},target=1}})')
+            wait(lambda:panel_ids()==[last,1],lambda:('Panel ignored reorder',panel_ids()),4)
             print('PASS: inspector reaches reordered overflow slot without following the window')
+            print('PASS: panel tracks occupied desktops across overflow reorder')
             raise SystemExit(0)
         inspect(a)
         assert ipc('inspectorAction','Confirm')=='false'

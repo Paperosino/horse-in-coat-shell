@@ -34,7 +34,9 @@ StyledClippingRect {
             if (hidden ? Number(hidden.workspace) > 0 : !t.workspace.name.startsWith("special:"))
                 ids.add(Hypr.homeId(t));
         }
-        const rank = id => order.includes(id) ? order.indexOf(id) : Infinity;
+        const ranks = new Map();
+        for (let i = 0; i < order.length; ++i) ranks.set(order[i], i);
+        const rank = id => ranks.get(id) ?? Infinity;
         return Array.from(ids).sort((a,b) => {
             const left = parents[a] ?? a, right = parents[b] ?? b;
             if (left !== right) return rank(left) - rank(right) || left - right;
@@ -44,7 +46,7 @@ StyledClippingRect {
 
     readonly property var workspaces: {
         const observedItemsdirty = workspaces.itemsDirty;
-        return wsIds.map(id => workspaces.itemAtIndex(workspaceIndex(id)));
+        return wsIds.map((_, index) => workspaces.itemAtIndex(index));
     }
 
     function workspaceIndex(id: int): int {
