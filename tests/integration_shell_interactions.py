@@ -438,6 +438,13 @@ ShellRoot {
    return JSON.stringify({bar:summarize(groups),dock:summarize(dock.groups),same,
        shared:groups===dock.groups,active:Hypr.activeToplevel?.lastIpcObject.pid});
   }
+  function inspectorAction(name:string):bool {
+    const panel=ShellState.componentsFor(win.screen).panels.popouts.winfo;
+    const button=find(panel,"inspector"+name);
+    if(!button?.visible || !button.enabled)return false;
+    button.clicked();
+    return true;
+  }
   function snapSerial():int {return snapPicker.offer?.serial ?? 0;}
   function switchScope():string {return JSON.stringify({
     current:Hypr.switcherCurrentWorkspace,
@@ -492,6 +499,7 @@ ShellRoot {
     taskPids:group?.windows.map(w=>w.lastIpcObject.pid),
     taskBounds:viewport?[viewport.mapToItem(win.contentItem,0,0).x,viewport.mapToItem(win.contentItem,viewport.width,0).x]:[],
     titleBox:box(title),titleText:title?.windowTitle,titleElided:title?.current?.truncated,dockEnabled:DockConf.enabled,offset:viewport?.contentX,viewportWidth:viewport?.width,taskLeft:tasks?.selectionButton?.x,taskWidth:tasks?.selectionButton?.width,menuRows:group?.menuRows,menuLabel:group?.firstLabel ? group.firstLabel() : "",taskBox:box(group),groupActive:group?.windows.indexOf(Hypr.activeToplevel),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
+    inspectorFrame:!!find(p.popouts.winfo,"inspectorCapture")?.readyFrame,
     activeFrame:!!find(p.popoutsWrapper,"panelActiveCapture")?.readyFrame,
     inspecting:p.popouts.isDetached,infoLoaded:p.popouts.winfo.active,privateScreen:Presentation.privateOn(win.screen),firstPreview:fixtureGroup.windows[0]?.lastIpcObject?.address,previewClose:strip?box(find(strip,"previewClose")):null,strip:box(strip),stripX:strip?.contentX,captures:root.captureCount(strip),framesReady:root.captureCount(strip,true),panelOpen:p.popouts.hasCurrent,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
@@ -660,8 +668,13 @@ ShellRoot {
             wait(lambda:state()['panelOpen'],'Missing title preview')
             wait(lambda:state()['activeFrame'],'Missing active window capture',4)
             command('inspectWindow')
-            wait(lambda:state()['infoLoaded'],'Missing window information',4)
+            wait(lambda:state()['infoLoaded'] and state()['inspectorFrame'],'Missing window information or frame',4)
         inspect(a)
+        assert ipc('inspectorAction','Confirm')=='false'
+        assert ipc('inspectorAction','Force')=='true'
+        assert a.poll() is None
+        assert ipc('inspectorAction','Force')=='true'
+        assert ipc('inspectorAction','Confirm')=='false'
         command('privateScreen')
         wait(lambda:state()['privateScreen'],'Missing presentation mode')
         wait(lambda:not state()['inspecting'] and not state()['infoLoaded'] and not state()['activeFrame'] and not state()['panelOpen'],'Private screen retained window inspector',3)
@@ -673,8 +686,15 @@ ShellRoot {
                  'Private screen allowed a window preview via '+request,2)
         command('publicScreen')
         inspect(b)
-        b.terminate()
+        assert ipc('inspectorAction','Close')=='true'
+        wait(lambda:b.poll() is not None and a.poll() is None,'Close missed the inspected client')
         wait(lambda:not state()['inspecting'] and not state()['infoLoaded'],'Closed window retained focus grab',4)
+        inspect(a)
+        assert ipc('inspectorAction','Force')=='true'
+        assert a.poll() is None
+        assert ipc('inspectorAction','Confirm')=='true'
+        wait(lambda:a.poll() is not None and not state()['infoLoaded'],'Confirmed quit missed the fixture',4)
+        print('PASS: inspector cancellation, ordinary close and confirmed force quit')
         assert 'Binding loop' not in (base/'shell.log').read_text()
         print('PASS: presentation dismisses inspector, blocks reopening and client exit releases it')
         raise SystemExit(0)

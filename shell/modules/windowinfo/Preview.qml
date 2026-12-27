@@ -1,7 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
+import Quickshell.Widgets
+import qs.utils
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
@@ -15,9 +16,6 @@ Item {
 
     required property ShellScreen screen
     required property HyprlandToplevel client
-
-    Layout.preferredWidth: preview.implicitWidth + Tokens.padding.extraLargeIncreased
-    Layout.fillHeight: true
 
     StyledClippingRect {
         id: preview
@@ -33,54 +31,24 @@ Item {
         color: Colours.tPalette.m3surfaceContainer
         radius: Tokens.rounding.medium
 
-        Loader {
-            asynchronous: true
+        PreviewLoader {
+            id: capture
+            objectName: "inspectorCapture"
             anchors.centerIn: parent
-            width: Math.max(0, parent.width - Tokens.padding.large * 2)
-            active: !root.client
-
-            sourceComponent: ColumnLayout {
-                spacing: 0
-
-                MaterialIcon {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: "web_asset_off"
-                    color: Colours.palette.m3outline
-                    fontStyle: Tokens.font.icon.builders.extraLarge.scale(3).build()
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    text: Tr.tr("No active client")
-                    color: Colours.palette.m3outline
-                    font: Tokens.font.body.builders.large.size(28).weight(Font.Medium).build()
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    text: Tr.tr("Try switching to a window")
-                    color: Colours.palette.m3outline
-                    font: Tokens.font.body.large
-                }
+            requested: root.visible && !Presentation.privateOn(root.screen) && !!root.client?.wayland
+                && preview.width > 0 && preview.height > 0
+            sourceComponent: ScreencopyView {
+                captureSource: root.client?.wayland ?? null
+                live: !Hypr.isMinimized(root.client)
+                constraintSize: Qt.size(preview.width, preview.height)
             }
         }
 
-        ScreencopyView {
-            id: view
-
+        IconImage {
             anchors.centerIn: parent
-
-            captureSource: root.client?.wayland ?? null
-            live: root.visible && !!root.client
-
-            constraintSize.width: parent.width
-            constraintSize.height: parent.height
+            visible: !capture.readyFrame && !!root.client && !Presentation.privateOn(root.screen)
+            implicitSize: Math.min(64 * Tokens.scale, preview.width, preview.height)
+            source: visible ? Icons.getAppIcon(root.client?.lastIpcObject.class ?? "", "application-x-executable") : ""
         }
     }
 
@@ -98,12 +66,15 @@ Item {
         animate: true
         text: {
             const client = root.client;
-            if (!client)
+            if (!client || Presentation.privateOn(root.screen))
                 return Tr.tr("No active client");
 
             const mon = client.monitor;
+            const title = client.title.trim() || client.lastIpcObject.class || Tr.tr("Window %1").arg(1);
+            const position = client.lastIpcObject.at;
+            if (!position || position.length < 2) return title;
             // TRANSLATORS: %1 = window title, %2 = monitor name, %3/%4 = x/y position in pixels
-            return Tr.tr("%1 on monitor %2 at %3, %4").arg(client.title).arg(mon?.name ?? root.screen.name).arg(client.lastIpcObject.at[0]).arg(client.lastIpcObject.at[1]);
+            return Tr.tr("%1 on monitor %2 at %3, %4").arg(title).arg(mon?.name ?? root.screen.name).arg(position[0]).arg(position[1]);
         }
     }
 }
