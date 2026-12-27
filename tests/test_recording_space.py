@@ -129,11 +129,15 @@ class RecorderSpace(unittest.TestCase):
 
 class SystemAudio(unittest.TestCase):
     def test_uses_monitor_of_default_output(self):
-        sources = "1\tusb.microphone\tpulse\n2\tusb.output.monitor\tpulse\n"
+        sources = json.dumps([{"name": "other", "monitor_source": "other.monitor"},
+                              {"name": "usb.output", "monitor_source": "custom.loopback"}])
         with patch.object(cli.subprocess, "check_output", side_effect=["usb.output\n", sources]):
-            self.assertEqual(cli.system_audio_monitor(), "usb.output.monitor")
+            self.assertEqual(cli.system_audio_monitor(), "custom.loopback")
 
     def test_missing_monitor_never_falls_back_to_microphone(self):
-        with patch.object(cli.subprocess, "check_output", side_effect=["usb.output\n", "1\tusb.microphone\tpulse\n"]):
-            with self.assertRaises(ValueError):
-                cli.system_audio_monitor()
+        for reply in ("invalid", "null", '[{"name":"other","monitor_source":"other.monitor"}]',
+                      '[{"name":"usb.output","monitor_source":null}]'):
+            with self.subTest(reply=reply), patch.object(cli.subprocess, "check_output",
+                                                         side_effect=["usb.output\n", reply]):
+                with self.assertRaises(ValueError):
+                    cli.system_audio_monitor()

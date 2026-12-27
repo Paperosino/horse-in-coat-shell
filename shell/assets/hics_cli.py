@@ -398,13 +398,17 @@ def system_audio_monitor():
     """Record playback only. Never fall back to the default input device."""
     try:
         sink = subprocess.check_output(["pactl", "get-default-sink"], text=True, timeout=2).strip()
-        sources = subprocess.check_output(["pactl", "list", "short", "sources"], text=True, timeout=2)
-    except (OSError, subprocess.SubprocessError) as error:
+        sinks = json.loads(subprocess.check_output(
+            ["pactl", "--format=json", "list", "sinks"], text=True, timeout=2))
+    except (OSError, subprocess.SubprocessError, ValueError, RecursionError) as error:
         raise ValueError(_("System audio is unavailable. Check the output device or record without sound.")) from error
-    monitor = sink + ".monitor"
-    if not sink or not any(row.split()[1:2] == [monitor] for row in sources.splitlines()):
-        raise ValueError(_("System audio is unavailable. Check the output device or record without sound."))
-    return monitor
+    if sink and isinstance(sinks, list):
+        for output in sinks:
+            if isinstance(output, dict) and output.get("name") == sink:
+                monitor = output.get("monitor_source")
+                if isinstance(monitor, str) and monitor.strip() and monitor != "n/a" and not monitor.isdecimal():
+                    return monitor
+    raise ValueError(_("System audio is unavailable. Check the output device or record without sound."))
 
 
 def start_recording(args):
@@ -534,6 +538,18 @@ def isolated_recorder(command, log):
     runtime = os.environ.get("XDG_RUNTIME_DIR", "")
     if runtime and Path(runtime).is_relative_to("/tmp") and runtime != "/tmp":
         mounts += ["--bind", runtime, runtime]
+    if any(arg.startswith("--audio=") for arg in args):
+        # A private Pulse server may live under the masked /tmp. Share only
+        # its socket, never the surrounding directory or capture buffers.
+        server = os.environ.get("PULSE_SERVER", "").removeprefix("unix:")
+        pulse_dir = os.environ.get("PULSE_RUNTIME_PATH")
+        if not server and pulse_dir:
+            server = str(Path(pulse_dir) / "native")
+        path = Path(server)
+        if (path.is_relative_to("/tmp") and not path.is_relative_to("/tmp/hics-output")
+                and not (runtime and path.is_relative_to(runtime) and runtime != "/tmp")
+                and path.resolve() == path and path.is_socket()):
+            mounts += ["--ro-bind", str(path), str(path)]
     # bwrap supervises the actual recorder. Address pause/resume/stop to its
     # child, and let the kernel tear it down if the supervisor is killed.
     readfd, writefd = os.pipe()
