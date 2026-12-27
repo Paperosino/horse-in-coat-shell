@@ -681,6 +681,10 @@ def record_command(args):
                 raise ValueError(_("The recording selection could not be cancelled"))
         return
     if data["running"]:
+        # Button requests may arrive after a shortcut already started capture.
+        # Only the legacy toggle and explicit stop may end that session.
+        if args.start:
+            return
         if args.pause:
             signal_recording(data, signal.SIGCONT if data["paused"] else signal.SIGSTOP)
             if data["paused"]:
@@ -695,10 +699,14 @@ def record_command(args):
             signal_recording(data, signal.SIGINT)
             if args.stop:
                 deadline = time.monotonic() + 12
-                while recording_status()["running"] and time.monotonic() < deadline:
+                while True:
+                    current = recording_status()
+                    if not current["running"] or (current["pid"], current["identity"]) != (data["pid"], data["identity"]):
+                        return
+                    if time.monotonic() >= deadline:
+                        break
                     time.sleep(.05)
-                if recording_status()["running"]:
-                    raise ValueError(_("The recording could not be stopped"))
+                raise ValueError(_("The recording could not be stopped"))
         return
     if args.pause or args.stop:
         return
@@ -739,9 +747,11 @@ def parser():
     record = sub.add_parser("record", help=_("Record the screen"))
     record.add_argument("-r", "--region", nargs="?", const="slurp")
     record.add_argument("-s", "--sound", action="store_true")
-    record.add_argument("-p", "--pause", action="store_true")
-    record.add_argument("--status", action="store_true")
-    record.add_argument("--stop", action="store_true")
+    operation = record.add_mutually_exclusive_group()
+    operation.add_argument("--start", action="store_true")
+    operation.add_argument("-p", "--pause", action="store_true")
+    operation.add_argument("--status", action="store_true")
+    operation.add_argument("--stop", action="store_true")
     clip = sub.add_parser("clipboard", help=_("Open clipboard history"))
     clip.add_argument("-d", "--delete", action="store_true")
     from hypr_import import register as register_import

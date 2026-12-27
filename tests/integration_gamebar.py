@@ -132,6 +132,9 @@ app.exec()"""],env=env)
    assert Path(f"/proc/{pid}/root/tmp").stat().st_dev!=Path("/tmp").stat().st_dev
    record_cli("--pause")
    wait(lambda:Path(f"/proc/{pid}/stat").read_text().split()[2]=="T")
+   record_cli("--start")
+   unchanged=json.loads(record_cli("--status"))
+   assert unchanged["pid"]==pid and unchanged["paused"],unchanged
    record_cli("--pause")
    wait(lambda:Path(f"/proc/{pid}/stat").read_text().split()[2]!="T")
    print("PASS: private capture buffers, pause and resume")

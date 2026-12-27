@@ -34,6 +34,13 @@ Singleton {
             checkProc.running = true;
     }
 
+    function initialState(args: var): string {
+        const region = args.findIndex(arg => arg === "-r" || arg === "-sr" || arg === "--region");
+        const value = region < 0 ? "" : args[region + 1];
+        return region >= 0 && (!value || value === "slurp" || value.startsWith("--") || value === "-s")
+            ? "selecting" : "starting";
+    }
+
     function reconcile(): void {
         const current = root.queriedState;
         props.running = !!current.running;
@@ -46,7 +53,7 @@ Singleton {
         else if (current.state === "selecting" || current.state === "starting")
             props.state = current.state;
         else if (startProc.running)
-            props.state = root.startArgs.includes("-r") || root.startArgs.includes("-sr") ? "selecting" : "starting";
+            props.state = root.initialState(root.startArgs);
         else
             props.state = "idle";
     }
@@ -57,8 +64,8 @@ Singleton {
         root.lastError = "";
         root.commandError = "";
         root.startArgs = extraArgs;
-        props.state = extraArgs.includes("-r") || extraArgs.includes("-sr") ? "selecting" : "starting";
-        startProc.exec(["hics", "record", ...extraArgs]);
+        props.state = root.initialState(extraArgs);
+        startProc.exec(["hics", "record", "--start", ...extraArgs]);
     }
 
     function finishStop(): void {

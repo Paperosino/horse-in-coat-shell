@@ -13,6 +13,27 @@ import hics_cli as cli
 
 
 class RecorderSpace(unittest.TestCase):
+    def test_explicit_start_never_stops_existing_capture(self):
+        args = cli.parser().parse_args(["record", "--start", "-r", "20,30 800x450", "-s"])
+        self.assertEqual(args.region, "20,30 800x450")
+        self.assertTrue(args.sound)
+        with patch.object(cli, "recording_status") as status, patch.object(cli, "signal_recording") as send, patch.object(cli, "start_recording") as start:
+            for state in ("selecting", "starting", "paused", "recording"):
+                status.return_value = dict(state=state, running=state in ("paused", "recording"), paused=state=="paused")
+                cli.record_command(args)
+            send.assert_not_called()
+            start.assert_not_called()
+            status.return_value = dict(state="idle", running=False)
+            cli.record_command(args)
+            start.assert_called_once_with(args)
+
+    def test_stop_does_not_wait_for_replacement_recording(self):
+        first = dict(running=True, paused=False, pid=42, identity="first")
+        replacement = dict(first, identity="next")
+        with patch.object(cli, "recording_status", side_effect=[first, replacement]), patch.object(cli, "signal_recording") as send:
+            cli.record_command(cli.parser().parse_args(["record", "--stop"]))
+            send.assert_called_once_with(first, cli.signal.SIGINT)
+
     def test_status_ignores_invalid_records_and_checks_pending_owner(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(cli, "STATE", Path(tmp)):
             folder = Path(tmp) / "record"
