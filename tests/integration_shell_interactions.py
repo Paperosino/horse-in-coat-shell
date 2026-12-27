@@ -460,15 +460,19 @@ ShellRoot {
    const viewport=group?.parent?.parent?.parent;
    const taskScroll=group?.menuViewport;
    const historyList=find(p.clipboard,"historyEntries");
+   let genericIcons=0;
    const snapGrid=find(snapPicker.contentItem,"snapCandidates");
    const snapPanel=snapGrid?.parent?.parent;
    const grid=("testCards" in switchPicker) ? (WindowSwitcher.opened ? switchPicker.testCards : snapGrid) : null;
    const cards=[];
    for(let i=0;i<(grid?.count??0);i++){
     const c=WindowSwitcher.opened ? grid.itemAt(i) : grid.itemAtIndex(i);
-    if(c)cards.push([c.caption,c.capturing]);
+    if(c){
+      cards.push([c.caption,c.capturing]);
+      if(c.appIcon===Quickshell.iconPath("application-x-executable"))genericIcons++;
+    }
    }
-   return JSON.stringify({cards,privateOther:Presentation.active && Presentation.screenName==="HICS-SNAP",snapPanel:snapPanel ? [snapPanel.x,snapPanel.y,snapPanel.width,snapPanel.height] : [],snapIndex:snapGrid?.currentIndex,snapPid:snapGrid?.currentItem?.modelData?.lastIpcObject?.pid,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
+   return JSON.stringify({cards,genericIcons,privateOther:Presentation.active && Presentation.screenName==="HICS-SNAP",snapPanel:snapPanel ? [snapPanel.x,snapPanel.y,snapPanel.width,snapPanel.height] : [],snapIndex:snapGrid?.currentIndex,snapPid:snapGrid?.currentItem?.modelData?.lastIpcObject?.pid,snapGrid:snapGrid?[snapGrid.count,snapGrid.columns,snapGrid.height,snapGrid.cellHeight]:[],indicator:[win.screenState.osd,p.osd.adjustedControl],snapReady:Hypr.toplevels.values.filter(w=>w.lastIpcObject?.stableId).length,clipboard:win.screenState.clipboard,historyCount:Clipboard.entries.length,
     draftLength:find(p.clipboard,"historyEditor")?.text.length,historyBusy:Clipboard.busy,historyError:Clipboard.lastError,historyIndex:historyList?.currentIndex,historyId:historyList?.currentItem?.modelData?.id,confirmClear:box(find(p.clipboard,"confirmHistoryClear")),filteredCount:Clipboard.filteredEntries.length,clearHistory:box(find(p.clipboard,"clearHistory")),switching:WindowSwitcher.opened,switchIndex:WindowSwitcher.index,switchCount:WindowSwitcher.windows.length,switchPid:WindowSwitcher.selected?.lastIpcObject?.pid,
     focusedAction:menuActions.find(row=>row.focused)?.name??"",authFocused:auth.inputFocused,showAuth:root.showAuth,authCount:fixture.submissions,
     canSubmit:auth.canSubmit,trialFocused:changes.pending && activeTrial.activeFocusItem!==null,reverted:changes.reverted,
@@ -1597,6 +1601,7 @@ ShellRoot {
         wait(lambda:state()['privateScreen'],'Presentation did not start')
         hidden=state()
         assert len(hidden['cards'])==count and hidden[pid]==before[pid]
+        assert hidden['genericIcons']==count,'Presentation exposed application icons'
         for i,(label,capture) in enumerate(hidden['cards'],1):
             assert not capture and label in (f'Окно {i}',f'Window {i}'),(label,capture)
         command('publicScreen')

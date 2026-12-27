@@ -212,6 +212,9 @@ StyledWindow {
                     id: card
                     required property int index
                     required property var modelData
+                    readonly property string appIcon: root.privateScreen
+                        ? Quickshell.iconPath("application-x-executable")
+                        : Icons.getAppIcon(card.modelData?.lastIpcObject?.class ?? "", "application-x-executable")
                     width: Math.max(1,grid.cellWidth - 6*root.unit)
                     height: grid.cellHeight - 6*root.unit
                     radius: Tokens.rounding.medium
@@ -226,7 +229,7 @@ StyledWindow {
                             Layout.fillWidth: true
                             IconImage {
                                 implicitSize: 22*root.unit
-                                source: Icons.getAppIcon(card.modelData?.lastIpcObject?.class ?? "", "application-x-executable")
+                                source: card.appIcon
                             }
                             StyledText {
                                 Layout.fillWidth: true
@@ -246,7 +249,7 @@ StyledWindow {
                                 anchors.centerIn: parent
                                 visible: !preview.readyFrame
                                 implicitSize: Math.min(parent.height,44*root.unit)
-                                source: Icons.getAppIcon(card.modelData?.lastIpcObject?.class ?? "", "application-x-executable")
+                                source: card.appIcon
                             }
                             PreviewLoader {
                                 id: preview
