@@ -182,6 +182,56 @@ app.exec()
    pig.terminate()
    pig.wait(timeout=4)
    print('PASS: only the Pig Stump reference floats pinned without stealing focus',flush=True)
+  if os.environ.get('HICS_TEST_PIN_ORDER'):
+   from PIL import Image
+   ctl('repl','return hyprstack_layouts.set_mode("stacking")')
+   def launch(title,color):
+    script="""import sys
+from PySide6.QtWidgets import QApplication,QWidget
+app=QApplication([])
+app.setDesktopFileName('pig-stump')
+from PySide6.QtGui import QPainter,QColor
+class Test(QWidget):
+  def paintEvent(self,e):
+   p=QPainter(self);p.fillRect(self.rect(),QColor(sys.argv[2]));p.end()
+w=Test()
+w.setWindowTitle(sys.argv[1])
+w.setStyleSheet('background:'+sys.argv[2])
+w.resize(220,154)
+w.show()
+app.exec()"""
+    p=subprocess.Popen([sys.executable,'-c',script,title,color],env=env)
+    processes.append(p)
+    for _ in range(100):
+     for win in json.loads(ctl('-j','clients')):
+      if win['pid']==p.pid and win['mapped']:return win['address']
+     time.sleep(.04)
+    raise Exception(title)
+   def place(addr):
+    ctl('repl','local w=hl.get_window("address:'+addr+'"); hl.dispatch(hl.dsp.window.move({window=w,x=80,y=80,relative=false}))')
+   def focus(addr,expected):
+    ctl('repl','hl.dispatch(hl.dsp.focus({window="address:'+addr+'"}))')
+    # Check rendered stacking as well as keyboard focus. The compositor
+    # can report the right active window even while another pin covers it.
+    deadline=time.monotonic()+5
+    while True:
+     active=json.loads(ctl('-j','activewindow')).get('address')
+     subprocess.run(['grim','-s','1',str(b/'grab.png')],env=env,check=True,timeout=4)
+     with Image.open(b/'grab.png') as frame:
+      pixel=frame.getpixel((150,150))[:3]
+     if active==addr and all(abs(x-y)<20 for x,y in zip(pixel,expected)):break
+     assert time.monotonic()<deadline,(addr,active,pixel,expected)
+     time.sleep(.05)
+   editor=launch("Pig Stump","red")
+   ref=launch("Pig Stump — Reference","blue")
+   for w in (editor,ref):place(w)
+   for color,rgb in [('lime',(0,255,0)),('yellow',(255,255,0))]:
+    video=launch("Picture-in-Picture",color)
+    place(video)
+    focus(video,rgb)
+    focus(ref,(0,0,255))
+    focus(editor,(0,0,255))
+   print('PASS: selected pin stays above overlapping videos',flush=True)
   if os.environ.get('HICS_TEST_FREEZE'):
    subprocess.run([str(root/'usr/bin/hics'),'screenshot','--freeze'],
                   env=dict(env,HICS_DATA_DIR=str(data)),timeout=12,check=True)

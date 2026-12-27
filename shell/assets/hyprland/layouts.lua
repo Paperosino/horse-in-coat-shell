@@ -3482,8 +3482,8 @@ local function place_picture_in_picture(window, existing)
         if existing or preferences.pipRemember == false then entry.last = pip_geometry(window) end
         if preferences.pipRemember ~= false then restore_pip(entry, pip_saved, existing) end
         watch_pip()
+        if not existing then raise(window) end
     end
-    raise(window)
     return true
 end
 hl.on("window.close", function(window)
@@ -3497,16 +3497,9 @@ for _, window in ipairs(hl.get_windows()) do
     if window.pinned then place_picture_in_picture(window, true) else classify_auxiliary(window) end
 end
 hl.on("window.title", function(window) place_picture_in_picture(window) end)
--- Pinning alone spans workspaces; keep PiP above newly focused floating windows.
-hl.on("window.active", function()
-    for _, entry in pairs(picture_in_picture_windows) do
-        local candidate = entry.window
-        if candidate.mapped and candidate.pinned then
-            local title = (candidate.title or ""):lower():gsub("-", " ")
-            if title == "picture in picture" or candidate.title == "Картинка в картинке" then raise(candidate) end
-        end
-    end
-end)
+-- Hyprland already draws pinned windows above regular floating clients.
+-- Raising every PiP on focus changes used to cover the selected pinned
+-- window and shuffled overlapping videos in Lua hash iteration order.
 hl.on("window.open", function(window)
     if place_picture_in_picture(window) then return end
     classify_auxiliary(window)
