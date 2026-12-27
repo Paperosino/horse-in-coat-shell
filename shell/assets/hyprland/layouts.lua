@@ -3000,6 +3000,12 @@ hl.window_rule({ name = "hics-logout-blockers", match = {
 }, float = true, center = true, no_initial_focus = true })
 -- END logout-blockers-rule
 
+-- Pig Stump creates a separate reference window. The editor and its
+-- dialogs retain their normal placement and activation policy.
+hl.window_rule({ name = "hics-pig-stump-reference", match = {
+    class = "^pig-stump$", initial_title = "^Pig Stump — Reference$"
+}, float = true, pin = true, keep_aspect_ratio = true, no_initial_focus = true })
+
 -- Authentication and capture tools are screen utilities, never canvas objects.
 hl.window_rule({ name = "hyprstack-screen-dialogs", match = {
     class = "(?i)^(gcr-prompter|gcr-system-prompter|org\\.gnome\\.keyring\\.SystemPrompter|polkit-gnome-authentication-agent-1|polkit-kde-authentication-agent-1|swappy|org\\.gnome\\.NautilusPreviewer)$"

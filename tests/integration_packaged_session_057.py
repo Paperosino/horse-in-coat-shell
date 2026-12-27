@@ -136,6 +136,52 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
           if any(name in line for name in ('ControlCenter.qml','ControlEditor.qml','Vitals.qml','HoldAction.qml','ControlLayout.qml','session/Wrapper.qml')) and ('WARN' in line or 'ERROR' in line)]
   assert not issues,issues
   print('PASS: packaged runtime session reports first frame ready',flush=True)
+  if os.environ.get('HICS_TEST_PIG_STUMP'):
+   # Two independent Qt toplevels in one process, matching the editor's
+   # desktop file name and the reference window's initial title.
+   fixture = """from PySide6.QtCore import QSocketNotifier, Qt
+from PySide6.QtWidgets import QApplication, QWidget
+app = QApplication([])
+app.setApplicationName("pig-stump")
+app.setDesktopFileName("pig-stump")
+editor = QWidget()
+editor.setWindowTitle("Pig Stump")
+editor.resize(320, 220)
+editor.show()
+reference = QWidget(None, Qt.Window | Qt.FramelessWindowHint)
+reference.setWindowTitle("Pig Stump — Reference")
+reference.resize(180, 120)
+ready = QSocketNotifier(0, QSocketNotifier.Read)
+def show_reference():
+    ready.setEnabled(False)
+    reference.show()
+ready.activated.connect(show_reference)
+app.exec()
+"""
+   pig=subprocess.Popen([sys.executable,'-c',fixture],env=env,stdin=subprocess.PIPE)
+   processes.append(pig)
+   def pig_window(title):
+    deadline=time.monotonic()+5
+    while time.monotonic()<deadline and pig.poll() is None:
+     for win in json.loads(ctl('-j','clients')):
+      if win['pid']==pig.pid and win['initialTitle']==title and win['mapped']:
+       assert win['class']=='pig-stump',win
+       return win
+     time.sleep(.05)
+    raise AssertionError(f'Qt client did not map: {title}')
+   editor=pig_window('Pig Stump')
+   assert not editor['pinned'],editor
+   ctl('repl','hl.dispatch(hl.dsp.focus({window="address:' + editor['address'] + '"}))')
+   active=json.loads(ctl('-j','activewindow'))
+   assert active.get('address')==editor['address'],(active,editor)
+   pig.stdin.close()
+   reference=pig_window('Pig Stump — Reference')
+   assert reference['floating'] and reference['pinned'],reference
+   assert not pig_window('Pig Stump')['pinned']
+   assert json.loads(ctl('-j','activewindow')).get('address')==editor['address']
+   pig.terminate()
+   pig.wait(timeout=4)
+   print('PASS: only the Pig Stump reference floats pinned without stealing focus',flush=True)
   if os.environ.get('HICS_TEST_FREEZE'):
    subprocess.run([str(root/'usr/bin/hics'),'screenshot','--freeze'],
                   env=dict(env,HICS_DATA_DIR=str(data)),timeout=12,check=True)
