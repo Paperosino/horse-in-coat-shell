@@ -47,6 +47,7 @@ ShellRoot {
  IpcHandler {
     target:"captureTest"
     function start():void {bar.capture("record","")}
+    function region():void {Recorder.start(["-r","20,30 320x180"])}
     function status():string {return Recorder.commandError || Recorder.lastError || Recorder.state}
     function stop():void {Recorder.stop()}
  }
@@ -149,6 +150,22 @@ app.exec()"""],env=env)
   stream=json.loads(size)["streams"][0]
   assert stream["width"]>0 and stream["height"]>0
   print("PASS: Game Bar recording and finalized video",stream)
+  # Explicit coordinates should start directly, without invoking slurp.
+  output=json.loads(ctl("-j","monitors"))[0]
+  ipc("captureTest","region").check_returncode()
+  try:
+   wait(lambda:recording()=="recording")
+   region=Path(json.loads(record_cli("--status"))["path"])
+   assert region!=video and region.parent==b/"recordings"
+   ctl("dispatch","hl.dsp.window.fullscreen({mode='fullscreen'})")
+   wait(focused)
+  finally:
+   ipc("captureTest","stop").check_returncode()
+   wait(lambda:recording()=="idle")
+  dimensions=subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=width,height","-of","json",region],text=True,timeout=6)
+  frame=json.loads(dimensions)["streams"][0]
+  assert (frame["width"],frame["height"])==tuple(round(n*output["scale"]) for n in (320,180)),(frame,output["scale"])
+  print("PASS: explicit recording region at output scale",frame)
   issues=[line for line in (b/"overlay.log").read_text().splitlines() if "gamebar/" in line]
   assert not issues,issues[:15]
   print("PASS: overlay lifecycle, eight cards, focus and click-through pinned surface")
