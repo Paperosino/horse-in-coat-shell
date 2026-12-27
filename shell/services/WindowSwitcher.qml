@@ -55,13 +55,20 @@ Singleton {
         if (!opened) {
             screen = Screens.screens.find(s => s.name === Hypr.focusedMonitor?.name) ?? Screens.screens[0] ?? null;
             if (!screen) { close(); return; }
-            const ranks = new Map(history.map((id, position) => [id, position]));
-            const rank = w => {
-                const ipc = w.lastIpcObject;
-                return ranks.get(ipc.stableId) ?? (ipc.focusHistoryID >= 0 ? 200 + ipc.focusHistoryID : Infinity);
-            };
-            windows = taskList().sort((a, b) => rank(a) - rank(b));
-            if (!windows.length) { close(); return; }
+            const tasks = taskList();
+            if (!tasks.length) { close(); return; }
+            if (tasks.length > 1) {
+                const recent = new Map(history.map((id, position) => [id, position]));
+                // Snapshot each IPC object once instead of crossing the Qt/JS
+                // boundary twice for every comparison in the sort.
+                const ranks = new Map();
+                for (const task of tasks) {
+                    const ipc = task.lastIpcObject;
+                    ranks.set(task, recent.get(ipc.stableId) ?? (ipc.focusHistoryID >= 0 ? 200 + ipc.focusHistoryID : Infinity));
+                }
+                tasks.sort((a, b) => ranks.get(a) - ranks.get(b));
+            }
+            windows = tasks;
             index = windows.indexOf(Hypr.activeToplevel);
             if (index < 0) index = direction > 0 ? -1 : 0;
             opened = true;
