@@ -13,7 +13,9 @@ Item {
     required property PopoutState popouts
     readonly property var client: Hypr.activeToplevelFor(popouts.screen)
 
-    implicitWidth: client ? child.implicitWidth : -Tokens.padding.extraLargeIncreased
+    readonly property real previewSize: Math.max(1, Math.min(Tokens.sizes.bar.windowPreviewSize,
+        popouts.screen.width - 4 * Tokens.padding.large, popouts.screen.height * .55))
+    implicitWidth: client ? child.implicitWidth : 0
     implicitHeight: child.implicitHeight
 
     Column {
@@ -46,14 +48,15 @@ Item {
 
                 StyledText {
                     Layout.fillWidth: true
-                    textFormat: Text.PlainText; text: root.client?.title ?? ""
+                    textFormat: Text.PlainText; text: root.client?.title?.trim() || root.client?.lastIpcObject?.class || ""
                     font: Tokens.font.body.medium
                     elide: Text.ElideRight
                 }
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: root.client?.lastIpcObject.class ?? ""
+                    visible: !!root.client?.title?.trim() && !!text
+                    text: root.client?.lastIpcObject?.class ?? ""
                     color: Colours.palette.m3onSurfaceVariant
                     elide: Text.ElideRight
                 }
@@ -85,18 +88,30 @@ Item {
             }
         }
 
-        ClippingWrapperRectangle {
-            color: "transparent"
+        StyledClippingRect {
+            width: root.previewSize
+            height: root.previewSize * .625
+            color: Colours.palette.m3surfaceContainerLowest
             radius: Tokens.rounding.medium
 
-            ScreencopyView {
+            PreviewLoader {
                 id: preview
+                objectName: "panelActiveCapture"
+                anchors.centerIn: parent
+                requested: root.visible && root.popouts.hasCurrent && root.popouts.currentName === "activewindow"
+                    && !Presentation.privateOn(root.popouts.screen) && !!root.client?.wayland
+                sourceComponent: ScreencopyView {
+                    captureSource: root.client?.wayland ?? null
+                    live: true
+                    constraintSize: Qt.size(root.previewSize, root.previewSize * .625)
+                }
+            }
 
-                captureSource: root.client?.wayland ?? null
-                live: visible
-
-                constraintSize.width: Tokens.sizes.bar.windowPreviewSize
-                constraintSize.height: Tokens.sizes.bar.windowPreviewSize
+            IconImage {
+                anchors.centerIn: parent
+                visible: !preview.readyFrame
+                implicitSize: Math.min(48 * Tokens.scale, parent.height)
+                source: icon.source
             }
         }
     }

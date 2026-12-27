@@ -488,6 +488,7 @@ ShellRoot {
     taskPids:group?.windows.map(w=>w.lastIpcObject.pid),
     taskBounds:viewport?[viewport.mapToItem(win.contentItem,0,0).x,viewport.mapToItem(win.contentItem,viewport.width,0).x]:[],
     titleBox:box(title),titleText:title?.windowTitle,titleElided:title?.current?.truncated,dockEnabled:DockConf.enabled,offset:viewport?.contentX,viewportWidth:viewport?.width,taskLeft:tasks?.selectionButton?.x,taskWidth:tasks?.selectionButton?.width,menuRows:group?.menuRows,menuLabel:group?.firstLabel ? group.firstLabel() : "",taskBox:box(group),groupActive:group?.windows.indexOf(Hypr.activeToplevel),groupSize:group?.windows.length,taskOpen:group?.popupOpen,taskScroll:taskScroll?[taskScroll.height,taskScroll.contentHeight,taskScroll.contentY]:[],
+    activeFrame:!!find(p.popoutsWrapper,"panelActiveCapture")?.readyFrame,
     inspecting:p.popouts.isDetached,infoLoaded:p.popouts.winfo.active,privateScreen:Presentation.privateOn(win.screen),firstPreview:fixtureGroup.windows[0]?.lastIpcObject?.address,previewClose:strip?box(find(strip,"previewClose")):null,strip:box(strip),stripX:strip?.contentX,captures:root.captureCount(strip),framesReady:root.captureCount(strip,true),panelOpen:p.popouts.hasCurrent,
     audioIcon:box(root.audioIcon(win.bar)),osd:box(p.osdWrapper),currentPanel:p.popouts.currentName,selectedNetwork:p.popouts.current?.network?.ssid??"",
     popout:box(p.popoutsWrapper),menu:m.visible,menuBox:box(find(m,"titlebarContextMenu")),
@@ -643,12 +644,13 @@ ShellRoot {
             ctl('repl','hl.dispatch(hl.dsp.focus({window=hl.get_window('+json.dumps('address:'+window(proc)['address'])+')}))')
             command('popout/activewindow')
             wait(lambda:state()['panelOpen'],'Missing title preview')
+            wait(lambda:state()['activeFrame'],'Missing active window capture',4)
             command('inspectWindow')
             wait(lambda:state()['infoLoaded'],'Missing window information',4)
         inspect(a)
         command('privateScreen')
         wait(lambda:state()['privateScreen'],'Missing presentation mode')
-        wait(lambda:not state()['inspecting'] and not state()['infoLoaded'] and not state()['panelOpen'],'Private screen retained window inspector',3)
+        wait(lambda:not state()['inspecting'] and not state()['infoLoaded'] and not state()['activeFrame'] and not state()['panelOpen'],'Private screen retained window inspector',3)
         command('inspectWindow')
         assert not state()['inspecting']
         for request in ('showGroup','popout/activewindow'):
