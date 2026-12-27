@@ -937,6 +937,10 @@ Item {
             if (!root.menuOpen || root.menuTask !== task || !menuStart.activeFocus || !windowRows.count) return;
             windowRows.itemAt(Math.min(index, windowRows.count - 1))?.focusTitle();
         }
+        function windowLabel(client: var, index: int): string {
+            const title = root.privateScreen ? "" : (client?.title ?? "").trim();
+            return title || (index >= 0 ? Tr.tr("Window %1").arg(index + 1) : "");
+        }
         readonly property var selectedTask: root.menuTask ?? ({ entry: null, windows: [], group: {key: ""}, pinned: false })
         readonly property point buttonPoint: root.menuTask ? root.menuTask.mapToItem(root, 0, 0) : Qt.point(0, 0)
         readonly property real naturalWidth: Math.min(root.screen.width - 32 * Tokens.scale, 300 * Tokens.scale)
@@ -1102,8 +1106,7 @@ Item {
                         windowRow: menuWindow
                         width: parent.width
                         objectName: "dockWindowTitle"
-                        text: root.privateScreen ? Tr.tr("Window %1").arg(menuWindow.index + 1)
-                                                 : menuWindow.modelData?.title ?? ""
+                        text: taskMenu.windowLabel(menuWindow.modelData, menuWindow.index)
                         onClicked: taskMenu.selectedTask.act("dock-activate", menuWindow.modelData)
                     }
                     Row {
@@ -1181,7 +1184,13 @@ Item {
                 height: windowPreview.height - 36 * Tokens.scale
                 opacity: windowPreview.reveal * windowPreview.contentOpacity
                 spacing: 8 * Tokens.scale
-                StyledText { width: parent.width; text: windowPreview.heldWindow?.title ?? ""; elide: Text.ElideRight; font: Tokens.font.body.small }
+                StyledText {
+                    width: parent.width
+                    text: windowPreview.visible ? taskMenu.windowLabel(windowPreview.heldWindow,
+                        taskMenu.selectedTask.windows.indexOf(windowPreview.heldWindow)) : ""
+                    elide: Text.ElideRight
+                    font: Tokens.font.body.small
+                }
                 StyledClippingRect {
                     width: parent.width
                     height: parent.height - 30 * Tokens.scale

@@ -35,6 +35,8 @@ with tempfile.TemporaryDirectory(prefix='hics-dock-pointer-') as directory:
     probe=probe.replace('id: windowPreview','id: windowPreview; property bool cramped: false; property bool noSource: false',1)
     probe=probe.replace('readonly property bool fits: width >= 120','readonly property bool fits: !cramped && width >= 120')
     probe=probe.replace('active: !!targetWindow?.wayland','active: !windowPreview.noSource && !!targetWindow?.wayland')
+    probe=probe.replace('id: taskMenu', 'id: taskMenu; property bool emptyTitles: false',1)
+    probe=probe.replace('(client?.title ?? "")', '(emptyTitles ? "   " : (client?.title ?? ""))')
     dock_source.write_text(probe)
     (base/'config/hics').mkdir(parents=True)
     (base/'config/hics/dock.json').write_text(json.dumps(dict(enabled=True, position='bottom', iconSize=44)))
@@ -88,6 +90,8 @@ ShellRoot {
   if(text()==="badge-read")Notifs.markAllRead();
   if(text().startsWith("clipboard"))win.screenState.clipboard=true;
   const dock=ShellState.componentsFor(win.screen)?.panels?.dock;
+  if(dock && text()==="emptyTitles")dock.menuSurface.emptyTitles=true;
+  if(dock && text()==="realTitles")dock.menuSurface.emptyTitles=false;
   if(dock && text()==="cramped")dock.previewSurface.cramped=true;
   if(dock && text()==="spacious")dock.previewSurface.cramped=false;
   if(dock && text()==="lost")dock.previewSurface.noSource=true;
@@ -557,6 +561,11 @@ ShellRoot {
             title=menu['titles'][0]
             send('move',title['x']+30,title['y']+title['h']/2)
             wait_for(lambda s:s.get('hasContent'),4)
+            control.write_text('emptyTitles')
+            wait_for(lambda s:s.get('titleNames') in (['Window 1','Window 2'],['Окно 1','Окно 2']),3)
+            control.write_text('realTitles')
+            wait_for(lambda s:s.get('titleNames')==menu['titleNames'] and s.get('hasContent'),3)
+            print('PASS: blank window titles get numbered labels and update in place',flush=True)
             control.write_text('cramped')
             wait_for(lambda s:s.get('previewReveal')==0 and not s.get('captureGeometry'),3)
             control.write_text('spacious')
