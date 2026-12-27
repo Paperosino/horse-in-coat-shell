@@ -276,6 +276,33 @@ Singleton {
         return Number(home) || workspaceId(t.workspace);
     }
 
+    // Snapshot values, not live toplevel references. The frozen picker keeps
+    // these bounds even if a client moves or disappears after capture.
+    function captureRects(screen: ShellScreen): var {
+        const monitor = monitorFor(screen);
+        if (!monitor) return [];
+        const special = monitor.lastIpcObject?.specialWorkspace?.name;
+        const active = monitor.activeWorkspace;
+        const rects = [];
+        for (const client of toplevels.values) {
+            const ipc = client.lastIpcObject;
+            if (!ipc.mapped || ipc.hidden || isMinimized(client) || !ipc.at || !ipc.size) continue;
+            if (ipc.pinned) {
+                if (ipc.monitor !== monitor.id) continue;
+            } else if (special ? client.workspace?.name !== special : !active || client.workspace !== active) continue;
+            const x = ipc.at[0] - screen.x;
+            const y = ipc.at[1] - screen.y;
+            const left = Math.max(0, x), top = Math.max(0, y);
+            const right = Math.min(screen.width, x + ipc.size[0]);
+            const bottom = Math.min(screen.height, y + ipc.size[1]);
+            if (!(right > left && bottom > top)) continue;
+            rects.push({ left, top, right, bottom, address: ipc.address,
+                layer: ipc.pinned ? 3 : ipc.fullscreen ? 2 : ipc.floating ? 1 : 0,
+                rank: ipc.focusHistoryID >= 0 ? ipc.focusHistoryID : Infinity });
+        }
+        return rects.sort((a, b) => b.layer - a.layer || a.rank - b.rank);
+    }
+
     function toplevelsForWs(ws: int, ignoredTags = []): list<HyprlandToplevel> {
         return toplevels.values.filter(t => t.workspace && homeId(t) === ws && !isToplevelIgnored(t, ignoredTags));
     }

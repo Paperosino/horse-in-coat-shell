@@ -462,7 +462,7 @@ ShellRoot {
     const id=Hypr.homeId(t);
     homes[t.lastIpcObject?.pid]=[id,Hypr.isMinimized(t),Hypr.toplevelsForWs(id).length,t.workspace?.name];
    }
-   return JSON.stringify({ordinary:strip?.wsIds,homes});
+   return JSON.stringify({ordinary:strip?.wsIds,homes,rects:Hypr.captureRects(win.screen)});
   }
   function state():string {
    const p=ShellState.componentsFor(win.screen).panels,m=find(win.contentItem,"windowMenu");let menuActions=[];root.actions(m,menuActions);
@@ -1403,6 +1403,10 @@ ShellRoot {
         def snapshot():return json.loads(ctl('repl','return hyprstack_layouts.overview_snapshot("WAYLAND-1")'))
         special=snapshot()['workspace']
         assert special<0 and window(c)['workspace']['name']=='special:Музыка🎵',special
+        def captures(*clients):
+            expected={window(proc)['address'] for proc in clients}
+            wait(lambda:{r['address'] for r in ids()['rects']}==expected,lambda:(expected,ids()),4)
+        captures(c,d)
         def check_home(minimized):
             view=ids()
             return (view.get('ordinary')==[1] and view['homes'].get(str(c.pid),[])[:3]==[special,minimized,2]
@@ -1414,10 +1418,13 @@ ShellRoot {
         action('minimize')
         wait(lambda:window(c)['workspace']['name'].startswith('special:hyprstack-minimized-'),'Minimize failed')
         wait(lambda:check_home(True),lambda:(special,ids()),4)
+        captures(d)
         ctl('repl','hl.dispatch(hl.dsp.workspace.toggle_special("Музыка🎵"))')
         wait(lambda:snapshot()['workspace']==1 and check_home(True),lambda:ids(),4)
         action('activate')
         wait(lambda:snapshot()['workspace']==special and check_home(False),lambda:ids(),4)
+        captures(c,d)
+        print('PASS: picker excludes minimized windows and follows Unicode special desktops')
         print('PASS: panel and overview agree on Unicode special desktop before, during and after minimize')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_MENU_KEYS"):

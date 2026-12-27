@@ -16,7 +16,7 @@ import qs.services
 MouseArea {
     id: root
 
-    required property LazyLoader loader
+    required property PickerSession loader
     required property ShellScreen screen
 
     property bool dragging: false
@@ -63,8 +63,9 @@ MouseArea {
         save();
     }
 
-    property real realBorderWidth: onClient ? (Hypr.options["general:border_size"] ?? 1) : 2
-    property real realRounding: onClient ? (Hypr.options["decoration:rounding"] ?? 0) : 0
+    function option(key: string): var { return Hypr.options[key]; }
+    property real realBorderWidth: onClient ? (option("general:border_size") ?? 1) : 2
+    property real realRounding: onClient ? (option("decoration:rounding") ?? 0) : 0
 
     property real ssx
     property real ssy
@@ -79,48 +80,21 @@ MouseArea {
     property real sw: Math.abs(sx - ex)
     property real sh: Math.abs(sy - ey)
 
-    property list<var> clients: {
-        const mon = Hypr.monitorFor(screen);
-        if (!mon)
-            return [];
+    property var clients: recording || circle ? [] : Hypr.captureRects(screen)
 
-        const special = mon.lastIpcObject?.specialWorkspace;
-        const wsId = special?.name ? special.id : mon.activeWorkspace?.id;
-        if (wsId === undefined)
-            return [];
-
-        return Hypr.toplevelsForWs(wsId).sort((a, b) => {
-            // Pinned first, then fullscreen, then floating, then any other
-            const ac = a?.lastIpcObject;
-            const bc = b?.lastIpcObject;
-            if (!ac || !bc)
-                return !ac - !bc; // Missing IPC last
-            return (bc.pinned - ac.pinned) || ((bc.fullscreen !== 0) - (ac.fullscreen !== 0)) || (bc.floating - ac.floating);
-        });
+    function selectRect(rect: var): void {
+        onClient = true;
+        sx = rect.left;
+        sy = rect.top;
+        ex = rect.right;
+        ey = rect.bottom;
     }
 
     function checkClientRects(x: real, y: real, click=false): void {
         if (recording || circle || saving || loader.closing || (pressed && !click)) return;
-        for (const client of clients) {
-            if (!client)
-                continue;
-
-            const ipc = client.lastIpcObject;
-            if (!ipc?.at || !ipc?.size)
-                continue;
-
-            let {
-                at: [cx, cy],
-                size: [cw, ch]
-            } = ipc;
-            cx -= screen.x;
-            cy -= screen.y;
-            if (cx <= x && cy <= y && cx + cw >= x && cy + ch >= y) {
-                onClient = true;
-                sx = Math.max(0,cx);
-                sy = Math.max(0,cy);
-                ex = Math.min(width,cx+cw);
-                ey = Math.min(height,cy+ch);
+        for (const rect of clients) {
+            if (rect.left <= x && x < rect.right && rect.top <= y && y < rect.bottom) {
+                selectRect(rect);
                 return;
             }
         }
@@ -177,15 +151,8 @@ MouseArea {
             sx = sy = ex = ey = 0;
             return;
         }
-        const ipc = clients[0]?.lastIpcObject;
-        if (ipc?.at && ipc?.size) {
-            const cx = ipc.at[0] - screen.x;
-            const cy = ipc.at[1] - screen.y;
-            onClient = true;
-            sx = cx;
-            sy = cy;
-            ex = cx + ipc.size[0];
-            ey = cy + ipc.size[1];
+        if (clients.length) {
+            selectRect(clients[0]);
         } else {
             sx = screen.width / 2 - 100;
             sy = screen.height / 2 - 100;

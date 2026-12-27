@@ -129,13 +129,10 @@ Scope {
         description:"Circle to Search"
         onPressed:pickerScope.openPicker(true,true,true,"circle")
     }
-    LazyLoader {
+    PickerSession {
         id: root
 
-        property string mode
-        property Picker selection
-        property bool sound
-        function startRecording(): void {
+        onStartRecording: {
             if (!selection || closing || Recorder.busy || ShellState.privateInput) return;
             const box = selection.recordingBox();
             if (!box) return;
@@ -149,13 +146,8 @@ Scope {
                     Recorder.start(args);
             });
         }
-        property bool ocr
-        property bool freeze
-        property bool capturing
-        property bool closing
-        property bool clipboardOnly
 
-        function completeCapture(path: string): void {
+        onCompleteCapture: path => {
             if (ocr) {
                 recognition.mode=mode;
                 recognition.command = ["python3", Paths.toLocalFile(Qt.resolvedUrl("../../assets/ocr.py")), path,mode];
