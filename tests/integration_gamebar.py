@@ -2,6 +2,7 @@
 """Verify game cards with a fullscreen Qt client on Hyprland 0.57.2 in a nested session.
 
 Usage: integration_gamebar.py /path/to/extracted/root
+Set HICS_TEST_RECORD_AUDIO=1 to verify system audio via an isolated PipeWire sink.
 Use matching Hyprland executables and libraries on PATH/LD_LIBRARY_PATH.
 The session and system buses, user files and audio are isolated.
 """
@@ -19,6 +20,32 @@ with tempfile.TemporaryDirectory(prefix='hics-packaged-session-') as name:
  try:
   busconfig=b/'bus.conf';busconfig.write_text('<busconfig><type>session</type><listen>unix:path='+str(b/'bus')+'</listen><auth>EXTERNAL</auth><policy context="default"><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>')
   bus=subprocess.Popen(['dbus-daemon','--nofork','--print-address=1','--config-file='+str(busconfig)],stdout=subprocess.PIPE,text=True);processes.append(bus);env['DBUS_SESSION_BUS_ADDRESS']=bus.stdout.readline().strip()
+  audio_test=os.environ.get("HICS_TEST_RECORD_AUDIO")=="1"
+  if audio_test:
+   # Keep both the server socket and playback entirely inside the fixture.
+   audio_dir=b/"audio"
+   audio_dir.mkdir(mode=0o700)
+   env.update(PIPEWIRE_RUNTIME_DIR=str(audio_dir),PIPEWIRE_REMOTE="pipewire-0",
+              PULSE_RUNTIME_PATH=str(audio_dir),PULSE_SERVER="unix:"+str(audio_dir/"native"))
+   def audio_process(*args):
+    with (b/"audio.log").open("a") as log:
+     processes.append(subprocess.Popen(args,env=env,stdout=log,stderr=log))
+   def audio_wait(condition):
+    deadline=time.monotonic()+6
+    while not condition():
+     assert time.monotonic()<deadline,(b/"audio.log").read_text()[-1500:]
+     time.sleep(.05)
+   audio_process("pipewire")
+   audio_wait(lambda:(audio_dir/"pipewire-0").is_socket())
+   audio_process("wireplumber","-p","policy")
+   audio_process("pipewire-pulse")
+   audio_wait(lambda:(audio_dir/"native").is_socket())
+   def pactl(*args):
+    return subprocess.check_output(["pactl",*args],env=env,text=True,timeout=3).strip()
+   pactl("load-module","module-null-sink","sink_name=hics_test")
+   audio_wait(lambda:"hics_test.monitor" in pactl("list","short","sources"))
+   pactl("set-default-sink","hics_test")
+   audio_wait(lambda:pactl("get-default-sink")=="hics_test")
   with (b/'compositor.log').open('w') as log:comp=subprocess.Popen(['Hyprland','--config',str(entry)],env=env,stdout=log,stderr=subprocess.STDOUT);processes.append(comp)
   for _ in range(120):
    if comp.poll() is not None:raise RuntimeError('compositor exited')
@@ -48,6 +75,7 @@ ShellRoot {
     target:"captureTest"
     function start():void {bar.capture("record","")}
     function region():void {Recorder.start(["-r","20,30 320x180"])}
+    function withSound():void {Recorder.start(["-r","20,30 320x180","-s"])}
     function status():string {return Recorder.commandError || Recorder.lastError || Recorder.state}
     function stop():void {Recorder.stop()}
  }
@@ -152,12 +180,19 @@ app.exec()"""],env=env)
   print("PASS: Game Bar recording and finalized video",stream)
   # Explicit coordinates should start directly, without invoking slurp.
   output=json.loads(ctl("-j","monitors"))[0]
-  ipc("captureTest","region").check_returncode()
+  if audio_test:
+   assert not subprocess.check_output(["ffprobe","-v","error","-select_streams","a","-show_entries","stream=index","-of","csv=p=0",video],timeout=5)
+   audio_process("ffmpeg","-v","error","-re","-f","lavfi","-i","sine=frequency=997:duration=20","-f","pulse","-device","hics_test","fixture")
+   audio_wait(lambda:bool(pactl("list","short","sink-inputs")))
+  ipc("captureTest","withSound" if audio_test else "region").check_returncode()
   try:
    wait(lambda:recording()=="recording")
    region=Path(json.loads(record_cli("--status"))["path"])
    assert region!=video and region.parent==b/"recordings"
    ctl("dispatch","hl.dsp.window.fullscreen({mode='fullscreen'})")
+   if audio_test:
+    audio_wait(lambda:bool(pactl("list","short","source-outputs")))
+    time.sleep(1)  # Collect enough samples to distinguish the test tone from silence.
    wait(focused)
   finally:
    ipc("captureTest","stop").check_returncode()
@@ -166,6 +201,14 @@ app.exec()"""],env=env)
   frame=json.loads(dimensions)["streams"][0]
   assert (frame["width"],frame["height"])==tuple(round(n*output["scale"]) for n in (320,180)),(frame,output["scale"])
   print("PASS: explicit recording region at output scale",frame)
+  if audio_test:
+   import array,cmath
+   samples=array.array("h",subprocess.check_output(["ffmpeg","-v","error","-i",region,"-map","0:a:0","-ac","1","-ar","8000","-f","s16le","-"],timeout=8))
+   basis=[cmath.exp(-2j*cmath.pi*997*i/8000) for i in range(2000)]
+   peaks=[abs(sum(x*y for x,y in zip(samples[j:j+2000],basis)))/1000
+          for j in range(0,len(samples)-1999,2000)]
+   assert len(samples)>3000 and max(peaks)>500,(len(samples),peaks)
+   print("PASS: system audio present only when requested",len(samples),max(samples))
   issues=[line for line in (b/"overlay.log").read_text().splitlines() if "gamebar/" in line]
   assert not issues,issues[:15]
   print("PASS: overlay lifecycle, eight cards, focus and click-through pinned surface")
