@@ -85,6 +85,10 @@ try:
                     }
 ''' + marker, 1))
     if os.environ.get('HICS_TEST_PANEL_PREVIEW'):
+        if os.environ.get('HICS_TEST_NARROW_STRIP'):
+            preview=shell/'modules/bar/popouts/TaskPreview.qml'
+            marker='readonly property real availableWidth:'
+            preview.write_text(preview.read_text().replace(marker,marker+' 210 // '))
         if os.environ.get('HICS_TEST_EMPTY_CAPTURE'):
             preview=shell/'modules/bar/popouts/TaskPreview.qml'
             source=preview.read_text().replace('id: card\n','id: card\n                    property int attempts: 0\n',1)
@@ -932,6 +936,8 @@ ShellRoot {
         assert s['captures']<8,'Offscreen windows still being captured'
         wait(lambda:(v:=state())['framesReady']==v['captures']>0,'Missing visible preview frames')
         strip=s['strip']
+        if os.environ.get('HICS_TEST_NARROW_STRIP'):
+            assert strip['w']==210 and s['captures']==1 and s['previewClose']['x']+s['previewClose']['w']<=strip['x']+strip['w'],s['previewClose']
         move(strip['x']+strip['w']/2,strip['y']+60)
         wait(lambda:state().get('panelOpen'),'Panel closed on hover',2)
         send(pointer,'wheel 0 1')

@@ -6,6 +6,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Widgets
 import Hyprstack.Config
+import Hyprstack.I18n
 import qs.components
 import qs.services
 import qs.utils
@@ -18,8 +19,9 @@ Item {
     readonly property var windows: task?.windows ?? []
 
     // The popup has both an outer screen margin and an inner viewport inset.
-    implicitWidth: Math.min(Math.max(1, popouts.screen.width - Tokens.padding.large * 4),
-        previews.implicitWidth)
+    readonly property real availableWidth: Math.max(1, popouts.screen.width - Tokens.padding.large * 4)
+    readonly property real cardWidth: Math.min(250 * Tokens.scale, availableWidth)
+    implicitWidth: Math.min(availableWidth, previews.implicitWidth)
     implicitHeight: previews.implicitHeight
 
     readonly property bool showing: visible && popouts.hasCurrent && popouts.currentName === "tasks"
@@ -60,7 +62,7 @@ Item {
             enabled: root.showing && strip.contentWidth > strip.width
             onWheel: event => {
                 const delta = event.pixelDelta.x || event.pixelDelta.y ||
-                    (event.angleDelta.x || event.angleDelta.y) / 120 * (250 * Tokens.scale + previews.spacing);
+                    (event.angleDelta.x || event.angleDelta.y) / 120 * (root.cardWidth + previews.spacing);
                 const next = Math.max(0, Math.min(strip.contentWidth - strip.width, strip.contentX - delta));
                 event.accepted = next !== strip.contentX;
                 if (event.accepted) {
@@ -81,13 +83,16 @@ Item {
                     id: card
 
                     required property HyprlandToplevel modelData
+                    required property int index
+                    readonly property bool inViewport: root.showing && strip.width > 0
+                        && x + width > strip.contentX && x < strip.contentX + strip.width
                     readonly property bool minimized: Hypr.isMinimized(modelData)
-                    width: 250 * Tokens.scale
+                    width: root.cardWidth
                     spacing: Tokens.spacing.small
 
                     StyledClippingRect {
-                        width: 250 * Tokens.scale
-                        height: 140 * Tokens.scale
+                        width: root.cardWidth
+                        height: width * 140 / 250
                         radius: Tokens.rounding.medium
                         color: Colours.palette.m3surfaceContainerLowest
                         clip: true
@@ -96,8 +101,7 @@ Item {
                             id: capture
                             objectName: "panelTaskCapture"
                             anchors.fill: parent
-                            requested: root.showing && !!card.modelData?.wayland && strip.width > 0
-                                && card.x + card.width > strip.contentX && card.x < strip.contentX + strip.width
+                            requested: card.inViewport && !!card.modelData?.wayland
                             sourceComponent: ScreencopyView {
                                 captureSource: card.modelData?.wayland ?? null
                                 live: !card.minimized
@@ -107,9 +111,9 @@ Item {
 
                         IconImage {
                             anchors.centerIn: parent
-                            visible: !capture.readyFrame
+                            visible: card.inViewport && !capture.readyFrame
                             implicitSize: 44 * Tokens.scale
-                            source: Icons.getAppIcon(card.modelData?.lastIpcObject.class ?? "", "application-x-executable")
+                            source: visible ? Icons.getAppIcon(card.modelData?.lastIpcObject.class ?? "", "application-x-executable") : ""
                         }
                         MaterialIcon {
                             anchors.bottom: parent.bottom
@@ -132,7 +136,8 @@ Item {
 
                     StyledText {
                         width: parent.width
-                        textFormat: Text.PlainText; text: card.modelData?.title ?? ""
+                        textFormat: Text.PlainText
+                        text: card.modelData?.title.trim() || Tr.tr("Window %1").arg(card.index + 1)
                         elide: Text.ElideRight
                         font: Tokens.font.body.small
                     }
