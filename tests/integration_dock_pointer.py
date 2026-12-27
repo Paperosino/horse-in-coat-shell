@@ -31,6 +31,10 @@ with tempfile.TemporaryDirectory(prefix='hics-dock-pointer-') as directory:
     probe=probe.replace('id: root','id: root; readonly property int closePid: (raisedInput.pressedAction?.operation === "close" ? raisedInput.pressedAction.window?.lastIpcObject?.pid : null) ?? (raisedInput.pressed ? -1 : 0)',1)
     probe=probe.replace('id: root','id: root; property int lastActionPid: 0',1)
     probe=probe.replace('Hypr.windowAction(operation, window);','root.lastActionPid = window.lastIpcObject.pid; Hypr.windowAction(operation, window);')
+    # Simulate space and source loss without disturbing pointer focus.
+    probe=probe.replace('id: windowPreview','id: windowPreview; property bool cramped: false; property bool noSource: false',1)
+    probe=probe.replace('readonly property bool fits: width >= 120','readonly property bool fits: !cramped && width >= 120')
+    probe=probe.replace('active: !!targetWindow?.wayland','active: !windowPreview.noSource && !!targetWindow?.wayland')
     dock_source.write_text(probe)
     (base/'config/hics').mkdir(parents=True)
     (base/'config/hics/dock.json').write_text(json.dumps(dict(enabled=True, position='bottom', iconSize=44)))
@@ -84,6 +88,10 @@ ShellRoot {
   if(text()==="badge-read")Notifs.markAllRead();
   if(text().startsWith("clipboard"))win.screenState.clipboard=true;
   const dock=ShellState.componentsFor(win.screen)?.panels?.dock;
+  if(dock && text()==="cramped")dock.previewSurface.cramped=true;
+  if(dock && text()==="spacious")dock.previewSurface.cramped=false;
+  if(dock && text()==="lost")dock.previewSurface.noSource=true;
+  if(dock && text()==="restored")dock.previewSurface.noSource=false;
   if(dock && text()==="last")dock.motionButtons[dock.motionButtons.length-1].forceActiveFocus(Qt.TabFocusReason);
   if(dock && text()==="first")dock.motionButtons[0].forceActiveFocus(Qt.BacktabFocusReason);
   if(dock && text()==="compact"){dock.maxWidth=64;dock.maxHeight=64;}
@@ -100,10 +108,11 @@ ShellRoot {
   const closeItems=[],quitItems=[];
   root.find(dock.menuSurface,"dockCloseWindow",closeItems);
   root.find(dock.menuSurface,"dockForceQuit",quitItems);
+  const fallback=[];root.find(dock.previewSurface,"dockPreviewFallback",fallback);
   const browsers=[];root.find(dock,"browserFixture",browsers);
   const choice=browsers[0]?.currentItem;
   status.setText(JSON.stringify({menuReady:dock.menuSurface.progress===1,appActions:actionItems.map(item=>root.box(item)),cycle:DockConf.cycleWindows,lastActionPid:dock.lastActionPid,nextPid:dock.motionButtons[0]?.clickAction()?.window?.lastIpcObject?.pid,closePid:dock.closePid,hoverSlot:dock.motionButtons.indexOf(dock.pointerTask),offset:dock.testScroll.offset,limit:dock.testScroll.limit,menuFocus:dock.menuSurface.activeFocus,dockFocus:win.dockMenuFocus,ownsMenu:!!dock.menuTask,scans:dock.targetScans,shown:dock.visible,hidden:dock.hiddenFraction,edge:root.box(dock.parent.dockEdge),choice:choice ? root.box(choice) : null,query:browsers[0]?.search.text,overview:Overview.active,started:Overview.nativeStarted,selected:Overview.selectedWorkspace,screenSize:{w:win.width,h:win.height},key:dock.testKey,clicks:dock.testClicks,presses:dock.testPresses,cancels:dock.testCancels,dockWidth:dock.width,wavePosition:dock.wavePosition,hoverAmount:dock.hoverAmount,dockBox:root.box(dock),membraneShapes:dock.membraneShapes,membraneBounds:dock.membraneBounds,clipboard:win.screenState.clipboard,clipboardBox:root.box(ShellState.componentsFor(win.screen).panels.clipboard),listOpen:dock.listOpen,open:dock.menuOpen,warm:dock.previewWarm,hover:!!dock.hoveredWindow,preview:dock.previewSurface.visible,
-   captureGeometry:captures[0]?root.box(captures[0]):null,hasContent:captures[0]?.hasContent??false,sourceSize:captures[0]?.sourceSize??null,source:!!dock.previewWindow?.wayland,previewReveal:dock.previewSurface.reveal,previewTitle:dock.previewWindow?.title??"",clocks:clocks.map(c=>root.box(c)),previewBox:root.box(dock.previewSurface),menu:root.box(dock.menuSurface),
+   fallbackReady:fallback[0]?.status===Image.Ready,captureGeometry:captures[0]?root.box(captures[0]):null,hasContent:captures[0]?.hasContent??false,sourceSize:captures[0]?.sourceSize??null,source:!!dock.previewWindow?.wayland,previewReveal:dock.previewSurface.reveal,previewTitle:dock.previewWindow?.title??"",clocks:clocks.map(c=>root.box(c)),previewBox:root.box(dock.previewSurface),menu:root.box(dock.menuSurface),
    appsButtons:appsButtons.map(b=>Object.assign(root.box(b),{wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),
    focusedClose:closeItems.findIndex(b=>b.keyFocused),focusedQuit:quitItems.findIndex(b=>b.keyFocused),
    buttons:buttons.map(b=>Object.assign(root.box(b),{visualInfo:root.visualInfo(b),badgeCount:b.badgeCount,key:b.modelData,identity:b.testIdentity,windowCount:b.windows.length,wave:b.wave,scale:b.visualScale,center:b.visual.mapToItem(win.contentItem,b.width/2,b.height/2),visual:root.box(b.visual)})),focusedTitle:titles.findIndex(t=>t.keyFocused),titleNames:titles.map(t=>t.text),titles:titles.map(t=>root.box(t))}));
@@ -548,6 +557,16 @@ ShellRoot {
             title=menu['titles'][0]
             send('move',title['x']+30,title['y']+title['h']/2)
             wait_for(lambda s:s.get('hasContent'),4)
+            control.write_text('cramped')
+            wait_for(lambda s:s.get('previewReveal')==0 and not s.get('captureGeometry'),3)
+            control.write_text('spacious')
+            wait_for(lambda s:s.get('hasContent'),4)
+            print('PASS: capture resumes when space returns without pointer motion',flush=True)
+            control.write_text('lost')
+            wait_for(lambda s:not s.get('captureGeometry') and s.get('fallbackReady'),3)
+            control.write_text('restored')
+            wait_for(lambda s:s.get('hasContent') and not s.get('fallbackReady'),4)
+            print('PASS: missing capture source shows an icon until frames resume',flush=True)
             control.write_text('noPreview')
             wait_for(lambda s:s.get('open') and not s.get('preview') and not s.get('captureGeometry'))
             assert not json.loads((base/'config/hics/dock.json').read_text())['windowPreviews']

@@ -1146,7 +1146,8 @@ Item {
         id: windowPreview
         readonly property bool requested: root.previewsAllowed && !!root.previewWindow && taskMenu.visible && fits
         property var heldWindow: null
-        property var requestedWindow: root.previewWindow
+        // The same hovered client can become displayable again after a resize.
+        readonly property var requestedWindow: requested ? root.previewWindow : null
         property real contentOpacity: 1
         onRequestedWindowChanged: if (requestedWindow) {
             heldWindow = requestedWindow;
@@ -1194,18 +1195,19 @@ Item {
                             ? windowPreview.heldWindow : null
                         property bool retried: false
                         property bool resetting: false
+                        readonly property bool readyFrame: (item as ScreencopyView)?.hasContent ?? false
                         onTargetWindowChanged: {
                             retried = false;
-                            retryCapture.stop();
-                            if (targetWindow) retryCapture.restart();
+                            if (retryCapture.running) retryCapture.restart();
                         }
                         active: !!targetWindow?.wayland && !resetting
                         // A compositor handoff can end the first capture before a frame arrives.
                         Timer {
                             id: retryCapture
+                            running: captureLoader.active && !captureLoader.retried && !captureLoader.readyFrame
                             interval: 600
                             onTriggered: {
-                                if (!captureLoader.active || captureLoader.retried || (captureLoader.item as ScreencopyView)?.hasContent) return;
+                                if (!captureLoader.active || captureLoader.retried || captureLoader.readyFrame) return;
                                 captureLoader.retried = true;
                                 captureLoader.resetting = true;
                                 Qt.callLater(() => captureLoader.resetting = false);
@@ -1216,15 +1218,16 @@ Item {
                             captureSource: windowPreview.heldWindow?.wayland ?? null
                             live: !!windowPreview.heldWindow && !Hypr.isMinimized(windowPreview.heldWindow)
                             constraintSize: Qt.size(320, 180)
-                            Image {
-                                anchors.centerIn: parent
-                                width: 48 * Tokens.scale
-                                height: width
-                                visible: !parent.hasContent
-                                source: taskMenu.selectedTask?.iconSource ?? ""
-                                fillMode: Image.PreserveAspectFit
-                            }
                         }
+                    }
+                    Image {
+                        objectName: "dockPreviewFallback"
+                        anchors.centerIn: parent
+                        width: Math.min(48 * Tokens.scale, parent.width, parent.height)
+                        height: width
+                        visible: !!captureLoader.targetWindow && !captureLoader.readyFrame
+                        source: visible ? (taskMenu.selectedTask?.iconSource || Quickshell.iconPath("application-x-executable")) : ""
+                        fillMode: Image.PreserveAspectFit
                     }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (windowPreview.requested && windowPreview.heldWindow && taskMenu.selectedTask.windows?.includes(windowPreview.heldWindow)) taskMenu.selectedTask.act("dock-activate", windowPreview.heldWindow); } }
                 }
