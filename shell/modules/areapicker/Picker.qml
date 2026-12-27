@@ -37,7 +37,6 @@ MouseArea {
     readonly property bool recording: loader.mode === "area" || loader.mode === "areaAudio"
     readonly property bool selected: recording && loader.selection === root
     property bool movingBox: false
-    property bool spaceHeld: false
     property point lastPointer
     function recordingBox(): string {
         if (!selected || sw < 4 || sh < 4) return "";
@@ -53,6 +52,21 @@ MouseArea {
         ey += dy;
         ssx = sx;
         ssy = sy;
+    }
+    function adjustBox(dx: real, dy: real, resize: bool): void {
+        if (pressed || loader.closing) return;
+        if (!resize) {
+            translateBox(dx, dy);
+            return;
+        }
+        // Normalize a reverse drag before adjusting the lower-right corner.
+        const left = rsx, top = rsy;
+        const right = Math.min(width, left + Math.max(4, sw + dx));
+        const bottom = Math.min(height, top + Math.max(4, sh + dy));
+        sx = ssx = left;
+        sy = ssy = top;
+        ex = right;
+        ey = bottom;
     }
     property bool choosing:false
     property var points:[]
@@ -165,7 +179,7 @@ MouseArea {
         dragging=false;
         if (recording) {
             lastPointer = Qt.point(event.x, event.y);
-            movingBox = selected && (spaceHeld || (event.x >= rsx && event.x <= rsx + sw
+            movingBox = selected && (loader.spaceHeld || (event.x >= rsx && event.x <= rsx + sw
                                                   && event.y >= rsy && event.y <= rsy + sh));
             if (movingBox) return;
             if (loader.selection) loader.selection.clearBox();
@@ -194,7 +208,7 @@ MouseArea {
             return;
 
         if (recording) {
-            if (movingBox || (spaceHeld && dragging)) {
+            if (movingBox || (loader.spaceHeld && dragging)) {
                 translateBox(event.x - lastPointer.x, event.y - lastPointer.y);
             } else if (dragging) {
                 ex = Math.max(0, Math.min(width, event.x));
@@ -239,7 +253,7 @@ MouseArea {
                 const dx = x - lastPointer.x;
                 const dy = y - lastPointer.y;
                 lastPointer = Qt.point(x, y);
-                if (movingBox || (spaceHeld && dragging)) {
+                if (movingBox || (loader.spaceHeld && dragging)) {
                     translateBox(dx, dy);
                     return;
                 }
@@ -270,20 +284,21 @@ MouseArea {
         if (!recording) return;
         const target = loader.selection;
         const step = (event.modifiers & Qt.ShiftModifier) ? 10 : 1;
+        const resize = !!(event.modifiers & Qt.ControlModifier);
         switch (event.key) {
-        case Qt.Key_Space: spaceHeld = true; break;
+        case Qt.Key_Space: loader.spaceHeld = true; break;
         case Qt.Key_Enter: if (!event.isAutoRepeat) loader.startRecording(); break;
-        case Qt.Key_Left: target?.translateBox(-step, 0); break;
-        case Qt.Key_Right: target?.translateBox(step, 0); break;
-        case Qt.Key_Up: target?.translateBox(0, -step); break;
-        case Qt.Key_Down: target?.translateBox(0, step); break;
+        case Qt.Key_Left: target?.adjustBox(-step, 0, resize); break;
+        case Qt.Key_Right: target?.adjustBox(step, 0, resize); break;
+        case Qt.Key_Up: target?.adjustBox(0, -step, resize); break;
+        case Qt.Key_Down: target?.adjustBox(0, step, resize); break;
         default: return;
         }
         event.accepted = true;
     }
     Keys.onReleased: event => {
         if (recording && event.key === Qt.Key_Space && !event.isAutoRepeat) {
-            spaceHeld = false;
+            loader.spaceHeld = false;
             event.accepted = true;
         }
     }
@@ -448,7 +463,7 @@ MouseArea {
                         Layout.minimumWidth: 0
                         wrapMode: Text.Wrap
                         text: root.recording ? (root.selected
-                            ? Math.floor(root.sw) + " × " + Math.floor(root.sh) + " · " + Tr.tr("Drag to move. Arrows adjust by 1, Shift by 10. Enter starts recording.")
+                            ? Math.floor(root.sw) + " × " + Math.floor(root.sh) + " · " + Tr.tr("Arrows move. Ctrl + arrows resize. Shift changes the step to 10. Enter starts recording.")
                             : Tr.tr("Drag to select an area. Hold Space while dragging to move it. Esc cancels."))
                             : root.choosing ? Tr.tr("Send to Lens uploads the outlined rectangle to Google. Text search sends recognized text.")
                             : Tr.tr("Circle an area or drag diagonally. Escape cancels.")

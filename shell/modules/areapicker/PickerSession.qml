@@ -4,6 +4,7 @@ import Quickshell
 LazyLoader {
     property string mode
     property Picker selection
+    property bool spaceHeld
     property bool sound
     property bool ocr
     property bool freeze

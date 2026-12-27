@@ -28,6 +28,7 @@ Scope {
         if (root.active || clipboardCopy.pending)
             return;
         root.selection = null;
+        root.spaceHeld = false;
         root.sound = mode === "areaAudio";
         root.mode=mode;
         root.ocr = recognize;
@@ -133,7 +134,7 @@ Scope {
         id: root
 
         onStartRecording: {
-            if (!selection || closing || Recorder.busy || ShellState.privateInput) return;
+            if (!selection || selection.pressed || closing || Recorder.busy || ShellState.privateInput) return;
             const box = selection.recordingBox();
             if (!box) return;
             const args = ["-r", box];

@@ -15076,8 +15076,8 @@ msgid "Without sound"
 msgstr "Без звука"
 
 #: modules/areapicker/Picker.qml
-msgid "Drag to move. Arrows adjust by 1, Shift by 10. Enter starts recording."
-msgstr "Перетащите рамку или сдвигайте стрелками. Shift + стрелки — шаг 10. Enter — начать запись."
+msgid "Arrows move. Ctrl + arrows resize. Shift changes the step to 10. Enter starts recording."
+msgstr "Стрелки — перемещение. Ctrl + стрелки — размер. Shift — шаг 10. Enter — начать запись."
 
 #: modules/areapicker/Picker.qml
 msgid "Drag to select an area. Hold Space while dragging to move it. Esc cancels."
