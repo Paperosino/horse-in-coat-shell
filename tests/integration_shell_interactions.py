@@ -641,6 +641,16 @@ ShellRoot {
         wait(lambda:window(a)['workspace']['id']==2 and json.loads(ctl('-j','activeworkspace'))['id']==2,
              'Re-enabling follow had no effect',3)
         print('PASS: live workspace follow option keeps focus with the remaining client or follows the transferred one')
+        follow_moves(False)
+        def move_inspected(identity):
+            args=','.join(json.dumps(arg) for arg in ('move-desktop:1',window(b)['address'],identity))
+            ctl('repl','hyprstack_layouts.action('+args+')')
+        move_inspected(window(a)['stableId'])
+        assert window(b)['workspace']['id']==2,'Stale inspector moved another window'
+        move_inspected(window(b)['stableId'])
+        wait(lambda:window(b)['workspace']['id']==1 and window(a)['workspace']['id']==2
+             and json.loads(ctl('-j','activeworkspace'))['id']==2,'Inspector ignored target or follow preference',3)
+        print('PASS: inspector move validates identity and respects stay-on-desktop')
         raise SystemExit(0)
     if os.environ.get("HICS_TEST_WINDOW_PRIVACY"):
         wait(lambda:state()["snapReady"]==2,"Missing clients")

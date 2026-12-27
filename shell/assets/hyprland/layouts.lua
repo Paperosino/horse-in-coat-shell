@@ -2504,13 +2504,16 @@ function layouts.move_relative(direction)
     end
 end
 
-function layouts.move(number, follow)
+local function move_window_to_slot(window, number, follow)
     if layouts.mode() == "canvas" then return end
-    local window = hl.get_active_window()
     local monitor = window and window.monitor or hl.get_active_monitor()
     if not window or not monitor or window.pinned or number < 1 then return end
     if per_monitor and number > workspace_count and not (desktop_slots[monitor.name] or {})[tostring(number)] then return end
     move_to_desktop(window, monitor, layouts.workspace_target(number, monitor), follow)
+end
+
+function layouts.move(number, follow)
+    move_window_to_slot(hl.get_active_window(), number, follow)
 end
 
 function layouts.restore_window(window, focus)
@@ -2600,6 +2603,18 @@ function layouts.action(operation, address, stable_id)
     end
     if operation == "close" then
         hl.dispatch(hl.dsp.window.close({ window = window }))
+        return
+    end
+    if operation == "toggle-pin" then
+        if window.floating then
+            hl.dispatch(hl.dsp.window.pin({ window = window, action = window.pinned and "disable" or "enable" }))
+        end
+        return
+    end
+    local destination = type(operation) == "string" and operation:match("^move%-desktop:(%d+)$")
+    if destination then
+        local number = tonumber(destination)
+        if number <= 2147483647 then move_window_to_slot(window, number, preferences.followWorkspaceMove ~= false) end
         return
     end
     if operation == "toggle-floating" then layouts.toggle_floating(window); return end
