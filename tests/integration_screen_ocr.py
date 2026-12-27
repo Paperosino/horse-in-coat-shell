@@ -22,8 +22,10 @@ with tempfile.TemporaryDirectory(prefix="ocr-fixture-") as tmp:
  cfg.write_text(rule+"\nhl.config({animations={enabled=false}})\n"+'hl.monitor({output="WAYLAND-1",mode="1280x720@60",position="0x0",scale=1})\n')
  shell=d/'shell'
  shutil.copytree('/usr/share/hics/shell',shell,symlinks=True)
- for file in ['assets/ocr.py','modules/areapicker/AreaPicker.qml','modules/areapicker/Picker.qml','modules/areapicker/RopeFrame.qml','services/Overview.qml','services/OverviewLayout.js','services/Hypr.qml','modules/bar/components/workspaces/Workspaces.qml','modules/bar/components/workspaces/Workspace.qml']:
+ for file in ['assets/ocr.py','modules/areapicker/AreaPicker.qml','modules/areapicker/PickerSession.qml','modules/areapicker/Picker.qml','modules/areapicker/RopeFrame.qml','services/Overview.qml','services/OverviewLayout.js','services/Hypr.qml','modules/bar/components/workspaces/Workspaces.qml','modules/bar/components/workspaces/Workspace.qml']:
   shutil.copy(root/'shell'/file,shell/file)
+ area=shell/'modules/areapicker/AreaPicker.qml'
+ area.write_text(area.read_text().replace('Recorder.start(args);','console.error("Unexpected recording start");'))
  picker=shell/'modules/areapicker/Picker.qml'
  source=picker.read_text().replace('Choice { icon: "search"; text: Tr.tr("Search text")','Choice { id:searchButton; icon: "search"; text: Tr.tr("Search text")')
  source=source.replace('icon: "cloud_upload"; text: Tr.tr("Send to Lens")','id:uploadButton; icon: "cloud_upload"; text: Tr.tr("Send to Lens")')
@@ -32,6 +34,15 @@ with tempfile.TemporaryDirectory(prefix="ocr-fixture-") as tmp:
  picker.write_text(source.replace("    focus: true", """    IpcHandler {
         target:"fixture"
         function region():string {return root.recordingBox()}
+        function limits():bool {
+            root.adjustBox(-100000,-100000,true)
+            if (root.sw!==4 || root.sh!==4) return false
+            root.adjustBox(100000,100000,false)
+            if (root.rsx+root.sw!==root.width || root.rsy+root.sh!==root.height) return false
+            root.adjustBox(-100000,-100000,false)
+            root.adjustBox(100000,100000,true)
+            return root.rsx===0 && root.rsy===0 && root.sw===root.width && root.sh===root.height
+        }
         function audio():bool {return root.loader.sound}
         function cancel():void {closeAnim.start()}
         function captured():bool {return root.frameReady && root.opacity>0.95}
@@ -71,6 +82,9 @@ ShellRoot {
  for flag,name in [('client-header','virtual-pointer.h'),('private-code','virtual-pointer-protocol.c')]:
   sp.run(['wayland-scanner',flag,root/'tests/fixtures/wlr-virtual-pointer-unstable-v1.xml',d/name],check=True)
  sp.run(['cc',root/'tests/fixtures/virtual-pointer.c',d/'virtual-pointer-protocol.c','-I',d,'-lwayland-client','-o',d/'pointer'],check=True)
+ for flag,name in [('client-header','virtual-keyboard.h'),('private-code','virtual-keyboard-protocol.c')]:
+  sp.run(['wayland-scanner',flag,root/'tests/fixtures/virtual-keyboard.xml',d/name],check=True)
+ sp.run(['cc',root/'tests/fixtures/virtual-keyboard-stream.c',d/'virtual-keyboard-protocol.c','-I',d,'-lwayland-client','-lxkbcommon','-o',d/'keyboard'],check=True)
  def wait(fn):
   end=time.monotonic()+9
   while time.monotonic()<end:
@@ -150,16 +164,46 @@ ShellRoot {
    return selection.width>300 and selection.getextrema()[1]>220
   wait(captured_region)
   assert not list(d.glob("hics-freeze-*.png"))
+  keyboard=sp.Popen([d/'keyboard'],env=env,stdin=sp.PIPE,stdout=sp.PIPE,text=True)
+  procs.append(keyboard)
+  assert keyboard.stdout.readline().strip()=='ready'
+  def key(code,mods=0):
+   for line in (f'modifiers {mods}',f'key {code} 1',f'key {code} 0','modifiers 0'):
+    keyboard.stdin.write(line+'\n');keyboard.stdin.flush()
+    assert keyboard.stdout.readline().strip()=='ok'
   for action in ("recordArea", "recordAreaAudio"):
-   select(action, "move 248 260\nbutton 272 1\nmove 824 450\nbutton 272 0\n")
+   start,end=("248 260","824 450") if action=="recordArea" else ("824 450","248 260")
+   select(action, f"move {start}\nbutton 272 1\nmove {end}\nbutton 272 0\n")
    box=wait(lambda:fixture("region"))
    assert fixture("audio")==("true" if action=="recordAreaAudio" else "false")
-   sp.run([d/'pointer'],env=env,input="move 330 352\nbutton 272 1\nmove 380 382\nbutton 272 0\n",text=True,check=True,timeout=3)
+   with sp.Popen([d/'pointer'],env=env,stdin=sp.PIPE,stdout=sp.PIPE,text=True) as pointer:
+    assert pointer.stdout.readline().strip()=='ready'
+    def point(line):
+     pointer.stdin.write(line+'\n');pointer.stdin.flush()
+     assert pointer.stdout.readline().strip()=='ok'
+    point('move 330 352')
+    point('button 272 1')
+    wait(lambda:fixture("marked")=="true")
+    key(28) # Enter cannot commit a drag in progress.
+    point('move 380 382')
+    point('button 272 0')
+    pointer.stdin.close()
+    pointer.wait(timeout=3)
    moved=wait(lambda:(value:=fixture("region")) and value!=box and value)
    assert moved.split()[1]==box.split()[1],(box,moved)
-   fixture("cancel")
+   origin,size=moved.split()
+   w,h=map(int,size.split('x'))
+   key(106,4) # Ctrl+Right
+   wait(lambda:fixture("region")==f"{origin} {w+1}x{h}")
+   key(103,5) # Ctrl+Shift+Up
+   wait(lambda:fixture("region")==f"{origin} {w+1}x{h-10}")
+   x,y=map(int,origin.split(','))
+   key(105,1) # Shift+Left
+   wait(lambda:fixture("region")==f"{x-10},{y} {w+1}x{h-10}")
+   assert fixture('limits')=='true'
+   key(1)
    wait(lambda:not ready())
-  print("PASS: recording waits for confirmation, carries audio selection and moves without resizing")
+  print("PASS: forward and reverse recording boxes, Enter during drag, audio, Ctrl resize, Shift step and Escape")
   print("PASS: QR copy, confirmed freehand text search and Lens clipboard with mock browser")
  finally:
   for p in reversed(procs):
