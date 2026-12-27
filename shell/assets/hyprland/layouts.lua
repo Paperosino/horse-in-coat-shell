@@ -523,7 +523,9 @@ function layouts.desktop_state(monitor, action, specials)
             local record = record_for(w)
             local hidden = record and record.minimized
             local id = hidden and tonumber(hidden.workspace) or (not w.workspace.special and layouts.workspace_id(w.workspace))
-            if id then
+            -- Minimize temporarily unpins the surface for private storage.
+            -- It still belongs to the output, not the old numbered desktop.
+            if id and not (hidden and hidden.pinned) then
                 used[id] = true
                 if (hidden and hidden.monitor == name) or (not hidden and w.monitor == monitor) then occupied[id] = true end
             end
@@ -1833,6 +1835,10 @@ local function overview_workspace(window, hidden, monitor)
         if not layout_workspace(ws) then return nil end
         return layouts.workspace_id(ws), ws
     end
+    if hidden.pinned and monitor.active_workspace then
+        local current = monitor.active_workspace
+        return layouts.workspace_id(current), current
+    end
     local original = tostring(hidden.workspace):match("^name:(special:.*)$")
     if original then
         local ws = {special = true, name = original}
@@ -1938,7 +1944,7 @@ function layouts.merge_desktop(monitor, source, destination)
         local record = record_for(window)
         local hidden = record and record.minimized
         if window.mapped and not window.pinned and window.workspace and
-            ((hidden and hidden.monitor == name and tonumber(hidden.workspace) == source) or
+            ((hidden and not hidden.pinned and hidden.monitor == name and tonumber(hidden.workspace) == source) or
             (not hidden and window.monitor == monitor and window.workspace.id == source)) then
             if record and record.fullscreen_space then return false end
             moves[#moves+1] = {window=window, record=record, hidden=hidden}
@@ -2140,7 +2146,7 @@ function layouts.overview_drag_drop(source_address, target_address, target_works
     if not source or not source.mapped or not monitor or source.pinned then return false end
     local source_record = record_for(source)
     local hidden = source_record and source_record.minimized
-    if (hidden and hidden.monitor ~= name) or (not hidden and source.monitor ~= monitor) then return false end
+    if (hidden and (hidden.pinned or hidden.monitor ~= name)) or (not hidden and source.monitor ~= monitor) then return false end
     if source_identity and not windowIdentity.same(source_identity, source.stable_id) then return false end
     local origin = overview_workspace(source, hidden, monitor)
     if not origin or (expected_origin ~= nil and tonumber(expected_origin) ~= origin) then return false end

@@ -27,7 +27,7 @@ StyledClippingRect {
         const ids = new Set();
         for (const t of Hypr.toplevels.values) {
             const hidden = Hypr.windowState(t).minimized;
-            if (!t.workspace || t.lastIpcObject?.pinned || Hypr.isToplevelIgnored(t, GlobalConfig.bar.workspaces.ignoredTags)) continue;
+            if (!t.workspace || hidden?.pinned || t.lastIpcObject?.pinned || Hypr.isToplevelIgnored(t, GlobalConfig.bar.workspaces.ignoredTags)) continue;
             if (!all && (hidden ? hidden.monitor !== monitor?.name : t.workspace.monitor !== monitor)) continue;
             // A minimized window lives on a private special workspace.
             // Only its numeric home belongs in the ordinary strip.

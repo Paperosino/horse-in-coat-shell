@@ -304,7 +304,8 @@ Singleton {
     }
 
     function toplevelsForWs(ws: int, ignoredTags = []): list<HyprlandToplevel> {
-        return toplevels.values.filter(t => t.workspace && homeId(t) === ws && !isToplevelIgnored(t, ignoredTags));
+        return toplevels.values.filter(t => t.workspace && !t.lastIpcObject.pinned
+            && !windowState(t).minimized?.pinned && homeId(t) === ws && !isToplevelIgnored(t, ignoredTags));
     }
 
     function isToplevelIgnored(toplevel: HyprlandToplevel, ignoredTags = []): bool {
