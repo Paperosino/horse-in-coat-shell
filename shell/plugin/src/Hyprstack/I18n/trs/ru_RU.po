@@ -9139,6 +9139,9 @@ msgstr "Обычное"
 msgid "Maximized"
 msgstr "Развёрнутое"
 
+msgid "All windows of this process will close. Unsaved changes may be lost."
+msgstr "Все окна этого процесса закроются. Несохранённые изменения могут быть потеряны."
+
 msgid "Force quit"
 msgstr "Завершить принудительно"
 

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
@@ -12,11 +13,17 @@ ColumnLayout {
 
     required property var client
     property bool moveToWsExpanded
+    property bool confirming: false
+    readonly property bool canMove: !!client && !client.lastIpcObject.pinned && Hypr.layoutMode !== "canvas"
+    onClientChanged: confirming = false
+    onVisibleChanged: if (!visible) confirming = false
+    onCanMoveChanged: if (!canMove) moveToWsExpanded = false
 
     anchors.fill: parent
     spacing: Tokens.spacing.small
 
     RowLayout {
+        visible: root.canMove
         Layout.topMargin: Tokens.padding.large
         Layout.leftMargin: Tokens.padding.large
         Layout.rightMargin: Tokens.padding.large
@@ -60,6 +67,10 @@ ColumnLayout {
 
     GridLayout {
         id: wsGrid
+        readonly property var output: root.client?.monitor ?? Hypr.focusedMonitor
+        readonly property int currentNumber: Hypr.workspaceNumber(root.client?.workspace?.id ?? 1, output)
+        readonly property int firstNumber: Hypr.perMonitorWorkspaces ? 1 : Math.floor((Math.max(1, currentNumber) - 1) / 10) * 10 + 1
+        visible: root.canMove && opacity > 0
 
         Layout.fillWidth: true
         Layout.leftMargin: Tokens.padding.large
@@ -98,12 +109,14 @@ ColumnLayout {
 
             Button {
                 required property int index
-                readonly property int number: (Hypr.perMonitorWorkspaces ? 0 : Math.floor((Hypr.activeWsId - 1) / 10) * 10) + index + 1
-                readonly property int wsId: Hypr.workspaceTarget(number, Hypr.focusedMonitor)
-                readonly property bool isCurrent: root.client?.workspace.id === wsId
+                readonly property int number: wsGrid.firstNumber + index
+                readonly property int wsId: Hypr.workspaceTarget(number, wsGrid.output)
+                readonly property bool isCurrent: root.client?.workspace?.id === wsId
 
                 onClicked: {
-                    Hypr.dispatch(Hypr.usingLua ? `hl.dsp.window.move({ window = "address:0x${root.client?.address}", workspace = "${wsId}", follow = true })` : `movetoworkspace ${wsId},address:0x${root.client?.address}`);
+                    if (!root.canMove || isCurrent) return;
+                    if (Hypr.usingLua) Hypr.windowAction("move-desktop:" + number, root.client);
+                    else Hypr.dispatch(`movetoworkspace ${wsId},address:0x${root.client.address}`);
                 }
 
                 color: isCurrent ? Colours.tPalette.m3surfaceContainerHighest : Colours.palette.m3tertiaryContainer
@@ -145,16 +158,53 @@ ColumnLayout {
                 color: Colours.palette.m3secondaryContainer
                 foregroundColor: Colours.palette.m3onSecondaryContainer
                 text: root.client?.lastIpcObject.pinned ? Tr.tr("Unpin") : Tr.tr("Pin")
-                onClicked: Hypr.dispatch(Hypr.usingLua ? `hl.dsp.window.pin({ window = "address:0x${root.client?.address}" })` : `pin address:0x${root.client?.address}`)
+                onClicked: {
+                    if (Hypr.usingLua) Hypr.windowAction("toggle-pin", root.client);
+                    else Hypr.dispatch(`pin address:0x${root.client?.address}`);
+                }
             }
         }
 
         Button {
-            Layout.columnSpan: root.client?.lastIpcObject.floating ? actions.columns : 1
+            objectName: "inspectorClose"
+            text: Tr.tr("Close window")
+            color: Colours.palette.m3secondaryContainer
+            foregroundColor: Colours.palette.m3onSecondaryContainer
+            onClicked: {
+                if (Hypr.usingLua) Hypr.windowAction("close", root.client);
+                else if (root.client) Hypr.dispatch(`closewindow address:0x${root.client.address}`);
+            }
+        }
+
+        Button {
+            objectName: "inspectorForce"
+            visible: Hypr.usingLua && !!root.client && Number(root.client.lastIpcObject.pid) !== Quickshell.processId
             color: Colours.palette.m3errorContainer
             foregroundColor: Colours.palette.m3onErrorContainer
-            text: Tr.tr("Kill")
-            onClicked: Hypr.dispatch(Hypr.usingLua ? `hl.dsp.window.kill({ window = "address:0x${root.client?.address}" })` : `killwindow address:0x${root.client?.address}`)
+            text: root.confirming ? Tr.tr("Cancel") : Tr.tr("Force quit")
+            onClicked: root.confirming = !root.confirming
+        }
+
+        StyledText {
+            visible: root.confirming
+            Layout.fillWidth: true
+            Layout.columnSpan: actions.columns
+            wrapMode: Text.Wrap
+            text: Tr.tr("All windows of this process will close. Unsaved changes may be lost.")
+        }
+
+        Button {
+            objectName: "inspectorConfirm"
+            visible: root.confirming
+            Layout.columnSpan: actions.columns
+            color: Colours.palette.m3error
+            foregroundColor: Colours.palette.m3onError
+            text: Tr.tr("Force quit")
+            onClicked: {
+                if (!root.confirming || !root.client) return;
+                root.confirming = false;
+                Hypr.windowAction("force-quit", root.client);
+            }
         }
     }
 

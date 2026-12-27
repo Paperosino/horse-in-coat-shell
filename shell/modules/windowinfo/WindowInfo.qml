@@ -75,7 +75,7 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             contentWidth: width
             contentHeight: column.implicitHeight
-            onContentHeightChanged: if (buttons.moveToWsExpanded && !moving)
+            onContentHeightChanged: if ((buttons.moveToWsExpanded || buttons.confirming) && !moving)
                 contentY = Math.max(0, contentHeight - height)
             ScrollBar.vertical: ScrollBar {}
 
