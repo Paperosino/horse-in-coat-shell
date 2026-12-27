@@ -107,6 +107,8 @@ try:
         (history/duplicate).write_bytes(payload)
         (history/entries[0]['id']).write_bytes(b'x'*(1024*1024+1))
     (history/'index.json').write_text(json.dumps(dict(entries=entries)))
+    if os.environ.get('HICS_TEST_INSPECTOR_SLOTS'):
+        (base/'config/hics/workspaces.json').write_text(json.dumps({'count':10,'per_monitor':True,'monitor_bases':{'WAYLAND-1':0}}))
     (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
     (base/'config/hics/dock.json').write_text('{"enabled":true,"position":"bottom","iconSize":44}')
     (base/'config/hics/shell.json').write_text('{"bar":{"statusIcons":[{"id":"audio","enabled":true}]}}')
@@ -442,7 +444,8 @@ ShellRoot {
     const panel=ShellState.componentsFor(win.screen).panels.popouts.winfo;
     const button=find(panel,"inspector"+name);
     if(!button?.visible || !button.enabled)return false;
-    button.clicked();
+    if(name==="Workspaces")button.activateButton();
+    else button.clicked();
     return true;
   }
   function snapSerial():int {return snapPicker.offer?.serial ?? 0;}
@@ -669,6 +672,23 @@ ShellRoot {
             wait(lambda:state()['activeFrame'],'Missing active window capture',4)
             command('inspectWindow')
             wait(lambda:state()['infoLoaded'] and state()['inspectorFrame'],'Missing window information or frame',4)
+        if os.environ.get('HICS_TEST_INSPECTOR_SLOTS'):
+            ctl('repl','for i=1,11 do hyprstack_layouts.desktop_state(hl.get_active_monitor(),{action="add"}) end')
+            ctl('repl','hyprstack_layouts.desktop_state(hl.get_active_monitor(),{action="reorder",source=1000001,target=1000000})')
+            ctl('repl','hyprstack_layouts.configure({followWorkspaceMove=false})')
+            inspect(a)
+            def press(name):
+                return ipc('inspectorAction',name)=='true'
+            assert press('Workspaces')
+            wait(lambda:press('Next'),'Overflow slots not reachable',4)
+            assert press('Previous')
+            assert press('Next')
+            assert not press('Slot13')
+            assert press('Slot11')
+            wait(lambda:window(a)['workspace']['id']==1000001,'Wrong physical desktop after reorder',4)
+            assert json.loads(ctl('-j','activeworkspace'))['id']==1
+            print('PASS: inspector reaches reordered overflow slot without following the window')
+            raise SystemExit(0)
         inspect(a)
         assert ipc('inspectorAction','Confirm')=='false'
         assert ipc('inspectorAction','Force')=='true'

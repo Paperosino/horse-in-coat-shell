@@ -13,6 +13,7 @@ ColumnLayout {
 
     required property var client
     property bool moveToWsExpanded
+    onMoveToWsExpandedChanged: if (moveToWsExpanded) wsGrid.showCurrent()
     property bool confirming: false
     readonly property bool canMove: !!client && !client.lastIpcObject.pinned && Hypr.layoutMode !== "canvas"
     onClientChanged: confirming = false
@@ -46,6 +47,7 @@ ColumnLayout {
             transform: ButtonPress { input: pressArea2; down: pressArea2.motionPressed }
             StateLayer {
                 id: pressArea2
+                objectName: "inspectorWorkspaces"
                 color: Colours.palette.m3onPrimary
                 keyboardFocusable: true
                 Accessible.name: Tr.tr("Move to workspace")
@@ -69,7 +71,35 @@ ColumnLayout {
         id: wsGrid
         readonly property var output: root.client?.monitor ?? Hypr.focusedMonitor
         readonly property int currentNumber: Hypr.workspaceNumber(root.client?.workspace?.id ?? 1, output)
-        readonly property int firstNumber: Hypr.perMonitorWorkspaces ? 1 : Math.floor((Math.max(1, currentNumber) - 1) / 10) * 10 + 1
+        // Keep only one group of delegates alive. Overflow desktops may have
+        // sparse physical IDs, so include only real destinations beyond the bank.
+        readonly property int bank: Hypr.perMonitorWorkspaces ? Hypr.workspaceCount : Math.max(10, Hypr.workspaceCount)
+        readonly property var extra: {
+            if (!root.moveToWsExpanded || !output) return [];
+            const slots = Hypr.desktopSlots[output.name] ?? {};
+            const order = Hypr.desktopOrders[output.name];
+            const ids = new Set(Array.isArray(order) ? order : []);
+            for (const ws of Hypr.workspaces.values)
+                if (ws.id > 0 && ws.monitor === output) ids.add(ws.id);
+            const numbers = new Set();
+            for (const [key, id] of Object.entries(slots)) {
+                if (ids.delete(id) && Number(key) > bank) numbers.add(Number(key));
+            }
+            if (!Hypr.perMonitorWorkspaces)
+                for (const id of ids) if (id > bank) numbers.add(id);
+            return Array.from(numbers).sort((a,b) => a - b);
+        }
+        readonly property int total: bank + extra.length
+        readonly property int lastPage: Math.floor((total - 1) / 10)
+        property int page: 0
+        onLastPageChanged: if (page > lastPage) page = lastPage
+        function showCurrent(): void {
+            const position = currentNumber <= bank ? currentNumber - 1 : bank + extra.indexOf(currentNumber);
+            page = Math.max(0, Math.min(lastPage, Math.floor(position / 10)));
+        }
+        function numberAt(offset: int): int {
+            return offset < bank ? offset + 1 : extra[offset - bank] ?? 0;
+        }
         visible: root.canMove && opacity > 0
 
         Layout.fillWidth: true
@@ -84,7 +114,7 @@ ColumnLayout {
 
         rowSpacing: Tokens.spacing.small
         columnSpacing: Tokens.spacing.small
-        columns: 5
+        columns: width < 240 * Tokens.scale ? 3 : 5
 
         Behavior on Layout.bottomMargin {
             Anim {
@@ -104,17 +134,42 @@ ColumnLayout {
             }
         }
 
+        RowLayout {
+            visible: wsGrid.lastPage > 0
+            Layout.columnSpan: wsGrid.columns
+            Layout.fillWidth: true
+            Button {
+                objectName: "inspectorPrevious"
+                text: "‹"
+                accessibleLabel: Tr.tr("Previous workspace group")
+                disabled: wsGrid.page === 0
+                onClicked: if (wsGrid.page > 0) wsGrid.page--
+            }
+            StyledText {
+                text: (wsGrid.page + 1) + " / " + (wsGrid.lastPage + 1)
+                font: Tokens.font.label.large
+            }
+            Button {
+                objectName: "inspectorNext"
+                text: "›"
+                accessibleLabel: Tr.tr("Next workspace group")
+                disabled: wsGrid.page >= wsGrid.lastPage
+                onClicked: if (wsGrid.page < wsGrid.lastPage) wsGrid.page++
+            }
+        }
+
         Repeater {
-            model: Hypr.perMonitorWorkspaces ? Math.min(10, Hypr.workspaceCount) : 10
+            model: root.moveToWsExpanded ? Math.min(10, wsGrid.total - wsGrid.page * 10) : 0
 
             Button {
                 required property int index
-                readonly property int number: wsGrid.firstNumber + index
+                readonly property int number: wsGrid.numberAt(wsGrid.page * 10 + index)
+                objectName: "inspectorSlot" + number
                 readonly property int wsId: Hypr.workspaceTarget(number, wsGrid.output)
                 readonly property bool isCurrent: root.client?.workspace?.id === wsId
 
                 onClicked: {
-                    if (!root.canMove || isCurrent) return;
+                    if (!root.canMove || number < 1 || isCurrent) return;
                     if (Hypr.usingLua) Hypr.windowAction("move-desktop:" + number, root.client);
                     else Hypr.dispatch(`movetoworkspace ${wsId},address:0x${root.client.address}`);
                 }
@@ -212,6 +267,7 @@ ColumnLayout {
         property color foregroundColor: Colours.palette.m3onSurface
         property alias disabled: stateLayer.disabled
         property alias text: label.text
+        property string accessibleLabel: label.text
 
         signal clicked
 
@@ -225,7 +281,7 @@ ColumnLayout {
             id: stateLayer
 
             keyboardFocusable: true
-            Accessible.name: label.text
+            Accessible.name: parent.accessibleLabel
             color: parent.foregroundColor
             onClicked: parent.clicked()
         }
