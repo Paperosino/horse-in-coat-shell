@@ -155,6 +155,9 @@ Scope {
                                 required property var modelData
                                 required property int index
                                 readonly property bool selected: index === WindowSwitcher.index
+                                readonly property string appIcon: popup.privateScreen
+                                    ? Quickshell.iconPath("application-x-executable")
+                                    : Icons.getAppIcon(card.modelData?.lastIpcObject?.class ?? "", "application-x-executable")
                                 readonly property bool minimized: Hypr.isMinimized(modelData)
                                 implicitWidth: popup.cardWidth
                                 implicitHeight: popup.cardHeight
@@ -173,7 +176,7 @@ Scope {
                                         spacing: 8 * Tokens.scale
                                         IconImage {
                                             implicitSize: 20 * Tokens.scale
-                                            source: Icons.getAppIcon(card.modelData?.lastIpcObject?.class ?? "", "application-x-executable")
+                                            source: card.appIcon
                                         }
                                         StyledText {
                                             Layout.fillWidth: true
@@ -210,9 +213,9 @@ Scope {
                                             IconImage {
                                                 anchors.horizontalCenter: parent.horizontalCenter
                                                 implicitSize: 40 * Tokens.scale
-                                                source: Icons.getAppIcon(card.modelData?.lastIpcObject?.class ?? "", "application-x-executable")
+                                                source: card.appIcon
                                             }
-                                            StyledText { visible: card.minimized; text: Tr.tr("Minimized") }
+                                            StyledText { visible: !popup.privateScreen && card.minimized; text: Tr.tr("Minimized") }
                                         }
                                     }
                                 }

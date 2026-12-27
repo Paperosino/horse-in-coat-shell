@@ -31,6 +31,13 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         path.write_text(path.read_text().replace("id: root", "id: root\n    readonly property var tool: list.currentList?.currentItem?.modelData?.key ?? \"\"\n    readonly property bool searchFocused: searchObject.activeFocus",1))
         path = shell/'shell.qml'; source = path.read_text().replace("Chalk { blocked:", "Chalk { id: chalk; blocked:").replace('ShortcutHelp { authenticationActive:', 'ShortcutHelp { id: hints; authenticationActive:').replace('SwitcherModule.WindowSwitcher {}', '''SwitcherModule.WindowSwitcher {}
     IpcHandler { target: "switcherTest"; function state(): string { return JSON.stringify({tasks:ShellState.componentsFor(Quickshell.screens[0]).panels.dock.motionButtons.filter(b=>b.visible && b.objectName==="dockTaskButton").map(b=>{const p=b.mapToItem(null,b.width/2,b.height/2);return {x:p.x,y:p.y,ids:b.windows.map(w=>w.lastIpcObject.address)}}),interactive:chalk.interactive,tool:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.tool,ink:chalk.count,colour:chalk.colour,drawing:chalk.drawing,ready:StartupPerformance.firstFrame,focus:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.searchFocused ?? false,launcherReady:ShellState.componentsFor(Quickshell.screens[0])?.panels?.launcher?.visible ?? false,help:hints.opened, hint:hints.hint, dashboard:ShellState.forActive()?.dashboard ?? false, selection: WindowSwitcher.windows[WindowSwitcher.index]?.lastIpcObject?.address ?? "", launcher: ShellState.forActive()?.launcher ?? false, opened: WindowSwitcher.opened, count: WindowSwitcher.windows.length, candidates: WindowSwitcher.taskList().length, active: Hypr.activeToplevel?.lastIpcObject?.address ?? "", stacking: Hypr.stacking, index: WindowSwitcher.index}); } function accept(): void { WindowSwitcher.accept(); }
+        function privacy(enabled: bool): bool {
+            if (enabled) {
+                Presentation.hidePrivateContent = true;
+                Presentation.begin(WindowSwitcher.screen.name);
+            } else Presentation.end();
+            return Presentation.privateOn(WindowSwitcher.screen);
+        }
         function applyProfile(name: string): string {
             ShortcutEditor.configure({profile:name});
             return ShortcutEditor.error || ShortcutEditor.settings.profile;
@@ -357,6 +364,18 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
             wait(lambda:state()['index']==0,'Home did not select the first window')
             send(109,1);send(109,0)
             page=wait(lambda:(s:=state()) and 0<s['index']<total-1 and s,lambda:'Page Down failed '+str(state()['index']))
+            def privacy(enabled):
+                result=subprocess.check_output([QS,'ipc','--pid',str(qs.pid),'call','switcherTest','privacy',enabled],
+                                               env=qsenv,text=True,timeout=8)
+                assert result.strip()==enabled,result
+            privacy('true')
+            send(111,1);send(111,0)
+            send(102,1);send(102,0)
+            wait(lambda:state()['index']==0,'Private switcher stopped responding')
+            send(109,1);send(109,0)
+            wait(lambda:state()['selection']==page['selection'],'Private selection lost')
+            assert state()['count']==total
+            privacy('false')
             send(111,1)  # Alt+Delete, held past keyboard repeat delay
             wait(lambda:(s:=state()) and s['count']==total-1 and s['selection'] and s['selection']!=page['selection'],
                  'Closed client remained selected')
