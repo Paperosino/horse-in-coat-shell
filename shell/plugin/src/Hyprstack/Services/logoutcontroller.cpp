@@ -55,6 +55,8 @@ LogoutController::~LogoutController() {
 void LogoutController::setLocked(bool value) {
     if (m_locked == value) return;
     m_locked = value;
+    if (value) QDBusConnection::sessionBus().send(QDBusMessage::createSignal(
+        u"/org/hics/Session"_s, u"org.hics.Session"_s, u"Locking"_s));
     if (m_owned) QDBusConnection::sessionBus().asyncCall(message(u"SetLocked"_s, {value}));
     if (value && m_active) cancel();
     emit changed();

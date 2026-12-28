@@ -66,6 +66,7 @@
 
 !/native/
 /native/*
+!/native/remote-input/
 !/native/ipc-event.hpp
 !/native/window-compat.hpp
 !/native/keybind-compat.hpp

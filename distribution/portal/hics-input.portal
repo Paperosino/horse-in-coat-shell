@@ -1,0 +1,4 @@
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.hicsInput
+Interfaces=org.freedesktop.impl.portal.RemoteDesktop;
+UseIn=HICS
