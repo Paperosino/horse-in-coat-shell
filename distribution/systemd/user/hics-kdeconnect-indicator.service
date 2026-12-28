@@ -1,0 +1,12 @@
+[Unit]
+Description=KDE Connect status icon for hics
+PartOf=graphical-session.target
+ConditionPathIsExecutable=/usr/bin/kdeconnect-indicator
+ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
+
+[Service]
+Type=dbus
+BusName=org.kde.kdeconnect-indicator
+ExecStart=/usr/bin/kdeconnect-indicator
+Restart=on-failure
+RestartSec=5

@@ -110,6 +110,7 @@ configure_file(distribution/sessions/hics-plain.desktop.in hics-plain.desktop @O
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/hics-plain.desktop" DESTINATION "${CMAKE_INSTALL_DATADIR}/wayland-sessions")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/hics.desktop" DESTINATION "${CMAKE_INSTALL_DATADIR}/wayland-sessions")
 install(PROGRAMS distribution/bin/hics distribution/bin/hics-start distribution/bin/hics-shell distribution/bin/hics-session distribution/bin/hics-session-runner distribution/bin/hics-doctor distribution/bin/hics-display-service distribution/bin/hics-configuration-service DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(FILES distribution/systemd/user/hics-kdeconnect-indicator.service DESTINATION lib/systemd/user)
 install(FILES distribution/systemd/user/hic-session.service DESTINATION "${CMAKE_INSTALL_DATADIR}/hics/systemd")
 install(PROGRAMS distribution/bin/hics-logout-portal DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(PROGRAMS distribution/xwayland/Xwayland DESTINATION "${CMAKE_INSTALL_DATADIR}/hics/xwayland")
