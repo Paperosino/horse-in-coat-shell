@@ -2994,6 +2994,15 @@ hl.window_rule({ name = "hyprstack-browser-column", match = {
 }, scrolling_width = 1.0 })
 layouts.monitor_directions()
 hl.on("monitor.added", layouts.monitor_directions)
+-- KDE Connect's presenter is a transparent, input-less QQuickView. A real
+-- fullscreen transition would move it away from the slides it points at.
+hl.window_rule({name = "hics-kdeconnect-presenter", match = {
+    class = "^(org[.]kde[.]kdeconnect[.]daemon|kdeconnectd)$",
+    initial_title = "^(KDE Connect Daemon|Фоновая служба KDE Connect|Служба KDE Connect|Демон KDE Connect|kdeconnect[.]daemon|)$"
+}, float = true, pin = true, no_initial_focus = true, no_focus = true,
+    suppress_event = "fullscreen maximize", size = "(monitor_w) (monitor_h)", move = "0 0",
+    no_blur = true, no_shadow = true, border_size = 0, rounding = 0, ["hyprbars:no_bar"] = no_titlebar })
+
 
 hl.window_rule({ name = "hyprstack-no-telegram-activation", match = {
     class = "(?i)^.*(telegram|ayugram).*$"
