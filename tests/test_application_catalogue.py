@@ -30,6 +30,9 @@ class ApplicationCatalogueTests(unittest.TestCase):
 
             apps = base/'system/applications'
             apps.mkdir(parents=True)
+            (apps/'org.telegram.desktop.desktop').write_text(
+                '[Desktop Entry]\nType=Application\nName=Telegram\nExec=/bin/true\n'
+                'Icon=org.telegram.desktop\nStartupWMClass=TelegramDesktop\n')
             for name in ('case','Case','Old'):
                 (apps/f'org.hics.{name}.desktop').write_text(f'[Desktop Entry]\nType=Application\nName={name}\nExec=/bin/true\nStartupWMClass={name}Fixture\n')
             for n in range(500):

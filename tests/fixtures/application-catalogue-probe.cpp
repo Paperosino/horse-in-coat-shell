@@ -24,6 +24,14 @@ int main(int argc, char **argv) {
         timer.restart();
         for (int i=0; i<15; ++i) catalogue.refresh(true);
         const auto fullNs = timer.nsecsElapsed();
+        // The Wayland app ID already ends in .desktop. Only a file name
+        // has an additional suffix. Both must identify the same dock entry.
+        const auto telegram = catalogue.byId("org.telegram.desktop.desktop");
+        if (!telegram || catalogue.byId("org.telegram.desktop") != telegram ||
+            catalogue.heuristicLookup("org.telegram.desktop") != telegram ||
+            catalogue.heuristicLookup("ORG.TELEGRAM.DESKTOP") != telegram ||
+            catalogue.heuristicLookup("TelegramDesktop") != telegram)
+            return 31;
         const auto upper = catalogue.byId("org.hics.Case");
         const auto lower = catalogue.byId("org.hics.case");
         const bool exact = upper && lower && upper != lower &&

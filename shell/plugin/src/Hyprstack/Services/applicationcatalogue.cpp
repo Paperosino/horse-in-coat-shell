@@ -194,8 +194,11 @@ ApplicationCatalogue::ApplicationCatalogue(QObject *parent) : QObject(parent) {
   refresh();
 }
 QObject *ApplicationCatalogue::byId(QString id) const {
-  if (id.endsWith(".desktop"))
-    id.chop(8);
+  // An ID can itself end in .desktop (org.telegram.desktop.desktop).
+  // Try the complete ID before treating the input as a desktop file name.
+  if (auto *entry = m_entries.value(id, nullptr)) return entry;
+  if (!id.endsWith(".desktop")) return nullptr;
+  id.chop(8);
   return m_entries.value(id, nullptr);
 }
 QObject *ApplicationCatalogue::heuristicLookup(QString name) const {
@@ -203,8 +206,11 @@ QObject *ApplicationCatalogue::heuristicLookup(QString name) const {
   // .desktop IDs are case-sensitive. A previous fuzzy lookup must not
   // shadow an exact match, even for applications differing only in case.
   if (auto *exact = byId(name)) return exact;
-  if (name.endsWith(".desktop", Qt::CaseInsensitive)) name.chop(8);
-  return m_aliases.value(name.toCaseFolded(), nullptr);
+  name = name.toCaseFolded();
+  if (auto *alias = m_aliases.value(name, nullptr)) return alias;
+  if (!name.endsWith(".desktop")) return nullptr;
+  name.chop(8);
+  return m_aliases.value(name, nullptr);
 }
 void ApplicationCatalogue::refresh(bool force) { scan(force); }
 void ApplicationCatalogue::invalidateIcons() {
