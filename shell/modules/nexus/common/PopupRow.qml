@@ -89,7 +89,9 @@ ConnectedRect {
                 id: area
 
                 parent: {
-                    if (root.keepPopupAsChild)
+                    // Closed triggers belong to the scrolling row. Only lift
+                    // the expanded picker above the page for outside clicks.
+                    if (root.keepPopupAsChild || (!popup.open && popup.animDriver <= 0))
                         return triggerArea;
 
                     const win = QsWindow.window;

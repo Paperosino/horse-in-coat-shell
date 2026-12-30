@@ -190,7 +190,9 @@ PageBase {
         property var currentApp: null
         property var categoryMatch: null
 
-        readonly property int popupHeight: root.flickable.height - y + root.flickable.contentY - Tokens.padding.large - Tokens.padding.extraExtraLarge
+        readonly property int popupHeight: root.flickable.height + root.flickable.contentY
+            - row.mapToItem(root.flickable.contentItem, 0, 0).y
+            - Tokens.padding.large - Tokens.padding.extraExtraLarge
 
         enabled: !DefaultApps.busy
         signal selected(app: var)
@@ -234,6 +236,7 @@ PageBase {
 
                         placeholderText: Tr.tr("Search applications...")
 
+                        Keys.onEscapePressed: row.popup.open = false
                         Component.onCompleted: forceActiveFocus()
                     }
 
