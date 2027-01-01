@@ -20,7 +20,7 @@ Item {
 
     property string surface: "full"
     readonly property bool compact: ["pill","notch","island-top-center"].includes(surface)
-    readonly property real inset: compact ? Math.max(0, (width-Math.max(layout.implicitWidth,
+    readonly property real inset: compact ? Math.max(0, (width-Math.max(naturalWidth,
         surface==="pill" ? width*0.76 : surface==="notch" ? width*0.58 : 0))/2) : 0
     property real iconRasterScale: 1
     required property ShellScreen screen
@@ -29,9 +29,16 @@ Item {
     required property bool fullscreen
     readonly property int hPadding: Tokens.padding.large
     readonly property real spacing: Tokens.spacing.medium
-    readonly property var rowEntries: layout.children.filter(c => c.entryId && c.visible)
+    readonly property var rowEntries: left.entries.concat(middle.widgets, right.entries)
     readonly property real titleWidth: {
-        let left = hPadding, right = hPadding;
+        if (centered) {
+            const side = sides[0].some(e => e.id === "activeWindow") ? left : right;
+            let available = (width - middle.width) / 2 - hPadding - spacing;
+            for (const widget of side.entries)
+                if (widget.entryId !== "activeWindow") available -= widget.implicitWidth + spacing;
+            return Math.max(Math.min(96 * Tokens.scale, width / 5), available);
+        }
+        let leftWidth = hPadding, rightWidth = hPadding;
         const firstSpacer = rowEntries.findIndex(c => c.entryId === "spacer");
         let lastSpacer = -1;
         for (let i = rowEntries.length - 1; i >= 0; --i) {
@@ -44,19 +51,24 @@ Item {
             const item = rowEntries[i];
             if (item.entryId === "spacer" || item.entryId === "activeWindow") continue;
             if (firstSpacer >= 0 && i < firstSpacer)
-                left += item.width + spacing;
+                leftWidth += item.width + spacing;
             else if (lastSpacer >= 0 && i > lastSpacer)
-                right += item.width + spacing;
+                rightWidth += item.width + spacing;
             else if (firstSpacer < 0 && ["logo", "workspaces"].includes(item.entryId))
-                left += item.width + spacing;
+                leftWidth += item.width + spacing;
             else if (firstSpacer < 0)
-                right += item.width + spacing;
+                rightWidth += item.width + spacing;
         }
-        return PanelLayout.centeredWidth(width, left, right, spacing);
+        return PanelLayout.centeredWidth(width, leftWidth, rightWidth, spacing);
     }
     function entryAt(x: real): var {
         for (const item of rowEntries) {
             if (item.entryId === "spacer") continue;
+            if (centered && item.entryId !== "clock") {
+                const viewport = item.parent.parent;
+                const local = viewport.mapFromItem(root, x, 0).x;
+                if (local < 0 || local >= viewport.width) continue;
+            }
             const position = item.mapToItem(root, 0, 0);
             if (x >= position.x && x < position.x + item.width)
                 return item;
@@ -78,8 +90,8 @@ Item {
         if (!Config.bar.tray.compact)
             return;
 
-        for (let i = 0; i < repeater.count; i++) {
-            const tray = (repeater.itemAt(i) as EntryWrapper)?.item as Tray;
+        for (const widget of rowEntries) {
+            const tray = widget.item as Tray;
             if (tray)
                 tray.expanded = false;
         }
@@ -160,12 +172,20 @@ Item {
             required property int index
             readonly property var bounds: {
                 if (root.compact) return [root.inset, root.width-root.inset];
+                if (root.centered) {
+                    const side = index === 0 ? left : right;
+                    if (index === 1) return [middle.x-root.spacing, middle.x+middle.width+root.spacing];
+                    const size = Math.min(side.width, side.natural);
+                    if (!size) return [0,0];
+                    const startX = side.x + (side.trailing ? side.width-size : 0);
+                    return [startX-root.spacing, startX+size+root.spacing];
+                }
                 let zone=0, start=root.width, end=0;
                 for (const item of root.rowEntries) {
                     if (item.entryId==="spacer") { ++zone; continue; }
                     if (zone!==index || item.width<=0) continue;
-                    start=Math.min(start,item.x-root.spacing);
-                    end=Math.max(end,item.x+item.width+root.spacing);
+                    start=Math.min(start,middle.x+item.x-root.spacing);
+                    end=Math.max(end,middle.x+item.x+item.width+root.spacing);
                 }
                 return [Math.max(0,start),Math.min(root.width,end)];
             }
@@ -180,35 +200,106 @@ Item {
         }
     }
 
-    RowLayout {
-        id: layout
-        anchors.leftMargin: root.inset
-        anchors.rightMargin: root.inset
-        anchors.fill: parent
-        spacing: root.spacing
+    readonly property var entries: {
+        const raw = root.Config.bar.entries.values || [];
+        const entries = raw.filter(e => e.enabled && (e.id==="spacer" || PanelLayout.ids.includes(e.id)));
+        if (DesktopFeedback.night.enabled) {
+            const tray = entries.findIndex(e => e.id === "tray");
+            entries.splice(tray < 0 ? entries.length : tray,0,{id:"nightLight",enabled:true});
+        }
+        if (!raw.some(e => e.id === "plugins") && Plugins.enabled.some(p => !!p.entryPoints.barWidget)) {
+            const tray = entries.findIndex(e => e.id === "tray");
+            entries.splice(tray < 0 ? entries.length : tray, 0, {id: "plugins", enabled: true});
+        }
+        if (!raw.some(e => e.id === "notifications") && root.Config.sidebar.enabled && root.Config.bar.showNotifications) {
+            const power = entries.findIndex(e => e.id === "power");
+            entries.splice(power < 0 ? entries.length : power, 0, {id: "notifications", enabled: true});
+        }
+        return entries;
+    }
+    readonly property int clockIndex: entries.findIndex(e => e.id === "clock")
+    readonly property bool centered: clockIndex >= 0
+    readonly property var sides: PanelLayout.clockSides(entries, clockIndex)
+    readonly property real sideWidth: Math.max(0, (width - middle.width) / 2 - inset - hPadding - spacing)
+    readonly property real naturalWidth: centered
+        ? middle.width + 2 * (Math.max(left.natural, right.natural) + hPadding + spacing)
+        : middle.implicitWidth + 2 * hPadding
 
-        Repeater {
-            id: repeater
+    Entries {
+        id: middle
+        anchors.centerIn: parent
+        width: root.centered ? implicitWidth : Math.max(0, root.width - 2 * (root.inset + root.hPadding))
+        height: parent.height
+        values: root.centered ? [root.entries[root.clockIndex]] : root.entries
+    }
 
-            model: ScriptModel {
-                values: {
-                    const raw = root.Config.bar.entries.values || [];
-                    const entries = raw.filter(e => e.enabled && (e.id==="spacer" || PanelLayout.ids.includes(e.id)));
-                    if (DesktopFeedback.night.enabled) {
-                        const tray = entries.findIndex(e => e.id === "tray");
-                        entries.splice(tray < 0 ? entries.length : tray,0,{id:"nightLight",enabled:true});
-                    }
-                    if (!raw.some(e => e.id === "plugins") && Plugins.enabled.some(p => !!p.entryPoints.barWidget)) {
-                        const tray = entries.findIndex(e => e.id === "tray");
-                        entries.splice(tray < 0 ? entries.length : tray, 0, {id: "plugins", enabled: true});
-                    }
-                    if (!raw.some(e => e.id === "notifications") && root.Config.sidebar.enabled && root.Config.bar.showNotifications) {
-                        const power = entries.findIndex(e => e.id === "power");
-                        entries.splice(power < 0 ? entries.length : power, 0, {id: "notifications", enabled: true});
-                    }
-                    return entries;
-                }
+    Side {
+        id: left
+        x: root.inset + root.hPadding
+        values: root.sides[0]
+    }
+    Side {
+        id: right
+        trailing: true
+        x: root.width - root.inset - root.hPadding - width
+        values: root.sides[1]
+    }
+
+    component Side: Item {
+        id: side
+        property bool trailing: false
+        required property var values
+        readonly property real natural: strip.implicitWidth
+        readonly property alias entries: strip.widgets
+        readonly property bool overflow: natural > width + 0.5
+        readonly property real capacity: Math.max(0, width - (overflow ? more.width + root.spacing : 0))
+        readonly property var pages: overflow ? PanelLayout.overflowPages(entries, natural, capacity, trailing) : []
+        property int page: 0
+        readonly property var current: pages[page]
+        onPagesChanged: if (page >= pages.length) page = 0
+        onValuesChanged: page = 0
+        width: root.sideWidth
+        height: root.height
+
+        Item {
+            id: viewport
+            x: side.trailing ? side.width - width : 0
+            width: side.current?.size ?? side.capacity
+            height: parent.height
+            clip: side.overflow
+            Entries {
+                id: strip
+                values: side.values
+                height: parent.height
+                readonly property real offset: side.current?.start ?? 0
+                x: side.trailing ? parent.width - width + offset : -offset
             }
+        }
+        IconButton {
+            id: more
+            objectName: side.trailing ? "panelMoreRight" : "panelMoreLeft"
+            visible: side.overflow
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(side.width / 2, side.height * 0.78)
+            height: width
+            x: side.trailing ? 0 : side.width - width
+            readonly property bool atEnd: side.page + 1 >= side.pages.length
+            icon: side.trailing !== atEnd ? "chevron_left" : "chevron_right"
+            Accessible.name: Tr.tr(atEnd ? "Back" : "Show more")
+            onClicked: {
+                if (root.popouts) root.popouts.hasCurrent = false;
+                side.page = atEnd ? 0 : side.page + 1;
+            }
+        }
+    }
+
+    component Entries: RowLayout {
+        id: row
+        required property var values
+        readonly property var widgets: children.filter(c => c.entryId && c.visible)
+        spacing: root.spacing
+        Repeater {
+            model: ScriptModel { values: row.values }
 
             DelegateChooser {
                 role: "id"
@@ -356,8 +447,6 @@ Item {
         default property Item item
         readonly property string entryId: modelData.id
 
-        Layout.leftMargin: index === 0 ? root.hPadding : 0
-        Layout.rightMargin: index === repeater.count - 1 ? root.hPadding : 0
         Layout.alignment: Qt.AlignVCenter
 
         implicitWidth: item?.implicitWidth ?? 0

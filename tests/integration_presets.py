@@ -38,6 +38,14 @@ ShellRoot {
                 ++phase;
                 return;
             }
+            const legacy=["logo","spacer","activeWindow","spacer","tray","clock","power"].map(id=>({id}));
+            const sides=Layouts.clockSides(legacy,5);
+            if(sides[0].map(e=>e.id).join()!=="logo,activeWindow" || sides[1].map(e=>e.id).join()!=="tray,power")throw Error("clock split");
+            const items=[{x:0,width:40},{x:48,width:50},{x:106,width:42}];
+            for(const right of [false,true]){
+                const pages=Layouts.overflowPages(items,148,100,right);
+                if(pages.length!==2 || pages[0].size!==(right?100:98) || pages[1].start!==(right?108:106))throw Error("panel paging");
+            }
             const data=Layouts.normalize({regions:{left:["clock","clock","unknown"],right:["clock"]},visibility:{clock:false}});
             if (data.regions.left.join(",")!=="clock,logo,workspaces" || data.visibility.clock || data.regions.right.includes("clock")) throw Error("migration");
             if (data.regions.center.includes("tasks")) throw Error("unexpected task list");

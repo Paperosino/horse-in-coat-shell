@@ -68,3 +68,46 @@ function capture(bar, surface) {
     return normalize({surface,regions:slots,visibility,
         autohide:bar.persistent ? "off" : bar.smartHide ? "smart" : "always"});
 }
+
+// Page from the outer edge towards the clock. Keep each widget whole unless
+// it is wider than a page itself (e.g. a long workspace strip or open tray).
+function overflowPages(items, extent, capacity, trailing) {
+    if (capacity <= 0 || extent <= capacity) return [{start: 0, size: Math.max(0, capacity)}];
+    const pages = [];
+    for (let i = 0; i < items.length; i++) {
+        const widget = items[trailing ? items.length - 1 - i : i];
+        if (widget.width <= 0) continue;
+        const start = trailing ? extent - widget.x - widget.width : widget.x;
+        const end = start + widget.width;
+        const last = pages[pages.length - 1];
+        if (last && end - last.start <= capacity) {
+            last.size = end - last.start;
+            continue;
+        }
+        pages.push({start, size: Math.min(capacity, widget.width)});
+        // Overlap wide strips so an icon crossing a boundary stays reachable.
+        const step = Math.max(1, capacity - Math.min(64, capacity / 2));
+        for (let pos = start; pos + capacity < end && pages.length < 512;) {
+            pos = Math.min(pos + step, end - capacity);
+            pages.push({start: pos, size: capacity});
+        }
+    }
+    return pages.length ? pages : [{start: 0, size: capacity}];
+}
+
+// Older profiles put the clock among the status widgets. Moving it to
+// the midpoint must not carry the rest of the right-hand region with it.
+function clockSides(entries, clock) {
+    const sides = [[], []];
+    if (clock < 0) return sides;
+    const first = entries.findIndex(e => e.id === "spacer");
+    let last = first;
+    for (let i = first + 1; i < entries.length; ++i)
+        if (entries[i].id === "spacer") last = i;
+    const split = first < 0 ? clock : Math.min(last, Math.max(first, clock));
+    entries.forEach((entry, i) => {
+        if (entry.id !== "spacer" && entry.id !== "clock")
+            sides[i < split ? 0 : 1].push(entry);
+    });
+    return sides;
+}
