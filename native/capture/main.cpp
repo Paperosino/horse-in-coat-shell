@@ -43,6 +43,8 @@ void capture(CToplevelExportClient* client, uint32_t id, int32_t cursor, PHLWIND
         return;
     }
     auto frame = makeShared<CToplevelExportFrame>(resource, WP<Screenshare::CScreenshareSession>{}, !!cursor);
+    frame.get()->*member(FrameOwner{}) = client->*member(Owner{});
+    frame.get()->*member(FrameSelf{}) = frame;
     (PROTO::toplevelExport.get()->*member(Frames{})).push_back(frame);
 }
 

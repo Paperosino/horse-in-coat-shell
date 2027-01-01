@@ -20,6 +20,9 @@ HICS_CAPTURE_MEMBER(Session, Screenshare::CScreenshareFrame, m_session, WP<Scree
 HICS_CAPTURE_MEMBER(Kind, Screenshare::CScreenshareSession, m_type, Screenshare::eScreenshareType)
 HICS_CAPTURE_MEMBER(Window, Screenshare::CScreenshareSession, m_window, PHLWINDOWREF)
 HICS_CAPTURE_MEMBER(Manager, CToplevelExportClient, m_resource, SP<CHyprlandToplevelExportManagerV1>)
+HICS_CAPTURE_MEMBER(Owner, CToplevelExportClient, m_self, WP<CToplevelExportClient>)
+HICS_CAPTURE_MEMBER(FrameOwner, CToplevelExportFrame, m_client, WP<CToplevelExportClient>)
+HICS_CAPTURE_MEMBER(FrameSelf, CToplevelExportFrame, m_self, WP<CToplevelExportFrame>)
 HICS_CAPTURE_MEMBER(Frames, CToplevelExportProtocol, m_frames, std::vector<SP<CToplevelExportFrame>>)
 #undef HICS_CAPTURE_MEMBER
 struct Copy { using Type = void (Screenshare::CScreenshareFrame::*)(); friend Type member(Copy); };

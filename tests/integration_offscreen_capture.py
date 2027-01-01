@@ -43,6 +43,17 @@ with tempfile.TemporaryDirectory(prefix='hics-offscreen-capture-') as directory:
             time.sleep(.1)
         assert wayland and legacy,windows
         assert legacy['xwayland'] and not wayland['xwayland']
+        # Wait for the terminal's first rendered buffer before moving it off screen.
+        from PIL import Image
+        image = base / 'initial.png'
+        for _ in range(50):
+            subprocess.run(['grim', str(image)], env=env, capture_output=True, check=True)
+            pixels = Image.open(image).convert('RGB')
+            colors = pixels.getcolors(pixels.width * pixels.height)
+            if any(n > 2000 and r > 130 and g < 75 and b < 110 for n, (r,g,b) in colors):
+                break
+            time.sleep(.1)
+        else: raise AssertionError('No initial kitty buffer')
         for window in (wayland,legacy):
             ctl('repl','hl.dispatch(hl.dsp.window.float({window=hl.get_window("address:'+window['address']+'"),action="enable"}))')
             ctl('repl','hl.dispatch(hl.dsp.window.move({window=hl.get_window("address:'+window['address']+'"),x=5000,y=200,relative=false}))')
@@ -72,6 +83,7 @@ ShellRoot {
  Timer {interval:100;repeat:true;running:true;onTriggered:status.setText(JSON.stringify({sourceA:!!root.first?.wayland,sourceB:!!root.second?.wayland,a:left.hasContent,b:right.hasContent,w:panel.screen.width,h:panel.screen.height}))}
 }'''.replace('FIRST',json.dumps(wayland['address'])).replace('SECOND',json.dumps(legacy['address'])).replace('STATUS',json.dumps(str(status))))
         capturelog=(base/'capture.log').open('w')
+        env.setdefault('QS_DISABLE_DMABUF','1')  # Match hics-shell on nested Wayland.
         capture=subprocess.Popen(['/usr/share/hics/qs/bin/hics-qs','-p',str(qml)],env=env,stdout=capturelog,stderr=subprocess.STDOUT);processes.append(capture)
         def state():
             try:return json.loads(status.read_text())
