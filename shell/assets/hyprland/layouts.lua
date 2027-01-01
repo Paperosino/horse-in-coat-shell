@@ -163,7 +163,7 @@ local titlebar_height = 32
 local swipe_enabled = true
 local pending_pins = {}
 local task_targets, minimize_timers = {}, {}
-local layouts = { relations = require("utils.relations"), media_sessions = {} }
+local layouts = { relations = require("utils.relations") }
 hyprstack_layouts = layouts
 
 -- Keep rule handles; changing modes never reparses or patches compositor code.
@@ -213,7 +213,7 @@ end
 
 local function viewer_window(window)
     if not window or window.pinned then return false end
-    local session = layouts.media_sessions[window.address]
+    local session = layouts.relations.session(window)
     if session and windowIdentity.same(session.id, window.stable_id) then return true end
     local role = layouts.relations.get(window)
     if role and (role.kind == "viewer" or (role.address and (window.fullscreen == 2 or window.fullscreen_client == 2))) then return true end
@@ -2922,7 +2922,7 @@ local function place_viewer(window)
     if layouts.mode() == "canvas" then return end
     if not window or not window.mapped or not viewer_window(window) then return end
     if media_placing[window.address] then return end
-    local session = layouts.media_sessions[window.address]
+    local session = layouts.relations.session(window)
     if session and session.viewer == window then
         -- A title or client-state notification is not an activation.
         if session.suspended or hl.get_active_window() ~= window then return end
@@ -2930,8 +2930,7 @@ local function place_viewer(window)
     media_placing[window.address] = true
     local parent = layouts.relations.parent(layouts.relations.get(window))
     if not session then
-        layouts.media_sessions[window.address] = { viewer = window, id = window.stable_id,
-            parent_address = parent and parent.address, parent_id = parent and parent.stable_id }
+        layouts.relations.track(window, parent)
     end
     -- Telegram opens its ordinary viewer with showMaximized(), which would
     -- otherwise hide the chat under Hyprland's exclusive maximize state.
@@ -3096,34 +3095,10 @@ do
         remember_canvas_focus(active)
     end
 end
--- The viewer shares the chat workspace. Suspend its exclusive mode only
--- while a different application is in front on the same workspace.
-function layouts.sync_media_focus(target)
-    if not next(layouts.media_sessions) or not target or not target.mapped or target.pinned or not layout_workspace(target.workspace) or layouts.mode() == "canvas" then return end
-    hl.timer(function()
-        if not target.mapped or target.pinned or hl.get_active_window() ~= target then return end
-        for _, session in pairs(layouts.media_sessions) do
-            local viewer = session.viewer
-            if viewer.mapped and windowIdentity.same(viewer.stable_id, session.id) and viewer.workspace == target.workspace then
-                if viewer ~= target and layouts.relations.parent(layouts.relations.get(target)) ~= viewer and viewer.fullscreen == 2 and viewer.fullscreen_client == 2 then
-                    session.suspended = true
-                    hl.dispatch(hl.dsp.window.fullscreen_state({ window = viewer, internal = 0, client = 2, action = "set" }))
-                    if hl.get_active_window() == target then raise(target) end
-                elseif viewer == target and session.suspended then
-                    session.suspended = false
-                    if viewer.fullscreen_client == 2 then
-                        hl.dispatch(hl.dsp.window.fullscreen_state({ window = viewer, internal = 2, client = 2, action = "set" }))
-                    end
-                end
-            end
-        end
-    end, {timeout = 1, type = "oneshot"})
-end
-
 hl.on("window.close", function(window)
-    local session = layouts.media_sessions[window.address]
+    local session = layouts.relations.session(window)
     if not session or not windowIdentity.same(session.id, window.stable_id) then return end
-    layouts.media_sessions[window.address] = nil
+    layouts.relations.forget(window)
     local parent = session.parent_address and hl.get_window("address:" .. session.parent_address)
     if not parent or not stack_previous or not windowIdentity.same(stack_previous.id, session.id)
         or not eligible(parent) or parent.workspace ~= window.workspace then return end
@@ -3145,7 +3120,9 @@ hl.on("window.close", function(window)
     if window and windowIdentity.same(stack_seen[window.address], window.stable_id) then stack_seen[window.address] = nil end
 end)
 hl.on("window.active", function(window)
-    layouts.sync_media_focus(window)
+    if window and layout_workspace(window.workspace) and layouts.mode() ~= "canvas" then
+        layouts.relations.focus(window, raise)
+    end
     local previous = stack_previous and hl.get_window("address:" .. stack_previous.address) or nil
     if previous and (not previous.mapped or not windowIdentity.same(previous.stable_id, stack_previous.id)) then previous = nil end
     local known = window and windowIdentity.same(stack_seen[window.address], window.stable_id)

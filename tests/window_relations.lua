@@ -29,3 +29,24 @@ assert(not roles.get(viewer))
 viewer.pinned = true
 assert(not roles.observe(viewer, true))
 print("PASS: independent second window, cross-process modal, viewer, address reuse and PiP")
+local nested = mapped("nested", "10")
+local leaf = mapped("leaf", "11")
+hl.get_window = function(selector)
+    for _, w in ipairs(windows) do
+        if selector == "address:" .. w.address then return w end
+    end
+end
+hl.plugin.hics_windows.relation = function(address)
+    if address == "leaf" then return "modal", "nested", "10" end
+    return "child", "owner", "f"
+end
+local M = roles
+M.observe(nested)
+M.observe(leaf)
+assert(M.belongsTo(leaf, owner))
+M.track(owner, nil)
+owner.stable_id = "12"
+assert(not M.session(owner) and not M.belongsTo(leaf, owner))
+M.get(nested).address, M.get(nested).parent_id = "leaf", "11"
+assert(not M.belongsTo(leaf, owner))
+print("PASS: nested transient chain, stale viewer and cyclic parent protection")
