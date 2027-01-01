@@ -48,7 +48,7 @@ cd hics
 (имя файла замените на имя своего пакета).
 
 ```bash
-./install.sh --migrate-hyprland ./hic-shell-1.1.1-315-x86_64.pkg.tar.zst
+./install.sh --migrate-hyprland ./hic-shell-1.1.1-316-x86_64.pkg.tar.zst
 ```
 
 Сначала pacman скачивает пакеты Hyprland и связанных библиотек.
