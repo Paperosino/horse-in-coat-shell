@@ -10,6 +10,7 @@ import Hyprstack.Config
 import Hyprstack.Services
 import qs.components.misc
 import qs.utils
+import "Fullscreen.js" as Fullscreen
 import "KeyboardLayouts.js" as KeyboardLayouts
 import "KeyboardStateBindings.js" as KeyboardStateBindings
 
@@ -257,6 +258,12 @@ Singleton {
         // Reading the model keeps callers reactive when a screen arrives before
         // its compositor monitor object during hotplug.
         return screen ? monitors.values.find(m => m.name === screen.name) ?? null : null;
+    }
+
+    function fullscreenOn(monitor: HyprlandMonitor, normalOnly: bool): bool {
+        const special = !normalOnly && monitor?.lastIpcObject?.specialWorkspace?.name;
+        const workspace = special ? workspaces.values.find(ws => ws.name === special) : monitor?.activeWorkspace;
+        return Fullscreen.presented(monitor, workspace, activeToplevel, w => root.isMinimized(w));
     }
 
     function activeToplevelFor(screen: ShellScreen): HyprlandToplevel {

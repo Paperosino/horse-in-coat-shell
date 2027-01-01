@@ -1,0 +1,16 @@
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const presented = vm.runInNewContext(fs.readFileSync(__dirname + "/../shell/services/Fullscreen.js", "utf8") + "\npresented");
+const monitor = { id: 2 };
+const win = (fullscreen, focusHistoryID, extra) => ({lastIpcObject: {monitor: 2, fullscreen, focusHistoryID, ...extra}});
+const media = win(2, 1), app = win(0, 3), pip = win(0, 0, {pinned: true});
+const shown = (values, active) => presented(monitor, {toplevels: {values}}, active, w => !!w.minimized);
+assert.equal(shown([media, app], app), false);
+assert.equal(shown([app, media], media), true);
+assert.equal(shown([pip, app, media], pip), true);
+assert.equal(shown([win(2, 0, {monitor: 1}), app], null), false);
+assert.equal(shown([win(2, 0, {hidden: true}), app], null), false);
+assert.equal(shown([app], media), false);
+media.minimized = true;
+assert.equal(shown([media, app], media), false);

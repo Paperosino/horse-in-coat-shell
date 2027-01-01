@@ -16,7 +16,7 @@ Scope {
         function publish(id: string, payload: string): string { return ControlLayout.publish(id,payload); }
     }
     property bool launcherInterrupted
-    readonly property bool hasFullscreen: Hypr.focusedWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
+    readonly property bool hasFullscreen: Hypr.fullscreenOn(Hypr.focusedMonitor, false)
 
     CustomShortcut {
 

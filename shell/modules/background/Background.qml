@@ -90,9 +90,7 @@ Variants {
             // Desktop shortcuts must not bleed through translucent fullscreen clients.
             // Keep the model and selection alive while hiding both paint and input.
             readonly property var monitor: Hypr.monitorFor(win.screen)
-            readonly property string special: monitor?.lastIpcObject?.specialWorkspace?.name ?? ""
-            readonly property var workspace: special ? Hypr.workspaces.values.find(ws => ws.name === special) : monitor?.activeWorkspace
-            visible: !(workspace?.toplevels.values.some(t => t.lastIpcObject?.fullscreen > 1 && !Hypr.isMinimized(t)) ?? false)
+            visible: !Hypr.fullscreenOn(monitor, false)
             active:DesktopIcons.onScreen(win.screen)
             sourceComponent:DesktopFileView {screen:win.screen}
         }
