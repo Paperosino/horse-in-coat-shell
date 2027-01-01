@@ -66,6 +66,9 @@
 
 !/native/
 /native/*
+!/native/window-management/
+!/native/window-management/*.cpp
+!/native/window-management/*.hpp
 !/native/remote-input/
 !/native/ipc-event.hpp
 !/native/window-compat.hpp
