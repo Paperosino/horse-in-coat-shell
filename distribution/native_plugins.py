@@ -23,6 +23,12 @@ def validate(directory: Path, build: Path, abi: str | None = None):
     expected = abi or built_metadata.get("abiHash")
     if not expected or metadata.get("abiHash") != expected or built_metadata.get("abiHash") != expected:
         raise ValueError("Native plugin ABI does not match the compositor/build")
+    for manifest in (metadata, built_metadata):
+        for library in ("Hyprgraphics", "Aquamarine", "Hyprutils", "Hyprcursor", "Hyprlang"):
+            build_version = manifest.get("build" + library)
+            system_version = manifest.get("system" + library)
+            if build_version and system_version and build_version.split(".")[:2] != system_version.split(".")[:2]:
+                raise ValueError(f"{library} ABI mismatch: compositor {build_version}, system {system_version}")
     result = {}
     for name, relative in PLUGINS.items():
         installed = (directory / name).read_bytes()

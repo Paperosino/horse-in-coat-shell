@@ -25,6 +25,13 @@ class NativePayloadTests(unittest.TestCase):
             compiled.write_bytes(binary)
             (self.payload / name).write_bytes(binary)
 
+    def test_same_hash_with_different_graphics_libraries_is_rejected(self):
+        (self.payload / "native-version.json").write_text(json.dumps({
+            "abiHash": "current", "buildHyprgraphics": "0.9.0", "systemHyprgraphics": "0.8.0"
+        }))
+        with self.assertRaisesRegex(ValueError, "Hyprgraphics ABI mismatch"):
+            validate(self.payload, self.build)
+
     def test_complete_current_build(self):
         self.assertEqual(set(validate(self.payload, self.build, "current")), set(PLUGINS))
 
