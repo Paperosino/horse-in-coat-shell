@@ -7,7 +7,8 @@
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setDesktopFileName("org.hics.WindowRoles");
-    QWidget owner, second, fixed, pip;
+    QWidget owner, second, fixed, pip, utility(nullptr, Qt::Tool);
+    utility.setWindowTitle("Utility");
     QDialog child(&owner), modal(&owner);
     owner.setWindowTitle("Owner");
     second.setWindowTitle("Second");
@@ -27,6 +28,7 @@ int main(int argc, char **argv) {
             case 's': second.show(); break;
             case 'f': fixed.show(); break;
             case 'p': pip.show(); break;
+            case 'u': utility.show(); break;
             case 'c': child.show(); break;
             case 'm': modal.show(); break;
         }

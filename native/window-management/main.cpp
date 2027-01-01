@@ -49,7 +49,15 @@ int relation(lua_State* L) {
         const auto traits = w->backend().traits();
         const auto size = w->backend().geometryHints(eBackendState::BACKEND_STATE_CURRENT);
         const bool fixed = size.minSize && size.maxSize && *size.minSize == *size.maxSize && size.minSize->x > 0 && size.minSize->y > 0;
-        lua_pushstring(L, traits.modal ? "modal" : parent || traits.transient ? "child" : fixed ? "fixed" : "normal");
+        // The X11 backend also recognizes WM_WINDOW_ROLE and EWMH dialog,
+        // splash and utility types without WM_TRANSIENT_FOR. Never invent an
+        // owner for these windows or confuse a float rule with a protocol role.
+        const char* kind = "normal";
+        if (traits.modal) kind = "modal";
+        else if (parent) kind = "child";
+        else if (fixed) kind = "fixed";
+        else if (traits.transient || traits.suggestsFloat) kind = "utility";
+        lua_pushstring(L, kind);
         if (!validMapped(parent)) return 1;
         lua_pushstring(L, std::format("0x{:x}", reinterpret_cast<uintptr_t>(parent.get())).c_str());
         lua_pushstring(L, std::format("{:x}", hics::window::stableID(parent)).c_str());

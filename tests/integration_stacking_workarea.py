@@ -100,7 +100,8 @@ ShellRoot {
      return ctl('repl','local w=hl.get_window("address:'+w['address']+'"); local r=hyprstack_layouts.relations.get(w); return r and (r.kind.." "..(r.address or "-")) or "none"')
     wait(lambda:named('Owner'),'Missing owner')
     owner=named('Owner')
-    for key,title in [('s','Second'),('f','Fixed'),('p','Picture-in-Picture'),('c','Child'),('m','Modal')]:
+    for key,title in [('s','Second'),('f','Fixed'),('u','Utility'),('p','Picture-in-Picture'),('c','Child'),('m','Modal')]:
+     if key=='u' and platform!='xcb': continue
      process.stdin.write(key.encode());process.stdin.flush()
      wait(lambda:named(title),'Missing '+title)
      w=named(title)
@@ -112,6 +113,7 @@ ShellRoot {
      else:
       assert w['floating'],w
       if title=='Fixed': assert role(w)=='fixed -'
+      if title=='Utility': assert role(w)=='utility -'
       if title=='Child': assert role(w)=='child '+owner['address']
       if title=='Modal':
        assert role(w)=='modal '+owner['address']
