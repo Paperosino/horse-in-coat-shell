@@ -34,6 +34,10 @@
 !/packaging/arch/build-package.sh
 !/packaging/arch/upgrade-hyprland.sh
 !/packaging/arch/README.md
+!/packaging/arch/hics-hyprland/
+/packaging/arch/hics-hyprland/*
+!/packaging/arch/hics-hyprland/PKGBUILD
+!/packaging/arch/hyprland-pin.sh
 
 !/distribution/
 /distribution/*
@@ -250,3 +254,4 @@
 !/tools/
 /tools/*
 !/tools/synthesize_dew.py
+!/packaging/arch/hics-hyprland/.SRCINFO
