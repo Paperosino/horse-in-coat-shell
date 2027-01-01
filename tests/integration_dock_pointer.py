@@ -683,7 +683,9 @@ ShellRoot {
                     wait_for(lambda s:s.get('listOpen'),3)
                     control.write_text('warm')
                 else:click(px,py);wait_for(lambda s:s.get('listOpen'),3)
-                click(12,180);wait_for(lambda s:not s.get('listOpen'),3)
+                button=read()['appsButtons'][0]
+                click(button['x']+button['w']/2,button['y']+button['h']/2)
+                wait_for(lambda s:not s.get('listOpen'),3)
         print('PASS: apps button lifts with the membrane and accepts raised-edge clicks at both ends on all four sides',flush=True)
         (base/'config/hics/dock.json').write_text(json.dumps(dict(enabled=True,position='bottom',iconSize=44,spread=120)))
         for i in range(4):

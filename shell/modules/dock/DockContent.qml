@@ -177,7 +177,7 @@ Item {
         // independently of the scroll view and other drawer contents.
         parent:root.QsWindow.window?.contentItem ?? root
         z:9000
-        enabled:root.visible && !root.menuOpen && !root.listOpen
+        enabled:root.visible && !root.menuOpen
         property rect pressBounds:Qt.rect(0,0,0,0)
         property bool holdingBounds:false
         readonly property rect inputBounds:holdingBounds ? pressBounds : root.restingInputBounds
@@ -188,6 +188,10 @@ Item {
             function contains(point: point): bool {
                 if (raisedInput.pressed) return true;
                 const local = raisedInput.mapToItem(root,point.x,point.y);
+                if (root.listOpen) {
+                    const apps = startAppsButton.item ?? endAppsButton.item;
+                    return !!apps && root.raisedTaskAt(local) === apps;
+                }
                 // Keep wheel events flowing across separators and clipped slots.
                 // onPressed still rejects clicks without an actual button.
                 return (taskScroll.limit > 0 && root.contains(local)) || root.raisedTaskAt(local) !== null;
