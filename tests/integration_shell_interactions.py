@@ -113,7 +113,7 @@ try:
     (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
     (base/'config/hics/dock.json').write_text('{"enabled":true,"position":"bottom","iconSize":44}')
     (base/'config/hics/shell.json').write_text('{"bar":{"statusIcons":[{"id":"audio","enabled":true}]}}')
-    for name in ('hics-bars.so','hics-motion.so','libhics-render-dispatch.so'):shutil.copy2(ROOT/'build'/name,base/'data/native'/name)
+    for name in ('hics-bars.so','hics-window-management.so','hics-motion.so','libhics-render-dispatch.so'):shutil.copy2(ROOT/'build'/name,base/'data/native'/name)
     shutil.copy2(ROOT/'build/third_party/phantomat/libspatialoverview.so',base/'data/native/libspatialoverview.so')
     (base/'user-data/applications/org.hics.Context.desktop').write_text('[Desktop Entry]\nType=Application\nName=Context fixture\nExec=kitty\nIcon=utilities-terminal\nStartupWMClass=org.hics.Context\n')
     config=ROOT/'shell/assets/hyprland/config';lua=base/'test.lua'

@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def run(native,mode):
  with tempfile.TemporaryDirectory(prefix='hics-desktop-strip-') as directory:
   base=Path(directory);(base/'data/native').mkdir(parents=True);(base/'config/hics').mkdir(parents=True)
-  for name in ('hics-bars.so','libhics-render-dispatch.so'):shutil.copy2(native/name,base/'data/native'/name)
+  for name in ('hics-bars.so','hics-window-management.so','libhics-render-dispatch.so'):shutil.copy2(native/name,base/'data/native'/name)
   config=ROOT/'shell/assets/hyprland/config'
   (base/'test.lua').write_text('package.path='+json.dumps(str(config/'?.lua')+';')+'..package.path\npackage.preload["scheme.current"]=function()return require("scheme.default")end\nhl.monitor({output="WAYLAND-1",mode="1280x720@60",position="0x0",scale=1})\ndofile('+json.dumps(str(ROOT/'shell/assets/hyprland/layouts.lua'))+')\n')
   (base/'wall.qml').write_text('import QtQuick\nimport Quickshell\nimport Quickshell.Wayland\nPanelWindow {anchors{top:true;bottom:true;left:true;right:true}exclusionMode:ExclusionMode.Ignore;WlrLayershell.layer:WlrLayer.Background;color:"#28405a"}')

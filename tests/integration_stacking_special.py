@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory(prefix='hics-special-stacking-') as directory:
     base=Path(directory); (base/'config/hics').mkdir(parents=True); (base/'native').mkdir()
     (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
     native=Path(os.environ.get('HICS_TEST_NATIVE_DIR','/usr/share/hics/native'))
-    for name in ('libhics-render-dispatch.so','hics-bars.so','libspatialoverview.so'):
+    for name in ('libhics-render-dispatch.so','hics-bars.so','hics-window-management.so','libspatialoverview.so'):
         shutil.copy2(native/name,base/'native'/name)
     lua=base/'config.lua'
     lua.write_text('package.path='+json.dumps(str(ROOT/'shell/assets/hyprland/config/?.lua')+';')+'..package.path\n'

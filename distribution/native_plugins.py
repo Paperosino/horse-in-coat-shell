@@ -11,6 +11,7 @@ PLUGINS = {
     "libhics-render-dispatch.so": Path("libhics-render-dispatch.so"),
     "hics-motion.so": Path("hics-motion.so"),
     "hics-capture.so": Path("hics-capture.so"),
+    "hics-window-management.so": Path("hics-window-management.so"),
     "hics-bars.so": Path("hics-bars.so"),
     "libspatialoverview.so": Path("third_party/phantomat/libspatialoverview.so"),
 }

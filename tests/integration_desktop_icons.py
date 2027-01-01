@@ -59,7 +59,7 @@ ShellRoot {
  canvas=bool(os.environ.get('HICS_TEST_DESKTOP_CANVAS'))
  if canvas:
   (base/'native').mkdir();(config/'hics').mkdir(exist_ok=True);(config/'hics/layouts.json').write_text('{"mode":"stacking"}')
-  for name in ('libhics-render-dispatch.so','hics-bars.so','libspatialoverview.so'):
+  for name in ('libhics-render-dispatch.so','hics-bars.so','hics-window-management.so','libspatialoverview.so'):
    source=next(p for p in (ROOT/'build'/name,ROOT/'build/third_party/phantomat'/name) if p.exists());shutil.copy2(source,base/'native'/name)
   with (base/'test.lua').open('a') as file:
    file.write('package.path='+json.dumps(str(ROOT/'shell/assets/hyprland/config/?.lua')+';')+'..package.path\npackage.preload["scheme.current"]=function()return require("scheme.default")end\ndofile('+json.dumps(str(ROOT/'shell/assets/hyprland/config/hyprland/animations.lua'))+')\ndofile('+json.dumps(str(ROOT/'shell/assets/hyprland/config/hyprland/gestures.lua'))+')\ndofile('+json.dumps(str(ROOT/'shell/assets/hyprland/layouts.lua'))+')\n')

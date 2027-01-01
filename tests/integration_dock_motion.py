@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory(prefix='hics-dock-motion-') as directory:
     (base/'config/hics').mkdir(parents=True);(base/'data/native').mkdir(parents=True)
     (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
     dock=base/'config/hics/dock.json';dock.write_text('{"enabled":true,"windowAnimations":true,"animationDuration":700}')
-    for name in ('libhics-render-dispatch.so','hics-bars.so','hics-motion.so'):
+    for name in ('libhics-render-dispatch.so','hics-bars.so','hics-window-management.so','hics-motion.so'):
         native=Path(os.environ.get('HICS_TEST_NATIVE_DIR',str(ROOT/'build')))
         shutil.copy2(native/name,base/'data/native'/name)
     config=ROOT/'shell/assets/hyprland/config'

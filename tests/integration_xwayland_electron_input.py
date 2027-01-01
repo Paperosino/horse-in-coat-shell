@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix='hics-electron-input-') as directory:
     native = base / 'native'
     native.mkdir()
     source_native = Path(os.environ.get('HICS_TEST_NATIVE_DIR', '/usr/share/hics/native'))
-    for name in ('libhics-render-dispatch.so', 'hics-bars.so', 'libspatialoverview.so'):
+    for name in ('libhics-render-dispatch.so', 'hics-bars.so','hics-window-management.so', 'libspatialoverview.so'):
         shutil.copy2(source_native / name, native / name)
     lua = base / 'test.lua'
     lua.write_text('package.path=' + json.dumps(str(ROOT / 'shell/assets/hyprland/config/?.lua') + ';') + '..package.path\n'

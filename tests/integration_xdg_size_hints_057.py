@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check xdg window-geometry margins against fixed min/max content sizes.
 
-Run with the patched 0.57 Hyprland and matching libraries on PATH/LD_LIBRARY_PATH.
+Run with stock 0.57 Hyprland and matching libraries on PATH/LD_LIBRARY_PATH.
 """
 import json,os,shlex,subprocess,tempfile,time
 from pathlib import Path
@@ -25,6 +25,8 @@ with tempfile.TemporaryDirectory(prefix='hics-size057-') as name:
   assert instance
   env.update(WAYLAND_DISPLAY=instance['wl_socket'],HYPRLAND_INSTANCE_SIGNATURE=instance['instance'])
   def ctl(*args):return subprocess.check_output(['hyprctl','-i',instance['instance'],*args],env=env,text=True,timeout=10).strip()
+  plugin=Path(os.environ.get('HICS_TEST_NATIVE_DIR','/usr/share/hics/native'))/'hics-window-management.so'
+  assert ctl('plugin','load',str(plugin))=='ok'
   app=subprocess.Popen([str(root/'probe')],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);processes.append(app)
   for _ in range(80):
    clients=json.loads(ctl('-j','clients'));found=next((w for w in clients if w['class']=='org.hics.SizeHintsProbe'),None)

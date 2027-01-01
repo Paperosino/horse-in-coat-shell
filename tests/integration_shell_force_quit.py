@@ -7,7 +7,7 @@ with tempfile.TemporaryDirectory(prefix='hics-shell-force-') as d:
  b=Path(d); (b/'config/hics').mkdir(parents=True);(b/'data/native').mkdir(parents=True)
  (b/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
  (b/'config/hics/dock.json').write_text('{"enabled":true,"position":"bottom"}')
- for name in ('hics-bars.so','hics-motion.so','libhics-render-dispatch.so','libspatialoverview.so'):
+ for name in ('hics-bars.so','hics-window-management.so','hics-motion.so','libhics-render-dispatch.so','libspatialoverview.so'):
   src=Path(os.environ['HICS_TEST_NATIVE_DIR'])/name if os.environ.get('HICS_TEST_NATIVE_DIR') else next((p for p in [R/'build'/name,R/'build/third_party/phantomat'/name,Path('/usr/share/hics/native')/name] if p.exists()));shutil.copy2(src,b/'data/native'/name)
  shell=b/'shell';shutil.copytree(R/'shell',shell,ignore=shutil.ignore_patterns('plugin','extras','__pycache__'))
  source=shell/'shell.qml'

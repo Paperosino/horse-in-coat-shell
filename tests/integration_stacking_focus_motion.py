@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory(prefix='hics-focus-motion-') as directory:
     (base/'config/hics').mkdir(parents=True); (base/'data/native').mkdir(parents=True)
     (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
     native = Path(os.environ.get('HICS_TEST_NATIVE_DIR', ROOT/'build'))
-    for name in ('libhics-render-dispatch.so', 'hics-bars.so', 'hics-motion.so'):
+    for name in ('libhics-render-dispatch.so', 'hics-bars.so','hics-window-management.so', 'hics-motion.so'):
         shutil.copy2(native/name, base/'data/native'/name)
     config = ROOT/'shell/assets/hyprland/config'
     lua = base/'test.lua'

@@ -7,7 +7,7 @@ require_wayland_session()
 ROOT=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='hics-app-recovery-') as temporary:
  base=Path(temporary);(base/'native').mkdir()
- for name in ['hics-bars.so','libhics-render-dispatch.so']:shutil.copy2(ROOT/'build'/name,base/'native'/name)
+ for name in ['hics-bars.so','hics-window-management.so','libhics-render-dispatch.so']:shutil.copy2(ROOT/'build'/name,base/'native'/name)
  config=base/'hyprland.lua';config.write_text('hl.monitor({output="WAYLAND-1",mode="1280x900@60",position="0x0",scale=1})\nhl.config({misc={enable_anr_dialog=true,anr_missed_pings=1}})\n')
  env=dict(os.environ,AQ_BACKEND='wayland',XDG_CONFIG_HOME=str(base/'config'),XDG_DATA_HOME=str(base/'data'),XDG_STATE_HOME=str(base/'state'),XDG_CACHE_HOME=str(base/'cache'));env.pop('HYPRLAND_INSTANCE_SIGNATURE',None)
  app=None;compositor=None

@@ -100,7 +100,7 @@ def checks():
         result.append({"check": "Installed/running Hyprland ABI", "ok": bool(version.get("abiHash") and running.get("abiHash") == version["abiHash"]), "value": running.get("abiHash", "missing")})
         errors = capture(["hyprctl", "configerrors"])
         result.append({"check": "Hyprland configuration", "ok": errors in ("", "ok"), "value": errors or ""})
-    for name in ("native/hics-motion.so", "native/hics-capture.so", "native/libhics-render-dispatch.so",
+    for name in ("native/hics-motion.so", "native/hics-capture.so", "native/hics-window-management.so", "native/libhics-render-dispatch.so",
                  "native/libspatialoverview.so", "shell/assets/ocr.py", "shell/assets/hyprland/layouts.lua",
                  "qml/Hyprstack/lib/libhyprstack-core.so", "qml/Hyprstack/lib/libhyprstack-services.so"):
         path = data/name

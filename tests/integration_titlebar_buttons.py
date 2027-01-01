@@ -7,7 +7,7 @@ require_wayland_session()
 ROOT=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='hics-titlebar-release-') as temp:
  base=Path(temp);native=base/'native';native.mkdir();config=base/'config';(config/'hics').mkdir(parents=True)
- for name in ('libhics-render-dispatch.so','hics-bars.so','libspatialoverview.so'):
+ for name in ('libhics-render-dispatch.so','hics-bars.so','hics-window-management.so','libspatialoverview.so'):
   source=next(p for p in (ROOT/'build'/name,ROOT/'build/third_party/phantomat'/name) if p.is_file())
   shutil.copy2(source,native/name)
  (config/'hics/layouts.json').write_text('{"mode":"stacking"}')

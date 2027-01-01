@@ -158,14 +158,14 @@ class CStackingInput {
 #ifdef HICS_HYPRLAND_057
                     // Clearing the window also clears the seat. A deliberate
                     // background click must still reach desktop icon controls.
-                    const auto surface = HicsKeyboardFocus::desktopIntent.lock();
-                    if (surface && surface == g_pSeatManager->m_state.pointerFocus.lock() &&
+                    const auto surface = g_pSeatManager->m_state.pointerFocus.lock();
+                    if (surface &&
                         !Desktop::focusState()->window() && !g_pSeatManager->m_state.keyboardFocus &&
                         !g_pSeatManager->m_seatGrab && g_pInputManager->m_exclusiveKeyboardLSes.empty() &&
                         !g_pSessionLockManager->isSessionLocked()) {
                         const auto view = Desktop::View::CWLSurface::fromResource(surface);
                         const auto layer = view ? Desktop::View::CLayerSurface::fromView(view->view()) : nullptr;
-                        if (layer && Desktop::View::validMapped(layer) && layer->m_keyboardInteractivity == 2)
+                        if (layer && layer->m_namespace == "hyprstack-background" && Desktop::View::validMapped(layer) && layer->m_keyboardInteractivity == 2)
                             Desktop::focusState()->rawSurfaceFocus(surface);
                     }
 #endif

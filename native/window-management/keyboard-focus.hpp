@@ -21,6 +21,7 @@
 #include <hyprland/src/xwayland/XWayland.hpp>
 
 namespace HicsKeyboardFocus {
+inline bool stacking = false;
 inline CHyprSignalListener layerCommit, pointerPress, touchFocus;
 inline WP<CWLSurfaceResource> desktopIntent;
 #ifdef HICS_HYPRLAND_057
@@ -97,6 +98,21 @@ inline void repairFocus(bool shellReady, bool settled, bool lostXInput) {
     if (!g_pInputManager->m_exclusiveLSes.empty()) return;
 #endif
     auto window = Desktop::focusState()->window();
+    // Only redirect a parent to its own modal child, never an unrelated
+    // window or an interactive layer. Re-evaluate after mapping settles.
+    if (settled && !promptPending && Desktop::View::validMapped(window) &&
+        window->backend().traits().hasModalChild && window->m_workspace &&
+        hics::window::workspaceVisible(window->m_workspace)) {
+        const auto seat = g_pSeatManager->m_state.keyboardFocus.lock();
+        if (seat && seat != window->resource()) return;
+        for (const auto& child : Desktop::windowState()->windows()) {
+            if (!Desktop::View::validMapped(child) || child->isHidden() || !child->resource() ||
+                child->m_workspace != window->m_workspace || !hics::window::modal(child) ||
+                hics::window::parent(child) != window) continue;
+            Desktop::focusState()->fullWindowFocus(child, Desktop::FOCUS_REASON_DISPATCH_FOCUSWINDOW);
+            return;
+        }
+    }
     if ((settled && promptPending) || shellReady) {
         const auto dialog = prompt.lock();
         if (dialog && Desktop::View::validMapped(dialog) && !dialog->isHidden() && dialog->m_workspace &&
@@ -171,7 +187,7 @@ inline void repairFocus(bool shellReady, bool settled, bool lostXInput) {
             // transition without a click. Keep genuine desktop interactions,
             // including menus and rename fields, until another window wins.
             if (layer->m_keyboardInteractivity != 2 || layer->m_namespace != "hyprstack-background" ||
-                desktopIntent.lock() == current || !g_pGlobalState || !g_pGlobalState->config.enabled->value()) return;
+                desktopIntent.lock() == current || !stacking) return;
         }
 #else
         if (!layer || (Desktop::View::validMapped(layer) && layer->m_interactivity != 0)) return;
@@ -238,6 +254,7 @@ inline void install(HANDLE handle) {
     });
     workspaceChanged = Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE) { scheduleRepair(true); });
     windowOpened = Event::bus()->m_events.window.open.listen([](PHLWINDOW window) {
+        if (Desktop::View::validMapped(window) && hics::window::modal(window)) scheduleRepair();
         if (!isPrompter(window)) return;
         prompt = window;
         promptPending = true;

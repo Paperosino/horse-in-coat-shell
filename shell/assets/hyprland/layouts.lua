@@ -1245,6 +1245,10 @@ local data_dir = os.getenv("HYPRSTACK_DATA_DIR")
     or ((os.getenv("XDG_DATA_HOME") or os.getenv("HOME") .. "/.local/share") .. "/hics")
 local plugin_path = os.getenv("HYPRSTACK_TITLEBAR_PLUGIN") or read(config_dir .. "/titlebars.json").path or
     (data_dir .. "/native/hics-bars.so")
+do
+    local manager = plugin_path:gsub("hics%-bars%.so$", "hics-window-management.so")
+    if manager ~= plugin_path and file_exists(manager) then hl.plugin.load(manager) end
+end
 local plugin_file = io.open(plugin_path, "r")
 if plugin_file then plugin_file:close(); hl.plugin.load(plugin_path) end
 -- The canvas plugin is loaded through the session (hyprctl plugin load), not
@@ -1279,6 +1283,7 @@ function layouts.theme(palette)
     -- Address and stable ID come from the decoration's owning window, so a
     -- button always acts on that window even when another one has the focus.
     local command = "python3 " .. string.format("%q", script_dir .. "window-action.py") .. " "
+    if hl.plugin.hics_windows then hl.plugin.hics_windows.stacking(layouts.mode() == "stacking") end
     hl.config({ plugin = { hyprbars = {
         enabled = layouts.mode() == "stacking", bar_height = titlebar_height,
         bar_color = color("surfaceContainerLow", "2a2a37"), col = { text = color("onSurface", "dcd7ba") },

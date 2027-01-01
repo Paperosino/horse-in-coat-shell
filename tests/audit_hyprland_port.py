@@ -19,6 +19,7 @@ TARGETS = {
     "hics-render-dispatch": "native/render-dispatch/dispatch.cpp",
     "hics-bars": "native/hyprbars/main.cpp",
     "hics-capture": "native/capture/main.cpp",
+    "hics-window-management": "native/window-management/main.cpp",
     "hics-motion": "native/motion/main.cpp",
     "spatialoverview": "third_party/phantomat/main.cpp",
 }

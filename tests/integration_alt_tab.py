@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix='hics-alt-tab-') as name:
         } }'''); path.write_text(source)
         for p in ('home','config/hics','data/native','user-data','cache','state'): (base/p).mkdir(parents=True)
         (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')
-        for lib in ('hics-bars.so','hics-motion.so','libhics-render-dispatch.so'):
+        for lib in ('hics-bars.so','hics-window-management.so','hics-motion.so','libhics-render-dispatch.so'):
             shutil.copy2(ROOT/'build'/lib, base/'data/native'/lib)
         shutil.copy2(ROOT/'build/third_party/phantomat/libspatialoverview.so',base/'data/native/libspatialoverview.so')
         config=ROOT/'shell/assets/hyprland/config'; lua=base/'test.lua'

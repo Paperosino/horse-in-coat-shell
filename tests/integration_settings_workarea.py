@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory(prefix='hics-settings-workarea-') as directory:
  cfg=base/'config/hics';cfg.mkdir(parents=True);(cfg/'layouts.json').write_text('{"mode":"stacking"}')
  (cfg/'shell.json').write_text('{"appearance":{"reducedMotion":true}}')
  native=base/'native';native.mkdir()
- for name in ('hics-bars.so','libhics-render-dispatch.so'):
+ for name in ('hics-bars.so','hics-window-management.so','libhics-render-dispatch.so'):
   source=Path(os.environ.get('HICS_TEST_NATIVE_DIR',ROOT/'build'))/name
   shutil.copy2(source,native/name)
  (copy/'shell.qml').write_text('''import QtQuick

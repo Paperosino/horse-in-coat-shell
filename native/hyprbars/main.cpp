@@ -48,7 +48,6 @@ extern "C" {
 #include <lauxlib.h>
 }
 
-#include "keyboard-focus.hpp"
 #include "chalk.hpp"
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -467,7 +466,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     struct PolicyStartupGuard {
         HANDLE handle;
         bool committed = false;
-        ~PolicyStartupGuard() { if (!committed) { hics::above::remove(handle); HicsKeyboardFocus::remove(); hics::decoration::remove(handle); } }
+        ~PolicyStartupGuard() { if (!committed) { hics::above::remove(handle); hics::decoration::remove(handle); } }
     } policyGuard{PHANDLE};
     hics::decoration::install(PHANDLE);
     hics::above::install(PHANDLE);
@@ -544,10 +543,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
             hics::chalk::begin();
             return 0;
         });
-        HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "shell_ready", +[](lua_State*) {
-            HicsKeyboardFocus::repairFocus(true);
-            return 0;
-        });
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "ready", +[](lua_State* L) {
             lua_pushboolean(L, g_pCompositor && g_pCompositor->m_initialized);
             return 1;
@@ -601,7 +596,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { hics::chalk::end(); onPreConfigReload(); });
     static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });
 
-    HicsKeyboardFocus::install(PHANDLE);
     stackingInput = makeUnique<CStackingInput>();
     HyprstackSnap::install(PHANDLE); // HYPRSTACK_SNAP_ZONES
     HyprstackAutoscroll::install(PHANDLE);
@@ -623,7 +617,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
 APICALL EXPORT void PLUGIN_EXIT() {
     feedback.reset();
-    HicsKeyboardFocus::remove();
     hics::above::remove(PHANDLE);
     HyprstackTilingHover::remove();
     HyprstackShaders::remove();

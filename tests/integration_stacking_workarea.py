@@ -9,7 +9,7 @@ LAYOUTS=Path(os.environ.get('HICS_TEST_LAYOUTS',ROOT/'shell/assets/hyprland/layo
 OUTPUT_SCALE=float(os.environ.get('HICS_TEST_OUTPUT_SCALE','1'));assert 1<=OUTPUT_SCALE<=2
 with tempfile.TemporaryDirectory(prefix='hics-workarea-') as directory:
  base=Path(directory);(base/'config/hics').mkdir(parents=True);(base/'native').mkdir()
- for name in ('libhics-render-dispatch.so','hics-bars.so','libspatialoverview.so'):
+ for name in ('libhics-render-dispatch.so','hics-bars.so','hics-window-management.so','libspatialoverview.so'):
   source=Path(os.environ['HICS_TEST_NATIVE_DIR'])/name if os.environ.get('HICS_TEST_NATIVE_DIR') else next(p for p in (ROOT/'build'/name,ROOT/'build/third_party/phantomat'/name) if p.exists())
   shutil.copy2(source,base/'native'/name)
  (base/'config/hics/layouts.json').write_text('{"mode":"stacking"}')

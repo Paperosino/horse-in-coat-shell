@@ -1,4 +1,5 @@
 #pragma once
+#include "../window-management/focus-bridge.hpp"
 #include "../window-compat.hpp"
 #ifndef NO_XWAYLAND
 #include <hyprland/src/desktop/state/FocusState.hpp>
@@ -8,7 +9,6 @@
 // Share the plugin's existing X connection. Root FocusIn reports a fallback
 // to None/PointerRoot even when neither the seat nor the active client changes.
 namespace HicsKeyboardFocus {
-void restoreLostInput(const PHLWINDOW& window);
 struct XFocusWatch {
     unsigned sequence = 0;
     PHLWINDOWREF expected;
@@ -46,7 +46,7 @@ struct XFocusWatch {
         sequence = 0;
         const auto* result = static_cast<xcb_get_input_focus_reply_t*>(reply);
         if (result && (result->focus == XCB_NONE || result->focus == XCB_INPUT_FOCUS_POINTER_ROOT))
-            restoreLostInput(expected.lock());
+            hics::focus::lost(expected.lock());
         expected.reset();
         std::free(reply);
         std::free(error);
