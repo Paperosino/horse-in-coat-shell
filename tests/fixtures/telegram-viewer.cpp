@@ -1,0 +1,28 @@
+#include <QApplication>
+#include <QSocketNotifier>
+#include <QWidget>
+#include <unistd.h>
+int main(int argc, char **argv) {
+  QApplication a(argc, argv);
+  a.setDesktopFileName(argc > 1 ? "browser" : "org.telegram.desktop");
+  QWidget chat, media;
+  chat.setWindowTitle(argc > 1 ? "Shorts" : "Chat");
+  chat.resize(600, 400);
+  chat.show();
+  media.setWindowTitle("Просмотр медиа");
+  media.resize(700, 500);
+  QSocketNotifier input(0, QSocketNotifier::Read);
+  QObject::connect(&input, &QSocketNotifier::activated, [&] {
+    char c;
+    if (read(0, &c, 1) != 1)
+      a.quit();
+    else if (c == 'o') {
+      media.setWindowTitle("Просмотр медиа");
+      media.showFullScreen();
+    } else if (c == 'c')
+      media.close();
+    else if (c == 't')
+      media.setWindowTitle("Photo 2");
+  });
+  return a.exec();
+}

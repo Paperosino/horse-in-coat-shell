@@ -2902,10 +2902,16 @@ local function place_telegram_webview(window)
 end
 
 local media_placing = {}
+layouts.media_sessions = {}
 local function place_telegram_media(window)
     if layouts.mode() == "canvas" then return end
     if not window or not window.mapped or not telegram_media(window) then return end
     if media_placing[window.address] then return end
+    local session = layouts.media_sessions[window.address]
+    if session and session.viewer == window then
+        -- A title or client-state notification is not an activation.
+        if session.suspended or hl.get_active_window() ~= window then return end
+    end
     media_placing[window.address] = true
     local parent, priority
     for _, candidate in ipairs(hl.get_windows()) do
@@ -2918,6 +2924,11 @@ local function place_telegram_media(window)
                 + (history >= 0 and history or 10000)
             if not priority or score < priority then parent, priority = candidate, score end
         end
+    end
+    if not telegram_pip(window) and not session then
+        layouts.media_sessions[window.address] = { viewer = window, id = window.stable_id,
+            parent_address = parent and parent.pid == window.pid and parent.address or nil,
+            parent_id = parent and parent.stable_id }
     end
     -- Telegram opens its ordinary viewer with showMaximized(), which would
     -- otherwise hide the chat under Hyprland's exclusive maximize state.
@@ -2950,7 +2961,7 @@ local function place_telegram_media(window)
         end
     end
     visual_animation(window, "client-state")
-    raise(window)
+    if hl.get_active_window() == window then raise(window) end
     media_placing[window.address] = nil
 end
 
@@ -3082,10 +3093,56 @@ do
         remember_canvas_focus(active)
     end
 end
+-- The viewer shares the chat workspace. Suspend its exclusive mode only
+-- while a different application is in front on the same workspace.
+function layouts.sync_media_focus(target)
+    if not next(layouts.media_sessions) or not eligible(target) or layouts.mode() == "canvas" then return end
+    hl.timer(function()
+        if not eligible(target) or hl.get_active_window() ~= target then return end
+        for _, session in pairs(layouts.media_sessions) do
+            local viewer = session.viewer
+            if viewer.mapped and windowIdentity.same(viewer.stable_id, session.id) and viewer.workspace == target.workspace then
+                if viewer ~= target and viewer.fullscreen == 2 and viewer.fullscreen_client == 2 then
+                    session.suspended = true
+                    hl.dispatch(hl.dsp.window.fullscreen_state({ window = viewer, internal = 0, client = 2, action = "set" }))
+                    if hl.get_active_window() == target then raise(target) end
+                elseif viewer == target and session.suspended then
+                    session.suspended = false
+                    if viewer.fullscreen_client == 2 then
+                        hl.dispatch(hl.dsp.window.fullscreen_state({ window = viewer, internal = 2, client = 2, action = "set" }))
+                    end
+                end
+            end
+        end
+    end, {timeout = 1, type = "oneshot"})
+end
+
+hl.on("window.close", function(window)
+    local session = layouts.media_sessions[window.address]
+    if not session or not windowIdentity.same(session.id, window.stable_id) then return end
+    layouts.media_sessions[window.address] = nil
+    local parent = session.parent_address and hl.get_window("address:" .. session.parent_address)
+    if not parent or not stack_previous or not windowIdentity.same(stack_previous.id, session.id)
+        or not eligible(parent) or parent.workspace ~= window.workspace then return end
+    local workspace = parent.workspace
+    hl.timer(function()
+        -- Wait for compositor fallback focus. Do not follow a moved chat,
+        -- an unrelated workspace or an address reused after the chat closed.
+        if not eligible(parent) or parent.hidden or not windowIdentity.same(parent.stable_id, session.parent_id)
+            or parent.workspace ~= workspace or hl.get_active_monitor() ~= parent.monitor
+            or parent.monitor.active_workspace ~= workspace then return end
+        local active = hl.get_active_window()
+        if active and active ~= parent and active.workspace == workspace and not active.pinned
+            and not telegram_media(active) and active.fullscreen ~= 2 then
+            hl.dispatch(hl.dsp.focus({ window = parent }))
+        end
+    end, {timeout = 1, type = "oneshot"})
+end)
 hl.on("window.close", function(window)
     if window and windowIdentity.same(stack_seen[window.address], window.stable_id) then stack_seen[window.address] = nil end
 end)
 hl.on("window.active", function(window)
+    layouts.sync_media_focus(window)
     local previous = stack_previous and hl.get_window("address:" .. stack_previous.address) or nil
     if previous and (not previous.mapped or not windowIdentity.same(previous.stable_id, stack_previous.id)) then previous = nil end
     local known = window and windowIdentity.same(stack_seen[window.address], window.stable_id)
