@@ -2,7 +2,7 @@
 
 pkgname=hic-shell
 pkgver=1.1.1
-pkgrel=316
+pkgrel=317
 pkgdesc="hics desktop shell for Hyprland, with a bundled private quickshell and Qt runtime"
 arch=(x86_64)
 # Preserve bundled runtime/plugin checksums generated during packaging.
@@ -29,7 +29,7 @@ makedepends=(base-devel git rsync cmake ninja pkgconf python gettext nlohmann-js
 # runtime it needs are built from source and bundled, so system quickshell and
 # qt6-* updates can never break the running shell.
 optdepends=('pig-stump: screenshot viewer and annotation editor' 'input-remapper: optional pen and tablet button mapping' 'nautilus: GNOME file manager integration' 'dolphin: KDE file manager integration' 'thunar: Xfce file manager integration' 'nemo: Cinnamon file manager integration' 'pcmanfm-qt: LXQt file manager integration' 'caja: MATE file manager integration' 'file-roller: GNOME archive manager integration' 'ark: KDE archive manager integration' 'xarchiver: lightweight archive manager integration' 'engrampa: MATE archive manager integration' 'timeshift: optional system snapshots; may conflict with distribution Snapper integration' 'btrfs-assistant: manage existing Snapper snapshots' 'localsend: local file transfers with mobile devices' 'kdeconnect: phone integration' 'networkmanager-openvpn: OpenVPN profiles' 'networkmanager-pptp: PPTP profiles' 'networkmanager-l2tp: L2TP and IPsec profiles' 'networkmanager-openconnect: OpenConnect profiles' 'networkmanager-vpnc: Cisco IPsec profiles' 'networkmanager-fortisslvpn: Fortinet profiles' 'networkmanager-libreswan: Libreswan IPsec profiles' 'networkmanager-strongswan: alternative IKEv2 backend' 'networkmanager-ssh: SSH tunnels' 'linux-wallpaperengine: Wallpaper Engine scenes' 'ollama: local AI models' 'e2fsprogs: ext4 defragmentation' 'power-profiles-daemon: hardware power profiles')
-conflicts=(hics-hyprland)
+conflicts=()
 provides=()
 source=()
 
@@ -57,7 +57,9 @@ package() {
     local graphics
     graphics=$(python -c 'import json; print(json.load(open("build/native-version.json"))["buildHyprgraphics"])') || return 1
     [[ $graphics =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]] || return 1
-    depends+=("hyprgraphics=$graphics")
+    # Install the pin alongside the shell. Older releases conflict with it,
+    # so it cannot be a build-time dependency on the migration host.
+    depends+=("hyprgraphics=$graphics" 'hics-hyprland=0.57.2-7')
     install -Dm755 "$startdir/portal-backend-build/build/xdg-desktop-portal-hyprland" "$pkgdir/usr/share/hics/portal/xdg-desktop-portal-hyprland"
     install -Dm644 "$startdir/portal-backend-build/xdph/LICENSE" "$pkgdir/usr/share/hics/licenses/xdg-desktop-portal-hyprland-BSD-3-Clause"
     install -Dm644 distribution/systemd/user/xdg-desktop-portal-hyprland.service.d/60-hics-portal-backend.conf "$pkgdir/usr/lib/systemd/user/xdg-desktop-portal-hyprland.service.d/60-hics-portal-backend.conf"

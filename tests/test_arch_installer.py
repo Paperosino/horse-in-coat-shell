@@ -16,7 +16,8 @@ if name=='pacman':
   if args[1:]==['hic-shell']:
    if (base/'shell-removed').exists():sys.exit(1)
    print('hic-shell 1.1.1-67');raise SystemExit(0)
-  if args[1:]==['hics-hyprland']:sys.exit(0 if os.environ.get('HICS_TEST_OLD_RELEASE') else 1)
+  if args[1:]==['hics-hyprland']:
+   print('hics-hyprland 0.57.2-6' if os.environ.get('HICS_TEST_OLD_RELEASE') else 'hics-hyprland 0.57.2-7');sys.exit(0)
   if args[1:]==['hyprland']:sys.exit(1 if os.environ.get('HICS_TEST_NO_COMPOSITOR') else 0)
  elif args[0]=='-T':
   if not (base/'dependencies-installed').exists():print('rsync\\nlibsecret\\npython-numpy\\npython-onnxruntime');sys.exit(127)
@@ -58,7 +59,7 @@ elif name=='makepkg':
   # Run a source copy of scripts in a path with spaces. Only installer artifacts
   # may be written to this private repository, never to the real checkout.
   self.repo=self.base/'repo with spaces';(self.repo/'packaging/arch').mkdir(parents=True);(self.repo/'distribution').mkdir()
-  for relative in ('packaging/arch/review.sh','packaging/arch/build-package.sh','packaging/arch/upgrade-hyprland.sh','packaging/arch/PKGBUILD','packaging/arch/hic-shell.install','install.sh'):
+  for relative in ('packaging/arch/review.sh','packaging/arch/hyprland-pin.sh','packaging/arch/build-package.sh','packaging/arch/upgrade-hyprland.sh','packaging/arch/PKGBUILD','packaging/arch/hic-shell.install','install.sh'):
    target=self.repo/relative;target.write_bytes((ROOT/relative).read_bytes());target.chmod(0o755)
  def run_script(self,*args,entry='packaging/arch/build-package.sh'):
   result=subprocess.run(['bash',str(self.repo/entry),*args],env=self.env,capture_output=True,text=True,timeout=10)

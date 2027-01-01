@@ -7,9 +7,13 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 }
 shell=$(realpath -e -- "$1")
 [[ $(pacman -Qqp -- "$shell") == hic-shell ]] || exit 1
-targets=(hyprland hyprgraphics hyprlock hyprtoolkit hyprland-guiutils)
+source "$root/packaging/arch/hyprland-pin.sh"
+fetch_pin
+fetch_stock
+compositor=$stock_package
+targets=(hyprgraphics hyprlock hyprtoolkit hyprland-guiutils)
 plan=$(pacman -Spdd --print-format '%n %v %f %h' -- "${targets[@]}")
-[[ $plan == *"hyprland 0.57.2-"* ]] || { echo 'Repository lacks Hyprland 0.57.2' >&2; exit 1; }
+[[ $plan == *"hyprgraphics 0.9.0-"* ]] || { echo 'Repository lacks matching hyprgraphics 0.9.0' >&2; exit 1; }
 printf '%s\n' "$plan"
 cache=/var/cache/pacman/pkg
 if [[ ${2:-} == --dry-run ]]; then
@@ -23,9 +27,9 @@ while read -r name version file hash; do
     [[ -f $path ]] || { echo "Missing cached archive for ABI check: $path" >&2; exit 1; }
     [[ $(sha256sum < "$path") == "$hash  -" ]] || { echo "Checksum mismatch: $name" >&2; exit 1; }
     archives+=("$path")
-    if [[ $name == hyprland ]]; then compositor=$path; fi
 done <<< "$plan"
 [[ ${#archives[@]} == ${#targets[@]} ]]
+archives+=("$compositor" "$pin_package")
 PYTHONPATH="$root/distribution" python3 - "$shell" "$compositor" <<'PY'
 import json, subprocess, sys
 from check_headers import version_abi
@@ -46,7 +50,7 @@ if [[ ${2:-} == --dry-run ]]; then
     echo 'Simulating only, on a disposable copy of the package database.'
     printf 'y\ny\n' | fakeroot pacman --root "$tmp/root" --dbpath "$tmp/db" \
         --dbonly --noscriptlet -U -- "${archives[@]}" "$shell"
-    pacman --dbpath "$tmp/db" -Q hyprland hic-shell
+    pacman --dbpath "$tmp/db" -Q hyprland hics-hyprland hic-shell
 else
     sudo -- pacman -U -- "${archives[@]}" "$shell"
     echo 'Log out and back in to start the new compositor.'

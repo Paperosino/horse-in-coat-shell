@@ -22,6 +22,7 @@ for arg in "$@"; do
         *) args+=("$arg") ;;
     esac
 done
+source "$here/hyprland-pin.sh"
 check_shell_dependencies() {
     mapfile -t dependencies < <(bash -c 'source "$1"; printf "%s\n" "${depends[@]}" "${makedepends[@]}"' _ "$here/PKGBUILD")
     missing=()
@@ -34,6 +35,10 @@ check_shell_dependencies() {
             exit "$status"
         fi
         mapfile -t missing <<< "$output"
+        # GitHub supplies the version pin outside the pacman repositories.
+        for index in "${!missing[@]}"; do
+            if [[ ${missing[index]} == hyprland=* ]]; then unset 'missing[index]'; fi
+        done
         # Respect an installed provider. For new installations avoid pulling
         # a GPU stack just to segment a wallpaper.
         local i
@@ -47,7 +52,7 @@ check_shell_dependencies() {
 source "$here/review.sh"
 show_install_plan() {
     local plan=""
-    printf 'Plan: standard hyprland 0.57.2, matching headers and shell dependencies. No changes made.\n'
+    printf 'Plan: GitHub hics-hyprland pin, standard hyprland 0.57.2, matching headers and shell dependencies. No changes made.\n'
     check_shell_dependencies
     if ((${#missing[@]})); then
         plan=$(pacman -Sp --needed --print-format '%n %s %l' -- "${missing[@]}")
@@ -59,13 +64,18 @@ while true; do
     if ((dry_run)); then exit 0; fi
     if ((!install_requested)) || review_confirm; then break; fi
 done
-if pacman -Q hics-hyprland >/dev/null 2>&1; then
+pin_status=$(pin_state)
+if [[ $pin_status == legacy ]]; then
     printf 'Migrate with a matching prebuilt shell: %s/upgrade-hyprland.sh FILE.pkg.tar.zst\n' "$here" >&2
     exit 1
 fi
 if ((!install_requested)) && ! pacman -Q hyprland >/dev/null 2>&1; then
     echo 'Build against the standard hyprland 0.57.2 package first.' >&2
     exit 1
+fi
+if ! pacman -Q hyprland >/dev/null 2>&1; then
+    fetch_stock
+    sudo -- pacman -U -- "$stock_package"
 fi
 check_shell_dependencies
 if ((${#missing[@]})); then

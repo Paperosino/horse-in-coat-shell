@@ -13,8 +13,13 @@ class PackageMetadata(unittest.TestCase):
     def test_upstream_dependency(self):
         info = subprocess.check_output(['makepkg', '--printsrcinfo'], cwd=ROOT / 'packaging/arch', text=True)
         self.assertIn('depends = hyprland=0.57.2', info)
-        self.assertNotIn('depends = hics-hyprland', info)
-        self.assertIn('conflicts = hics-hyprland', info)
+        self.assertIn("'hics-hyprland=0.57.2-7'", (ROOT / 'packaging/arch/PKGBUILD').read_text())
+        directory = ROOT / 'packaging/arch/hics-hyprland'
+        pin = subprocess.check_output(['makepkg', '--printsrcinfo'], cwd=directory, text=True)
+        self.assertEqual(pin, (directory / '.SRCINFO').read_text())
+        self.assertIn('depends = hyprland=0.57.2', pin)
+        self.assertNotIn('provides = hyprland', pin)
+        self.assertNotIn('source =', pin)
 
     def test_same_release_different_graphics_abi(self):
         header = '\n'.join(f'#define {key}_VERSION "0.8.0"' for key in

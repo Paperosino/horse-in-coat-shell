@@ -30,9 +30,20 @@ case "${1:-}" in
         package=$(cd -- "$(dirname -- "$2")" && pwd -P)/$(basename -- "$2")
         name=$(pacman -Qqp -- "$package")
         [[ $name == hic-shell ]] || { printf 'Expected hic-shell package, got %s\n' "$name" >&2; exit 1; }
-        if pacman -Q hics-hyprland >/dev/null 2>&1; then
+        source "$root/packaging/arch/hyprland-pin.sh"
+        pin_status=$(pin_state)
+        if [[ $pin_status == legacy ]]; then
             printf 'The old compositor requires one coordinated transaction. Run ./install.sh --migrate-hyprland %q\n' "$package" >&2
             exit 1
+        fi
+        extras=()
+        if [[ $pin_status == absent ]]; then
+            fetch_pin
+            extras+=("$pin_package")
+            if ! pacman -Q hyprland >/dev/null 2>&1; then
+                fetch_stock
+                extras+=("$stock_package")
+            fi
         fi
         if command -v Hyprland >/dev/null; then
             python3 - "$package" <<'PYABI'
@@ -52,7 +63,7 @@ PYABI
         fi
         printf 'Plan: sudo pacman -U -- %q\nRuntime dependencies and hics service hooks are handled by pacman.\n' "$package"
         printf 'No changes made. Checking the local package database.\n'
-        plan=$(pacman -Up --print-format '%n %s %l' -- "$package")
+        plan=$(pacman -Up --print-format '%n %s %l' -- "${extras[@]}" "$package")
         source "$root/packaging/arch/review.sh"
         while true; do
             review_archives "$plan" 0
@@ -61,13 +72,13 @@ PYABI
             fi
             if [[ ${3:-} == --dry-run ]]; then exit 0; fi
             if review_confirm; then break; fi
-            plan=$(pacman -Up --print-format '%n %s %l' -- "$package")
+            plan=$(pacman -Up --print-format '%n %s %l' -- "${extras[@]}" "$package")
         done
         previous=$(pacman -Q hic-shell 2>/dev/null || true)
         checksum=$(sha256sum < "$package")
         started=$(date +%s)
         installer_sound start
-        sudo -- pacman -U -- "$package" || {
+        sudo -- pacman -U -- "${extras[@]}" "$package" || {
             status=$?
             installer_sound fail
             exit "$status"
