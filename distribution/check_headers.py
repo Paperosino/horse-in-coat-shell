@@ -18,7 +18,11 @@ def headers_abi():
                    if (root / "hyprland/src/version.h").is_file()), None)
     if header is None:
         raise ValueError("Hyprland development headers are missing version.h")
-    defines = dict(re.findall(r'^#define\s+(\w+)\s+"([^"\n]*)"', header.read_text(), re.M))
+    return version_abi(header.read_text())
+
+
+def version_abi(text):
+    defines = dict(re.findall(r'^#define\s+(\w+)\s+"([^"\n]*)"', text, re.M))
     try:
         result = defines["GIT_COMMIT_HASH"]
         for suffix, name in (("aq", "AQUAMARINE"), ("hu", "HYPRUTILS"), ("hg", "HYPRGRAPHICS"),

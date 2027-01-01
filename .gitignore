@@ -34,12 +34,6 @@
 !/packaging/arch/build-package.sh
 !/packaging/arch/upgrade-hyprland.sh
 !/packaging/arch/README.md
-!/packaging/arch/hics-hyprland/
-/packaging/arch/hics-hyprland/*
-!/packaging/arch/hics-hyprland/PKGBUILD
-!/packaging/arch/hics-hyprland/*.patch
-!/packaging/arch/hics-hyprland/.SRCINFO
-!/packaging/arch/hics-hyprland/README.md
 
 !/distribution/
 /distribution/*
@@ -252,7 +246,6 @@
 !/distribution/xwayland/
 !/distribution/appearance/
 
-!/packaging/arch/hics-hyprland/.SRCINFO
 !/shell/assets/sounds/
 !/tools/
 /tools/*

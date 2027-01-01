@@ -105,7 +105,7 @@ def snapshot(state):
     versions = output(data/"qs/bin/hics-qs","--version").decode(errors="replace").split()
     if len(versions)>1:
         result["qs"] = versions[1]
-    result["compositor"] = output("pacman","-Q","hics-hyprland").decode().strip()
+    result["compositor"] = output("pacman","-Q","hyprland").decode().strip()
     result["hidden"] = json.loads(read(state/"dossier.json") or "[]")
     return result
 

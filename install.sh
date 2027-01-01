@@ -14,8 +14,9 @@ installer_sound() {
     timeout 1s "$qs" ipc -p /usr/share/hics/shell call installerSounds notify "$1" >/dev/null 2>&1 || :
 }
 case "${1:-}" in
+    --migrate-hyprland) shift; exec "$root/packaging/arch/upgrade-hyprland.sh" "$@" ;;
     --help|-h)
-        printf 'Usage:\n  ./install.sh [--dry-run] [makepkg options]\n  ./install.sh --package FILE [--previous TRUSTED_FILE] [--dry-run]\n\nOffline screen OCR uses Tesseract with English and Russian data from the package dependencies.\nStage Depth uses NumPy and ONNX Runtime from package dependencies since 1.1.1-172. The model downloads only on first use.\nSource installation builds a package and installs all required runtime/build dependencies.\nA prebuilt package needs runtime dependencies only, resolved by pacman.\n'
+        printf 'Usage:\n  ./install.sh --migrate-hyprland FILE [--dry-run]\n  ./install.sh [--dry-run] [makepkg options]\n  ./install.sh --package FILE [--previous TRUSTED_FILE] [--dry-run]\n\nOffline screen OCR uses Tesseract with English and Russian data from the package dependencies.\nStage Depth uses NumPy and ONNX Runtime from package dependencies since 1.1.1-172. The model downloads only on first use.\nSource installation builds a package and installs all required runtime/build dependencies.\nA prebuilt package needs runtime dependencies only, resolved by pacman.\n'
         exit 0 ;;
     --package)
         prior=
@@ -29,6 +30,19 @@ case "${1:-}" in
         package=$(cd -- "$(dirname -- "$2")" && pwd -P)/$(basename -- "$2")
         name=$(pacman -Qqp -- "$package")
         [[ $name == hic-shell ]] || { printf 'Expected hic-shell package, got %s\n' "$name" >&2; exit 1; }
+        if pacman -Q hics-hyprland >/dev/null 2>&1; then
+            printf 'The old compositor requires one coordinated transaction. Run ./install.sh --migrate-hyprland %q\n' "$package" >&2
+            exit 1
+        fi
+        if command -v Hyprland >/dev/null; then
+            python3 - "$package" <<'PYABI'
+import json, subprocess, sys
+installed = json.loads(subprocess.check_output(["Hyprland", "--version-json"]))["abiHash"]
+built = json.loads(subprocess.check_output(["bsdtar", "-xOf", sys.argv[1], "usr/share/hics/native/native-version.json"]))["abiHash"]
+if not installed or installed != built:
+    raise SystemExit("Native plugin ABI mismatch. Rebuild hic-shell with the installed Hyprland headers.")
+PYABI
+        fi
         if [[ -n $prior ]]; then
             [[ -f $prior ]] || { echo 'Missing trusted previous package' >&2; exit 1; }
             old=$(pacman -Q hic-shell)
