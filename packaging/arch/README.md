@@ -10,7 +10,10 @@ packaging/arch/build-package.sh            # build only
 packaging/arch/build-package.sh --install  # build and install via pacman -U
 ```
 
-Use stock `hyprland=0.57.2`. For legacy installations see the
+Use stock `hyprland=0.57.2`. The package() step adds the GitHub-hosted
+`hics-hyprland` dependency pin so the shell and pin can be installed together.
+When updating, publish the dependency-only package and original Arch archive
+under a new release tag, then update both digests in `hyprland-pin.sh`. For legacy installations see the
 [migration procedure](../../INSTALL.en.md#arch). The package pins the graphics
 library used by the compositor build. The native loader also checks the ABI.
 

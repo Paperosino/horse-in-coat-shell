@@ -21,11 +21,17 @@ dependencies from `packaging/arch/PKGBUILD`, checks the stock Hyprland 0.57.2
 headers and builds the shell. Use `./install.sh --package FILE` for prebuilt
 packages and add `--dry-run` to inspect the plan.
 
-**Migrating from hics-hyprland** requires a prebuilt shell matching the repository
+The installer fetches the [hics-hyprland 0.57.2-7 metapackage](https://github.com/Paperosino/horse-in-coat-shell/releases/tag/hics-hyprland-0.57.2-7)
+from GitHub Releases. It pins Hyprland 0.57.2 and hyprgraphics 0.9.0 through
+pacman dependencies. Compatible installed distribution builds are preserved.
+If Hyprland is absent the installer downloads the original Arch package from
+the same release. Downloads are checked against SHA-256 hashes in the installer.
+
+**Migrating from legacy hics-hyprland 0.57.2-6 or earlier** requires a prebuilt shell matching the repository
 ABI. Save work, log out, and run `./install.sh --migrate-hyprland FILE` from a TTY.
-Pacman downloads the stock compositor and companion packages. The installer
+GitHub supplies stock Hyprland and the pin. Pacman downloads companion packages. The installer
 checks archive hashes and the compositor header ABI before requesting a single
-transaction. Review the removal of the old fork and the upgrade of the shell
+transaction. Review the replacement of the fork by the pin and the upgrade of the shell
 together. Log back in afterwards. With cached archives and fakeroot, append
 `--dry-run` to simulate on a disposable package database without scriptlets.
 
