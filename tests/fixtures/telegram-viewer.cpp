@@ -1,10 +1,12 @@
 #include <QApplication>
 #include <QSocketNotifier>
 #include <QWidget>
+#include <QWindow>
 #include <unistd.h>
 int main(int argc, char **argv) {
   QApplication a(argc, argv);
-  a.setDesktopFileName(argc > 1 ? "browser" : "org.telegram.desktop");
+  const bool transient = argc > 1 && QString(argv[1]) == "transient";
+  a.setDesktopFileName(transient ? "org.hics.Gallery" : argc > 1 ? "browser" : "org.telegram.desktop");
   QWidget chat, media;
   chat.setWindowTitle(argc > 1 ? "Shorts" : "Chat");
   chat.resize(600, 400);
@@ -18,6 +20,11 @@ int main(int argc, char **argv) {
       a.quit();
     else if (c == 'o') {
       media.setWindowTitle("Просмотр медиа");
+      if (transient) {
+        media.setWindowTitle("Photo 2");
+        media.winId();
+        media.windowHandle()->setTransientParent(chat.windowHandle());
+      }
       media.showFullScreen();
     } else if (c == 'c')
       media.close();

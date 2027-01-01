@@ -94,22 +94,25 @@ ShellRoot {
    def focus(w):command(w,'hl.dispatch(hl.dsp.focus({window=w}))')
    def active(p):return json.loads(ctl('activewindow','-j')).get('pid')==p.pid
    assert ctl('repl','return type(hyprstack_layouts)')=='table',ctl('configerrors')
-   browser=launch('browser');tg=launch()
-   for background in (False,True):
-    send('o')
-    wait(lambda:viewer() and viewer()['fullscreen']==2,'Viewer not fullscreen')
-    focus(window(browser.pid))
-    wait(lambda:active(browser) and viewer()['fullscreen']==0 and viewer()['fullscreenClient']==2,'Exclusive fullscreen not released')
-    send('t')
-    wait(lambda:viewer()['title']=='Photo 2','Viewer title did not change')
-    if not background:
-     focus(viewer())
-     wait(lambda:viewer()['fullscreen']==2,'Fullscreen not restored')
-    send('c')
-    wait(lambda:not viewer() and active(browser if background else tg),'Wrong focus after closing viewer')
-   print('PASS: shared-process media viewer, fullscreen suspension and foreground/background close',flush=True)
-   for p in (browser,tg):
-    p.terminate();p.wait(timeout=5)
+   assert ctl('repl','return type(hl.plugin.hics_windows.relation)')=='function',ctl('configerrors')
+   browser=launch('browser')
+   for variant in ((), ('transient',)):
+    tg=launch(*variant)
+    for background in (False,True):
+     send('o')
+     wait(lambda:viewer() and viewer()['fullscreen']==2,'Viewer not fullscreen')
+     focus(window(browser.pid))
+     wait(lambda:active(browser) and viewer()['fullscreen']==0 and viewer()['fullscreenClient']==2,'Exclusive fullscreen not released')
+     send('t')
+     wait(lambda:viewer()['title']=='Photo 2','Viewer title did not change')
+     if not background:
+      focus(viewer())
+      wait(lambda:viewer()['fullscreen']==2,'Fullscreen not restored')
+     send('c')
+     wait(lambda:not viewer() and active(browser if background else tg),'Wrong focus after closing viewer')
+    print('PASS: shared-process media viewer, fullscreen suspension and foreground/background close',flush=True)
+    tg.terminate();tg.wait(timeout=5)
+   browser.terminate();browser.wait(timeout=5)
   for klass in ('org.hics.WorkareaFixture','code'):
    if os.environ.get("HICS_TEST_SPECIAL"):
     ctl("eval",'hl.dispatch(hl.dsp.focus({workspace="special:music"}))')

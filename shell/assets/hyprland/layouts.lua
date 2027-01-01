@@ -163,7 +163,7 @@ local titlebar_height = 32
 local swipe_enabled = true
 local pending_pins = {}
 local task_targets, minimize_timers = {}, {}
-local layouts = {}
+local layouts = { relations = require("utils.relations"), media_sessions = {} }
 hyprstack_layouts = layouts
 
 -- Keep rule handles; changing modes never reparses or patches compositor code.
@@ -207,9 +207,19 @@ local function telegram_pip(window)
         and (telegram_pip_names[window.initial_title] or telegram_pip_names[window.title])
 end
 
-local function telegram_media(window)
+function layouts.observe_role(window)
+    return layouts.relations.observe(window, telegram_media_names[window.initial_title] or telegram_media_names[window.title])
+end
+
+local function viewer_window(window)
+    if not window or window.pinned then return false end
+    local session = layouts.media_sessions[window.address]
+    if session and windowIdentity.same(session.id, window.stable_id) then return true end
+    local role = layouts.relations.get(window)
+    if role and (role.kind == "viewer" or (role.address and (window.fullscreen == 2 or window.fullscreen_client == 2))) then return true end
+    -- Legacy parentless Telegram viewer can be the first window on login.
     return telegram_class_names[window.class:lower()]
-        and (telegram_media_names[window.initial_title] or telegram_media_names[window.title] or telegram_pip(window))
+        and (telegram_media_names[window.initial_title] or telegram_media_names[window.title])
 end
 
 local function telegram_auxiliary(window)
@@ -476,13 +486,14 @@ end
 
 local function classify_auxiliary(window)
     if not window or not window.mapped or window.pinned or not window.workspace then return false end
+    local role = layouts.relations.get(window) or layouts.observe_role(window)
     local plugin = hl.plugin.hyprbars
     local class, title = (window.class or ""):lower(), window.title or ""
     local helper = (class == "steam" and (title == "Friends" or title == "Friends List"
         or title == "Друзья" or title == "Список друзей" or title == "Friends & Chat" or title == "Друзья и чат"))
         or (class == "portproton" and (title == "Loading" or title == "Загрузка"
         or title == "PortProton is starting" or title == "Запуск PortProton"))
-    if not helper and not is_auxiliary(window) and not (plugin and plugin.animate_window and
+    if not helper and not is_auxiliary(window) and (not role or role.kind == "normal") and not (not hl.plugin.hics_windows and plugin and plugin.animate_window and
         plugin.animate_window(window.address,windowIdentity.hex(window.stable_id),"auxiliary")) then return false end
     auxiliary[window.address] = window.stable_id
     if not window.floating and window.fullscreen == 0 then
@@ -2907,10 +2918,9 @@ local function place_telegram_webview(window)
 end
 
 local media_placing = {}
-layouts.media_sessions = {}
-local function place_telegram_media(window)
+local function place_viewer(window)
     if layouts.mode() == "canvas" then return end
-    if not window or not window.mapped or not telegram_media(window) then return end
+    if not window or not window.mapped or not viewer_window(window) then return end
     if media_placing[window.address] then return end
     local session = layouts.media_sessions[window.address]
     if session and session.viewer == window then
@@ -2918,34 +2928,22 @@ local function place_telegram_media(window)
         if session.suspended or hl.get_active_window() ~= window then return end
     end
     media_placing[window.address] = true
-    local parent, priority
-    for _, candidate in ipairs(hl.get_windows()) do
-        if candidate ~= window and candidate.mapped and not candidate.hidden and candidate.workspace
-            and not candidate.workspace.special and candidate.class:lower() == window.class:lower()
-            and not telegram_media(candidate) then
-            local history = candidate.focus_history_id
-            local score = (candidate.pid == window.pid and 0 or 1000000)
-                + (candidate.visible and 0 or 100000)
-                + (history >= 0 and history or 10000)
-            if not priority or score < priority then parent, priority = candidate, score end
-        end
-    end
-    if not telegram_pip(window) and not session then
+    local parent = layouts.relations.parent(layouts.relations.get(window))
+    if not session then
         layouts.media_sessions[window.address] = { viewer = window, id = window.stable_id,
-            parent_address = parent and parent.pid == window.pid and parent.address or nil,
-            parent_id = parent and parent.stable_id }
+            parent_address = parent and parent.address, parent_id = parent and parent.stable_id }
     end
     -- Telegram opens its ordinary viewer with showMaximized(), which would
     -- otherwise hide the chat under Hyprland's exclusive maximize state.
     -- Actual video fullscreen is independent and remains available.
-    if window.fullscreen == 1 or window.fullscreen_client == 1 then
+    if telegram_class_names[window.class:lower()] and (window.fullscreen == 1 or window.fullscreen_client == 1) then
         hl.dispatch(hl.dsp.window.fullscreen_state({ window = window, internal = 0, client = 0, action = "set" }))
     end
-    if not window.floating then float(window, true) end
+    if not window.floating and window.fullscreen == 0 then float(window, true) end
     local record = record_for(window)
     if record then record.stacked, record.maximized = false, nil end
-    if parent then
-        if window.workspace ~= parent.workspace then move_to_workspace(window, key(parent.workspace)) end
+    if parent and not parent.hidden and parent.workspace and not parent.workspace.special then
+        if not session and window.workspace ~= parent.workspace then move_to_workspace(window, key(parent.workspace)) end
         -- Fullscreen/maximized playback keeps the client's requested mode.
         -- Windowed media stays on the originating chat's output, centered in
         -- its work area even when the chat's scrolling column is offscreen.
@@ -2970,17 +2968,17 @@ local function place_telegram_media(window)
     media_placing[window.address] = nil
 end
 
-local function schedule_telegram_media(window)
-    if not window or not telegram_media(window) then return end
+local function schedule_viewer(window)
+    if not window or not viewer_window(window) then return end
     hl.timer(function()
-        if window.mapped then place_telegram_media(window) end
+        if window.mapped then place_viewer(window) end
     end, { timeout = 1, type = "oneshot" })
 end
 
 local function schedule_float_center(window)
     -- Capture floating state before stacking converts an ordinary new tile.
     -- Placement runs once after mapping; later drags and resizes stay intact.
-    if layouts.mode() == "canvas" or not window.floating or telegram_media(window) or window.pinned then return end
+    if layouts.mode() == "canvas" or not window.floating or viewer_window(window) or window.pinned then return end
     hl.timer(function()
         local plugin = hl.plugin.hyprbars
         if window.mapped and window.floating and plugin and plugin.animate_window then
@@ -3101,13 +3099,13 @@ end
 -- The viewer shares the chat workspace. Suspend its exclusive mode only
 -- while a different application is in front on the same workspace.
 function layouts.sync_media_focus(target)
-    if not next(layouts.media_sessions) or not eligible(target) or layouts.mode() == "canvas" then return end
+    if not next(layouts.media_sessions) or not target or not target.mapped or target.pinned or not layout_workspace(target.workspace) or layouts.mode() == "canvas" then return end
     hl.timer(function()
-        if not eligible(target) or hl.get_active_window() ~= target then return end
+        if not target.mapped or target.pinned or hl.get_active_window() ~= target then return end
         for _, session in pairs(layouts.media_sessions) do
             local viewer = session.viewer
             if viewer.mapped and windowIdentity.same(viewer.stable_id, session.id) and viewer.workspace == target.workspace then
-                if viewer ~= target and viewer.fullscreen == 2 and viewer.fullscreen_client == 2 then
+                if viewer ~= target and layouts.relations.parent(layouts.relations.get(target)) ~= viewer and viewer.fullscreen == 2 and viewer.fullscreen_client == 2 then
                     session.suspended = true
                     hl.dispatch(hl.dsp.window.fullscreen_state({ window = viewer, internal = 0, client = 2, action = "set" }))
                     if hl.get_active_window() == target then raise(target) end
@@ -3138,7 +3136,7 @@ hl.on("window.close", function(window)
             or parent.monitor.active_workspace ~= workspace then return end
         local active = hl.get_active_window()
         if active and active ~= parent and active.workspace == workspace and not active.pinned
-            and not telegram_media(active) and active.fullscreen ~= 2 then
+            and not viewer_window(active) and active.fullscreen ~= 2 then
             hl.dispatch(hl.dsp.focus({ window = parent }))
         end
     end, {timeout = 1, type = "oneshot"})
@@ -3599,24 +3597,29 @@ hl.on("window.title", function(window) place_picture_in_picture(window) end)
 -- window and shuffled overlapping videos in Lua hash iteration order.
 hl.on("window.open", function(window)
     if place_picture_in_picture(window) then return end
+    layouts.observe_role(window)
     classify_auxiliary(window)
+    local parent = layouts.relations.parent(layouts.relations.get(window))
+    if parent and eligible(parent) and eligible(window) and not parent.hidden and parent.workspace ~= window.workspace then
+        move_to_workspace(window, key(parent.workspace))
+    end
     if layouts.mode() == "canvas" then return end
     place_telegram_webview(window)
     schedule_float_center(window)
-    place_telegram_media(window)
+    place_viewer(window)
     sync_window(window)
     if window.fullscreen == 2 then layouts.fullscreen_space(window) end
-    schedule_telegram_media(window)
+    schedule_viewer(window)
 end)
 hl.on("window.title", function(window)
     local class = (window.class or ""):lower()
     if class == "steam" or class == "portproton" then classify_auxiliary(window) end
-    schedule_telegram_media(window)
+    schedule_viewer(window)
 end)
 hl.on("window.move_to_workspace", sync_window)
 local function sync_stacking_fullscreen(window)
-    if telegram_media(window) then
-        schedule_telegram_media(window)
+    if viewer_window(window) then
+        schedule_viewer(window)
         return
     end
     if changing or layouts.mode() ~= "stacking" or not stack_eligible(window) then return end
@@ -3658,7 +3661,7 @@ end
 -- Keep the home workspace across reloads. Hyprland retains the pre-fullscreen
 -- floating rectangle when moving a fullscreen window with follow enabled.
 function layouts.fullscreen_space(window)
-    if changing or not eligible(window) or telegram_media(window) then return end
+    if changing or not eligible(window) or viewer_window(window) then return end
     local record = record_for(window)
     if not record and window.fullscreen == 2 and layouts.mode() ~= "canvas" then
         record = { id = window.stable_id }
@@ -3883,7 +3886,7 @@ hl.on("config.reloaded", function()
     refresh_decorations(false)
     layouts.effects()
     layouts.tiling()
-    for _, window in ipairs(hl.get_windows()) do schedule_telegram_media(window) end
+    for _, window in ipairs(hl.get_windows()) do schedule_viewer(window) end
 end)
 
 -- Runtime records survive config reloads, but never another compositor session.
