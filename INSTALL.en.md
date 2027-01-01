@@ -17,14 +17,17 @@ Hyprland, PAM and Polkit modules, and **Qt ≥ 6.9**.
 ## One-command Arch installation
 
 Run as a regular user: `./install.sh`. It installs missing runtime and build
-dependencies from `packaging/arch/PKGBUILD`, builds and installs the pinned
-`hics-hyprland` 0.57.2 package if necessary, checks its headers, and builds and
-installs the shell. Pacman prompts before replacing official Hyprland. Log out and
-back in to run the new compositor. Sudo prompts normally.
-`./install.sh --package /path/to/hic-shell.pkg.tar.zst` installs a prebuilt package
-and its runtime dependencies without build tools; install the repository's
-`hics-hyprland` package first if it is not available in pacman repositories. Add
-`--dry-run` to inspect the plan.
+dependencies from `packaging/arch/PKGBUILD`, checks the stock Hyprland 0.57.2
+headers and builds the shell. Use `./install.sh --package FILE` for prebuilt
+packages and add `--dry-run` to inspect the plan.
+
+**Migrating from hics-hyprland** requires a prebuilt shell matching the repository
+ABI. Save work, log out, and run `./install.sh --migrate-hyprland FILE` from a TTY.
+Pacman downloads the stock compositor and companion packages. The installer
+checks archive hashes and the compositor header ABI before requesting a single
+transaction. Review the removal of the old fork and the upgrade of the shell
+together. Log back in afterwards. With cached archives and fakeroot, append
+`--dry-run` to simulate on a disposable package database without scriptlets.
 
 The package enables `hics-system` and `hics-memory` system services, and
 `hic-session`, `hics-desktop`, `hics-displays`, `hics-configuration` user services.
@@ -39,8 +42,7 @@ compositor session; user applications are preserved during shell restarts.
 
 ### 1. Dependencies
 
-The source installer builds the pinned `hics-hyprland` 0.57.2 package from
-this repository when it is not already installed.
+Native plugins require the distribution’s `hyprland` 0.57.2 and matching headers.
 
 Common dependencies and applications:
 

@@ -10,12 +10,32 @@ packaging/arch/build-package.sh            # build only
 packaging/arch/build-package.sh --install  # build and install via pacman -U
 ```
 
-The installer requires the repository's `hics-hyprland` 0.57.2 package. With
-`--install` it builds and installs that package first when needed; pacman handles
-the conflict with official Hyprland. Log out and back in to run the new binary.
-Build-only mode leaves the compositor package for manual installation and asks
-you to rerun the build against its installed headers. For a prebuilt shell,
-install `hics-hyprland` separately if it is unavailable in your pacman repositories.
+Use stock `hyprland=0.57.2`. For legacy installations see the
+[migration procedure](../../INSTALL.en.md#arch). The package pins the graphics
+library used by the compositor build. The native loader also checks the ABI.
+
+### Checking a candidate
+
+Build against the candidate headers with the matching Hyprland on PATH.
+Set `HICS_TEST_NATIVE_DIR` to the staged `usr/share/hics/native`. In a Wayland
+session run the following against the same candidate.
+
+```sh
+python3 tests/integration_native_abi.py
+python3 tests/integration_xdg_size_hints_057.py
+python3 tests/integration_closed_export.py
+HICS_TEST_CAPTURE_PLUGIN="$HICS_TEST_NATIVE_DIR/hics-capture.so" python3 tests/integration_offscreen_capture.py
+HICS_TEST_MEDIA_VIEWER=1 python3 tests/integration_stacking_workarea.py
+python3 tests/integration_stacking_focus_motion.py
+lua tests/window_relations.lua
+node tests/fullscreen.js
+```
+
+Review both private adapters before raising the version pin. The window manager
+reads xdg_toplevel limits without surface margins. Capture creates a failed
+frame for a vanished target. Drop the corresponding hook once the upstream
+implementation passes the same probe without it. A matching hash alone does
+not verify these behaviours.
 
 Notes:
 

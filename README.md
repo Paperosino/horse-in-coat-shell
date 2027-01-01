@@ -71,7 +71,7 @@
 
 ## Установка
 
-**Arch Linux, CachyOS, EndeavourOS и Manjaro.** Запускайте установщик от обычного пользователя. Для нативных модулей нужен **Hyprland 0.57.2**. Если закреплённая сборка отсутствует, pacman предложит заменить системный Hyprland на `hics-hyprland`. [Что изменит установщик](INSTALL.md#arch)
+**Arch Linux, CachyOS, EndeavourOS и Manjaro.** Запускайте установщик от обычного пользователя. Для нативных модулей нужен **Hyprland 0.57.2**. Используется штатный пакет `hyprland`. Для перехода со старого форка см. инструкцию по миграции. [Что изменит установщик](INSTALL.md#arch)
 
 ```bash
 git clone https://github.com/Paperosino/horse-in-coat-shell.git hics

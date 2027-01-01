@@ -71,7 +71,7 @@ Screenshots and recordings show hics 1.1.1-198 in a separate session with sample
 
 ## Installation
 
-**Arch Linux, CachyOS, EndeavourOS and Manjaro.** Run the installer as a regular user. Native modules require **Hyprland 0.57.2**. If the pinned build is missing, pacman may ask to replace your system Hyprland with `hics-hyprland`. [What the installer changes](INSTALL.en.md#arch)
+**Arch Linux, CachyOS, EndeavourOS and Manjaro.** Run the installer as a regular user. Native modules require **Hyprland 0.57.2**. Use the distribution’s stock `hyprland` package. See the migration instructions for legacy installs. [What the installer changes](INSTALL.en.md#arch)
 
 ```bash
 git clone https://github.com/Paperosino/horse-in-coat-shell.git hics
