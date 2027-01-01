@@ -29,10 +29,10 @@ Item {
     required property bool fullscreen
     readonly property int hPadding: Tokens.padding.large
     readonly property real spacing: Tokens.spacing.medium
-    readonly property var rowEntries: left.entries.concat(middle.widgets, right.entries)
+    readonly property var rowEntries: leftSide.entries.concat(middle.widgets, rightSide.entries)
     readonly property real titleWidth: {
         if (centered) {
-            const side = sides[0].some(e => e.id === "activeWindow") ? left : right;
+            const side = sides[0].some(e => e.id === "activeWindow") ? leftSide : rightSide;
             let available = (width - middle.width) / 2 - hPadding - spacing;
             for (const widget of side.entries)
                 if (widget.entryId !== "activeWindow") available -= widget.implicitWidth + spacing;
@@ -173,7 +173,7 @@ Item {
             readonly property var bounds: {
                 if (root.compact) return [root.inset, root.width-root.inset];
                 if (root.centered) {
-                    const side = index === 0 ? left : right;
+                    const side = index === 0 ? leftSide : rightSide;
                     if (index === 1) return [middle.x-root.spacing, middle.x+middle.width+root.spacing];
                     const size = Math.min(side.width, side.natural);
                     if (!size) return [0,0];
@@ -222,7 +222,7 @@ Item {
     readonly property var sides: PanelLayout.clockSides(entries, clockIndex)
     readonly property real sideWidth: Math.max(0, (width - middle.width) / 2 - inset - hPadding - spacing)
     readonly property real naturalWidth: centered
-        ? middle.width + 2 * (Math.max(left.natural, right.natural) + hPadding + spacing)
+        ? middle.width + 2 * (Math.max(leftSide.natural, rightSide.natural) + hPadding + spacing)
         : middle.implicitWidth + 2 * hPadding
 
     Entries {
@@ -234,12 +234,12 @@ Item {
     }
 
     Side {
-        id: left
+        id: leftSide
         x: root.inset + root.hPadding
         values: root.sides[0]
     }
     Side {
-        id: right
+        id: rightSide
         trailing: true
         x: root.width - root.inset - root.hPadding - width
         values: root.sides[1]
