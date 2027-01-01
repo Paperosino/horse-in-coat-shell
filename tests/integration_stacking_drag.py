@@ -170,7 +170,7 @@ with tempfile.TemporaryDirectory(prefix='hics-stacking-drag-') as directory:
    subprocess.run([str(base/'x11-csd'),'clear-focus'],env=env,check=True)
    assert json.loads(ctl('-j','activewindow'))['address']==address
    before=count()
-   ctl('eval','hl.plugin.hyprbars.shell_ready()')
+   ctl('eval','hl.plugin.hics_windows.shell_ready()')
    key(30)
    assert count()==before+1,'Shell startup left a stale X11 activation'
    print('PASS: shell readiness repairs synthetic X11 focus loss with unchanged seat',flush=True)

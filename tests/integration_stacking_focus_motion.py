@@ -78,10 +78,10 @@ with tempfile.TemporaryDirectory(prefix='hics-focus-motion-') as directory:
         focus(1)
         ctl("repl","hl.plugin.hyprbars.clear_focus()")
         assert not json.loads(ctl("-j","activewindow")).get("address")
-        ctl("repl","hl.plugin.hyprbars.shell_ready()")
+        ctl("repl","hl.plugin.hics_windows.shell_ready()")
         assert json.loads(ctl("-j","activewindow"))["address"] == window(1)["address"]
         focus(0)
-        ctl("repl","hl.plugin.hyprbars.shell_ready()")
+        ctl("repl","hl.plugin.hics_windows.shell_ready()")
         assert json.loads(ctl("-j","activewindow"))["address"] == window(0)["address"]
         for profile in ('expressive','standard','heavy','jelly'):
             ctl('repl','hyprstack_layouts.configure({stackFocusMotion='+json.dumps(profile)+'})')
