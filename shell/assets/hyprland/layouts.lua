@@ -3589,7 +3589,11 @@ hl.on("window.close", function(window)
     end
 end)
 for _, window in ipairs(hl.get_windows()) do
-    if window.pinned then place_picture_in_picture(window, true) else classify_auxiliary(window) end
+    if window.pinned then
+        if not place_picture_in_picture(window, true) then layouts.observe_role(window) end
+    else
+        classify_auxiliary(window)
+    end
 end
 hl.on("window.title", function(window) place_picture_in_picture(window) end)
 -- Hyprland already draws pinned windows above regular floating clients.

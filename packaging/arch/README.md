@@ -25,7 +25,7 @@ python3 tests/integration_native_abi.py
 python3 tests/integration_xdg_size_hints_057.py
 python3 tests/integration_closed_export.py
 HICS_TEST_CAPTURE_PLUGIN="$HICS_TEST_NATIVE_DIR/hics-capture.so" python3 tests/integration_offscreen_capture.py
-HICS_TEST_MEDIA_VIEWER=1 python3 tests/integration_stacking_workarea.py
+HICS_TEST_ROLES=1 HICS_TEST_CANVAS_WORKAREA=1 HICS_TEST_MEDIA_VIEWER=1 python3 tests/integration_stacking_workarea.py
 python3 tests/integration_stacking_focus_motion.py
 lua tests/window_relations.lua
 node tests/fullscreen.js

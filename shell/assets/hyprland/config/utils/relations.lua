@@ -15,12 +15,15 @@ function M.parent(role)
 end
 
 function M.observe(window, viewerHint)
-    if not window or not window.mapped or window.pinned then return end
+    if not window or not window.mapped then return end
     local manager = hl.plugin.hics_windows
     local kind, address, parentID
     if manager and manager.relation then
         kind, address, parentID = manager.relation(window.address, identity.hex(window.stable_id))
     end
+    -- Phantomat pins dialogs to the visible screen. Their protocol parent
+    -- still owns them, unlike independent pinned overlays.
+    if window.pinned and not address and kind ~= "modal" and kind ~= "child" then return end
     local role = { id = window.stable_id, kind = kind or "normal", address = address, parent_id = parentID }
     roles[window.address] = role
     if address or kind == "modal" or not viewerHint then return role end

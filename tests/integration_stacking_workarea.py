@@ -78,6 +78,49 @@ ShellRoot {
    wait(lambda:ctl('repl','return type(hl.plugin.spatialoverview)')=='table','No canvas plugin')
   with (base/'panels.log').open('w') as log:panel=subprocess.Popen(['/usr/share/hics/qs/bin/hics-qs','-p',str(base/'panels.qml')],env=env,stdout=log,stderr=subprocess.STDOUT)
   wait(lambda:monitor()['reserved'][3]>=70,'Panel did not reserve bottom edge')
+  if os.environ.get('HICS_TEST_ROLES'):
+   import shlex
+   binary=base/'roles'
+   flags=shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs','Qt6Widgets'],text=True))
+   subprocess.run(['c++','-fPIC',str(ROOT/'tests/fixtures/window-roles.cpp'),*flags,'-o',binary],check=True)
+   from itertools import product
+   modes=['stacking','tiling','scrolling']
+   if os.environ.get('HICS_TEST_CANVAS_WORKAREA'): modes.append('canvas')
+   for mode,platform in product(modes, ('wayland','xcb')):
+    if ctl('repl','return hyprstack_layouts.mode()').strip('"')!=mode:
+     assert ctl('repl',f'return hyprstack_layouts.set_mode("{mode}")')=='true'
+    client=dict(env,QT_QPA_PLATFORM=platform)
+    if platform=='xcb':
+     client['DISPLAY']=ctl('repl','return os.getenv("DISPLAY")').strip('"')
+     assert client['DISPLAY'].startswith(':') and client['DISPLAY']!=os.environ.get('DISPLAY')
+    process=subprocess.Popen([binary],env=client,stdin=subprocess.PIPE);apps.append(process)
+    def named(title):
+     return next((w for w in json.loads(ctl('clients','-j')) if w['pid']==process.pid and w['title']==title),None)
+    def role(w):
+     return ctl('repl','local w=hl.get_window("address:'+w['address']+'"); local r=hyprstack_layouts.relations.get(w); return r and (r.kind.." "..(r.address or "-")) or "none"')
+    wait(lambda:named('Owner'),'Missing owner')
+    owner=named('Owner')
+    for key,title in [('s','Second'),('f','Fixed'),('p','Picture-in-Picture'),('c','Child'),('m','Modal')]:
+     process.stdin.write(key.encode());process.stdin.flush()
+     wait(lambda:named(title),'Missing '+title)
+     w=named(title)
+     print(mode,platform,title,role(w),w['floating'],w['pinned'],flush=True)
+     if title=='Second':
+      assert role(w)=='normal -'
+      wait(lambda:named(title)['floating']==(mode in ('stacking','canvas')),'Second window did not follow layout')
+     elif title=='Picture-in-Picture': wait(lambda:named(title)['pinned'] and named(title)['floating'],'PiP is not pinned')
+     else:
+      assert w['floating'],w
+      if title=='Fixed': assert role(w)=='fixed -'
+      if title=='Child': assert role(w)=='child '+owner['address']
+      if title=='Modal':
+       assert role(w)=='modal '+owner['address']
+       command(owner,'hl.dispatch(hl.dsp.focus({window=w}))')
+       wait(lambda:json.loads(ctl('activewindow','-j')).get('address')==w['address'],'Parent stole modal focus')
+    process.terminate();process.wait(timeout=5)
+   ctl('eval','hyprstack_layouts.set_mode("stacking")')
+   print('PASS: independent, constrained, pinned, transient and modal windows on both backends',flush=True)
+   if os.environ['HICS_TEST_ROLES']=='only': raise SystemExit(0)
   if os.environ.get('HICS_TEST_MEDIA_VIEWER'):
    import shlex
    binary=base/'viewer'
