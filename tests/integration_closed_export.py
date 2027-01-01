@@ -1,4 +1,4 @@
-"""Run after preparing packaging/arch/hics-hyprland, with the candidate Hyprland on PATH."""
+"""Run with the candidate Hyprland on PATH."""
 import json
 import os
 from pathlib import Path
@@ -10,7 +10,7 @@ from integration_support import require_wayland_session
 
 require_wayland_session()
 repo = Path(__file__).resolve().parents[1]
-foreign = repo / 'packaging/arch/hics-hyprland/src/hyprland-source/protocols/wlr-foreign-toplevel-management-unstable-v1.xml'
+plugin = Path(os.environ.get('HICS_TEST_NATIVE_DIR', '/usr/share/hics/native')) / 'hics-capture.so'
 export = '/usr/share/hyprland-protocols/protocols/hyprland-toplevel-export-v1.xml'
 
 
@@ -25,10 +25,9 @@ def wait_for(probe):
 
 with tempfile.TemporaryDirectory(prefix='hics-export-') as name:
     base = Path(name)
-    for mode, xml, dest in [('client-header', export, 'export.h'), ('private-code', export, 'export.c'),
-                            ('private-code', foreign, 'foreign.c')]:
+    for mode, xml, dest in [('client-header', export, 'export.h'), ('private-code', export, 'export.c')]:
         subprocess.run(['wayland-scanner', mode, xml, base / dest], check=True)
-    subprocess.run(['cc', repo / 'tests/fixtures/closed-export.c', base / 'export.c', base / 'foreign.c',
+    subprocess.run(['cc', repo / 'tests/fixtures/closed-export.c', base / 'export.c',
                     '-I', base, '-lwayland-client', '-o', base / 'probe'], check=True)
     config = base / 'test.lua'
     config.write_text('hl.monitor({output="WAYLAND-1",mode="1280x900@60",position="0x0",scale=1})\n')
@@ -40,6 +39,9 @@ with tempfile.TemporaryDirectory(prefix='hics-export-') as name:
         instance = wait_for(lambda: next((i for i in json.loads(subprocess.check_output(
             ['hyprctl', 'instances', '-j'])) if i['pid'] == comp.pid), None))
         env.update(WAYLAND_DISPLAY=instance['wl_socket'], HYPRLAND_INSTANCE_SIGNATURE=instance['instance'])
+
+        result = subprocess.check_output(['hyprctl', 'plugin', 'load', plugin], env=env, text=True)
+        assert result.strip() == 'ok', result
 
         def clients():
             return json.loads(subprocess.check_output(['hyprctl', '-j', 'clients'], env=env, timeout=3))

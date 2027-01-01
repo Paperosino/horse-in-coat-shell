@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+// The v1 probe never binds the optional v2 foreign-toplevel interface.
+const struct wl_interface zwlr_foreign_toplevel_handle_v1_interface = {.name = "zwlr_foreign_toplevel_handle_v1", .version = 1};
 
 static struct hyprland_toplevel_export_manager_v1 *manager;
 

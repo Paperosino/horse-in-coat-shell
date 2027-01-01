@@ -29,6 +29,23 @@
 namespace {
 using namespace hics::capture;
 HANDLE handle = nullptr;
+CFunctionHook* exportHook = nullptr;
+
+// Even a stale handle allocates a Wayland new_id. Use the compositor's
+// failed-frame implementation so destruction also works after plugin unload.
+void capture(CToplevelExportClient* client, uint32_t id, int32_t cursor, PHLWINDOW window) {
+    if (window)
+        return reinterpret_cast<decltype(&capture)>(exportHook->m_original)(client, id, cursor, window);
+    const auto manager = client->*member(Manager{});
+    auto resource = makeShared<CHyprlandToplevelExportFrameV1>(manager->client(), manager->version(), id);
+    if (!resource->resource()) {
+        manager->noMemory();
+        return;
+    }
+    auto frame = makeShared<CToplevelExportFrame>(resource, WP<Screenshare::CScreenshareSession>{}, !!cursor);
+    (PROTO::toplevelExport.get()->*member(Frames{})).push_back(frame);
+}
+
 CFunctionHook* commitHook = nullptr;
 #if HICS_CAPTURE_RENDER_CONTEXT_API
 using Commit = void (*)(Screenshare::CScreenshareManager*, PHLMONITOR, bool);
@@ -65,6 +82,12 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE pluginHandle) {
     handle = pluginHandle;
     if (std::string(__hyprland_api_get_hash()) != __hyprland_api_get_client_hash())
         throw std::runtime_error("hics capture: compositor ABI mismatch");
+    for (const auto& fn : HyprlandAPI::findFunctionsByName(handle, "captureToplevel")) {
+        if (!fn.demangled.starts_with("CToplevelExportClient::captureToplevel(unsigned int, int, ")) continue;
+        exportHook = HyprlandAPI::createFunctionHook(handle, fn.address, reinterpret_cast<void*>(capture));
+        break;
+    }
+    if (!exportHook || !exportHook->hook()) throw std::runtime_error("hics capture: missing closed-window adapter");
     for (const auto& function : HyprlandAPI::findFunctionsByName(handle, "onOutputCommit")) {
         if (function.demangled.find("Screenshare::CScreenshareManager::onOutputCommit(") == std::string::npos) continue;
         commitHook = HyprlandAPI::createFunctionHook(handle, function.address, reinterpret_cast<void*>(onCommit));
@@ -76,6 +99,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE pluginHandle) {
     throw std::runtime_error("hics capture: screenshare commit function not found");
 }
 APICALL EXPORT void PLUGIN_EXIT() {
+    if (exportHook) exportHook->unhook();
+    exportHook = nullptr;
     if (commitHook) commitHook->unhook();
     commitHook = nullptr;
 }

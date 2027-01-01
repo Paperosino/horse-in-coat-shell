@@ -1,4 +1,5 @@
 #pragma once
+#include <hyprland/src/protocols/ToplevelExport.hpp>
 #include <hyprland/src/managers/screenshare/ScreenshareManager.hpp>
 
 // Pinned ABI adapter. Explicit member-pointer instantiation is permitted to
@@ -18,6 +19,8 @@ HICS_CAPTURE_MEMBER(Copying, Screenshare::CScreenshareFrame, m_copyInFlight, boo
 HICS_CAPTURE_MEMBER(Session, Screenshare::CScreenshareFrame, m_session, WP<Screenshare::CScreenshareSession>)
 HICS_CAPTURE_MEMBER(Kind, Screenshare::CScreenshareSession, m_type, Screenshare::eScreenshareType)
 HICS_CAPTURE_MEMBER(Window, Screenshare::CScreenshareSession, m_window, PHLWINDOWREF)
+HICS_CAPTURE_MEMBER(Manager, CToplevelExportClient, m_resource, SP<CHyprlandToplevelExportManagerV1>)
+HICS_CAPTURE_MEMBER(Frames, CToplevelExportProtocol, m_frames, std::vector<SP<CToplevelExportFrame>>)
 #undef HICS_CAPTURE_MEMBER
 struct Copy { using Type = void (Screenshare::CScreenshareFrame::*)(); friend Type member(Copy); };
 template struct Access<Copy, &Screenshare::CScreenshareFrame::copy>;
